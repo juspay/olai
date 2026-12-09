@@ -1,7 +1,7 @@
 /**
  * THE FRAME AROUND A DASHBOARD — olai's own, never the agent's, and only
  * counts: no line reaches the page except inside a widget the agent sent.
- * Per list it counts the lines the last sort knew that no widget shows, and
+ * Per list it counts the lines the last update knew that no widget shows, and
  * the lines it did not know (**Also waiting**: `17 waiting, 3 new`).
  *
  * TWO HALVES. On the server, {@link cellOf} reads the held lists once: the
@@ -10,7 +10,7 @@
  * {@link frameOf} builds the kit's lookup from those lines and counts, and
  * draws the widgets and **Also waiting**.
  *
- * There is a frame only while an agent is picked: also while a first sort
+ * There is a frame only while an agent is picked: also while a first update
  * runs and after it failed, as counts with no widget. With none there is no
  * list at all.
  *
@@ -47,7 +47,7 @@ const countsOf = (
 
 /** WHAT THE CELL CARRIES of the held lists: the lines `widgets` place, read
  *  off them (a placed id no list holds now is absent), and every list's
- *  counts against `known`, what the last sort was given. */
+ *  counts against `known`, what the last update was given. */
 export const cellOf = (
   sources: ReadonlyArray<ReadSource>,
   updated: { readonly widgets: Draft; readonly known: ReadonlyArray<string> } | null,

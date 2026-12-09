@@ -1,5 +1,5 @@
 /**
- * THE STEPS OF A SORTED NOW PAGE — the widgets the agent's recorded answer
+ * THE STEPS OF A UPDATED NOW PAGE — the widgets the agent's recorded answer
  * left, read as `data-` facts (`data-widget`, `data-width`, `data-line-id`)
  * and as the labels a person reads, never as the classes that paint them; the
  * frame around them; how many updates the stand-in was asked for; and the
@@ -187,7 +187,7 @@ Then("Now counts nothing under {string}", async function (this: OlaiWorld, said:
   await this.waitUntil(async () => !(await names.allInnerTexts()).map(oneLine).includes(said), `Now to count nothing under ${said}`);
 });
 
-/** HOW MANY SORTS THE STAND-IN WAS ASKED FOR, one line each in the vault. */
+/** HOW MANY UPDATES THE STAND-IN WAS ASKED FOR, one line each in the vault. */
 const updates = (world: OlaiWorld): number => {
   const file = join(world.scratch(), ".olai-now-runs");
   return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).length : 0;
@@ -249,7 +249,7 @@ Then("Now's model is {string}", async function (this: OlaiWorld, model: string) 
   await this.waitUntil(async () => (await picker.count()) === 1 && oneLine(await picker.innerText()).includes(model), `Now's model to be ${model}`);
 });
 
-/** THE NEWEST SORT IN THE NOW CHAT, read line by line. An update is the KEEPING
+/** THE NEWEST UPDATE IN THE NOW CHAT, read line by line. An update is the KEEPING
  *  PLUGIN's message: a machine's row, folded to its first line. Updates between
  *  the person's messages are one range line, so a range is opened first — and
  *  then the newest update row in it, whose body holds what the agent was handed. */

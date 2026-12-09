@@ -62,7 +62,7 @@ function AgentLine(props: {
 }) {
   const [engine, setEngine] = createSignal<string | undefined>(undefined)
   const chosen = () => engine() ?? props.now.engines[0]?.id
-  /** A press is reading its lists, and no sort runs yet. */
+  /** A press is reading its lists, and no update runs yet. */
   const reading = () => props.now.reading !== null && props.now.updating === null
   const ticking = createNow()
   const LINE = "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-surface border border-rule bg-panel px-3 py-1 text-label text-muted"
@@ -98,7 +98,7 @@ function AgentLine(props: {
             {(seat) => <Dynamic component={seat()} item={{ kind: "note", path: NOTE }} draws="agent" />}
           </Show>
           <span data-testid={TESTID.nowStanding}>
-            {/* THE COUNT DOES NOT CHANGE WHEN THE SORT ENDS: the running sort's
+            {/* THE COUNT DOES NOT CHANGE WHEN THE UPDATE ENDS: the running update's
                 number is the one its page will say. */}
             <Show when={props.now.updating === null} fallback={<>Working… reading {props.now.updating?.count} items</>}>
               <Show when={!reading()} fallback={<>{READING_SAID}</>}>
@@ -133,7 +133,7 @@ export function NowPage(props: {
   readonly now: () => Now
   readonly today: () => string
   readonly seat: () => ((props: AgentLineProps) => JSX.Element) | undefined
-  /** Chat's card for the conversation that sorts the page (`now.chat`). */
+  /** Chat's card for the conversation that updates the page (`now.chat`). */
   readonly chat: () => ((props: NowChatProps) => JSX.Element) | undefined
   /** Sources' whole lists drawn by their owners (`now.part`). */
   readonly parts: () => ReadonlyArray<NowPart>
@@ -201,7 +201,7 @@ export function NowPage(props: {
       <Show when={refused()}>{(said) => <p class="m-0 text-label text-doing" data-testid={TESTID.nowRefused}>{said()}</p>}</Show>
       <Show when={frame()} fallback={
         // NO AGENT PICKED: one column, and the parts as they were — there is no
-        // chat until a sort opens one.
+        // chat until an update opens one.
         <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
           <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} wide />}</For>
         </div>

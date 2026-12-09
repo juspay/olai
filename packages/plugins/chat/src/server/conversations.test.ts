@@ -125,8 +125,8 @@ test("a restricted conversation's first message is the caller's, and the teachin
   await Effect.runPromise(door(it).open({
     about: ABOUT,
     engine: "claude",
-    say: "Sort the Now page: 2 items at 09:00.",
-    teach: ["This message is a sort."],
+    say: "Update the Now page: 2 items at 09:00.",
+    teach: ["This message is an update."],
     readOnly: { keeps: "dashboard", reads: "lists" },
   }))
   // THE RANG IS THE ASKING PLUGIN'S OWN, stamped by the bridge and never a
@@ -135,8 +135,8 @@ test("a restricted conversation's first message is the caller's, and the teachin
   // `personTurn`).
   expect(it.sends).toEqual([{
     to: SEATED,
-    text: "Sort the Now page: 2 items at 09:00.",
-    preamble: ["[olai] This message is a sort."],
+    text: "Update the Now page: 2 items at 09:00.",
+    preamble: ["[olai] This message is an update."],
     rang: "vault-plugins",
   }])
 })

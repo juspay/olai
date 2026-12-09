@@ -1,5 +1,5 @@
-/** THE NOW PLUGIN'S TWO SETTINGS: how often the agent sorts the page, and how
- *  soon after a sort began lines that arrived or left may start another. Each
+/** THE NOW PLUGIN'S TWO SETTINGS: how often the agent updates the page, and how
+ *  soon after an update began lines that arrived or left may start another. Each
  *  a duration (`15m`, `2h`) or `off`; `every` off leaves only **Refresh**. */
 import { Effect, Schema } from "effect"
 import { preference } from "@olai/plugin-api/configuration"

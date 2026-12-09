@@ -1,29 +1,29 @@
 /**
  * A RUN OF A PLUGIN'S MESSAGES, DRAWN AS ONE LINE — the transcript's rule for a
- * conversation a plugin keeps, in the chat of the note that plugin sorts.
+ * conversation a plugin keeps, in the chat of the note that plugin updates.
  *
- * The Now chat is one long conversation: every sort olai's own timer starts
+ * The Now chat is one long conversation: every update olai's own timer starts
  * lands in it, and between two of the person's messages there may be a dozen
- * sorts and their answers. Drawn row by row that is a wall of chrome the person
+ * updates and their answers. Drawn row by row that is a wall of chrome the person
  * has to scroll past to find what they said and what the agent answered. So a
  * range — from a message that plugin rang, up to (not including) the next row
  * the PERSON wrote — folds to one line: the newest plugin message's first line,
- * and `and N earlier` when it stands for more than one sort.
+ * and `and N earlier` when it stands for more than one update.
  *
  * WHY THE RANGE ENDS AT A PERSON'S ROW and not at a plugin's: the agent's
- * answer to a sort belongs to that sort's turn, and it is part of what the
+ * answer to an update belongs to that update's turn, and it is part of what the
  * folded line stands for. A person's message is the one row in the lane that is
  * not the plugin's, and it is where the next range begins after the answer to
  * it. A range therefore never swallows what the person said.
  *
- * WHAT IS COUNTED as "earlier" is the SORTS the line folds away — the plugin's
+ * WHAT IS COUNTED as "earlier" is the UPDATES the line folds away — the plugin's
  * own messages — and not the agent rows between them: `and 3 earlier` is three
- * more times your page was sorted, which is what a person is choosing between.
+ * more times your page was updated, which is what a person is choosing between.
  * The answers are still behind the press, because the press opens the rows.
  *
  * A SINGLE MESSAGE IS NOT A RANGE. `./Rang.tsx` already draws one plugin
  * message as one line with its own fold; folding it again would be two answers
- * to the same question, and the first sort after a pick — the only row for a
+ * to the same question, and the first update after a pick — the only row for a
  * while — would lose the press that shows its body.
  *
  * PURE, because it decides which of a person's rows are on screen: checked
@@ -55,7 +55,7 @@ export interface Range {
    *  and what the fold is remembered under. */
   readonly id: string
   readonly said: string
-  /** How many sorts the newest one folds away: `and 1 earlier` for two. */
+  /** How many updates the newest one folds away: `and 1 earlier` for two. */
   readonly earlier: number
   /** Does a row inside it wait on the person? Then the range cannot be shut. */
   readonly asking: boolean
@@ -80,15 +80,15 @@ export const rangesOf = (rows: ReadonlyArray<RangeRow>, keeps: string | undefine
     while (end + 1 < rows.length && !rows[end + 1]!.person) end++
     if (end === at) continue
     let newest = at
-    let sorts = 0
+    let updates = 0
     let asking = false
     for (let one = at; one <= end; one++) {
       if (rows[one]!.asks === true) asking = true
       if (rows[one]!.rang !== keeps) continue
       newest = one
-      sorts++
+      updates++
     }
-    ranges.push({ first: at, last: end, id: rows[newest]!.id, said: rows[newest]!.first ?? "", earlier: sorts - 1, asking })
+    ranges.push({ first: at, last: end, id: rows[newest]!.id, said: rows[newest]!.first ?? "", earlier: updates - 1, asking })
     at = end
   }
   return ranges

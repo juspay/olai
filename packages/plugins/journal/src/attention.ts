@@ -6,7 +6,7 @@
  *
  * ## Why what is COMING is in it
  *
- * The page's agent is asked to sort a day, and a day is not only what has gone
+ * The page's agent is asked to update a day, and a day is not only what has gone
  * wrong with it: a thing due tomorrow at two is the reason a Tuesday afternoon
  * is already spoken for. So the rows of the next days that hold anything ride
  * in after the owed ones and inside the same cap — the same days the Agenda
@@ -14,7 +14,7 @@
  * that looks).
  *
  * NO NEW FIELD SAYS SO. Every item already carries the day it is about (`at`),
- * and "is this due by the day I am sorting" is arithmetic over that day and
+ * and "is this due by the day I am updating" is arithmetic over that day and
  * this one — so the page marks what is coming and counts only what is due by
  * the day from the same field, rather than from a flag this door would have to
  * keep in step with the dates beside it.

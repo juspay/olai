@@ -390,7 +390,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   const facts = (): ReadonlyArray<RangeRow> => machinery()?.facts() ?? NO_FACTS
   const ranges = (): ReadonlyArray<Range> => machinery()?.ranges() ?? NO_RANGES
   /** The fold a range is remembered under — the range's FIRST ROW, which does
-   *  not move when the range grows or the next sort lands. */
+   *  not move when the range grows or the next update lands. */
   const rangeKey = (range: Range): string => `range:${drawnRows()[range.first] ?? range.id}`
   const rangeKeys = (range: Range): ReadonlyArray<string> =>
     facts().slice(range.first, range.last + 1).map((one) => one.id)

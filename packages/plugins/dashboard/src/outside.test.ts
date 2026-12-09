@@ -36,7 +36,7 @@ const SOURCES: ReadonlyArray<ReadSource> = [
 const KNOWN = ["post:kitchen", "post:budget", "post:plan", "journal:worktop", "journal:alcove", "letters:quote"]
 
 /** One dashboard holding a widget of every kind in the catalogue, as the
- *  server keeps it: with what the sort was given, which no reader is sent. */
+ *  server keeps it: with what the update was given, which no reader is sent. */
 type KeptUpdate = NonNullable<Now["updated"]> & { readonly known: ReadonlyArray<string> }
 const UPDATED: KeptUpdate = {
   widgets: [
@@ -123,11 +123,11 @@ test("a coming-up line the agent put on the page is on it, and counted nowhere e
     "order the worktop", "cabinets", "the worktop quote", "measure the alcove", "the joiner starts",
   ])
   expect(said.count).toBe(5)
-  // Two lines the sort knew, placed by no widget, are counted.
+  // Two lines the update knew, placed by no widget, are counted.
   expect(said.waiting).toEqual([{ source: "Post", count: 2, new: 0 }])
 })
 
-test("the first sort is running, with nothing updated yet: no line needs you, and every line is counted as new", () => {
+test("the first update is running, with nothing updated yet: no line needs you, and every line is counted as new", () => {
   const said = reading({ ...PICKED, updating: RUNNING })
   expect(said.agent).toBe("Claude Code")
   expect(said.updating).toBe(true)
@@ -171,7 +171,7 @@ test("a dashboard of every widget kind reads back in page order, each widget poi
   }
 })
 
-test("updating again keeps the dashboard it has, and says a sort is running", () => {
+test("updating again keeps the dashboard it has, and says an update is running", () => {
   const said = reading({ ...WHOLE, updating: { at: "2026-08-12T09:20:00Z", count: 6 } })
   expect(said.updating).toBe(true)
   expect(said.updatedAt).toBe("2026-08-12T09:12:00Z")

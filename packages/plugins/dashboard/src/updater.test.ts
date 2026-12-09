@@ -111,7 +111,7 @@ const world = (options: {
   readonly opening?: Effect.Effect<void>
   readonly mail?: boolean
   /** Whether the door reports the message delivered, as chat does. Off is a
-   *  sort still waiting for the event that names its turn. */
+   *  update still waiting for the event that names its turn. */
   readonly deliver?: boolean
   /** Where a press's work is forked; apart by default. */
   readonly scope?: Scope.Scope
@@ -130,7 +130,7 @@ const world = (options: {
   const readings: Array<string | null> = []
   const changes = countOf()
   // REPORTING, the door does what chat does: the message it takes is reported
-  // delivered — which is what names the sort's own turn — the turn it starts is
+  // delivered — which is what names the update's own turn — the turn it starts is
   // reported working, and its end is reported only by a chat still standing.
   let reported = 0
   let rows = 0
@@ -207,7 +207,7 @@ const world = (options: {
   }
 }
 
-/** A world with an agent picked and its first sort finished on a list. */
+/** A world with an agent picked and its first update finished on a list. */
 const updatedWorld = async (options: { readonly reports?: boolean; readonly mail?: boolean } = {}) => {
   const w = world(options)
   await run(w.tie(TIE))
@@ -231,7 +231,7 @@ describe("the message", () => {
     expect(lines).toContain("- [Agenda] id=journal:worktop | label: order the worktop | detail: 3 days late | at: 2026-08-09")
     expect(lines).toContain("- [Agenda] id=journal:kitchen | label: kitchen")
   })
-  test("every message carries the sort rule and the standing lines once, after its Compose line", () => {
+  test("every message carries the update rule and the standing lines once, after its Compose line", () => {
     for (const message of [messageOf("tok", W, readings, null), messageOf("tok", W, readings, ["journal:worktop"]), messageOf("tok", W, [], [])]) {
       const lines = message.split("\n")
       const compose = lines.findIndex((line) => line.startsWith("Compose the Now page"))
@@ -243,7 +243,7 @@ describe("the message", () => {
     // The day widget's rule is said once, like the rest.
     expect(STANDING.filter((line) => line.includes("one day widget"))).toHaveLength(1)
   })
-  test("a line the last sort was not given is marked new, and with no last sort none is", () => {
+  test("a line the last update was not given is marked new, and with no last update none is", () => {
     const marked = (known: ReadonlyArray<string> | null) =>
       itemLines(messageOf("tok", W, readings, known)).filter((line) => line.includes(` | ${NEW_MARK}`)).map((line) => /id=(\S+)/.exec(line)![1])
     expect(marked(["journal:worktop"])).toEqual(["journal:kitchen"])
@@ -312,11 +312,11 @@ describe("the message", () => {
     const whole = itemLines(messageOf("tok", W, mail("a".repeat(BODY_CAP)), null))[0]!
     expect(whole.endsWith(` | body: ${"a".repeat(BODY_CAP)}`)).toBe(true)
   })
-  test("a new chat is taught the same standing lines and the same sort rule", () => {
+  test("a new chat is taught the same standing lines and the same update rule", () => {
     for (const line of STANDING) expect(TEACH.filter((one) => one === line)).toHaveLength(1)
     for (const line of UPDATE_RULE) expect(TEACH.filter((one) => one === line)).toHaveLength(1)
   })
-  test("the line's count is what a sort is handed: a line only coming up is in none", () => {
+  test("the line's count is what an update is handed: a line only coming up is in none", () => {
     const later = [{ ...readings[0]!, items: [...readings[0]!.items, { id: "tiles", label: "pick the tiles", at: "2026-08-14" }] }]
     expect(messageOf("tok", W, later, null).split("\n")[0]).toBe("Update the Now page: 2 items at 09:00.")
   })
@@ -336,8 +336,8 @@ describe("the widget tools", () => {
   })
 })
 
-/** NO SORT WITHOUT A LOOK, and no look with no agent. */
-describe("looking before a sort", () => {
+/** NO UPDATE WITHOUT A LOOK, and no look with no agent. */
+describe("looking before an update", () => {
   const lines = (updater: Updater, key: string) => updater.view().lists.find((one) => one.key === key)?.lines
   test("with no agent a tick reads nothing; a pick reads every list, then says the message", async () => {
     const w = world({ mail: true })
@@ -375,7 +375,7 @@ describe("looking before a sort", () => {
     expect(w.updater.asOf()).toBe(mailAt)
   })
   test("a list that keeps saying changed puts off no look at every list: every list is read a beat after every list was last read", async () => {
-    // `soon` is two minutes, so the beat while a sort may start is two minutes.
+    // `soon` is two minutes, so the beat while an update may start is two minutes.
     const w = await updatedWorld({ mail: true })
     const journal = w.journal.reads.value()
     const mail = w.mail.reads.value()
@@ -392,7 +392,7 @@ describe("looking before a sort", () => {
     // Every list was just read: a whole beat until the next look at all of them.
     expect(w.updater.nextWake()).toBe(2 * MINUTE)
   })
-  test("a running sort counts its lines as the page it leaves will: a line only coming up is in neither", async () => {
+  test("a running update counts its lines as the page it leaves will: a line only coming up is in neither", async () => {
     const w = world()
     w.setItems([...AGENDA, { id: "joiner", label: "the joiner starts", at: "2026-08-20" }])
     await run(w.tie(TIE))
@@ -403,7 +403,7 @@ describe("looking before a sort", () => {
     await run(w.turn("done"))
     expect(w.updater.view().updated?.count).toBe(running?.count)
   })
-  test("what the last sort was given is kept, and is in no reader's cell", async () => {
+  test("what the last update was given is kept, and is in no reader's cell", async () => {
     const w = await updatedWorld()
     expect(Object.keys(w.updater.view().updated ?? {}).sort()).toEqual(["at", "count", "widgets"])
     expect(w.saved()?.updated?.known).toEqual(["journal:worktop", "journal:alcove"])
@@ -440,7 +440,7 @@ describe("looking before a sort", () => {
     w.journal.hold()
     const step = Effect.runFork(w.updater.tick)
     await w.journal.reads.at(2)
-    // The step's read took the lines before this; the press must not sort them.
+    // The step's read took the lines before this; the press must not update them.
     w.journal.set([AGENDA[1]!])
     const refreshed = run(w.updater.refresh(press()))
     w.journal.release()
@@ -469,7 +469,7 @@ describe("looking before a sort", () => {
     expect(await refreshed).toBeNull()
     expect(w.told).toHaveLength(2)
   })
-  test("a timer step one list's change started, that may sort, reads the others first", async () => {
+  test("a timer step one list's change started, that may update, reads the others first", async () => {
     const w = await updatedWorld({ mail: true })
     w.pass(20 * MINUTE)
     const journal = w.journal.reads.value()
@@ -482,11 +482,11 @@ describe("looking before a sort", () => {
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
     expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:alcove", "mail:quote", "mail:fitting"])
   })
-  test("a run ending and a changed setting read nothing when no sort starts; a page opening reads every list", async () => {
+  test("a run ending and a changed setting read nothing when no update starts; a page opening reads every list", async () => {
     const w = await updatedWorld({ mail: true })
     const reads = () => [w.journal.reads.value(), w.mail.reads.value()]
     const before = reads()
-    // The first sort's end woke the timer.
+    // The first update's end woke the timer.
     expect(w.wakes()).toBeGreaterThan(0)
     await run(w.updater.tick)
     expect(w.updater.setEvery("1h")).toBe(true)
@@ -580,8 +580,8 @@ describe("the timer", () => {
     w.pass(20 * MINUTE)
     await run(w.updater.tick)
     expect(w.updater.holdOf()).toBe("unchanged")
-    // A changed word on a line the sort knew, so nothing is new, read with
-    // every off so that no sort starts.
+    // A changed word on a line the update knew, so nothing is new, read with
+    // every off so that no update starts.
     w.setItems([{ id: "worktop", label: "order the oak worktop", tone: "alarm", at: "2026-08-09" }, AGENDA[1]!])
     w.journal.change()
     w.updater.setEvery("off")
@@ -645,8 +645,8 @@ describe("the timer", () => {
   })
 })
 
-/** NEW LINES ARE UPDATED SOON: a line the last sort did not know may start a
- *  sort once `soon` (two minutes) has passed since the last one began,
+/** NEW LINES ARE UPDATED SOON: a line the last update did not know may start a
+ *  update once `soon` (two minutes) has passed since the last one began,
  *  whatever `every` says; every other change waits for `every`. */
 describe("the soon rule", () => {
   const fresh: AttentionItem = { id: "fresh", label: "call the electrician" }
@@ -654,7 +654,7 @@ describe("the soon rule", () => {
     { id: "worktop", label: "order the worktop", tone: "alarm", at: "2026-08-09" },
     { id: "alcove", label: "measure the alcove", tone: "quiet", at: "2026-08-12" },
   ]
-  test("a new line starts no sort before soon, and one at soon, the timer waking for it by itself", async () => {
+  test("a new line starts no update before soon, and one at soon, the timer waking for it by itself", async () => {
     const w = await updatedWorld()
     w.pass(30_000)
     w.setItems([...known, fresh])
@@ -685,7 +685,7 @@ describe("the soon rule", () => {
     await run(w.updater.tick)
     expect(w.updater.holdOf()).toBe("too soon")
     // The timer reads the sources every soon, so a list that looks only when
-    // read still brings what arrived; a sort waits for every.
+    // read still brings what arrived; an update waits for every.
     expect(w.updater.nextWake()).toBe(2 * MINUTE)
     w.pass(11 * MINUTE)
     await run(w.updater.tick)
@@ -694,7 +694,7 @@ describe("the soon rule", () => {
     await run(w.updater.tick)
     expect(w.told).toHaveLength(2)
   })
-  test("new lines during a run give one sort after it, soon after it began", async () => {
+  test("new lines during a run give one update after it, soon after it began", async () => {
     const w = await updatedWorld()
     w.pass(20 * MINUTE)
     expect(await run(w.updater.refresh(press()))).toBeNull()
@@ -719,13 +719,13 @@ describe("the soon rule", () => {
     await run(w.updater.tick)
     expect(w.told.map((one) => one.how)).toEqual(["open", "say", "say"])
   })
-  test("a sort soon started that failed is not started again by it until the lists move", async () => {
+  test("an update soon started that failed is not started again by it until the lists move", async () => {
     const w = await updatedWorld()
     w.pass(3 * MINUTE)
     w.setItems([...known, fresh])
     await run(w.updater.tick)
     expect(w.told).toHaveLength(2)
-    // The turn ends with no widget: a failed sort.
+    // The turn ends with no widget: a failed update.
     await run(w.turn("done"))
     expect(w.updater.view().failed?.said).toBe(SAID.empty)
     w.pass(3 * MINUTE)
@@ -738,7 +738,7 @@ describe("the soon rule", () => {
     await run(w.updater.tick)
     expect(w.told).toHaveLength(3)
   })
-  test("a line the last sort was given that leaves starts no sort before soon, and one at soon, the timer waking for it by itself", async () => {
+  test("a line the last update was given that leaves starts no update before soon, and one at soon, the timer waking for it by itself", async () => {
     const w = await updatedWorld()
     w.pass(30_000)
     // Done where it lives, and Agenda says so.
@@ -752,7 +752,7 @@ describe("the soon rule", () => {
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
     expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:alcove"])
   })
-  test("a line only coming up that leaves starts a sort too", async () => {
+  test("a line only coming up that leaves starts an update too", async () => {
     const w = world()
     const later: AttentionItem = { id: "tiles", label: "pick the tiles", at: "2026-08-14" }
     w.setItems([...known, later])
@@ -765,7 +765,7 @@ describe("the soon rule", () => {
     await run(w.updater.tick)
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
   })
-  test("lines that leave during a run give one sort after it; one that failed is not started again until the lists move", async () => {
+  test("lines that leave during a run give one update after it; one that failed is not started again until the lists move", async () => {
     const w = await updatedWorld()
     w.pass(20 * MINUTE)
     expect(await run(w.updater.refresh(press()))).toBeNull()
@@ -782,7 +782,7 @@ describe("the soon rule", () => {
     await run(w.updater.tick)
     await run(w.updater.tick)
     expect(w.told.map((one) => one.how)).toEqual(["open", "say", "say"])
-    // That sort fails: no second try over the same lists.
+    // That update fails: no second try over the same lists.
     await run(w.turn("done"))
     expect(w.updater.view().failed?.said).toBe(SAID.empty)
     w.pass(3 * MINUTE)
@@ -827,7 +827,7 @@ describe("the soon rule", () => {
     expect(w.updater.nextWake()).toBe(15 * MINUTE)
     expect(w.told).toHaveLength(1)
   })
-  test("the timer reads the lists every soon only while a sort may start: chat off or no agent reads every `every`", async () => {
+  test("the timer reads the lists every soon only while an update may start: chat off or no agent reads every `every`", async () => {
     const w = await updatedWorld()
     await run(w.updater.tick)
     expect(w.updater.nextWake()).toBe(2 * MINUTE)
@@ -853,9 +853,9 @@ describe("the soon rule", () => {
   })
 })
 
-/** THE QUIET AFTER A TURN THAT WAS NOT A SORT'S: the timer starts no sort for
+/** THE QUIET AFTER A TURN THAT WAS NOT A UPDATE'S: the timer starts no update for
  *  two minutes, and a press is not held by it. */
-describe("the quiet after a turn that was not a sort's", () => {
+describe("the quiet after a turn that was not an update's", () => {
   test("holds the timer, not Refresh, and the next wake is when it ends", async () => {
     const w = await updatedWorld()
     // Every list is due, and a line arrived; a person's turn ends in the Now
@@ -876,14 +876,14 @@ describe("the quiet after a turn that was not a sort's", () => {
     expect(await run(w.updater.refresh(press()))).toBeNull()
     await run(w.turn("done"))
     expect(w.told).toHaveLength(2)
-    // ...and with the quiet over and the soon rule passed, the timer sorts by
+    // ...and with the quiet over and the soon rule passed, the timer updates by
     // itself.
     w.pass(QUIET_AFTER)
     w.setItems([{ id: "fresher", label: "ring the plumber" }])
     await run(w.updater.tick)
     expect(w.updater.holdOf()).toBe("running")
   })
-  test("a sort's own turn's end starts no quiet", async () => {
+  test("an update's own turn's end starts no quiet", async () => {
     const w = await updatedWorld()
     expect(w.updater.holdOf()).not.toBe("quiet")
     w.pass(20 * MINUTE)
@@ -971,7 +971,7 @@ describe("a run", () => {
     const lines = w.told[0]!.text.split("\n")
     expect(lines.at(-1)).toBe(said)
     expect(lines.indexOf(said)).toBeGreaterThan(lines.findLastIndex((line) => line.startsWith("- [")))
-    // A later sort is said into the chat that is there, which was taught
+    // A later update is said into the chat that is there, which was taught
     // nothing new: the rule is in that message too.
     expect(w.updater.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
     await run(w.turn("done"))
@@ -1005,10 +1005,10 @@ describe("a run", () => {
     expect(w.updater.view().updating).toBeNull()
     expect(w.updater.view().failed?.said).toBe(SAID.chatOff)
   })
-  test("a record written under `sorted` is read, starts no update, and is saved under `updated`", async () => {
+  test("a record written under `updated` is read, starts no update, and is saved under `updated`", async () => {
     const w = await updatedWorld()
     const saved = w.saved()!
-    const old = world({ kept: { sorted: saved.updated, opened: saved.opened } })
+    const old = world({ kept: { updated: saved.updated, opened: saved.opened } })
     expect(old.updater.view().updated).toEqual(w.updater.view().updated)
     await run(old.tie(TIE))
     await run(old.updater.tick)
@@ -1017,7 +1017,7 @@ describe("a run", () => {
     expect(old.updater.view().updating).toBeNull()
     await run(old.updater.opened("2026-08-12"))
     expect(old.saved()?.updated?.at).toBe(saved.updated?.at)
-    expect(old.saved()).not.toHaveProperty("sorted")
+    expect(old.saved()).not.toHaveProperty("updated")
   })
   test("the dashboard survives a reload of the record", async () => {
     const w = await updatedWorld()
@@ -1122,18 +1122,18 @@ describe("a run's life", () => {
     await run(w.tie(TIE))
     expect(await run(w.updater.refresh(press()))).toBeNull()
     expect(w.updater.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
-    // The Now chat's own conversation ends a turn the sort did not open.
+    // The Now chat's own conversation ends a turn the update did not open.
     await run(w.turn("done"))
     expect(w.updater.view().updating).not.toBeNull()
     expect(w.updater.view().updated).toBeNull()
-    // ...and once the door names the sort's message, its turn's end is the
+    // ...and once the door names the update's message, its turn's end is the
     // verdict.
     await run(w.updater.seen({ kind: "delivered", id: "row", from: "dashboard", agent: "claude", session: "s1", body: w.told.at(-1)!.text }))
     await run(w.turn("done"))
     expect(w.updater.view().updating).toBeNull()
     expect(w.updater.view().updated?.widgets).toHaveLength(1)
   })
-  test("a delivered message from another plugin does not name the sort's turn, even with its token", async () => {
+  test("a delivered message from another plugin does not name the update's turn, even with its token", async () => {
     const w = world({ deliver: false })
     await run(w.tie(TIE))
     expect(await run(w.updater.refresh(press()))).toBeNull()
@@ -1155,7 +1155,7 @@ describe("a run's life", () => {
     expect(w.updater.view().updated?.widgets).toHaveLength(1)
     expect(w.updater.view().updating).toBeNull()
   })
-  test("no sort is said into a Now chat that is working", async () => {
+  test("no update is said into a Now chat that is working", async () => {
     const w = await updatedWorld()
     const said = w.told.length
     w.pass(20 * MINUTE)
@@ -1182,10 +1182,10 @@ describe("a run's life", () => {
     expect(answers).toContain(SAID.running)
     expect(w.updater.view().updating).not.toBeNull()
   })
-  test("chat leaving after the sort's turn was reported working ends the run at once, and the next Refresh says one message", async () => {
+  test("chat leaving after the update's turn was reported working ends the run at once, and the next Refresh says one message", async () => {
     const w = await updatedWorld({ reports: true })
     expect(await run(w.updater.refresh(press()))).toBeNull()
-    // The sort's turn is running, as chat reports it, and its end will never come.
+    // The update's turn is running, as chat reports it, and its end will never come.
     expect(w.reported()).toBe(2)
     const said = w.told.length
     await run(w.chat(false))
@@ -1214,7 +1214,7 @@ describe("a run's life", () => {
   test("chat arriving after an absence leaves a run in flight", async () => {
     const w = await updatedWorld({ reports: true })
     await run(w.chat(false))
-    // Chat back, its arrival not yet told: Refresh says the sort to it.
+    // Chat back, its arrival not yet told: Refresh says the update to it.
     w.chatOnly(true)
     expect(await run(w.updater.refresh(press()))).toBeNull()
     await run(w.updater.conversationsChanged(true))

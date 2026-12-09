@@ -1,9 +1,9 @@
 /**
  * THE RANGE RULE, as a value — which of a conversation's rows become one line,
- * what that line says, and how many sorts it stands for.
+ * what that line says, and how many updates it stands for.
  *
  * The shape is the real one: a plugin's message (rang by the keeping plugin),
- * the agent's answer to it, then a person's own message, then the next sort.
+ * the agent's answer to it, then a person's own message, then the next update.
  */
 import { expect, test } from "bun:test"
 
@@ -15,14 +15,14 @@ const mine = (id: string): RangeRow => ({ id, person: true })
 const other = (id: string, rang: string): RangeRow => ({ id, person: false, rang, first: "a doorbell" })
 const asking = (id: string): RangeRow => ({ id, person: false, asks: true })
 
-test("two sorts between two of the person's messages are one line: the newest sort's, counting the earlier one", () => {
+test("two updates between two of the person's messages are one line: the newest update's, counting the earlier one", () => {
   const rows = [
-    mine("p1"), rung("s1", "Sort the Now page: 2 items at 09:00."), agent("a1"),
+    mine("p1"), rung("s1", "Update the Now page: 2 items at 09:00."), agent("a1"),
     rung("s2", "Update the Now page: 3 items at 09:15."), agent("a2"), mine("p2"),
   ]
   expect(rangesOf(rows, "dashboard")).toEqual([
     // The answer to s2 is in the range and folded with it, and is not another
-    // sort: a person counting what a press will show counts two.
+    // update: a person counting what a press will show counts two.
     { first: 1, last: 4, id: "s2", said: "Update the Now page: 3 items at 09:15.", earlier: 1, asking: false },
   ])
 })

@@ -1,6 +1,6 @@
 /**
  * ONE RANGE OF A KEEPING PLUGIN'S MESSAGES, FOLDED TO A LINE — the newest
- * sort's first line, how many earlier sorts it stands for, and one press that
+ * update's first line, how many earlier updates it stands for, and one press that
  * shows or hides the rows.
  *
  * The rule is {@link ./ranges.ts}'s; this file is only what it looks like. A
@@ -9,12 +9,12 @@
  * step quieter: a range is a shelf of them, not a message.
  *
  * THE PRESS IS THE WHOLE LINE, unlike a `Rang` row. There is no reference in
- * the newest sort's first line for a press to compete with — the plugin writes
- * it, and a sort's opening line is plain — so the line can be one target and be
+ * the newest update's first line for a press to compete with — the plugin writes
+ * it, and an update's opening line is plain — so the line can be one target and be
  * the disclosure a reader expects. `aria-expanded` says which way.
  *
  * A RANGE STILL WORKING SAYS SO, in the doing tone the panel uses for a turn:
- * a fold that hid a running sort would look like the last one had finished, and
+ * a fold that hid a running update would look like the last one had finished, and
  * what a person wants from the line while they wait is exactly that.
  */
 import { Show } from "solid-js"

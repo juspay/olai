@@ -8,7 +8,7 @@
  * subcommand, that its verb takes nothing of its own, that it is a READ and
  * prints the answer rather than a write's one line, and that with no server
  * there is no answer at all. The printed value itself is the scenario's, over a
- * recorded sort: `dashboard/e2e/features/reading_now_from_a_terminal.feature`.
+ * recorded update: `dashboard/e2e/features/reading_now_from_a_terminal.feature`.
  *
  * WHICH VERBS PRINT A VALUE is wider than this row, so the last test boots a
  * server and asks one verb of each kind: a surface verb that says it changes
@@ -40,7 +40,7 @@ test("the Now page is a row, with `read` as its whole table", async () => {
   expect(page.out).toContain("dashboard")
   const row = await olai(["surface", "dashboard", "--help"])
   expect(row.out).toContain("read")
-  // The widget tools are the sorting agent's, handed to one conversation while
+  // The widget tools are the updating agent's, handed to one conversation while
   // a run is open. They are not a terminal's verbs, and this row does not
   // offer them.
   for (const kind of ["headline", "focus", "timeline", "tally"]) expect(row.out).not.toContain(kind)

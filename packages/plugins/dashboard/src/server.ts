@@ -1,13 +1,13 @@
 /**
  * THE NOW PLUGIN'S SERVER HALF — what is waiting, read off core's `Attention`
- * door, and the agent that sorts it.
+ * door, and the agent that updates it.
  *
  * WHAT IT OWNS, all on this plugin's own scope, so switching it off stops
  * every part: the `now` cell every tab reads; one timer fiber that steps when
  * its sleep runs out (reading every list), when woken by a list's change, a
  * page opening, a changed setting, an agent tied or a run's end (reading the
- * lists that are due), and starts a sort when it may; one fiber following the
- * conversation watcher for the end of a sort's turn; the work of each pick or
+ * lists that are due), and starts an update when it may; one fiber following the
+ * conversation watcher for the end of an update's turn; the work of each pick or
  * Refresh press, forked here so a call a replaced connection cut leaves its
  * press to finish; and the widget tools the updating agent calls. A list's read
  * runs on the fiber that needs it, the timer's or a press's, and the door's
@@ -23,7 +23,7 @@
  * widget call adds one widget to the run's draft; nothing is shown while the
  * turn runs. When the turn ends, a draft with a widget replaces the dashboard
  * whole and is kept in this plugin's local state; an empty one is a failed
- * sort, in a sentence.
+ * update, in a sentence.
  */
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
 import { inMemoryStore } from "@kolu/surface/server"

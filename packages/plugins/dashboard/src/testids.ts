@@ -31,7 +31,7 @@ export const TESTID = {
   /** The frame's section of counts after a dashboard. */
   nowAlso: "now-also",
   /** THE CHAT CARD, where chat's `now.chat` seat draws the conversation that
-   *  sorts the page. Absent with chat off, with no agent picked, and with no
+   *  updates the page. Absent with chat off, with no agent picked, and with no
    *  chat for the note. */
   nowChat: "now-chat",
 } as const

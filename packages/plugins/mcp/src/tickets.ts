@@ -176,7 +176,7 @@ export const ticketing = (options: {
         //
         // ...UNLESS THE TURN IS THE PERSON'S OWN, which the provider answers on
         // the restriction itself (`@olai/plugin-api`'s `Restricted`): a
-        // sort changes nothing, and the person who opened this turn asked. The
+        // update changes nothing, and the person who opened this turn asked. The
         // MCP face reads the same answer for the tools a list names in `acts`,
         // and neither widens the other.
         get _tag(): SessionRule["_tag"] {

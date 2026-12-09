@@ -2,7 +2,7 @@
  * THE `read` VERB — one tool, taking nothing, answering with the reading
  * `./outside.ts` composes.
  *
- * IT ONLY READS WHAT THE SERVER ALREADY HOLDS: no source is read, no sort is
+ * IT ONLY READS WHAT THE SERVER ALREADY HOLDS: no source is read, no update is
  * started, and a pause stays a pause, because the only thing this handler
  * calls is the getter the server hands it. So a bar may call it on its own
  * timer, as often as it likes, and the page behaves as if nobody had.

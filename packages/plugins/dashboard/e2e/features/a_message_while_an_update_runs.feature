@@ -13,7 +13,7 @@ Feature: A message sent while an update runs changes things in the turn it opens
     When I open the app
     And I pick "Claude Code" to update Now
     Then the Now chat is on the page
-    # THE WORDS GO WHILE THE SORT'S TURN IS STILL RUNNING, and each answer is
+    # THE WORDS GO WHILE THE UPDATE'S TURN IS STILL RUNNING, and each answer is
     # the turn its own message opened after it.
     When I ask the Now chat "olai outlines_done {\"id\":\"worktop\"}"
     And I ask the Now chat "olai outlines_done {\"id\":\"alcove\"}"

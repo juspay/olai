@@ -149,10 +149,10 @@ test("without the word, the same tool answers as it does today", async () => {
 
 /** THE TURN THE PERSON OPENED (`@olai/plugin-api`'s `Restricted`): the
  *  directory's write door is the ticket's (`./tickets.test.ts`), and what this
- *  face adds is the tools a list names in its `acts`. A sort's turn is a
+ *  face adds is the tools a list names in its `acts`. An update's turn is a
  *  plugin's, so the same tool is refused there. */
 const MINE = (): Restricted => held({ keeps: "dashboard", reads: "lists" }, true)
-/** The lists on Now, as core's table holds them: `tools` are what a sort may
+/** The lists on Now, as core's table holds them: `tools` are what an update may
  *  read, `acts` what a person's own turn may also call. */
 let things: ReadonlyArray<{ readonly owner: string; readonly tool: string; readonly act: boolean }> = []
 const NAMED = (act: boolean) => (owner: string, tool: string) =>
@@ -164,7 +164,7 @@ test("a tool a list names in acts answers in the person's own turn", async () =>
   expect(await called("letters", LOOKS, MINE, undefined, NAMED(true))).not.toContain("read-only")
 })
 
-test("...and is refused in a sort's turn, which carries no person and no acts", async () => {
+test("...and is refused in an update's turn, which carries no person and no acts", async () => {
   things = [{ owner: "letters", tool: "archive", act: true }]
   expect(await called("letters", CHANGES, LISTS, undefined, NAMED(true))).toContain("`letters_archive` was refused (read-only)")
   // ...even when the same name is read off as an act: the turn is not the
@@ -194,16 +194,16 @@ test("the directory's own write goes to the directory's write door in the person
   // Open: the ops layer's gate is where it is answered, so this face must not
   // refuse it. (With a closed ticket the write is refused there, not here.)
   expect(await called("outlines", WRITES, MINE)).not.toContain("read-only")
-  // ...and in a sort's turn the face keeps its rule, so nothing reaches a door
-  // a sort could open.
+  // ...and in an update's turn the face keeps its rule, so nothing reaches a door
+  // an update could open.
   expect(await called("outlines", WRITES, LISTS)).toContain("`outlines_done` was refused (read-only)")
 })
 
 test("a lists chat says what is true of the turn it is in", async () => {
   // A turn olai started: the door names it, and points at the turn that may.
-  const sorted = await called("letters", CHANGES, LISTS)
-  expect(sorted).toContain("`letters_archive` was refused (read-only): olai started this turn")
-  expect(sorted).toContain("A change the person asks for is made in the turn their own message starts.")
+  const updated = await called("letters", CHANGES, LISTS)
+  expect(updated).toContain("`letters_archive` was refused (read-only): olai started this turn")
+  expect(updated).toContain("A change the person asks for is made in the turn their own message starts.")
   // The person's own, and a tool no list names: the door names the tool.
   const mine = await called("letters", CHANGES, MINE)
   expect(mine).toContain("in this conversation the person's own turn may change the directory")

@@ -1,5 +1,5 @@
 /** HEADLINE — the agent's sentence or two on top, large, with no box. At most
- *  one per dashboard. It places no item, so it stays until the next sort. */
+ *  one per dashboard. It places no item, so it stays until the next update. */
 import { Schema } from "effect"
 
 import { defineWidget } from "../kit.ts"

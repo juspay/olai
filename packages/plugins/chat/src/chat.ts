@@ -627,10 +627,10 @@ export interface Panel {
    *
    * By THE ROW of the turn in flight ({@link Harness.turn}), and by the opener
    * recorded for that row, so a message of the person's that waited behind a
-   * sort is answered in a turn of its own and changes what a person's turn may
+   * update is answered in a turn of its own and changes what a person's turn may
    * change. An agent may have more than one prompt out; a plugin's turn beside
    * the person's holds the answer at `false`, because nothing may change while
-   * a sort's turn is still open.
+   * an update's turn is still open.
    */
   readonly personTurn: () => boolean
   readonly cancel: Effect.Effect<void, OpFailure>
@@ -1359,7 +1359,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * engine that would not start — and there is no harness then to say it
      * with. The id is this panel's own (`olai:N`) so it cannot collide with one
      * the conversation minted, and the `seq` follows the last row there is, so
-     * it sorts where it happened.
+     * it updates where it happened.
      *
      * A REFUSAL is the same act for the same reason read from the other end:
      * the agent is handed the structured detail in its tool result, and what it
@@ -1837,8 +1837,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     const turnsOpen = new Map<string, "person" | "plugin">()
     /**
      * IS THE TURN THE AGENT IS ON THE PERSON'S, and no turn a plugin opened in
-     * flight beside it? The person may send while a sort runs; the agent holds
-     * those words and runs them as their own turn after the sort's, which is
+     * flight beside it? The person may send while an update runs; the agent holds
+     * those words and runs them as their own turn after the update's, which is
      * the turn the door may open. Two prompts out at once is the one shape a
      * plugin's turn and the person's could share, and the plugin's wins.
      */

@@ -2,7 +2,7 @@
  * WHERE A TRANSCRIPT'S WINDOW OPENS — the row a fold starts drawing from.
  *
  * The newest rows are what a reader arrives at, but the boundary is not a
- * message: a sort's message, its answer and the next sort's first tokens are a
+ * message: an update's message, its answer and the next update's first tokens are a
  * run, and a window that begins in the middle of one opens on an answer to
  * nothing. In a conversation a plugin keeps, the first drawn row is moved back
  * to the nearest message row, so the window always opens on one.

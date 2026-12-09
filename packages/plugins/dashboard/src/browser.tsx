@@ -5,7 +5,7 @@
  * (`olai-plugin-navigation/contract`'s `frontPage`), and the same page answers
  * Now's own address, `/now[/<word>]` (`./route.ts`). It declares its four
  * seats as its own children, so each exists exactly while the page does: the
- * agent's part of its line, the chat that sorts the page, a source's whole list
+ * agent's part of its line, the chat that updates the page, a source's whole list
  * drawn by its owner, and what hangs on Now's sidebar entry (`./index.ts`).
  * What is waiting is read off this
  * plugin's own `now` cell, in one root owned by this activation, so a page

@@ -4,7 +4,7 @@ import { Effect } from "effect"
 // WHAT THIS STREET PUTS OUT, kept in the source because a bin day is not in
 // anybody's notes. Each line is a thing the person does, never a judgment of
 // what matters: the Now page decides nothing about these two, and the agent
-// that sorts the page is the only thing that ever orders them.
+// that updates the page is the only thing that ever orders them.
 const COLLECTIONS = [
   {
     id: "green",

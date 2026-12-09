@@ -149,7 +149,7 @@ describe("who opened the turn", () => {
     })
   }, 20_000)
 
-  test("an agent that keeps the words answers them in the person's own turn, after the sort's", async () => {
+  test("an agent that keeps the words answers them in the person's own turn, after the update's", async () => {
     const chat = await panel(KEEPS)
     await closing(chat, async () => {
       // The plugin's body holds the turn open long enough for a person to

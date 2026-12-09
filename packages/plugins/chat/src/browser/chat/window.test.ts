@@ -4,7 +4,7 @@ import { decideWindow, windowStart } from "./window.ts"
 
 const kinds = (all: Record<string, string>) => (key: string) => all[key]
 
-test("a kept chat's window opens on the message above the tail of a sort", () => {
+test("a kept chat's window opens on the message above the tail of an update", () => {
   const all = { s1: "user", a1: "agent", a2: "agent", s2: "user", a3: "agent" }
   // A window of two would open on the answer to s2; it opens on s2 instead.
   expect(windowStart(["s1", "a1", "a2", "s2", "a3"], 2, true, kinds(all))).toBe("s2")
@@ -26,7 +26,7 @@ test("the roster saying kept after the rows arrived opens the window on a messag
   const ordinary = decideWindow(undefined, undefined, keys, 2, false, kinds(all))
   expect(ordinary).toEqual({ key: "s2", kept: false })
   expect(decideWindow(ordinary, undefined, keys, 2, true, kinds(all))).toEqual({ key: "s2", kept: true })
-  // ...and a tail that began inside a sort is moved back to its message.
+  // ...and a tail that began inside an update is moved back to its message.
   const later = ["p1", "s1", "a1", "a2"]
   const tail = decideWindow(undefined, undefined, later, 2, false, kinds({ ...all, s1: "user", a2: "agent" }))
   expect(tail).toEqual({ key: "a1", kept: false })

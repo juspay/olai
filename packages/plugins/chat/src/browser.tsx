@@ -293,7 +293,7 @@ export const components = {
     })
   }) }),
   /** THIS ROW'S PART OF THE NOW PAGE'S LINE, DECLARED — both halves of it:
-   *  which agent sorts that page, how its chat stands and its model, and the
+   *  which agent updates that page, how its chat stands and its model, and the
    *  way into that chat, whose address is this plugin's own
    *  (`./browser/agents/NowSeat.tsx`).
    *
@@ -313,7 +313,7 @@ export const components = {
       <Show when={roster()} keyed>{agents =>
         <AgentsProvider value={agents}><NowSeat item={props.item} draws={props.draws} /></AgentsProvider>}</Show>)
     // ...AND THE CONVERSATION ITSELF, in the seat the page keeps for it: the
-    // card that draws and talks to the agent which sorts the page. The same
+    // card that draws and talks to the agent which updates the page. The same
     // roster gate and the same provider, because it is the same conversation
     // drawn a second way.
     yield* renderer.contribute(nowChat, props =>

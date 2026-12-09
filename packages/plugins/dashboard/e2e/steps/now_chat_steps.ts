@@ -78,7 +78,7 @@ Then("the Now chat says {string}", async function (this: OlaiWorld, said: string
   assert.strictEqual(oneLine(await line.innerText()), said);
 });
 
-/** ONE FOLDED RANGE OF SORTS: its newest line, and how many it stands for. */
+/** ONE FOLDED RANGE OF UPDATES: its newest line, and how many it stands for. */
 const range = (world: OlaiWorld) => inCard(world, selector(PLUGIN_TESTID.chatRange)).last();
 
 Then("the Now chat's update line says {string}", async function (this: OlaiWorld, said: string) {
@@ -107,7 +107,7 @@ Then("the Now chat kept every row it had", async function (this: OlaiWorld) {
   await regionHeld(this, transcript(this), "Now chat's rows");
 });
 
-/** THE SORTS DRAWN IN THE CARD: a folded range's line, or a lone update's own
+/** THE UPDATES DRAWN IN THE CARD: a folded range's line, or a lone update's own
  *  `rang` row — one line either way. */
 const updateLines = (world: OlaiWorld) =>
   inCard(world, `:is(${selector(PLUGIN_TESTID.chatRange)}, ${selector(PLUGIN_TESTID.chatRang)})`)
@@ -186,9 +186,9 @@ Then("the note holds {string}", async function (this: OlaiWorld, text: string) {
 
 // ── what an update may not do ─────────────────────────────────────────────
 
-/** THE CALLS A SORT ALSO MAKES, out of the scripted stand-in's own vocabulary:
+/** THE CALLS A UPDATE ALSO MAKES, out of the scripted stand-in's own vocabulary:
  *  a JSON list of `{tool, args}` put where it reads for the next update. It is
- *  how a scenario asks a SORT to try a change no widget can, and the refusal
+ *  how a scenario asks a UPDATE to try a change no widget can, and the refusal
  *  is olai's rather than the agent's. */
 Given("the agent's update also calls {string}", function (this: OlaiWorld, calls: string) {
   this.writeServed(".olai-now-extra.json", calls);

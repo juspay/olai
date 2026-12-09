@@ -899,7 +899,7 @@ export interface AttentionItem {
   readonly tone?: "alarm" | "notice" | "quiet"
   /** When: a day (`YYYY-MM-DD`) or an instant. A timeline needs it. */
   readonly at?: string
-  /** Longer text of the item, such as the start of a mail, for whoever sorts
+  /** Longer text of the item, such as the start of a mail, for whoever updates
    *  the page: never drawn, and a reader may cut it. */
   readonly body?: string
 }
@@ -938,7 +938,7 @@ export interface AttentionSource {
    * started, and that stays true: what is named here answers ONLY in a turn
    * the person opened themselves, which the provider reads off its own panel
    * ({@link Restricted}). Mail's list names the tools that file mail; a
-   * sorted page still cannot archive a thread, and the person can.
+   * updated page still cannot archive a thread, and the person can.
    *
    * The same spelling {@link tools} takes, and read afresh on every call, so a
    * list withdrawn takes its `acts` with it. A tool a list names nowhere is
@@ -2097,8 +2097,8 @@ export interface PluginsConfig {
    * WHERE EACH PLUGIN SITS IN THE BUILD'S LIST OF ROWS — see {@link Bundle}.
    *
    * OPTIONAL, and absent means ONE RANK FOR EVERYBODY: a root with no bundle
-   * behind it has no list to be a position in, and `Array.prototype.sort` is
-   * stable, so a plugin sorting by it gets arrival order back. A default of `0`
+   * behind it has no list to be a position in, and `Array.prototype.update` is
+   * stable, so a plugin updating by it gets arrival order back. A default of `0`
    * rather than a refusal, because "this root has no opinion" is a real state
    * (every bench here) and not a misconfiguration.
    */
@@ -2240,7 +2240,7 @@ export const openPlugins = (
     const sources = registry<string, AttentionEntry>(attentionPulse)
     const rankOf = config.rank ?? (() => 0)
     let sortedFrom: ReadonlyMap<string, AttentionEntry> | null = null
-    let sorted: ReadonlyArray<AttentionEntry> = []
+    let updated: ReadonlyArray<AttentionEntry> = []
     const attentionChanges = Stream.callback<void>((queue) => Effect.acquireRelease(
       Effect.sync(() => {
         const notify = () => { Queue.offerUnsafe(queue, undefined) }
@@ -2301,9 +2301,9 @@ export const openPlugins = (
         const table = sources.read()
         if (table !== sortedFrom) {
           sortedFrom = table
-          sorted = [...table.values()].sort((a, b) => a.order - b.order || rankOf(a.plugin) - rankOf(b.plugin))
+          updated = [...table.values()].sort((a, b) => a.order - b.order || rankOf(a.plugin) - rankOf(b.plugin))
         }
-        return sorted
+        return updated
       },
       changes: attentionChanges,
     }))

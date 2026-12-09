@@ -176,13 +176,13 @@ export const bespokeFrom = (
         // ...AND SO IS A TOOL A LIST NAMES IN ITS `acts`, IN A TURN THE PERSON
         // OPENED AND IN NO OTHER. That is the one turn the door is open for
         // (`@olai/plugin-api`'s `Restricted`), and it is the list's word
-        // rather than this file's: a sort still changes nothing, and a person
+        // rather than this file's: an update still changes nothing, and a person
         // asking for their mail to be filed gets it filed. Read afresh on every
         // call, so a list withdrawn takes its `acts` with it.
         const mayChange = opened(restriction)
         const acted = mayChange && at.acted?.(owner, tool.name) === true
         /** THE SENTENCES A LISTS CHAT SAYS, true of the call it refuses: a
-         *  sort's turn is olai's, and the person's own is the one their message
+         *  update's turn is olai's, and the person's own is the one their message
          *  started. One spelling each, so the two clauses cannot disagree. */
         const lists = restriction?.rule.reads === "lists"
         const person = restriction?.person === true
@@ -196,7 +196,7 @@ export const bespokeFrom = (
         // ...AND THE DIRECTORY'S OWN WRITES GO TO THE DIRECTORY'S DOOR. A
         // `write` or `plan` is a request `@olai/ops` will run against the
         // directory, so the ticket's rule — not this face — is what answers for
-        // it: open in the person's turn, closed in a sort's. This face stays
+        // it: open in the person's turn, closed in an update's. This face stays
         // the judge of everything whose subject is somewhere else (`surface`,
         // `act`).
         const directory = mayChange && (tool.kind === "write" || tool.kind === "plan")

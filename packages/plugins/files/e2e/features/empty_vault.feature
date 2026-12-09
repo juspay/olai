@@ -22,7 +22,7 @@ Feature: A new vault can become useful through the browser
     And there should be no page errors
 
   Scenario: An empty directory opens on Now, and the + under Files makes the first outline
-    # An empty directory opens on Now, which asks for an agent to sort it, and
+    # An empty directory opens on Now, which asks for an agent to update it, and
     # the first outline starts where every outline does: the sidebar's `+` ›
     # New outline.
     Given the served directory holds no file at all

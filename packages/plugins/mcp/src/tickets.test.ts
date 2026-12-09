@@ -190,7 +190,7 @@ test("a read-only ticket is open for the vault only while the person's own turn 
   const ticket = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" }, undefined, () => held)
   bearer = ticket.bearer
   try {
-    // A sort's turn: closed, in the same arm a released credential takes.
+    // An update's turn: closed, in the same arm a released credential takes.
     held = { rule: { keeps: "dashboard" }, person: false }
     await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
     // ...the person's own turn of a chat that reads the lists: open, and read

@@ -356,7 +356,7 @@ const compactionReport = (label: string): string => {
  * open carried, not only the two {@link compactionReport} reads. The session's
  * settings replace the ones Claude Code was launched with, so a key olai adds
  * here beside the compaction pair would outrank a person's own setting for it;
- * this report is what lets a scenario see one. Keys sorted, each value as
+ * this report is what lets a scenario see one. Keys updated, each value as
  * JSON, so the line differs whenever the object does:
  *
  *   carried <label>: autoCompactEnabled=true, autoCompactWindow=233000; opened by session/new
@@ -1107,7 +1107,7 @@ const EDITED = {
  *
  * The hunks are the three the {@link EDITED} rewrite is made of, each carrying
  * its own WINDOW of the file rather than only the lines that moved — which is
- * what the helper produces. It walks the hunk's lines and sorts them by their
+ * what the helper produces. It walks the hunk's lines and updates them by their
  * marker: a `-` line goes to `oldText`, a `+` line to `newText`, and a CONTEXT
  * line — neither — is pushed to BOTH. So a block's two sides are that hunk
  * whole, the unchanged rows around the change included and identical on each
@@ -1790,7 +1790,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   const [verb, ...rest] = commandWords(text)
   const argument = rest.join(" ")
 
-  // A NOW SORT — a message the Now page sends, opening `Run: <token>`. The
+  // A NOW UPDATE — a message the Now page sends, opening `Run: <token>`. The
   // agent plays back the recorded answer the scenario put at
   // `.olai-now-answer.json` in the vault: a list of widget calls naming items
   // by their label, which it turns into the run's ids the way a reading agent
@@ -1808,12 +1808,12 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const idOf = (label: unknown): string => typeof label === "string" ? ids.get(label) ?? label : String(label)
     const recorded = `${cwd}/.olai-now-answer.json`
     type Call = { readonly widget: string; readonly args: Record<string, unknown> }
-    // EACH SORT IT WAS ASKED FOR, one line per run, so a scenario can count
+    // EACH UPDATE IT WAS ASKED FOR, one line per run, so a scenario can count
     // the messages Now said (`.olai-now-runs` in the vault), and the newest
     // message whole (`.olai-now-said`), so a scenario can read what it was handed.
     writeFileSync(`${cwd}/.olai-now-said`, text)
     appendFileSync(`${cwd}/.olai-now-runs`, `${token}\n`)
-    // A HELD SORT stops here, asked and counted, until the scenario says when.
+    // A HELD UPDATE stops here, asked and counted, until the scenario says when.
     if (existsSync(`${cwd}/${MARKER.holdNow}`)) {
       rmSync(`${cwd}/${MARKER.holdNow}`, { force: true })
       await released()
@@ -1840,8 +1840,8 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       const result = await useTool(`dashboard_${call.widget}`, { run: token, ...resolved(call.args) })
       if (result["isError"] === true) refusals.push(JSON.stringify(result["content"]))
     }
-    // WHAT THE SORT ALSO TRIED, out of `.olai-now-extra.json` in the vault: a
-    // scenario about what a sort may NOT change names the calls, and the
+    // WHAT THE UPDATE ALSO TRIED, out of `.olai-now-extra.json` in the vault: a
+    // scenario about what an update may NOT change names the calls, and the
     // refused ones are written down where a step can read them. This is the
     // stand-in's only way to attempt a change outside its widget vocabulary,
     // and the refusal is the product's rather than the agent's.
@@ -1854,8 +1854,8 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
         if (result["isError"] === true) refused.push(one.tool)
       }
     }
-    // WRITTEN ON EVERY SORT, empty too, and WITH THE RUN IT BELONGS TO: a
-    // later sort that refused nothing must not leave the last one's names
+    // WRITTEN ON EVERY UPDATE, empty too, and WITH THE RUN IT BELONGS TO: a
+    // later update that refused nothing must not leave the last one's names
     // where a scenario reads them.
     writeFileSync(`${cwd}/.olai-now-refused.json`, JSON.stringify({ run: token, refused }))
     say(refusals.length === 0 && refused.length === 0
@@ -3693,7 +3693,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const listed = (outlines["structuredContent"] as
       | { outlines?: ReadonlyArray<{ file: string }> }
       | undefined)?.outlines ?? []
-    // `_olai/Trash.olai` sorts first, and capturing into the trash is not
+    // `_olai/Trash.olai` updates first, and capturing into the trash is not
     // a capture — the tree would never show the row (#226).
     const file = listed.find((one) => one.file !== "_olai/Trash.olai")?.file
     await useTool("outlines_add", { file, title: argument })

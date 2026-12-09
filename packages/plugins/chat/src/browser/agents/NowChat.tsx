@@ -9,7 +9,7 @@
  * that fold — the conversation of one note, drawn where the note is. It is
  * SELF-SCROLLING and capped at 24rem (`../chat/Transcript.tsx`), because the
  * page around it is the scroll: a tall chat may not push the Agenda off the
- * bottom, and it may not grow with the day's sorts.
+ * bottom, and it may not grow with the day's updates.
  *
  * DRAWN ONCE, by the same rule as every other face that shows a conversation
  * next to its item (`./beside.ts`): with a pane already on this chat, the seat
@@ -18,7 +18,7 @@
  * names no page of the Now plugin's.
  *
  * WITH NO CHAT FOR THE ITEM IT DRAWS NOTHING — not a composer, not a picker.
- * The page asks for an agent in its own line, and the first sort opens this
+ * The page asks for an agent in its own line, and the first update opens this
  * chat; a card that offered to start one would be a second, quieter way to
  * pick, with a different set of words.
  */

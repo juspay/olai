@@ -514,7 +514,7 @@ export const TESTID = {
    *  word the plugin wrote. Always present on a row that does not fold. */
   chatRangBody: "chat-rang-body",
   /** ONE RANGE OF A KEEPING PLUGIN'S MESSAGES, folded to a line: the newest
-   *  sort's first line and how many it stands for. `data-earlier` is that count,
+   *  update's first line and how many it stands for. `data-earlier` is that count,
    *  `data-open` whether the rows are showing, and `data-running` whether the
    *  newest turn is still working. Its own id rather than `chatRang`'s: what a
    *  scenario asserts about a folded run is not a fact about one message. */
@@ -522,7 +522,7 @@ export const TESTID = {
   /** THE NOW PAGE'S CHAT CARD — chat's half of the seat the Now page keeps for
    *  it, `data-agent` the item key whose conversation it draws. */
   chatNowCard: "chat-now-card",
-  /** The words at a range's right saying how many earlier sorts it folds
+  /** The words at a range's right saying how many earlier updates it folds
    *  away — `and 3 earlier`. Absent when it stands for the newest alone. */
   chatRangeEarlier: "chat-range-earlier",
   /** The words on a range whose row waits on the person: `Waiting on you`,
@@ -808,7 +808,7 @@ export const TESTID = {
    *  `data-path` is the file, `data-expanded` whether the trim has been
    *  opened. */
   chatOutlineDiff: "chat-outline-diff",
-  /** One node inside it, in the Commit panel's own words. `data-sort` is the
+  /** One node inside it, in the Commit panel's own words. `data-update` is the
    *  format's classification, `data-node-id` which node. */
   chatOutlineChange: "chat-outline-change",
   /** ... or the sentence that replaces those rows when one side of the file

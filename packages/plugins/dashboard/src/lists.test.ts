@@ -41,7 +41,7 @@ test("the fingerprint moves when only a body does, and holds none of a line's wo
 
 test("the outside reading counts each list under its own heading", () => {
   const updated: NonNullable<Now["updated"]> = { widgets: [{ kind: "focus", width: "full", data: { id: "home.bins:a", why: "Tonight." } }], at: "2026-08-12T09:00:00Z", count: 2 }
-  // What the sort was given is the server's; the cell reads it, no reader is sent it.
+  // What the update was given is the server's; the cell reads it, no reader is sent it.
   const now: Now = { ...NOTHING_READ, agent: { engine: "claude", name: "Claude Code" }, updated, ...cellOf(HOME, { ...updated, known: ["home.bins:a", "home.calendar:a"] }, CATALOGUE, "2026-08-12") }
   expect(outsideOf(now, CATALOGUE, "2026-08-12", null).waiting).toEqual([{ source: "Calendar", count: 1, new: 0 }])
 })

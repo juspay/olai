@@ -19,7 +19,7 @@ const SOURCES: ReadonlyArray<ReadSource> = [
   ] },
 ]
 
-/** The last sort as the server keeps it: the page's fields, and what it was
+/** The last update as the server keeps it: the page's fields, and what it was
  *  given, which no reader is sent. */
 type KeptUpdate = NonNullable<Now["updated"]> & { readonly known: ReadonlyArray<string> }
 const UPDATED: KeptUpdate = {
@@ -53,7 +53,7 @@ test("the cell carries the lines a widget places and every list's counts, and no
     { key: "journal", said: "Agenda", href: "/house.olai", lines: 4, waiting: 1, fresh: 1 },
   ])
   const said = JSON.stringify(NOW)
-  // The ids of what the last sort knew are kept, never a line's words.
+  // The ids of what the last update knew are kept, never a line's words.
   for (const words of ["budget", "plan", "measure the alcove", "call the electrician", "the joiner starts"]) expect(said).not.toContain(`"${words}"`)
   expect(said).not.toContain("The quote is attached.")
 })
@@ -67,7 +67,7 @@ test("a known line waits, an unknown line is new, and a coming-up line is in no 
   expect(counted(nowOf(UPDATED, SOURCES, "2026-08-20"), "2026-08-20")).toEqual([["Letters", 2, 0], ["Agenda", 1, 2]])
 })
 
-test("with an agent picked and nothing updated yet, or a first sort that failed, every list is counted and no line is drawn", () => {
+test("with an agent picked and nothing updated yet, or a first update that failed, every list is counted and no line is drawn", () => {
   const first: Now = { ...nowOf(null), failed: { at: "2026-08-12T09:00:00Z", said: "The agent finished without sending a widget olai could show." } }
   const frame = frameOf(first, CATALOGUE, "2026-08-12")!
   expect(frame.shown).toEqual([])
