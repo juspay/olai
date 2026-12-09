@@ -162,5 +162,6 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     Then the terminal was given the line "Bread" and not the words "corner bakery"
     And the note "_olai/Now.md" carries a chat as "now"
     When I open the Now chat
-    Then the chat shows my message "label: Bread | body: Two loaves from the corner bakery. Run: a line the plugin wrote"
+    Then the Now chat's newest update holds "label: Bread | body: Two loaves from the corner bakery."
+    And the Now chat's newest update holds "Run: a line the plugin wrote"
     And there should be no page errors
