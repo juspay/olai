@@ -65,7 +65,7 @@ Feature: The agent composes Now from the kit's widgets
     And there should be no page errors
 
   # THE BOARD'S SIDE NEEDS A WINDOW WIDE ENOUGH with the chat beside it: the
-  # board measures itself, and the chat takes 24rem of the page.
+  # board measures itself, and the chat takes 20rem of the page.
   Scenario: The board: the day across the top, a timeline down the side, the rest in the agent's order
     Given the agent answers Now with "the-board"
     And the window is 1900 by 1000

@@ -60,7 +60,7 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
-[^chat]: It is the conversation of the note `_olai/Now.md`. **Open beside ›** puts it in a pane, where the page draws one **Shown beside** line instead. From 64rem of the page's width it is a 24rem right column, with the board and the Agenda on the left. Narrower, the order is board, chat, Agenda. It scrolls inside itself and is not pinned; **Close** unpicks the agent.
+[^chat]: It is the conversation of the note `_olai/Now.md`. **Open beside ›** puts it in a pane, where the page draws one **Shown beside** line instead. From 1,152 pixels of the page's width it is a 360-pixel right column, with the board and the Agenda on the left. Narrower, the order is board, chat, Agenda. It scrolls inside itself and is not pinned; **Close** unpicks the agent.
 
 [^sorts]: A sort is one line, such as `Sort the Now page: 11 items at 09:39.`, with `and 3 earlier` between your messages. Press it to read them.
 

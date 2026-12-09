@@ -1,7 +1,7 @@
 @scratch:now
 Feature: The Now page's chat sits beside the board when there is room, and under it when there is not
   The page measures its OWN width, never the window: at 64rem the chat is a
-  24rem column on the right and the board and the Agenda stack on the left;
+  20rem column on the right and the board and the Agenda stack on the left;
   narrower, one column in the order board, chat, Agenda.
 
   Background:
