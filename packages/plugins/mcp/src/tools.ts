@@ -187,7 +187,7 @@ export const bespokeFrom = (
         // does.
         if (
           restriction?.reads === "lists" && owner !== restriction.keeps && tool.kind !== "read"
-          && (changes(tool) || at.listed?.(owner, tool.name) !== true)
+          && at.listed?.(owner, tool.name) !== true
         ) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads the `
