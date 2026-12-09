@@ -206,30 +206,26 @@ export function NowPage(props: {
           /* THE PAGE MEASURED ON ITS OWN WIDTH (a container query, `./all.css`),
              never the window: the board and the Agenda are one column until
              there is room for the chat beside them, and the chat is a card on
-             the right at that width only. NARROW, the DOM order is the order a
-             person reads: the board, then the chat, then the parts. */
-          <div class="now-columns">
-            <div class="now-left">
-              <div class="now-board">
+             the right at that width only. THE THREE ARE IN READING ORDER in
+             the DOM — board, chat, parts — and the grid places them, so the
+             order a person reads and the order Tab visits are one. */
+          <div class="now-columns" data-chat={props.now().agent === null ? undefined : ""}>
+            <div class="now-board">
                 <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().sorting === null && props.now().reading === null}>
                   <Empty line="Nothing needs you right now." />
                 </Show>
-                <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
-                  <Show when={shown().counts.length > 0}>
-                    <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
-                      <h2 class={HEADING}>Also waiting</h2>
-                      <ul class="m-0 list-none p-0">
-                        <For each={shown().counts} keyed={(one) => one.key}>{(one) =>
-                          <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
-                        </For>
-                      </ul>
-                    </section>
-                  </Show>
-                </WidgetGrid>
-              </div>
-              <div class="now-parts">
-                <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
-              </div>
+              <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
+                <Show when={shown().counts.length > 0}>
+                  <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
+                    <h2 class={HEADING}>Also waiting</h2>
+                    <ul class="m-0 list-none p-0">
+                      <For each={shown().counts} keyed={(one) => one.key}>{(one) =>
+                        <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
+                      </For>
+                    </ul>
+                  </section>
+                </Show>
+              </WidgetGrid>
             </div>
             <Show when={props.now().agent !== null ? props.chat() : undefined}>
               {(chat) => (
@@ -238,6 +234,9 @@ export function NowPage(props: {
                 </div>
               )}
             </Show>
+            <div class="now-parts">
+              <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
+            </div>
           </div>
         )}
       </Show>
