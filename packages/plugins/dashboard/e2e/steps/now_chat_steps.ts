@@ -122,6 +122,23 @@ Then("the Now chat is under the board and over the Agenda", async function (this
   assert.ok(agenda.y >= chat.y + chat.height - 1, `the Agenda starts at ${agenda.y}, the chat ends at ${chat.y + chat.height}`);
 });
 
+Then("the board is as wide as the page", async function (this: OlaiWorld) {
+  const widths = await this.page.evaluate(() => {
+    const columns = document.querySelector(".now-columns")
+    const board = document.querySelector(".now-board")
+    if (columns === null || board === null) throw new Error("the page has no columns or no board")
+    return {
+      columns: columns.getBoundingClientRect().width,
+      board: board.getBoundingClientRect().width,
+      display: getComputedStyle(columns).display,
+      chat: document.querySelector(".now-chat") !== null,
+    }
+  })
+  assert.ok(!widths.chat, "a chat is drawn")
+  assert.notStrictEqual(widths.display, "grid", `the columns are a ${widths.display}, not one column`)
+  assert.ok(Math.abs(widths.board - widths.columns) <= 1, `the board is ${widths.board}px in a ${widths.columns}px page`)
+});
+
 Then("the Now page is no wider than the screen", async function (this: OlaiWorld) {
   await this.waitUntil(async () => await this.page.evaluate(() =>
     document.documentElement.scrollWidth <= window.innerWidth

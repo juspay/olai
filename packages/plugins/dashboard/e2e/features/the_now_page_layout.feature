@@ -34,3 +34,14 @@ Feature: The Now page's chat sits beside the board when there is room, and under
     And the Now chat is under the board and over the Agenda
     And the Now page is no wider than the screen
     And there should be no page errors
+
+  Scenario: With chat off the board takes the page
+    When I open the app
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When I open the plugins panel
+    And I switch the plugin "chat" off
+    And I close the plugins panel
+    Then the Now chat is not on the page
+    And the board is as wide as the page
+    And there should be no page errors

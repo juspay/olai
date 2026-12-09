@@ -180,6 +180,10 @@ export function NowPage(props: {
   }, { equals: false })
   const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today(), (key) => partOf(key) !== undefined))
   const ticking = createNow()
+  /** THE CARD ITSELF, decided once: the column the page reserves and the card
+   *  drawn in it answer the same question, so a chat that is off leaves no
+   *  empty seat. */
+  const card = () => props.now().agent !== null ? props.chat() : undefined
   return (
     // THE PAGE IS THE CONTAINER, and the inset is INSIDE it: a container
     // query measures the content box, so padding on this very element would
@@ -209,7 +213,7 @@ export function NowPage(props: {
              the right at that width only. THE THREE ARE IN READING ORDER in
              the DOM — board, chat, parts — and the grid places them, so the
              order a person reads and the order Tab visits are one. */
-          <div class="now-columns" data-chat={props.now().agent === null ? undefined : ""}>
+          <div class="now-columns" data-chat={card() === undefined ? undefined : ""}>
             <div class="now-board">
                 <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().sorting === null && props.now().reading === null}>
                   <Empty line="Nothing needs you right now." />
@@ -227,7 +231,7 @@ export function NowPage(props: {
                 </Show>
               </WidgetGrid>
             </div>
-            <Show when={props.now().agent !== null ? props.chat() : undefined}>
+            <Show when={card()}>
               {(chat) => (
                 <div class="now-chat" data-testid={TESTID.nowChat}>
                   <Dynamic component={chat()} item={ITEM} />
