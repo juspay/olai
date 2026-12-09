@@ -70,28 +70,26 @@ export const wakingOf = (chat: Chat): boolean => {
  * conversations a plugin opens are the conversations of notes it has just
  * written (`@olai/plugin-api`'s `Conversations.open`).
  */
-export const readOnlyOf = (chat: Chat): string | undefined => {
+const rowOf = (chat: Chat) => {
   const roster = agentReadings()?.agents
   const to = addressOf(chat.state())
   if (roster === undefined || to === undefined) return undefined
-  return roster.rows().find((row) => row.engine === to.agent && row.session === to.session)?.readOnly
+  return roster.rows().find((row) => row.engine === to.agent && row.session === to.session)
 }
+
+export const readOnlyOf = (chat: Chat): string | undefined => rowOf(chat)?.readOnly
 
 /** ...AND WHETHER IT READS ONLY THE LISTS, which is a different sentence about
  *  the same chat: the one whose door is its lists' names what a person's own
  *  turn may change, and the plain one changes nothing at all. */
-export const readsListsOf = (chat: Chat): boolean => {
-  const roster = agentReadings()?.agents
-  const to = addressOf(chat.state())
-  if (roster === undefined || to === undefined) return false
-  return roster.rows().find((row) => row.engine === to.agent && row.session === to.session)?.readsLists === true
-}
+export const readsListsOf = (chat: Chat): boolean => rowOf(chat)?.readsLists === true
 
 export function Standing(props: { readonly chat: Chat }) {
   const sleep = createMemo(() => sleepRowOf(props.chat))
   const waking = createMemo(() => wakingOf(props.chat))
-  const keeps = createMemo(() => readOnlyOf(props.chat))
-  const lists = createMemo(() => readsListsOf(props.chat))
+  const standing = createMemo(() => rowOf(props.chat))
+  const keeps = createMemo(() => standing()?.readOnly)
+  const lists = createMemo(() => standing()?.readsLists === true)
   return (
     <Show when={sleep() !== undefined || waking() || keeps() !== undefined}>
       <section
