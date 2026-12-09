@@ -120,10 +120,17 @@ function readRows(): ReadonlyArray<Row> {
     }
   })
   const ids = new Set(rows.map((row) => row.id))
+  const was = new Map<string, string>()
   for (const row of rows) {
     if (row.formerly !== undefined && ids.has(row.formerly)) {
       throw new Error(`bundle: ${row.id} was formerly \`${row.formerly}\`, which is another row's id`)
     }
+    if (row.formerly === undefined) continue
+    const held = was.get(row.formerly)
+    if (held !== undefined) {
+      throw new Error(`bundle: ${held} and ${row.id} both say they were formerly \`${row.formerly}\``)
+    }
+    was.set(row.formerly, row.id)
   }
   return rows
 }

@@ -7,7 +7,7 @@
 import { readingOfVault } from "@olai/format/testlib/scope"
 import { describe, expect, test } from "bun:test"
 
-import { ALWAYS, definedIn, isApproved, isBuilding, isOn, refusalFor, toldBy, versionOf as versionOfCode } from "./source.ts"
+import { ALWAYS, definedIn, isApproved, isBuilding, isOn, mintRefusal, refusalFor, toldBy, versionOf as versionOfCode, writeRefusal } from "./source.ts"
 
 /** One vault, as its files. A plugin is three of them in a folder; the settings
  *  file is an outline, a record per line, which is what the settings reader and
@@ -83,6 +83,14 @@ describe("a plugin is a folder under plugins/", () => {
   test("a folder whose name is not a word is a fault naming the grammar", () => {
     const [one] = definedIn(vault({ "plugins/Hex Swatch/server.ts": SERVER }), NOTHING_BUILT)
     expect(one?.fault).toContain("not a plugin word")
+  })
+
+  test("a word a row had is a fault, so a folder cannot take it and share the row", () => {
+    // The old word names the row's settings node, its switch and its chat
+    // restriction, so a folder called `dashboard` would be read as Now's.
+    const current = (word: string) => word === "dashboard" ? "now" : word
+    const [one] = definedIn(vault({ "plugins/dashboard/server.ts": SERVER }), NOTHING_BUILT, current)
+    expect(one?.fault).toContain(`is the word the "now" plugin had`)
   })
 
   test("a file loose under plugins/ defines nothing, and one nested deeper is the plugin's code", () => {
@@ -376,5 +384,25 @@ describe("what the README says this is", () => {
   test("the front matter that ties the builder chat is not the title or the sentence", () => {
     expect(toldBy("---\nchat-agent-session: claude:abc\n---\n# Swatch\n\nA colour swatch.\n"))
       .toEqual({ title: "Swatch", description: "A colour swatch." })
+  })
+})
+
+describe("a word a row had may not name a plugin in the vault", () => {
+  const current = (word: string) => word === "dashboard" ? "now" : word
+
+  test("the mint refuses a word a row had", () => {
+    const refused = mintRefusal("dashboard", [], [], current)
+    expect(refused).toContain(`is the word the "now" plugin had`)
+    // A word no row had, and no vault folder holds, is free.
+    expect(mintRefusal("dashboard", [], [], (word) => word)).toBeNull()
+    // The two older refusals keep their own sentences.
+    expect(mintRefusal("now", ["now"], [], current)).toContain("this build ships a plugin by that name")
+    expect(mintRefusal("swatch", [], ["swatch"], current)).toContain("this vault already has a plugin")
+  })
+
+  test("a write refuses a word a row had", () => {
+    expect(writeRefusal("dashboard", [], current)).toContain(`is the word the "now" plugin had`)
+    expect(writeRefusal("dashboard", [], (word) => word)).toBeNull()
+    expect(writeRefusal("now", ["now"], current)).toContain("this build already has a plugin called")
   })
 })
