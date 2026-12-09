@@ -18,8 +18,8 @@ Feature: A chat opened to read only the lists changes nothing in olai's turn, an
     And I close the plugins panel
 
   Scenario: With Google's lists off the Now page, Mail's search and filing are refused there, and an outline read answers
-    When I pick "Claude Code" to sort Now
-    Then Now's standing says "Sorted"
+    When I pick "Claude Code" to update Now
+    Then Now's standing says "Updated"
     And the note "_olai/Now.md" carries a chat as "now"
     When I open the Now chat
     And I ask the agent "call tool google_mail_search with {\"query\":\"is:unread\"}"
@@ -35,8 +35,8 @@ Feature: A chat opened to read only the lists changes nothing in olai's turn, an
 
   Scenario: The lists' read tools and Mail's acts answer; every other tool is refused
     Given the Google setting "now" is "yes"
-    When I pick "Claude Code" to sort Now
-    Then Now's standing says "Sorted"
+    When I pick "Claude Code" to update Now
+    Then Now's standing says "Updated"
     And the note "_olai/Now.md" carries a chat as "now"
     When I open the Now chat
     And I ask the agent "call tool google_mail_search with {\"query\":\"is:unread\"}"

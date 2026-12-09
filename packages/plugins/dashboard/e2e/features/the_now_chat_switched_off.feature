@@ -10,7 +10,7 @@ Feature: With chat off the page has no card, and back on it is the same conversa
 
   Scenario: Chat off draws no card; on again, the same conversation
     When I open the app
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
     And the Now chat is on the page
     When I ask the Now chat "name worktop"
@@ -32,7 +32,7 @@ Feature: With chat off the page has no card, and back on it is the same conversa
 
   Scenario: Close on the card returns the page to its pick line
     When I open the app
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
     And the Now chat is on the page
     When I press "Close" in the Now chat

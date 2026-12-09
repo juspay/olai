@@ -377,7 +377,7 @@ Feature: The agenda — what is owed, on one line of time
     Given I open the agenda
     Then the spine's "late" rows are "permit, visas, posts"
     When the agent answers Now with "one-agenda-row"
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's standing says "items"
     # The widget drew one of them; the part still draws all three, in the order
     # the reading answers with.

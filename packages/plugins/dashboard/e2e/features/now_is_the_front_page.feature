@@ -1,6 +1,6 @@
 Feature: olai opens on Now
   The front page is Now: what is waiting on you, gathered from your plugins
-  and sorted by an agent you pick. Every way home lands there, and its tab
+  and updated by an agent you pick. Every way home lands there, and its tab
   reads `Now`. Switched off, the front page is the first outline again, with
   no reload; `/?q=…` and `/#<id>` stay the first outline's whichever plugin
   draws `/`.

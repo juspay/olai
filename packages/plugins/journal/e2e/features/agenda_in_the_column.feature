@@ -194,7 +194,7 @@ Feature: What is owed, listed under the Now row
     Given the agent answers Now with "worktop-only"
     And I open the app
     And I mark the page
-    When I pick "Claude Code" to sort Now
+    When I pick "Claude Code" to update Now
     Then Now shows the widgets "list"
     And the agenda entry is on fire with 1 late
     When I open another browser tab

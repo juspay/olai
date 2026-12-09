@@ -10,7 +10,7 @@ Feature: The Now chat is drawn once — beside the page, or on it
 
   Scenario: Open beside moves the chat to a pane, and closing the pane brings it back
     When I open the app
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
     And the Now chat is on the page
     When I open the Now chat beside

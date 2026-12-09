@@ -5,7 +5,7 @@
  * The verb's own shape is pinned in `packages/server/src/surfaceCliNow.test.ts`
  * with nothing serving. What only a scenario can show is the VALUE: that the
  * lines a program is handed are the lines on the page, in the order a person
- * reads them, over a sort the scripted agent really composed.
+ * reads them, over an update the scripted agent really composed.
  */
 
 import * as assert from "node:assert";

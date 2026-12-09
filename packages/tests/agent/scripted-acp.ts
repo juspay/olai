@@ -1859,8 +1859,8 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // where a scenario reads them.
     writeFileSync(`${cwd}/.olai-now-refused.json`, JSON.stringify({ run: token, refused }))
     say(refusals.length === 0 && refused.length === 0
-      ? `Sorted with ${answer.length} widgets.`
-      : `Sorted; refused: ${[...refusals, ...refused].join("; ")}`)
+      ? `Updated with ${answer.length} widgets.`
+      : `Updated; refused: ${[...refusals, ...refused].join("; ")}`)
     reply(id, { stopReason: "end_turn" })
     return
   }

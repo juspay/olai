@@ -11,7 +11,7 @@ Feature: The Now page's chat sits beside the board when there is room, and under
   Scenario: On a 1,440-pixel window the chat is right of the board, which keeps its wide layout
     Given the agent answers Now with "the-board"
     When I open the app
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
     And widget 2 on Now is above widget 1
     And widgets 3 and 4 on Now share a row
@@ -24,7 +24,7 @@ Feature: The Now page's chat sits beside the board when there is room, and under
 
   Scenario: In a narrow pane the order is the board, the chat, the Agenda
     When I open the app
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
     When the window is 1100 by 900
     Then the Now chat is under the board and over the Agenda
@@ -34,7 +34,7 @@ Feature: The Now page's chat sits beside the board when there is room, and under
   @phone
   Scenario: On a phone the order is the board, the chat, the Agenda
     When I open the app
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
     And the Now chat is under the board and over the Agenda
     And the Now page is no wider than the screen
@@ -42,7 +42,7 @@ Feature: The Now page's chat sits beside the board when there is room, and under
 
   Scenario: With chat off the board takes the page
     When I open the app
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
     When I open the plugins panel
     And I switch the plugin "chat" off
