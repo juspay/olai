@@ -101,8 +101,9 @@ export const restrictionText = (restricted: ReadOnly): string =>
 /** ...read back. ` reads directory`, which only the Now chat ever wrote, is
  *  read as ` reads lists`: that chat keeps its restriction and needs no new
  *  pick. A value in no known shape still restricts: it keeps the plugin it
- *  names and nothing is widened. */
-export const restrictionIn = (text: string): ReadOnly => {
+ *  names and nothing is widened. The kept word is mapped through `current`, so
+ *  a restriction written under the word a plugin had keeps that plugin. */
+export const restrictionIn = (text: string, current: (word: string) => string = (word) => word): ReadOnly => {
   const said = /^(\S+) reads (?:lists|directory)$/.exec(text.trim())
-  return said === null ? { keeps: text.trim() } : { keeps: said[1]!, reads: "lists" }
+  return said === null ? { keeps: current(text.trim()) } : { keeps: current(said[1]!), reads: "lists" }
 }

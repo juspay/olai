@@ -36,6 +36,12 @@ Given("Now updates for new lines {string} after an update began", function (this
   setting(this, "soon", value);
 });
 
+/** A file whose whole policy is one row under a title a person may have typed
+ *  before this plugin was called `now`. */
+Given("the settings file holds a row {string} switched off", function (this: OlaiWorld, title: string) {
+  this.writeServed("_olai/Settings.olai", JSON.stringify({ id: `${title}-settings`, ord: "a8", title, custom: { on: "no" } }));
+});
+
 /** The stand-in's next update stops once asked, until `the agent is released`. */
 When("the agent holds its next update of Now", function (this: OlaiWorld) {
   writeFileSync(join(this.scratch(), MARKER.holdNow), "");

@@ -13,6 +13,7 @@ export default definePlugin({
   apply: Effect.gen(function*() {
     const vault = yield* Vault
     const modules = yield* (yield* BundleModules).read
+    const formerly = new Map(modules.flatMap((one) => one.formerly === undefined ? [] : [[one.name, one.formerly] as const]))
     const offers = yield* Offers
     const declarations: Declarations = new Map(modules.map((one) => [one.name,
       (one.exports as { default: Plugin }).default.config]))
@@ -30,7 +31,7 @@ export default definePlugin({
     })
     yield* Effect.addFinalizer(() => withdraw)
     yield* vault.revision((revision: { value: Reading; rev: number }) => updates.withPermit(Effect.gen(function*() {
-      const next = readConfiguration(revision.value, declarations, revision.rev, warn)
+      const next = readConfiguration(revision.value, declarations, revision.rev, warn, formerly)
       if (next.file !== undefined) selected = next.file
       if (claimedOf(revision.value.claims, selected) === null) {
         // An unavailable storage reader is absence, not a defaults publication.

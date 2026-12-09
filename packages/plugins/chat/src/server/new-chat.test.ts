@@ -251,3 +251,15 @@ test("a row titled as one markdown link is listed by its label, ancestors includ
   expect(itemLocations(reading, { filter: "handle", limit: 20, keys: [] }).items.map(one => one.title))
     .toEqual(["handle"])
 })
+
+/**
+ * THE WORD A RESTRICTION KEEPS may be the word its plugin had: a Now chat
+ * written before the row was called `now` still keeps that row's tools.
+ */
+test("a kept word is mapped to the word the plugin has now, and unmapped without a map", () => {
+  const current = (word: string): string => word === "dashboard" ? "now" : word
+  expect(restrictionIn("dashboard reads lists", current)).toEqual({ keeps: "now", reads: "lists" })
+  expect(restrictionIn("dashboard", current)).toEqual({ keeps: "now" })
+  expect(restrictionIn("dashboard reads lists")).toEqual({ keeps: "dashboard", reads: "lists" })
+  expect(restrictionIn("dashboard")).toEqual({ keeps: "dashboard" })
+})

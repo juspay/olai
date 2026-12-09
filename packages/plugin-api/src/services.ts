@@ -204,7 +204,12 @@ export const Env = serviceTag<Env>("env")
 
 /** Inert module declarations from the selected bundle, including disabled rows. */
 export interface BundleModules {
-  readonly read: Effect.Effect<ReadonlyArray<{ readonly name: string; readonly exports: unknown }>>
+  readonly read: Effect.Effect<ReadonlyArray<{
+    readonly name: string
+    readonly exports: unknown
+    /** The word this row had, when it had another one. */
+    readonly formerly?: string
+  }>>
 }
 export const BundleModules = serviceTag<BundleModules>("host.bundle-modules")
 
@@ -1956,6 +1961,10 @@ export const opsEvents = () => broadcast<Refused>("a refused write")
  */
 export interface Bundle {
   readonly rank: (plugin: string) => number
+  /** The word a row has now, for a word it had; any other word comes back as
+   *  it is. A settings row or a chat restriction written under an old word is
+   *  read as the row's and never rewritten. */
+  readonly current: (word: string) => string
 }
 export const Bundle = serviceTag<Bundle>("bundle")
 
@@ -2103,6 +2112,14 @@ export interface PluginsConfig {
    * (every bench here) and not a misconfiguration.
    */
   readonly rank?: (plugin: string) => number
+  /**
+   * THE WORD A ROW HAS NOW, for a word it had — see {@link Bundle.current}.
+   *
+   * OPTIONAL, and absent means EVERY WORD IS ITS OWN: a root with no bundle
+   * behind it has no old words to know, and the identity is the honest answer
+   * (every bench here).
+   */
+  readonly current?: (word: string) => string
   /** Told after every surface register and every dispose — the composition
    *  root's re-compose. Absent on a runtime nobody is serving from, which is
    *  every test that only wants the table. */
@@ -2363,7 +2380,7 @@ export const openPlugins = (
       ticket: (forbidden, writer, about, confined, readOnly) => config.ticketFor?.(forbidden, writer, about, confined, readOnly) ?? NO_TICKET,
     }))
 
-    yield* provide(host, Bundle, () => ({ rank: config.rank ?? (() => 0) }))
+    yield* provide(host, Bundle, () => ({ rank: config.rank ?? (() => 0), current: config.current ?? ((word) => word) }))
 
     // TWO READINGS ABOUT ONE PROVIDER, and the only lookup left in this file.
     // {@link Served} carries the whole of why it is allowed to be one: MCP is a

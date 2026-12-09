@@ -170,8 +170,11 @@ export const configurationNodes = (reading: Pick<Reading, "set" | "derived">) =>
   return { file, broken, nodes }
 }
 
-export const configurationNode = (nodes: ReadonlyArray<Located>, name: string) =>
-  nodes.filter(isRegular).find(({ node }) => node.parent === undefined && node.title === name)
+export const configurationNode = (nodes: ReadonlyArray<Located>, name: string, formerly?: string) => {
+  const top = nodes.filter(isRegular)
+  return top.find(({ node }) => node.parent === undefined && node.title === name)
+    ?? (formerly === undefined ? undefined : top.find(({ node }) => node.parent === undefined && node.title === formerly))
+}
 
 /** Decode each leaf independently, preserving valid siblings when one is bad.
  * Numeric/boolean properties are text in an outline; the schema's default

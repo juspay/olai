@@ -91,6 +91,14 @@ Feature: olai opens on Now
     And the page has not reloaded
     And there should be no page errors
 
+  @scratch:good
+  Scenario: A settings row filed under the word the plugin had still switches Now off
+    Given the settings file holds a row "dashboard" switched off
+    And I open the app
+    Then the Now page is not drawn
+    And the tree is shown
+    And there should be no page errors
+
   @corpus:reader @phone
   Scenario: On a phone, Now is the page olai opens on
     Given I open the app

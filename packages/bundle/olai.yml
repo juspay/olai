@@ -34,6 +34,9 @@
 #   quiet     THE GROUP MAY START COLLAPSED when every row in it is running and
 #             has nothing to say. Absent is always-open. A group is quiet when
 #             every member is.
+#   formerly  THE WORD THIS ROW HAD. A person's settings row and a chat's
+#             restriction written under it are still read as this row's. Read,
+#             never written. Absent is the ordinary case.
 #
 # _olai/Settings.olai holds operator policy. Its on property becomes a disabled
 # patch over these build defaults; the composition root owns the loader verbs.
@@ -114,6 +117,7 @@
   section: Interface
   label: Now
   quiet: true
+  formerly: dashboard
 # THE JOURNAL — the date-shaped reading of the vault. Its server half owns the
 # four live readings and daily-note mint; its browser half owns the three URLs,
 # agenda entry, calendar section and palette navigation.
