@@ -181,6 +181,16 @@ export const bespokeFrom = (
         // call, so a list withdrawn takes its `acts` with it.
         const mayChange = opened(restriction)
         const acted = mayChange && at.acted?.(owner, tool.name) === true
+        /** THE SENTENCES A LISTS CHAT SAYS, true of the call it refuses: a
+         *  sort's turn is olai's, and the person's own is the one their message
+         *  started. One spelling each, so the two clauses cannot disagree. */
+        const lists = restriction?.rule.reads === "lists"
+        const person = restriction?.person === true
+        const called = scopedToolName(owner, tool.name)
+        const startedSaid = `olai started this turn, and nothing but \`${restriction?.rule.keeps ?? ""}\`'s own tools `
+          + `changes anything in it. A change the person asks for is made in the turn their own message starts.`
+        const personSaid = `in this conversation the person's own turn may change the directory and call the tools `
+          + `the lists on Now name for it, and \`${called}\` is not one of them.`
         // ...AND THE DIRECTORY'S OWN WRITES GO TO THE DIRECTORY'S DOOR. A
         // `write` or `plan` is a request `@olai/ops` will run against the
         // directory, so the ticket's rule — not this face — is what answers for
@@ -190,9 +200,11 @@ export const bespokeFrom = (
         const directory = mayChange && (tool.kind === "write" || tool.kind === "plan")
         if (restriction !== null && changes(tool) && owner !== restriction.rule.keeps && !acted && !directory) {
           return Effect.fail(new ToolFailure(
-            `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads and `
-              + `changes nothing. Only \`${restriction.rule.keeps}\`'s own tools change anything here; everything `
-              + `else is yours to read.`,
+            `\`${called}\` was refused (read-only): ${!lists
+              ? `this conversation reads and `
+                + `changes nothing. Only \`${restriction.rule.keeps}\`'s own tools change anything here; everything `
+                + `else is yours to read.`
+              : person ? personSaid : startedSaid}`,
             { kind: "read-only", keeps: restriction.rule.keeps, ...(restriction.rule.reads === undefined ? {} : { reads: restriction.rule.reads }) },
           ))
         }
@@ -207,9 +219,11 @@ export const bespokeFrom = (
           && at.listed?.(owner, tool.name) !== true && !acted && !directory
         ) {
           return Effect.fail(new ToolFailure(
-            `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads the `
-              + `directory olai serves, what it was handed, and the read tools the lists on Now name, `
-              + `and nothing else of another plugin's.`,
+            `\`${called}\` was refused (read-only): ${person
+              ? personSaid
+              : `this conversation reads the `
+                + `directory olai serves, what it was handed, and the read tools the lists on Now name, `
+                + `and nothing else of another plugin's.`}`,
             { kind: "read-only", keeps: restriction.rule.keeps, reads: restriction.rule.reads },
           ))
         }

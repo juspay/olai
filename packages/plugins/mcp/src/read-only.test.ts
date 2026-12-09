@@ -199,6 +199,20 @@ test("the directory's own write goes to the directory's write door in the person
   expect(await called("outlines", WRITES, LISTS)).toContain("`outlines_done` was refused (read-only)")
 })
 
+test("a lists chat says what is true of the turn it is in", async () => {
+  // A turn olai started: the door names it, and points at the turn that may.
+  const sorted = await called("letters", CHANGES, LISTS)
+  expect(sorted).toContain("`letters_archive` was refused (read-only): olai started this turn")
+  expect(sorted).toContain("A change the person asks for is made in the turn their own message starts.")
+  // The person's own, and a tool no list names: the door names the tool.
+  const mine = await called("letters", CHANGES, MINE)
+  expect(mine).toContain("in this conversation the person's own turn may change the directory")
+  expect(mine).toContain("`letters_archive` is not one of them.")
+  // A plain keeps chat keeps today's sentence, whatever the turn.
+  const plain = await called("letters", CHANGES, () => held({ keeps: "dashboard" }, true))
+  expect(plain).toContain("this conversation reads and changes nothing. Only `dashboard`'s own tools")
+})
+
 test("a plain read-only chat stays closed in the person's turn, for a write kind too", async () => {
   const PLAIN = (): Restricted => held({ keeps: "dashboard" }, true)
   expect(await called("outlines", WRITES, PLAIN)).toContain("`outlines_done` was refused (read-only)")
