@@ -1492,19 +1492,15 @@ export default definePlugin({
             // a fresh start of this chat is restricted because the ITEM is
             // (`./server/agents.ts`'s `readOnlyAt`).
             //
-            // ...AND WHO OPENED THE TURN IT IS IN, read in the same breath from
-            // the live panel (`../scoped.ts`'s `LiveSession.person`, which is
-            // `ChatState.person`): a restriction is what this chat may change,
-            // and this is the one turn it may change it in. The thunk is asked
-            // on every tool call and against the vault as it stands, so a turn
-            // that ends closes the door on the next call with nothing to
-            // remember here.
+            // ...AND WHO OPENED THE TURN IT IS IN, from the live panel
+            // (`../scoped.ts`'s `personTurnAt`): a restriction is what this
+            // chat may change, and the turn is the one it may change it in.
+            // The thunk is asked on every tool call and against the vault as it
+            // stands, so a turn that ends closes the door on the next call.
             () => {
               const said = restrictionAt(node)
               if (said === null) return null
-              return chat?.personTurnAt(node) === true
-                ? { ...restrictionIn(said), open: true }
-                : restrictionIn(said)
+              return { rule: restrictionIn(said), person: chat?.personTurnAt(node) === true }
             },
           ),
         onState: () => {},

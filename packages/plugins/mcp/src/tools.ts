@@ -57,7 +57,7 @@ import { isStale, type Vintage } from "@olai/store"
 import { landed, type Acting, type Applied, type Asking, type CalledFrom, type Planning, type Running, type Tool } from "@olai/ops"
 import { type BespokeTool, scopedToolName, ToolFailure, type ToolInputSchema } from "@kolu/surface-mcp"
 import { Effect, Result, Schema } from "effect"
-import type { ReadOnly } from "@olai/plugin-api/services"
+import type { Restricted } from "@olai/plugin-api/services"
 
 import type { Request } from "@olai/ops"
 import { resolvedWrite } from "@olai/ops/resolved"
@@ -175,7 +175,7 @@ export const bespokeFrom = (
         //
         // ...AND SO IS A TOOL A LIST NAMES IN ITS `acts`, IN A TURN THE PERSON
         // OPENED AND IN NO OTHER. That is the one turn the door is open for
-        // (`@olai/plugin-api`'s `ReadOnly.open`), and it is the list's word
+        // (`@olai/plugin-api`'s `Restricted`), and it is the list's word
         // rather than this file's: a sort still changes nothing, and a person
         // asking for their mail to be filed gets it filed. Read afresh on every
         // call, so a list withdrawn takes its `acts` with it.
@@ -188,12 +188,12 @@ export const bespokeFrom = (
         // the judge of everything whose subject is somewhere else (`surface`,
         // `act`).
         const directory = mayChange && (tool.kind === "write" || tool.kind === "plan")
-        if (restriction !== null && changes(tool) && owner !== restriction.keeps && !acted && !directory) {
+        if (restriction !== null && changes(tool) && owner !== restriction.rule.keeps && !acted && !directory) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads and `
-              + `changes nothing. Only \`${restriction.keeps}\`'s own tools change anything here; everything `
+              + `changes nothing. Only \`${restriction.rule.keeps}\`'s own tools change anything here; everything `
               + `else is yours to read.`,
-            { kind: "read-only", keeps: restriction.keeps, ...(restriction.reads === undefined ? {} : { reads: restriction.reads }) },
+            { kind: "read-only", keeps: restriction.rule.keeps, ...(restriction.rule.reads === undefined ? {} : { reads: restriction.rule.reads }) },
           ))
         }
         // ...AND ONE THAT READS ONLY THE LISTS: besides the keeping row's own
@@ -203,14 +203,14 @@ export const bespokeFrom = (
         // withdrawn takes its tools with it. Any other row's tool is refused
         // whatever it says it does.
         if (
-          restriction?.reads === "lists" && owner !== restriction.keeps && tool.kind !== "read"
+          restriction?.rule.reads === "lists" && owner !== restriction.rule.keeps && tool.kind !== "read"
           && at.listed?.(owner, tool.name) !== true && !acted && !directory
         ) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads the `
               + `directory olai serves, what it was handed, and the read tools the lists on Now name, `
               + `and nothing else of another plugin's.`,
-            { kind: "read-only", keeps: restriction.keeps, reads: restriction.reads },
+            { kind: "read-only", keeps: restriction.rule.keeps, reads: restriction.rule.reads },
           ))
         }
         const door = at.doorAt()
@@ -288,7 +288,7 @@ export interface Served {
    * registry (the benches in this tree) has no bearer to resolve, which is the
    * state they were already in.
    */
-  readonly readOnly?: () => ReadOnly | null
+  readonly readOnly?: () => Restricted | null
   /**
    * WHETHER A LIST ON NOW NAMES `tool` AMONG `owner`'S READ TOOLS — core's
    * `Attention` table, read afresh on each call, which is what a conversation

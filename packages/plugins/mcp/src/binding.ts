@@ -9,7 +9,7 @@ import type { Reading } from "./live-client.ts"
 import type { Vintage } from "@olai/store"
 import { Effect } from "effect"
 import { ticketing, type Tickets } from "./tickets.ts"
-import type { AttentionEntry, ReadOnly } from "@olai/plugin-api/services"
+import type { AttentionEntry, Restricted } from "@olai/plugin-api/services"
 
 export interface AgentBinding {
   readonly client: () => RootedSurfaceClients
@@ -20,7 +20,7 @@ export interface AgentBinding {
   readonly callerAt: () => CalledFrom | null
   /** WHAT THIS REQUEST'S CALLER MAY NOT CHANGE — `./tickets.ts`'s
    *  `readOnlyAt`, read on the request's own stack for `doorAt`'s reason. */
-  readonly readOnly: () => ReadOnly | null
+  readonly readOnly: () => Restricted | null
   /** Whether a list on Now names `owner`'s `tool` among its read tools: core's
    *  `Attention` table, read afresh on each call. */
   readonly listed: (owner: string, tool: string) => boolean

@@ -11,7 +11,7 @@
  * turn the call arrives in is the person's own. A plain `keeps` chat changes
  * nothing in any turn, and a turn olai started changes nothing in either.
  */
-import type { ReadOnly } from "@olai/plugin-api/services"
+import type { Restricted } from "@olai/plugin-api/services"
 
-export const opened = (held: ReadOnly | null): boolean =>
-  held !== null && held.reads === "lists" && held.open === true
+export const opened = (held: Restricted | null): boolean =>
+  held !== null && held.rule.reads === "lists" && held.person

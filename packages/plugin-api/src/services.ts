@@ -438,18 +438,6 @@ export const Deliveries = serviceTag<Deliveries>("deliveries")
 export interface ReadOnly {
   readonly keeps: string
   readonly reads?: "lists"
-  /**
-   * WHETHER THE TURN NOW RUNNING IS THE PERSON'S OWN — never written down, and
-   * absent on the value a vault holds.
-   *
-   * A restriction says what this chat may change; this says whether the one
-   * turn it may change them in is running. The provider that keeps the turn
-   * answers it per call, beside the fence, because the ticket outlives both.
-   * With it the directory's write door is open while that turn lasts, and the
-   * tools a list names in `acts` answer; without it the rules for a turn olai
-   * started hold, which is also every turn read back from the vault.
-   */
-  readonly open?: boolean
 }
 
 /**
@@ -573,6 +561,22 @@ export interface Conversations {
   readonly engines: () => ReadonlyArray<{ readonly id: string; readonly name: string }>
 }
 export const Conversations = serviceTag<Conversations>("conversations")
+
+/**
+ * A RESTRICTION AS A TICKET HOLDS IT, asked on every call: the written rule,
+ * and whether the turn the call arrives in is the person's own.
+ *
+ * The written rule is the vault's — `keeps`, and `reads` — and the turn is the
+ * provider's live fact. They are two kinds of thing and they travel together
+ * because one question is asked of both: may this call change anything? A
+ * plain `keeps` chat changes nothing in any turn; only a chat that reads the
+ * lists has a turn that may, and only the person's. ({@link ReadOnly} stays
+ * what a vault writes; this is never written down.)
+ */
+export interface Restricted {
+  readonly rule: ReadOnly
+  readonly person: boolean
+}
 
 /**
  * ...AND CORE'S NARROW BROKER OVER IT, which is the whole reason a row can
@@ -1838,7 +1842,7 @@ export interface Tools {
      *  which is what `keeps` names. A THUNK for the fence's reason: the ticket
      *  outlives the reading, and what the vault says about this conversation
      *  can move under it. */
-    readOnly?: () => ReadOnly | null,
+    readOnly?: () => Restricted | null,
   ) => MintedTicket
 }
 export const Tools = serviceTag<Tools>("tools")
@@ -2085,7 +2089,7 @@ export interface PluginsConfig {
     writer: string,
     about: AgentItem,
     confined?: () => { readonly under: string; readonly says: string } | null,
-    readOnly?: () => ReadOnly | null,
+    readOnly?: () => Restricted | null,
   ) => MintedTicket | null
   /** Optional live display lookup; absence means no tool is recognized as ours. */
   readonly advertisedFor?: Tools["advertised"]
