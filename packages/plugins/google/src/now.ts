@@ -48,7 +48,7 @@ export interface NowList {
   /** This plugin's read tools that go with the list, by their names. */
   readonly tools: ReadonlyArray<string>
   /** ...AND WHAT A PERSON'S OWN TURN MAY ALSO CALL, by their names — the
-   *  tools that file this list's items. An update changes nothing; a person who
+   *  tools that file this list's items. An update changes no note and no mail; a person who
    *  asked does (`@olai/plugin-api`'s `AttentionSource.acts`). */
   readonly acts?: ReadonlyArray<string>
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It says

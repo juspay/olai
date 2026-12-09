@@ -32,7 +32,7 @@ The sidebar's first entry is **Now**, where **Go home** and a new tab land.[^ent
 olai surface --url http://127.0.0.1:7714 dashboard read
 ```
 
-This prints the page as JSON for a status bar or script.[^read][^told]
+This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^front]: The front page is the page at `/`. Its tab reads `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
 
@@ -60,7 +60,9 @@ This prints the page as JSON for a status bar or script.[^read][^told]
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
-[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page. It starts no update and reads nothing new: run it on a timer.
+[^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
+
+[^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer.
 
 [^chat]: It is the conversation of the note `_olai/Now.md`. A message you send while an update runs goes to the agent as in any chat. An agent that keeps it answers in a turn of its own, where a change you ask for is made; one that takes it into the update's turn refuses the change, and you ask again.
 

@@ -274,9 +274,9 @@ Feature: Mail and Calendar from Google on the Now page
   # new lines may start an update a second after the last one began. The second
   # update is held once asked, so the page can be read while it runs.
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: Mail arriving on a updated page is counted as new, never a line, and the agent is asked again with no press
+  Scenario: Mail arriving on an updated page is counted as new, never a line, and the agent is asked again with no press
     Given the Google setting "now" is "yes"
-    And Now updates new lines "1s" after an update began
+    And Now updates for new lines "1s" after an update began
     And the agent answers Now with the Google recording "google-on-now"
     When I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
@@ -300,9 +300,9 @@ Feature: Mail and Calendar from Google on the Now page
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
-  Scenario: A mail read in Gmail on a updated page starts an update with no press, and that update does not hold it
+  Scenario: A mail read in Gmail on an updated page starts an update with no press, and that update does not hold it
     Given the Google setting "now" is "yes"
-    And Now updates new lines "1s" after an update began
+    And Now updates for new lines "1s" after an update began
     And the agent answers Now with the Google recording "google-on-now"
     When I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
@@ -317,7 +317,7 @@ Feature: Mail and Calendar from Google on the Now page
   Scenario: With every off, arriving mail is counted as new when the page is opened, no update starts, and Refresh updates it
     Given the Google setting "now" is "yes"
     And Now updates every "off"
-    And Now updates new lines "1s" after an update began
+    And Now updates for new lines "1s" after an update began
     And the agent answers Now with the Google recording "google-on-now"
     When I pick "Claude Code" to update Now
     Then Now's widgets are "list full"

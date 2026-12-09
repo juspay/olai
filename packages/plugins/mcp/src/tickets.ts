@@ -175,8 +175,8 @@ export const ticketing = (options: {
         // whole directory beside it.
         //
         // ...UNLESS THE TURN IS THE PERSON'S OWN, which the provider answers on
-        // the restriction itself (`@olai/plugin-api`'s `Restricted`): a
-        // update changes nothing, and the person who opened this turn asked. The
+        // the restriction itself (`@olai/plugin-api`'s `Restricted`): an
+        // update changes no note and no mail, and the person who opened this turn asked. The
         // MCP face reads the same answer for the tools a list names in `acts`,
         // and neither widens the other.
         get _tag(): SessionRule["_tag"] {

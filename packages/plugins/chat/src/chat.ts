@@ -626,7 +626,7 @@ export interface Panel {
    * one fact a restricted conversation's door asks, per call.
    *
    * By THE ROW of the turn in flight ({@link Harness.turn}), and by the opener
-   * recorded for that row, so a message of the person's that waited behind a
+   * recorded for that row, so a message of the person's that waited behind an
    * update is answered in a turn of its own and changes what a person's turn may
    * change. An agent may have more than one prompt out; a plugin's turn beside
    * the person's holds the answer at `false`, because nothing may change while

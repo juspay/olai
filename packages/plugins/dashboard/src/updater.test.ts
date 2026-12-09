@@ -110,7 +110,7 @@ const world = (options: {
   readonly reports?: boolean
   readonly opening?: Effect.Effect<void>
   readonly mail?: boolean
-  /** Whether the door reports the message delivered, as chat does. Off is a
+  /** Whether the door reports the message delivered, as chat does. Off is an
    *  update still waiting for the event that names its turn. */
   readonly deliver?: boolean
   /** Where a press's work is forked; apart by default. */
@@ -645,7 +645,7 @@ describe("the timer", () => {
   })
 })
 
-/** NEW LINES ARE UPDATED SOON: a line the last update did not know may start a
+/** NEW LINES ARE UPDATED SOON: a line the last update did not know may start an
  *  update once `soon` (two minutes) has passed since the last one began,
  *  whatever `every` says; every other change waits for `every`. */
 describe("the soon rule", () => {

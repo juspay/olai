@@ -32,7 +32,7 @@ const setting = (world: OlaiWorld, key: "every" | "soon", value: string): void =
 Given("Now updates every {string}", function (this: OlaiWorld, value: string) {
   setting(this, "every", value);
 });
-Given("Now updates new lines {string} after an update began", function (this: OlaiWorld, value: string) {
+Given("Now updates for new lines {string} after an update began", function (this: OlaiWorld, value: string) {
   setting(this, "soon", value);
 });
 

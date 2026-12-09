@@ -44,7 +44,6 @@ A packaged olai sets each of these from agent-distro's own settings. Set one you
 
 [^wait]: The waiting conversation says whether the download or the check is happening, with Nix's own latest line, such as `/nix/store/…-opencode: 12.0 MiB of 129.0 MiB`, and opens once the check passes. The agent line of a conversation on a downloaded agent names that copy's version after the agent's name, as `OpenCode · opencode 0.0.0-fake`.
 
-
 [^schedule]: The rule is agent-distro's own: a look is due when one of agent-distro's scheduled publishing runs has come round since the last look. A look that fails, such as one made offline, does not count, and the agent you already have keeps working.
 
 [^roots]: Each copy in use is kept from Nix's garbage collector: the newest copy of each agent, and any older copy a running conversation still uses. They are recorded under `$XDG_STATE_HOME/olai/agent-distro`, or `~/.local/state/olai/agent-distro`. Every olai on the machine shares them, so two olai never keep different copies of one agent.

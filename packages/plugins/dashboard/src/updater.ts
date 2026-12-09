@@ -1,5 +1,5 @@
 /**
- * THE UPDATERS — what is waiting, the agent's runs over it, and the dashboard
+ * THE UPDATER — what is waiting, the agent's runs over it, and the dashboard
  * they leave, as one value a test can hold.
  *
  * It owns no fiber and reads no service: the server half hands it a clock,
