@@ -89,7 +89,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^nowchange]: After an agent changes a mail or an event through olai, olai asks Google about that list once, at once. Google's own search can go on listing an archived mail for a while, until the next look, within two minutes, or **Refresh**.
 
-[^nowunread]: When olai cannot read part of Google's answer, **Mail** says so in a notice line. The line counts the unread mails olai could not read, says it could not read the answer at all, or says unread mail is in Gmail that olai did not read. A quiet line counts the mails Google's own filters held back, such as spam. The first two also leave one warning in the service's log, in Google's names and counts, never a mail.
+[^nowunread]: When olai cannot read part of Google's answer, **Mail** says so in a notice line: the unread mails it could not read, or that it could not read the answer at all. Unread mail Google's own filters held back, such as spam, is a quiet line. The first two also warn.
 
 [^nowlog]: Each look leaves one line in the service's log: how it ended, how long it took, its calls to Google, and how many mails, events and lines it found, never a mail's words.
 
@@ -99,7 +99,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^unasked]: Nothing asks you about these now. An agent's call can invite a guest, who is mailed, add a video link or a repeat, and change or delete an event that has guests. It can move a thread to Trash or restore one, make, rename or recolour a label, and read mail or an event somebody outside your organization owns.
 
-[^unasked2]: The agent that sorts the Now page may open outside mail like any other. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
+[^unasked2]: The agent that sorts the Now page may open outside mail like any other, and in your own turn it may archive, trash, label, mark read and draft. A sort changes nothing. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash. [The Now page](dashboard.md) says which tools answer there.
 
 [^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes. A passing failure, such as a rate limit, refuses that one call and leaves the line as it was.
 
