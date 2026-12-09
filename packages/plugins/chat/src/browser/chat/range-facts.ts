@@ -20,15 +20,15 @@ import { liveAsk } from "../agents/say-line.ts"
 import { type Range, type RangeRow, rangesOf } from "./ranges.ts"
 
 /** The same row, field for field. */
-export const sameFact = (one: RangeRow, other: RangeRow): boolean =>
+const sameFact = (one: RangeRow, other: RangeRow): boolean =>
   one.id === other.id && one.person === other.person && one.rang === other.rang
   && one.first === other.first && one.asks === other.asks
 
 /** The same rows, field for field. */
-export const sameFacts = (one: ReadonlyArray<RangeRow>, other: ReadonlyArray<RangeRow>): boolean =>
+const sameFacts = (one: ReadonlyArray<RangeRow>, other: ReadonlyArray<RangeRow>): boolean =>
   one.length === other.length && one.every((row, at) => sameFact(row, other[at]!))
 
-export const sameRangeList = (one: ReadonlyArray<Range>, other: ReadonlyArray<Range>): boolean =>
+const sameRangeList = (one: ReadonlyArray<Range>, other: ReadonlyArray<Range>): boolean =>
   one.length === other.length && one.every((range, at) => {
     const rest = other[at]!
     return range.first === rest.first && range.last === rest.last && range.id === rest.id
@@ -36,7 +36,7 @@ export const sameRangeList = (one: ReadonlyArray<Range>, other: ReadonlyArray<Ra
   })
 
 /** What the range rule needs of the conversation it is reading. */
-export interface RangeFactsDeps {
+interface RangeFactsDeps {
   readonly rows: () => ReadonlyArray<string>
   readonly entry: (key: string) => () => ChatEntry | undefined
   /** The plugin whose own rows begin a range, or `undefined` for a chat that
