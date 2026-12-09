@@ -24,9 +24,14 @@ import { served } from "./serve.testlib.ts"
 
 const MAIN = path.join(import.meta.dirname, "main.ts")
 
-const olai = async (argv: ReadonlyArray<string>): Promise<{ readonly out: string; readonly err: string; readonly code: number }> => {
+const olai = async (
+  argv: ReadonlyArray<string>,
+  env: Readonly<Record<string, string>> = {},
+): Promise<{ readonly out: string; readonly err: string; readonly code: number }> => {
   const result = await run(process.execPath, [MAIN, ...argv], {
-    env: process.env,
+    // A DEAD ADDRESS BY DEFAULT: a case that names no server must not reach the
+    // olai installed on this machine. A caller may override it.
+    env: { ...process.env, OLAI_SURFACE_URL: "http://127.0.0.1:1", ...env },
     maxBuffer: 32 * 1024 * 1024,
     timeout: 10_000,
   })
@@ -68,11 +73,6 @@ test("nothing serving is exit 3, and this side invents no reading", async () => 
   expect(out.trim()).toBe("")
 }, 30_000)
 
-test("naming no server is a usage error", async () => {
-  const { code } = await olai(["surface", "now", "read"])
-  expect(code).toBe(2)
-}, 30_000)
-
 test("the word the plugin had is no subcommand", async () => {
   const { code } = await olai(["surface", "dashboard", "read", "--url", "http://127.0.0.1:1"])
   expect(code).toBe(2)
@@ -87,11 +87,33 @@ test("a verb that changes nothing prints its JSON answer, and a write prints its
     const read = await olai(["surface", "vault-plugins", "inspect", "--url", url])
     expect(read.code).toBe(0)
     expect(typeof JSON.parse(read.out)).toBe("object")
+    const answer = JSON.parse(read.out)
+    // THE SAME READ, with the flag BEFORE the plugin word and with `--json`
+    // beside it: the address is one grammar wherever it sits, and `--json` on a
+    // reader changes neither what it prints nor whether it parses.
+    const before = await olai(["surface", "--url", url, "vault-plugins", "inspect"])
+    expect(before.code).toBe(0)
+    expect(JSON.parse(before.out)).toEqual(answer)
+    const withJson = await olai(["surface", "vault-plugins", "inspect", "--json", "--url", url])
+    expect(withJson.code).toBe(0)
+    expect(JSON.parse(withJson.out)).toEqual(answer)
+    // ...and the variable names the same olai for the same read.
+    const byVariable = await olai(["surface", "vault-plugins", "inspect"], { OLAI_SURFACE_URL: url })
+    expect(byVariable.code).toBe(0)
+    expect(JSON.parse(byVariable.out)).toEqual(answer)
     // ...and a verb that does change something still says where it landed, in
     // one line a person can read.
     const wrote = await olai(["surface", "capture", "add", "measure the alcove", "--url", url])
     expect(wrote.code).toBe(0)
     expect(wrote.out).toContain("captured into")
+    // A WRITE NAMED BY THE VARIABLE is a write a person named; it needs no flag.
+    const written = await olai(["surface", "capture", "add", "measure the shelf"], { OLAI_SURFACE_URL: url })
+    expect(written.code).toBe(0)
+    expect(written.out).toContain("captured into")
+    // `--json` on a write hands over the record instead of the line.
+    const asJson = await olai(["surface", "--url", url, "capture", "add", "measure the sill", "--json"])
+    expect(asJson.code).toBe(0)
+    expect(typeof JSON.parse(asJson.out)).toBe("object")
   } finally {
     server.kill()
   }

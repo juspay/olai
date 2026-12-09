@@ -24,6 +24,8 @@ import { run } from "@kolu/child"
 import { expect, test } from "bun:test"
 import * as path from "node:path"
 
+import { INSTALLED_URL, URL_ENV } from "./dial.ts"
+
 const MAIN = path.join(import.meta.dirname, "main.ts")
 
 /** One CLI run, with both channels and the code — a refusal is not an error to
@@ -34,7 +36,9 @@ const olai = async (
   env: Readonly<Record<string, string>> = {},
 ): Promise<{ readonly out: string; readonly err: string; readonly code: number }> => {
   const result = await run(process.execPath, [MAIN, ...argv], {
-    env: { ...process.env, ...env },
+    // A DEAD ADDRESS BY DEFAULT: a case that forgets to name a server must not
+    // reach the olai installed on this machine. A caller may override it.
+    env: { ...process.env, OLAI_SURFACE_URL: "http://127.0.0.1:1", ...env },
     maxBuffer: 32 * 1024 * 1024,
     timeout: 10_000,
   })
@@ -68,13 +72,42 @@ test("every verb takes `--url`, and there is no socket anywhere", async () => {
   expect(out).not.toContain("--socket")
 }, 30_000)
 
-test("naming no server is a usage error, and never a guess", async () => {
-  // THE WHOLE POINT OF THE FLAG BEING REQUIRED. The reverted design fell back
-  // to a per-user path when nobody said where, which is how a capture meant for
-  // one vault landed in another and answered exactly like a success. Exit 2:
-  // the command was wrong and never left this process.
-  const { code } = await olai(["surface", "outlines", "keys", "outlines"])
-  expect(code).toBe(2)
+test("`list` opens no connection and answers from the build", async () => {
+  // The one command that is the face's own table, read off the spec: it must
+  // answer with no address named at all, and it is what a script loops over.
+  const { out, code } = await olai(["surface", "list"], { OLAI_SURFACE_URL: "" })
+  expect(code).toBe(0)
+  expect(out).toContain("capture")
+}, 30_000)
+
+test("`--url` goes anywhere after `surface`", async () => {
+  // The flag is declared on the PARENT as a shared flag, so effect/cli accepts
+  // it before the plugin word, after it, and at the end — one grammar for one
+  // decision, rather than a leaf flag every row has to redeclare.
+  const nowhere = "http://127.0.0.1:2"
+  const placed = [
+    ["surface", "--url", nowhere, "outlines", "keys", "outlines"],
+    ["surface", "outlines", "--url", nowhere, "keys", "outlines"],
+    ["surface", "outlines", "keys", "outlines", "--url", nowhere],
+  ] as const
+  for (const argv of placed) {
+    const { out, err, code } = await olai(argv)
+    expect([argv.join(" "), code]).toEqual([argv.join(" "), 3])
+    expect(err).toContain(`no surface at ${nowhere}`)
+    // A named address is named; the default's provenance line belongs to the
+    // case below.
+    expect(err).not.toContain("from $")
+    expect(out.trim()).toBe("")
+  }
+}, 60_000)
+
+test("with no flag, a read calls the variable's address and says where it came from", async () => {
+  const { out, err, code } = await olai(["surface", "outlines", "keys", "outlines"], {
+    OLAI_SURFACE_URL: "http://127.0.0.1:1",
+  })
+  expect(code).toBe(3)
+  expect(err).toContain("http://127.0.0.1:1 (from $OLAI_SURFACE_URL)")
+  expect(out.trim()).toBe("")
 }, 30_000)
 
 test("nothing serving is exit 3, and it names the address it tried", async () => {
@@ -115,11 +148,16 @@ test("`olai surface --help` is a page, not a dump of every verb", async () => {
     // …the two flags every verb takes, and where the answer goes — including
     // the one-line summary a write prints, which is the half a person acts on
     // and the half the ops layer's own answer has no room for.
-    "--url <server>",
+    "--url",
+    INSTALLED_URL,
+    URL_ENV,
     "--json",
     "A write prints one line",
     "--json prints the whole",
   ]) expect(out).toContain(said)
+  // The flag is OPTIONAL now, and its one description lives in the parser's own
+  // FLAGS section: a second sentence in the page would be one flag told twice.
+  expect(out).not.toContain("required")
   // And NOT the flat alphabetical listing the renderer would otherwise print
   // under the page — two listings of one set, of which the flat one reads like
   // the truth because the renderer wrote it.

@@ -45,7 +45,7 @@
  */
 import { DocumentPath, NodeId, type Address } from "@olai/format"
 import { NodeHttpServer, NodeRuntime, NodeServices } from "@effect/platform-node"
-import { reportingRunEdge, surfaceCommands, surfaceHelp } from "@kolu/surface-cli"
+import { type EndpointRequest, reportingRunEdge, surfaceCommands, surfaceHelp } from "@kolu/surface-cli"
 import { addressOf, printAddress } from "@olai/format"
 import { CONFIGURATION_FILE } from "@olai/plugin-api/configuration"
 import { toStdout } from "@olai/log"
@@ -54,7 +54,7 @@ import { Argument, CliConfig, Command, Flag, GlobalFlag } from "effect/cli"
 
 import { allowedOrigins } from "./allowedOrigins.ts"
 import { clientDist } from "./clientDist.ts"
-import { dialOlai, endpointFlags } from "./dial.ts"
+import { dialOlai, surfaceRoot } from "./dial.ts"
 import { dieWithParent } from "./dieWithParent.ts"
 import { AGENT_SIBLINGS } from "@olai/bundle/agent-face"
 import type { Tool } from "@olai/ops"
@@ -204,7 +204,7 @@ const annotationsFor = (row: string, tools: ReadonlyArray<Tool>) =>
 const HELP = {
   command: "surface",
   purpose:
-    "Call any verb of a running olai from a terminal — the same verbs an agent has, against the vault --url names.",
+    "Call any verb of a running olai from a terminal — the same verbs an agent has, against the olai --url or $OLAI_SURFACE_URL names, or the one on this machine for a read.",
   groups: [
     // Capture first because it is the reason most people type this at all, and
     // it is the one row whose whole table is a single verb.
@@ -225,13 +225,6 @@ const HELP = {
     search: "search nodes --text 'is:todo prop:pr'",
     markdown: "markdown map",
   },
-  flags: [
-    {
-      spelling: "--url <server>",
-      description:
-        "the olai to call — the address a browser opens (required; there is no default, and no remembered vault)",
-    },
-  ],
   answer: [
     "A write prints one line — where it landed, and a link to the row it made; --json prints the whole",
     "record instead. Every other answer goes to stdout as JSON already. A refusal goes to stderr, also as",
@@ -358,8 +351,10 @@ const surfaceCli = {
     annotate: annotationsFor(key, row.tools as ReadonlyArray<Tool>),
   }])),
   endpoint: {
-    flags: endpointFlags,
-    resolve: dialOlai,
+    // The flags are the PARENT's shared ones (`./dial.ts`'s `surfaceRoot`), so
+    // there is nothing left in this value to read: the request is the only
+    // thing the resolution needs from the command about to run.
+    resolve: (_values: unknown, request: EndpointRequest) => dialOlai(request),
     // The door is `/mcp`, which answers one POST with one frame and pushes
     // nothing — so `watch` and `--follow` are not mounted at all rather than
     // offered and then always failing (`./dial.ts`).
@@ -369,7 +364,7 @@ const surfaceCli = {
   info: { name: "olai" },
 } as const
 
-const surfaceCmd = Command.make("surface").pipe(
+const surfaceCmd = surfaceRoot.pipe(
   Command.withDescription(surfaceHelp(surfaceCli)),
   Command.withSubcommands([...surfaceCommands(surfaceCli)]),
 )
