@@ -525,6 +525,8 @@ export const TESTID = {
   /** The words at a range's right saying how many earlier sorts it folds
    *  away — `and 3 earlier`. Absent when it stands for the newest alone. */
   chatRangeEarlier: "chat-range-earlier",
+  /** The words on a range whose row waits on the person: `Waiting on you`,
+   *  and why the range is drawn open. */
   chatRangeAsking: "chat-range-asking",
   /** One row. `data-kind` is which of the six it is, and `data-entry-id` is
    *  its transcript key — which is what a lane names when it says which agent

@@ -2312,8 +2312,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         bound: null,
         commands: [],
         asking: 0,
-        // ...AND THE TURN WAS THE OUTGOING CONVERSATION'S, whatever it was.
-
         watching: [],
         servers: [],
         usage: null,
@@ -3471,7 +3469,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // would read olai's own pass as somebody's message — a question
           // alerted on that nobody is there to answer
           // ({@link ChatState.sleep}).
-          //
           if (sleep) move({ sleep: true })
           const started = yield* Effect.result(Effect.tryPromise({
             try: () => at.harness.hostTurn({ kind: "user", text: body, rang: from }, body),

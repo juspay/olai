@@ -1645,7 +1645,6 @@ export const ChatState = Schema.Struct({
    * ends.
    */
   sleep: Schema.Boolean,
-
   /**
    * THE TURN THAT JUST ENDED WAS CANCELLED, and it is on the state for the same
    * reason {@link sleep} is: the pass needs to tell a turn that ENDED from a
