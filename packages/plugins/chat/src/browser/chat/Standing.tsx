@@ -103,7 +103,7 @@ export function Standing(props: { readonly chat: Chat }) {
         <Show when={keeps()}>{(held) => (
           <p class="text-muted" data-testid={TESTID.chatReadOnly} data-keeps={held()} data-reads-lists={String(lists())}>
             {lists()
-              ? "This chat changes your notes and mail only in a turn you start. A sort changes nothing."
+              ? "This chat changes your notes and mail only in a turn you start. An update changes neither."
               : "This chat can read your notes and change nothing."}
           </p>
         )}</Show>

@@ -58,7 +58,7 @@ export { Config } from "./settings.ts"
 const NOTE_TEXT = [
   "# Now",
   "",
-  "This note is read by the agent that sorts your Now page, before every sort.",
+  "This note is read by the agent that updates your Now page, before every update.",
   "Write here what matters to you: what this week is about, who is urgent, what can always wait.",
   "",
 ].join("\n")

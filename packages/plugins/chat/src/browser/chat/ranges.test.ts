@@ -18,12 +18,12 @@ const asking = (id: string): RangeRow => ({ id, person: false, asks: true })
 test("two sorts between two of the person's messages are one line: the newest sort's, counting the earlier one", () => {
   const rows = [
     mine("p1"), rung("s1", "Sort the Now page: 2 items at 09:00."), agent("a1"),
-    rung("s2", "Sort the Now page: 3 items at 09:15."), agent("a2"), mine("p2"),
+    rung("s2", "Update the Now page: 3 items at 09:15."), agent("a2"), mine("p2"),
   ]
   expect(rangesOf(rows, "dashboard")).toEqual([
     // The answer to s2 is in the range and folded with it, and is not another
     // sort: a person counting what a press will show counts two.
-    { first: 1, last: 4, id: "s2", said: "Sort the Now page: 3 items at 09:15.", earlier: 1, asking: false },
+    { first: 1, last: 4, id: "s2", said: "Update the Now page: 3 items at 09:15.", earlier: 1, asking: false },
   ])
 })
 

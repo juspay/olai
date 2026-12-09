@@ -30,7 +30,7 @@ export const Config = Schema.Struct({
   drive: service("Drive and Docs tools for agents"),
   now: Schema.Boolean.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(false)),
-    Schema.annotate({ description: "Mail and Calendar on the Now page, and their text to the agent that sorts it" }),
+    Schema.annotate({ description: "Mail and Calendar on the Now page, and their text to the agent that updates it" }),
     preference,
   ),
   poll: Schema.String.check(Schema.makeFilter((value) => pollMillis(value) !== undefined, {

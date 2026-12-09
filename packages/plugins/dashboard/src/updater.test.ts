@@ -225,7 +225,7 @@ describe("the message", () => {
   }]
   test("opens with one plain line a person can read folded, then the run's token", () => {
     const lines = messageOf("tok", W, readings, null).split("\n")
-    expect(lines[0]).toBe("Sort the Now page: 2 items at 09:00.")
+    expect(lines[0]).toBe("Update the Now page: 2 items at 09:00.")
     expect(lines[1]).toBe("Run: tok")
     expect(lines[2]).toBe("Today is 2026-08-12; it is 09:00 local time.")
     expect(lines).toContain("- [Agenda] id=journal:worktop | label: order the worktop | detail: 3 days late | at: 2026-08-09")
@@ -318,7 +318,7 @@ describe("the message", () => {
   })
   test("the line's count is what a sort is handed: a line only coming up is in none", () => {
     const later = [{ ...readings[0]!, items: [...readings[0]!.items, { id: "tiles", label: "pick the tiles", at: "2026-08-14" }] }]
-    expect(messageOf("tok", W, later, null).split("\n")[0]).toBe("Sort the Now page: 2 items at 09:00.")
+    expect(messageOf("tok", W, later, null).split("\n")[0]).toBe("Update the Now page: 2 items at 09:00.")
   })
 })
 

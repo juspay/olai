@@ -30,7 +30,7 @@ test("a streamed append recomputes no range", () => {
     }
     return one
   }
-  cell("s1")[1](rang("Sort the Now page: 1 item at 09:00."))
+  cell("s1")[1](rang("Update the Now page: 1 item at 09:00."))
   cell("a1")[1](agent("The worktop is ordered."))
 
   let runs = 0
@@ -57,7 +57,7 @@ test("a streamed append recomputes no range", () => {
 
   // A SECOND SORT and its answer grow the range, which is a range that moved.
   setRows((was) => [...was, "s2", "a2"])
-  cell("s2")[1](rang("Sort the Now page: 2 items at 09:10."))
+  cell("s2")[1](rang("Update the Now page: 2 items at 09:10."))
   cell("a2")[1](agent("Two items, one card."))
   flush()
   expect(runs).toBe(2)

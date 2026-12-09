@@ -24,12 +24,12 @@ const duration = Schema.String.check(Schema.makeFilter((value) => everyMillis(va
 export const Config = Schema.Struct({
   every: duration.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_EVERY)),
-    Schema.annotate({ description: "How often the agent sorts the Now page, when something changed; off leaves only Refresh" }),
+    Schema.annotate({ description: "How often the agent updates the Now page, when something changed; off leaves only Refresh" }),
     preference,
   ),
   soon: duration.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SOON)),
-    Schema.annotate({ description: "How soon after a sort began lines that arrived or left start another, and how often Now looks at the lists while an agent can sort; off leaves both to every" }),
+    Schema.annotate({ description: "How soon after an update began lines that arrived or left start another, and how often Now looks at the lists while an agent can update; off leaves both to every" }),
     preference,
   ),
 })

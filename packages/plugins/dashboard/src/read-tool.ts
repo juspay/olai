@@ -35,7 +35,7 @@ export const readToolFor = (reading?: () => Outside): Tool =>
   calls(
     READ_TOOL,
     "Now",
-    "What the Now page holds: what is waiting on you, the dashboard the agent composed over it, and how the updating stands, as one JSON value. Takes nothing. It reads no source and starts no sort, so a program may call it on a timer and compare revision.",
+    "What the Now page holds: what is waiting on you, the dashboard the agent composed over it, and how its updates stand, as one JSON value. Takes nothing. It reads no source and starts no update, so a program may call it on a timer and compare revision.",
     Schema.Struct({}),
     false,
     (_client: unknown, _args: Record<string, never>) =>

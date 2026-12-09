@@ -88,8 +88,8 @@ function AgentLine(props: {
           </select>
           <button type="button" disabled={props.asking || reading() || chosen() === undefined} data-testid={TESTID.nowUpdate}
             class="flex h-8 shrink-0 items-center justify-center rounded-control border border-transparent bg-accent px-3 text-label font-semibold text-paper hover:opacity-90"
-            onClick={() => { const picked = chosen(); if (picked !== undefined) props.pick(picked) }}>Sort this page</button>
-          <span class="basis-full">It sorts this page from your lists and your note <span class="font-mono text-caption">{NOTE}</span>, {everySaid(props.now.every)}, also while the page is closed. You can talk to it here; it changes your notes and mail only when you ask.</span>
+            onClick={() => { const picked = chosen(); if (picked !== undefined) props.pick(picked) }}>Update this page</button>
+          <span class="basis-full">It updates this page from your lists and your note <span class="font-mono text-caption">{NOTE}</span>, {everySaid(props.now.every)}, also while the page is closed. You can talk to it here; it changes your notes and mail only when you ask.</span>
         </div>
       }>
         <div class={LINE} data-testid={TESTID.nowAgentLine}

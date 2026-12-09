@@ -56,12 +56,12 @@ export const SAID = {
   chatOff: "No agent is set up: the chat plugin is off.",
   unreachable: "The Now chat could not be reached; open it from the chat link and try again.",
   empty: "The agent finished without sending a widget olai could show.",
-  running: "A sort is already running.",
+  running: "An update is already running.",
   noAgent: "Pick an agent first.",
   working: "The Now chat is in the middle of a turn; try again once it has finished.",
-  chatGone: "The chat plugin went while the sort was running.",
-  noteGone: `${NOTE} went while the sort was running.`,
-  restarted: "The Now chat was started again while the sort was running.",
+  chatGone: "The chat plugin went while the update was running.",
+  noteGone: `${NOTE} went while the update was running.`,
+  restarted: "The Now chat was started again while the update was running.",
   token: "This is not the current Now run's token; only the run olai just sent may compose the page.",
 } as const
 
