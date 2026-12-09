@@ -10,7 +10,7 @@ One engine plugin, the plugin that runs one agent program: [claude](claude.md), 
 
 ## Where a conversation is drawn
 
-Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter] A read-only chat says so.[^readonly]
+Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter] A read-only chat says so.[^readonly][^nowreadonly]
 
 ## Give a row or a document a chat
 
@@ -32,9 +32,11 @@ olai can shorten a node agent's memory, and does nothing until you ask. The line
 
 Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in the plugins panel ([settings](../settings.md)).[^off]
 
-[^workflow]: [Talking to an agent](../chat.md) explains how to work with an agent. This page describes the plugin itself: what it needs, what it draws, and what it stores. The seven services it offers other plugins have [a page of their own](../architecture/chat-services.md).
+[^workflow]: [Talking to an agent](../chat.md) explains how to work with an agent. This page describes the plugin: what it needs, draws and stores. The seven services it offers other plugins have [a page of their own](../architecture/chat-services.md).
 
-[^readonly]: A plain one reads **This chat can read your notes and change nothing.** Only that plugin's tools change anything, with no terminal, CI or browser handed over. The Now page's reads **This chat changes your notes and mail only in a turn you start. A sort changes nothing.** In a sort it keeps its own; in your own turn it may write your notes and call Mail's tools. The mark, `chat-read-only`, is on the item: it survives a restart.
+[^readonly]: A plain one reads **This chat can read your notes and change nothing.** Only that plugin's own tools change anything, with no terminal, CI or browser handed over. A plugin opens one to report, not change. The engine's own tools still work; no agent removes the mark.
+
+[^nowreadonly]: The Now page's reads **This chat changes your notes and mail only in a turn you start. A sort changes nothing.** In a sort it may change nothing; in your own turn it may write your notes and call Mail's tools. The mark, `chat-read-only`, is on the item: it survives a restart.
 
 [^none]: With no engine available the agent menu says `No agent is set up` and offers **Open plugins**. The palette offers no **New chat** row while nothing can start.
 
@@ -44,15 +46,15 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     Nothing else in the chat waits with it: another agent picked while it downloads starts at once.
 
-[^page]: A chat's page is headed by one line that stays in view: the name of the row or document it is about, how the chat stands, and the path. A window under 540 pixels tall moves the path to a line of its own. With no chat yet, a box reading **Ask about <name>…** stands in the conversation's place.
+[^page]: A chat's page is headed by one line that stays in view: the row or document's name, how the chat stands, and the path. A window under 540 pixels tall moves the path to a line of its own. With no chat yet, a box reading **Ask about <name>…** stands in the conversation's place.
 
     The box you type in is pinned at the foot. On a desktop the agent line is pinned on it, with chips for the plan, the tools, running tasks and sleep.
 
-[^drawnonce]: The **Open beside ›** button opens the conversation in a new pane to the right, taking no pane already open. Pressing the item's name on a chat page puts the item in a pane beside the conversation, or goes to the pane already showing it; a deleted document leaves that name as plain text. Where a pane already holds a conversation, every other place reads **Shown beside** and takes you to that pane.
+[^drawnonce]: The **Open beside ›** button opens the conversation in a new pane to the right, taking no open pane. Pressing the item's name on a chat page puts the item in a pane beside the conversation, or goes to the pane showing it; a deleted document leaves that name as plain text. Where a pane already holds a conversation, every other place reads **Shown beside** and takes you to that pane.
 
 [^faces]: Chat draws in eleven places. The closed block below says what it draws in each.
 
-[^noteline]: A document's page carries one line at the top, under the path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda, the Trash or a file olai only shows. It reads nothing, so opening the document wakes no agent.
+[^noteline]: A document's page carries one line at the top, under the path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one: not an outline, a day, the Agenda, the Trash or a shown file. It reads nothing, so opening the document wakes no agent.
 
     Without a chat about that document, the line holds a box reading **Ask about plan…** where `Enter` sends, and an agent picker where more than one agent can start.
 
@@ -60,7 +62,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^list]: The **Chats** section stands above the files. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press goes to the chat's own tab; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
 
-[^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go.
+[^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go. ([node agents](../node-agents.md))
 
 [^charter]: The paragraph chat adds to every conversation tells the agent three things. A person reads the answer in the pane beside the outline. An id in backticks is clickable, while one in a code fence is a quotation. A link to an address inside olai is opened in place. The [mcp](mcp.md) plugin puts this paragraph into the instructions an agent receives when it starts.
 

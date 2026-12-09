@@ -57,30 +57,32 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 318 features and 2525 Gherkin `Scenario`/`Scenario Outline` entries, which cucumber runs as about 2693 scenarios: 64 of the entries are outlines, and their examples expand to 232. It is 143 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 300 of the 318 and 132 of the 143, with 18 features and 11 step files left here as the app's own:
+This suite is 370 features and 2914 Gherkin `Scenario`/`Scenario Outline` entries, 70 of them outlines. It is 176 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 349 of the 370 and 161 of the 176, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
-| `chat` | 70 | 645 | | `plugin-inspector` | 4 | 33 |
-| `outlines` | 65 | 578 | | `vault` | 5 | 31 |
-| `navigation` | 15 | 145 | | `codex` | 4 | 26 |
-| `markdown` | 13 | 130 | | `layout` | 6 | 24 |
-| `journal` | 9 | 94 | | `kolu` | 3 | 24 |
-| `vault-plugins` | 11 | 79 | | `theme` | 4 | 23 |
-| *the app itself* | 18 | 77 | | `trash` | 3 | 21 |
-| `tabs` | 13 | 76 | | `claude` | 3 | 19 |
-| `files` | 8 | 64 | | `settings` | 4 | 18 |
-| `hypertext` | 1 | 50 | | `browsing` | 2 | 16 |
-| `git` | 9 | 41 | | `odu` | 1 | 11 |
-| `preferences` | 5 | 41 | | `sidebar` | 2 | 10 |
-| `google` | 8 | 41 | | `antigravity` | 1 | 10 |
-| `hledger` | 7 | 38 | | `identity` | 2 | 9 |
-| `search` | 8 | 36 | | `omp` | 1 | 3 |
-| `link-preview` | 2 | 35 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
+| `chat` | 83 | 775 | | `plugin-inspector` | 4 | 33 |
+| `outlines` | 65 | 585 | | `search` | 9 | 32 |
+| `navigation` | 16 | 192 | | `vault` | 5 | 31 |
+| `markdown` | 19 | 183 | | `codex` | 6 | 30 |
+| `journal` | 9 | 105 | | `agent-distro` | 8 | 25 |
+| *the app itself* | 21 | 98 | | `kolu` | 3 | 24 |
+| `vault-plugins` | 11 | 81 | | `theme` | 4 | 24 |
+| `tabs` | 12 | 76 | | `trash` | 3 | 21 |
+| `google` | 10 | 74 | | `settings` | 4 | 18 |
+| `dashboard` | 15 | 73 | | `sidebar` | 3 | 16 |
+| `files` | 8 | 61 | | `browsing` | 2 | 16 |
+| `hypertext` | 1 | 50 | | `odu` | 1 | 11 |
+| `link-preview` | 2 | 45 | | `capture` | 3 | 11 |
+| `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
+| `git` | 9 | 41 | | `identity` | 2 | 9 |
+| `claude` | 5 | 38 | | `youtube` | 1 | 5 |
+| `hledger` | 7 | 38 | | `omp` | 1 | 3 |
+| `layout` | 8 | 34 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
 
-1401 of the 1712 entries run under a scratch copy. 37 features carry `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
+At the 2026-08-19 audit, 1401 of the then 1712 entries ran under a scratch copy. 37 features carried `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
 
 A 2026-08-19 audit cut ~160 that did not earn the browser; the grammar, the destination refusals, the trash wording, the install fetch and the rest of that list live in the unit suites now. Four browser-only claims the first cut left unpinned (anchor jump, sidebar inner scroll, same-page never-inside-itself, a preview's height after a late picture) are back. The second doorbell (2026-08-31) is the latest movement in both directions, and it moved a whole FILE as well as its scenarios. `the_feed_shows_its_mutes.feature` is `the_feed_opens_its_config.feature` now and lost half of itself: four of its eight scenarios went with the mute list the drawer's foot used to name, and a fifth — the one pinning what a config that muted nobody said — is a knobs scenario under a new title, since the `kolu` node in `_olai/Settings.olai` keeps the watch knobs and a conversation's wake FILTER FILE is the silence control. What the renamed file still holds is the WRENCH and its four states, which is the whole of what the foot is about once the mutes line is gone. Coming the other way, `the_doorbell_rings.feature` arrived carrying ONE scenario, which is all the doorbell earns here: what a filter file claims, what a wake MEANS and what the sentence says are pure functions over a parsed vault (`olai-plugin-kolu`'s `doorbell.test.ts`) and the three delivery arms run through a real chat against a real subprocess agent (`olai-plugin-chat`'s `deliveries.test.ts`), so what is left for a browser is the mechanics alone — a sentence nobody typed landing in the transcript, wearing a face that is not the person's, without the composer they were half way through typing in moving under them. Net: one feature more than before, and the census above counts both.
 

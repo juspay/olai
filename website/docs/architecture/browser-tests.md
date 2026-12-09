@@ -138,7 +138,7 @@ One row per group of feature files.
 | The shell, on a desk and on a phone | 67 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
 | Staying live | 24 | Going offline and reconnecting, writes from outside, a half-open socket, drafts that survive an outage, and what the server's log says about each way a connection drops. |
 | Link previews | 45 | The hover card for a node, a document and a conversation link, a hover that wakes no sleeping chat, and the kinds that offer none. |
-| The Now page | 40 | The front page before an agent is picked, what chats, the agenda and a plugin hand its agent, the widgets it sends from recorded answers, its timer, a failed sort, its read-only chat, and a plugin with two lists. |
+| The Now page | 73 | The front page before an agent is picked, what its agent is handed, recorded widgets, the timer, a failed sort, its chat that changes in your own turn, and a plugin with two lists. |
 
 </details>
 

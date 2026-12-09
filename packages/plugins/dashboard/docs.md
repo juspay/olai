@@ -20,7 +20,7 @@ With an agent picked, the page draws:
 2. The agent reads what is waiting and your note `_olai/Now.md`, then sends a few widgets: a headline, today as a strip of hours, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
 3. olai draws them as cards, the day across the top and a timeline down the side, and counts the rest per list.[^frame]
 
-A line that arrives or leaves starts a sort within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** asks every list first, reading `Reading your lists…` with its buttons off, then sorts[^ended]; **Open chat ›** opens its conversation, and the page draws it too.[^when][^chat][^sorts]
+A line that arrives or leaves starts a sort within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** asks every list first, reading `Reading your lists…` with its buttons off, then sorts[^ended]; **Open chat ›** opens its conversation, and the page draws it too.[^when][^chat][^chatplace][^sorts]
 
 ## Reach Now, or switch it off
 
@@ -60,7 +60,9 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
-[^chat]: It is the conversation of the note `_olai/Now.md`. **Open beside ›** puts it in a pane, where the page draws one **Shown beside** line instead. From 1,152 pixels of the page's width it is a 360-pixel right column, with the board and the Agenda on the left. Narrower, the order is board, chat, Agenda. It scrolls inside itself and is not pinned; **Close** unpicks the agent.
+[^chat]: It is the conversation of the note `_olai/Now.md`. Every sort is a turn in this one conversation, which only lengthens; **Fresh start** begins another. One agent and one model do both jobs, and while the agent waits on your answer the page is not sorted. A message you send while a sort runs is held and answered in a turn of its own, and a change you ask for there is made.
+
+[^chatplace]: The **Open beside ›** button puts the chat in a pane, where the page draws one **Shown beside** line instead. From 1,152 pixels of the page's width it is a 360-pixel right column, with the board and the Agenda on the left. Beside the chat, the board's timeline stays under the other cards until the page is 1,510 pixels wide. Narrower, the order is board, chat, Agenda. It scrolls inside itself and is not pinned; **Close** unpicks the agent.
 
 [^sorts]: A sort is one line, such as `Sort the Now page: 11 items at 09:39.`, with `and 3 earlier` between your messages. Press it to read them.
 
