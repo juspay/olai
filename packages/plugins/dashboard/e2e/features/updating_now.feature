@@ -3,7 +3,7 @@ Feature: An agent updates the Now page with widgets
   Pick an agent on the Now page and it reads what is waiting, then answers
   with widgets from the kit; olai draws them in its frame. An update with no
   widget olai could show leaves the page as it was and says so. The agent's
-  chat is read-only: only the page's own widget tools change anything.
+  chat changes notes and mail only in a turn the person starts.
 
   Scenario: Picking an agent updates the page into its widgets
     Given the row "alcove" is due today in "house.olai"
@@ -71,7 +71,7 @@ Feature: An agent updates the Now page with widgets
     And the agent's newest update holds "label: order the worktop"
     And there should be no page errors
 
-  Scenario: The Now chat changes no note in an update, and the person's own turn changes one
+  Scenario: The Now chat says when it changes notes, and a note change the person asks for there is made
     Given the row "alcove" is due today in "house.olai"
     And the agent answers Now with "kitchen-week"
     And I open the app
