@@ -607,7 +607,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       if (event.kind === "delivered") {
         const mine = run
         if (
-          mine !== null && mine.delivered === null
+          mine !== null && mine.delivered === null && event.from === deps.keeps
           && event.body.split("\n").some((line) => line.trim() === `Run: ${mine.token}`)
         ) mine.delivered = event.session
         return Effect.void

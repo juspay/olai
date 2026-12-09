@@ -1119,6 +1119,19 @@ describe("a run's life", () => {
     expect(w.sorter.view().sorting).toBeNull()
     expect(w.sorter.view().sorted?.widgets).toHaveLength(1)
   })
+  test("a delivered message from another plugin does not name the sort's turn, even with its token", async () => {
+    const w = world({ deliver: false })
+    await run(w.tie(TIE))
+    expect(await run(w.sorter.refresh(press()))).toBeNull()
+    expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
+    const body = w.told.at(-1)!.text
+    await run(w.sorter.seen({ kind: "delivered", id: "r", from: "kolu", agent: "claude", session: "s1", body }))
+    await run(w.turn("done"))
+    expect(w.sorter.view().sorting).not.toBeNull()
+    await run(w.sorter.seen({ kind: "delivered", id: "r", from: "dashboard", agent: "claude", session: "s1", body }))
+    await run(w.turn("done"))
+    expect(w.sorter.view().sorting).toBeNull()
+  })
   test("a pick whose note has no tie yet ends on its own delivered turn", async () => {
     const w = world({ deliver: false })
     expect(await run(w.sorter.pick("claude", press()))).toBeNull()
