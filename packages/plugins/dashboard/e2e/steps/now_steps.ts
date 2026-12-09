@@ -1,7 +1,7 @@
 /**
  * THE NOW PAGE'S OWN STEPS — the page, the lines its widgets place, and its
- * door in the sidebar. What a line is is asked as a `data-` fact
- * (`data-line-id`, `data-tone`), never as the classes that paint it.
+ * door in the sidebar. A line is found by the widget kit's own classes and
+ * its label; its tone is asked as a `data-` fact (`data-tone`).
  */
 import * as assert from "node:assert";
 import { readFileSync } from "node:fs";

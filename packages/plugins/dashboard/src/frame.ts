@@ -33,7 +33,7 @@ export interface Frame {
 /** THE ONE COUNT RULE, for every list: of the lines `placed` does not hold,
  *  and but for a coming-up one, a line waits when `known` holds it and is new
  *  when it does not. */
-export const countsOf = (
+const countsOf = (
   sources: ReadonlyArray<ReadSource>, placed: ReadonlySet<string>, known: ReadonlySet<string>, today: string,
 ): ReadonlyArray<ListCount> =>
   sources.map((source) => {

@@ -9,7 +9,7 @@
  *
  * NOW ALWAYS HAS AN AGENT. With none picked it reads no list and holds none;
  * the tie going forgets what was held. While one is picked it holds THE LAST
- * LOOK OF EACH LIST: its lines, when the read answered, the entry it was read
+ * LOOK OF EACH LIST: its lines, when they were read, the entry it was read
  * from, and that entry's count of `changed` when the read started. It uses
  * them to hand lines to the agent, to count, and to notice arrivals and
  * leavings. A read is a look (the `Attention` door's `read`), one at a time
@@ -141,8 +141,6 @@ export interface Sorter {
   readonly today: () => string
   /** The oldest read time among the held lists, `null` with none. */
   readonly asOf: () => string | null
-  /** Since when a press has been waiting for its lists, or `null`. */
-  readonly reading: () => string | null
   /** Why the timer starts no sort now, or `null` when it may. */
   readonly holdOf: () => string | null
   /** How long the timer may sleep before it looks again, unless woken: until
@@ -484,7 +482,6 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     every: () => every,
     today: dayNow,
     asOf: () => looked().reduce<string | null>((oldest, one) => oldest === null || Date.parse(one.at) < Date.parse(oldest) ? one.at : oldest, null),
-    reading: () => readingSince,
     holdOf,
     nextWake: () => {
       const ms = beat()

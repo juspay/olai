@@ -10,7 +10,8 @@
  */
 import type { Item, Lookup } from "@olai/widgets"
 
-import type { Line, Now } from "./wire.ts"
+import type { ReadSource } from "./lines.ts"
+import type { Now } from "./wire.ts"
 
 /** An item's id in a run: its list's key and its id within that list, so an
  *  unnamed list's ids are `<plugin>:<id>` and a named one's
@@ -18,11 +19,7 @@ import type { Line, Now } from "./wire.ts"
 export const runIdOf = (key: string, id: string): string => `${key}:${id}`
 
 /** A list's lines, as the server holds them. */
-export interface Listed {
-  readonly key: string
-  readonly said: string
-  readonly items: ReadonlyArray<Line>
-}
+type Listed = Pick<ReadSource, "key" | "said" | "items">
 
 /** Every line as a kit item, by its run id, in the lists' order. */
 export const itemsOf = (sources: ReadonlyArray<Listed>): ReadonlyMap<string, Item> =>

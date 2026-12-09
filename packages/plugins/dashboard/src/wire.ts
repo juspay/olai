@@ -30,15 +30,7 @@ export type Line = typeof Line.Type
 
 /** One line a widget places, as the widget kit reads it: its run id
  *  (`<list>:<id>`), its words, and the heading of the list it is in. */
-export const PlacedLine = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  source: Schema.String,
-  detail: Schema.optionalKey(Schema.String),
-  href: Schema.optionalKey(Schema.String),
-  tone: Schema.optionalKey(Tone),
-  at: Schema.optionalKey(Schema.String),
-})
+export const PlacedLine = Schema.Struct({ ...Line.fields, source: Schema.String })
 export type PlacedLine = typeof PlacedLine.Type
 
 /** One list's counts: its identity (the plugin's name, or `<plugin>.<list>`

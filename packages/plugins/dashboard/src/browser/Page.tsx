@@ -30,11 +30,11 @@ import { panelDoor } from "./panel-door.ts"
 
 const CARD = "now-card rounded-surface border border-rule bg-panel p-3"
 
-export const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
+const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
 const BUTTON = "rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
 
 /** What the line says while a press waits for its lists. */
-export const READING_SAID = "Reading your lists…"
+const READING_SAID = "Reading your lists…"
 
 /** How a line opens its address, handed to the widget kit. */
 const Link: LinkComponent = (props) => {

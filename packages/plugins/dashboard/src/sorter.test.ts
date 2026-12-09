@@ -122,8 +122,8 @@ const world = (options: {
   const told: Array<{ readonly how: "open" | "say"; readonly text: string; readonly readOnly?: unknown }> = []
   let saved: Kept | null = null
   let tokens = 0
-  /** Every value `reading()` had at a change a reader would see, and how
-   *  many such changes there were. */
+  /** Every value the view's `reading` had at a change a reader would see,
+   *  and how many such changes there were. */
   const readings: Array<string | null> = []
   const changes = countOf()
   // REPORTING, the door does what chat does: the turn a message starts is
@@ -150,7 +150,7 @@ const world = (options: {
     keeps: "dashboard",
     catalogue: CATALOGUE,
     changed: () => {
-      readings.push(sorter.reading())
+      readings.push(sorter.view().reading)
       changes.add()
     },
     wake: () => { wakes++ },
@@ -445,7 +445,7 @@ describe("looking before a sort", () => {
     const refreshed = run(w.sorter.refresh(press()))
     await w.until(() => lines(w.sorter, "journal") === 1)
     expect(w.mail.answered.value()).toBe(mail + 1)
-    expect(w.sorter.reading()).not.toBeNull()
+    expect(w.sorter.view().reading).not.toBeNull()
     w.mail.release()
     expect(await refreshed).toBeNull()
     expect(w.told).toHaveLength(2)
@@ -489,13 +489,13 @@ describe("looking before a sort", () => {
     w.journal.hold()
     const refreshed = Effect.runPromiseExit(w.sorter.refresh(press()))
     await w.journal.reads.at(1)
-    expect(w.sorter.reading()).not.toBeNull()
+    expect(w.sorter.view().reading).not.toBeNull()
     await run(Scope.close(scope, Exit.void))
     expect(w.journal.cut.value()).toBe(1)
     expect(Exit.hasInterrupts(await refreshed)).toBe(true)
     expect(w.journal.answered.value()).toBe(0)
     expect(w.told).toHaveLength(0)
-    expect(w.sorter.reading()).toBeNull()
+    expect(w.sorter.view().reading).toBeNull()
   })
 })
 
@@ -507,16 +507,16 @@ describe("reading", () => {
     w.journal.hold()
     const first = run(w.sorter.refresh(press()))
     await w.journal.reads.at(2)
-    const since = w.sorter.reading()
+    const since = w.sorter.view().reading
     expect(since).toBe(w.at())
     w.pass(MINUTE)
     const second = run(w.sorter.refresh(press()))
-    expect(w.sorter.reading()).toBe(since)
+    expect(w.sorter.view().reading).toBe(since)
     w.journal.release()
     const answers = [await first, await second]
     expect(answers).toContain(null)
     expect(answers).toContain(SAID.running)
-    expect(w.sorter.reading()).toBeNull()
+    expect(w.sorter.view().reading).toBeNull()
     // Never anything but the first press's time, then null.
     expect(new Set(w.readings.filter((one): one is string => one !== null))).toEqual(new Set([since!]))
   })
@@ -528,10 +528,10 @@ describe("reading", () => {
     expect(await run(w.sorter.refresh(press()))).toBe(SAID.working)
     expect(w.reads()).toBe(reads)
     expect(w.readings.slice(marks)).toEqual([])
-    expect(w.sorter.reading()).toBeNull()
+    expect(w.sorter.view().reading).toBeNull()
     const dying = world({ opening: Effect.die(new Error("the door broke")) })
     await expect(run(dying.sorter.pick("claude", press()))).rejects.toThrow("the door broke")
-    expect(dying.sorter.reading()).toBeNull()
+    expect(dying.sorter.view().reading).toBeNull()
     expect(dying.readings.some((one) => one !== null)).toBe(true)
     expect(dying.readings.at(-1)).toBeNull()
   })

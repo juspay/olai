@@ -9,13 +9,11 @@
  */
 import type { Item } from "@olai/widgets"
 import { Dynamic } from "@solidjs/web"
-import { Show } from "solid-js"
 
 import { openingOf } from "../lines.ts"
 import { TESTID } from "../testids.ts"
 
-/** The five fields a line is drawn from, which a wire line and a kit item
- *  both have. */
+/** The five fields a line is drawn from, which a kit item has. */
 type LineValue = Pick<Item, "id" | "label" | "detail" | "tone" | "href">
 
 const SHAPE =
@@ -29,7 +27,7 @@ const MARK: Readonly<Record<string, string>> = {
   quiet: "rounded-full border border-muted bg-transparent",
 }
 
-export function Line(props: { readonly line: LineValue; readonly source?: string }) {
+export function Line(props: { readonly line: LineValue }) {
   const opening = () => openingOf(props.line.href)
   return (
     <Dynamic
@@ -47,9 +45,6 @@ export function Line(props: { readonly line: LineValue; readonly source?: string
       <span class={`min-w-0 flex-1 truncate text-label ${props.line.tone === "alarm" ? "text-alarm" : "text-muted"}`} data-testid={TESTID.nowLineDetail}>
         {props.line.detail ?? ""}
       </span>
-      <Show when={props.source}>
-        {(source) => <span class="shrink-0 text-caption text-muted">{source()}</span>}
-      </Show>
     </Dynamic>
   )
 }

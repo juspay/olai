@@ -4,11 +4,11 @@
  *
  * The run's token, the day and local time the reading was taken, the standing
  * lines on what to put on the page ({@link STANDING}), and one line per item:
- * source, id, label, detail, time, whether it waits on the person's answer,
- * whether it is coming up rather than waiting (its day is after today), its
- * mark when it is a `notice` or an `alarm`, whether the last sort did not know
- * it, and last the item's body, cut short; then the read tools the lists
- * name, as the agent calls them. This message is the only place a body goes.
+ * source, id, label, detail, time, whether it is coming up rather than
+ * waiting (its day is after today), its mark when it is a `notice` or an
+ * `alarm`, whether the last sort did not know it, and last the item's body,
+ * cut short; then the read tools the lists name, as the agent calls them,
+ * with when to use one. This message is the only place a body goes.
  */
 import { createHash } from "node:crypto"
 
@@ -22,9 +22,9 @@ export const BODY_CAP = 1_000
 /** Where a body was cut. */
 export const CUT = "… [cut]"
 
-/** A list as the agent reads it: the same lines the page draws
- *  (`./lines.ts`'s `lineOf`), so a line's time, and so whether it is coming
- *  up, is decided once for both, and each line's body. */
+/** A list as the agent reads it: its lines as `./lines.ts`'s `lineOf` made
+ *  them, so a line's time, and so whether it is coming up, is decided once
+ *  for the agent and the widgets, and each line's body. */
 export interface Reading {
   /** The list's identity (`AttentionEntry`'s `key`). */
   readonly key: string
