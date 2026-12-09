@@ -69,13 +69,6 @@ export interface LiveSession {
    * decided there: only the delivery knows which turn it started.
    */
   readonly sleep?: boolean
-  /**
-   * THE TURN IN FLIGHT WAS OPENED BY THE PERSON'S OWN SEND — carried out of the
-   * panel's state for {@link sleep}'s reason, because only the panel knows
-   * which message opened a turn. It is what a restricted chat's ticket reads
-   * per call to open the door for that turn and for no other.
-   */
-  readonly person?: boolean
 }
 
 /** The public chat is the scheduler over panels, with every acquired node
@@ -121,6 +114,14 @@ export interface Chat extends Panel {
    */
   readonly seen: (to: Conversing, at: string) => Effect.Effect<void, OpFailure>
   readonly live: () => ReadonlyMap<string, LiveSession>
+  /**
+   * WHETHER THE TURN THIS NODE AGENT IS ON WAS OPENED BY THE PERSON'S OWN SEND
+   * — the panel's own fact ({@link Panel.personTurn}), read per call.
+   *
+   * `false` for a node with no live seat and no such panel: there is no turn
+   * there to open, which is the same answer as a turn a plugin opened.
+   */
+  readonly personTurnAt: (node: string) => boolean
   /**
    * TAKE BACK ONE PLUGIN'S UNDELIVERED WORDS for one conversation — BOTH HOLDS,
    * because a body can be waiting in either of them.
@@ -1526,6 +1527,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       reading,
       entries: () => panelOf().entries(),
       state: () => panelOf().state(),
+      personTurn: () => panelOf().personTurn(),
       withdraw,
       /**
        * ONE CLOSE, AND IT IS THE WHOLE VERB ({@link Chat.sleep}).
@@ -1553,6 +1555,8 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         seatWatchers.add(listen)
         return () => { seatWatchers.delete(listen) }
       },
+      personTurnAt: (node) => [...nodes.values()]
+        .find((one) => one.node === node && !one.history && !one.closing)?.panel.personTurn() ?? false,
       live: () => new Map(
         [...nodes.values()].filter((slot) => !slot.history).map((slot) => [slot.node, {
           status: slot.state.status,
@@ -1562,7 +1566,6 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           // ... AND WHOSE TURN IT IS, which is the one thing on this reading
           // that is about olai rather than about the agent.
           sleep: slot.state.sleep,
-          person: slot.state.person,
         } satisfies LiveSession]),
       ),
       overheard: () => root.overheard(),

@@ -622,6 +622,18 @@ export interface Panel {
    * the refusal a stale tab meets is the door's, one level up.
    */
   readonly seen: (to: Conversing, at: string) => Effect.Effect<void, OpFailure>
+  /**
+   * WHETHER THE TURN THE AGENT IS ON WAS OPENED BY THE PERSON'S OWN SEND — the
+   * one fact a restricted conversation's door asks, per call.
+   *
+   * By THE ROW of the turn in flight ({@link Harness.turn}), and by the opener
+   * recorded for that row, so a message of the person's that waited behind a
+   * sort is answered in a turn of its own and changes what a person's turn may
+   * change. An agent may have more than one prompt out; a plugin's turn beside
+   * the person's holds the answer at `false`, because nothing may change while
+   * a sort's turn is still open.
+   */
+  readonly personTurn: () => boolean
   readonly cancel: Effect.Effect<void, OpFailure>
   /** Start a fresh conversation with the named agent
    *  ({@link ./agents/roster.ts}). The agent is an ARGUMENT because every new
@@ -1818,6 +1830,25 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     let sleepTurn: string | null = null
 
     /**
+     * THE TURNS IN FLIGHT, each by the row it is the turn of, and who opened
+     * it. A turn is the person's only when a send from a browser opened it: a
+     * steered message never becomes a turn (it is acted on inside the one that
+     * is running), and a plugin's row {@link turnsOpen} as a plugin opened it.
+     */
+    const turnsOpen = new Map<string, "person" | "plugin">()
+    /**
+     * IS THE TURN THE AGENT IS ON THE PERSON'S, and no turn a plugin opened in
+     * flight beside it? The person may send while a sort runs; the agent holds
+     * those words and runs them as their own turn after the sort's, which is
+     * the turn the door may open. Two prompts out at once is the one shape a
+     * plugin's turn and the person's could share, and the plugin's wins.
+     */
+    const personTurn = (): boolean => {
+      const on = talking?.harness.turn() ?? null
+      return on !== null && turnsOpen.get(on) === "person" && ![...turnsOpen.values()].includes("plugin")
+    }
+
+    /**
      * THE PANEL'S ONE WORD, read off the conversation's phase.
      *
      * Three of olai's five statuses are this end's own and are not derived
@@ -2016,6 +2047,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         ended(change)
         return
       }
+      // A ROW THE CONVERSATION TOOK AWAY IS NO TURN ANY MORE — a session clear
+      // or a load empties the transcript, and the opener recorded for a row
+      // nothing will end must not linger.
+      for (const id of change.removes) turnsOpen.delete(id)
       // THE PLAN COMES OUT FIRST, before anything is folded: it is a cell here
       // and a row there ({@link planAt}).
       const upserts: Array<ChatEntry> = []
@@ -2242,9 +2277,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         sleepTurn = null
         outcome = { ...outcome, sleep: false }
       }
-      // NO TURN IS IN FLIGHT ANY MORE, so the one fact about who opened it goes
+      // NO TURN IS IN FLIGHT ANY MORE, so the row that named its opener goes
       // with it — whatever ended the turn, cancelled and failed included.
-      outcome = { ...outcome, person: false }
+      turnsOpen.delete(turn.row)
       move(outcome)
       alongside(saidHere())
       alongside(flushing)
@@ -2270,6 +2305,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       publish({ upserts: [], removes: [...rows.keys()], appends: [] })
       rows.clear()
       planAt = null
+      turnsOpen.clear()
       move({
         session: null,
         settings: [],
@@ -2278,7 +2314,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         commands: [],
         asking: 0,
         // ...AND THE TURN WAS THE OUTGOING CONVERSATION'S, whatever it was.
-        person: false,
+
         watching: [],
         servers: [],
         usage: null,
@@ -3303,26 +3339,26 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // doorbell holds are what wait for a boundary, and the one caller
             // here is a conversation being opened, which has no turn to join.
             if (rang !== undefined) {
-              move({ person: false })
-              return Effect.tryPromise({
-                try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
-                catch: (cause) => asFailure(cause),
-              })
+              return Effect.tap(
+                Effect.tryPromise({
+                  try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
+                  catch: (cause) => asFailure(cause),
+                }),
+                (started) => Effect.sync(() => { turnsOpen.set(started.rowId, "plugin") }),
+              )
             }
-            // A MESSAGE THE AGENT HOLDS BEHIND A RUNNING TURN OPENED NO TURN,
-            // so it marks nothing: the turn it is finally answered in was
-            // opened by whoever queued it, and saying otherwise here would
-            // hand a restricted chat a turn it must not change anything in
-            // (`ChatState.person`).
-            const opens = at.harness.state().busySince === null
-            if (opens) move({ person: true })
-            return Effect.tryPromise({
-              try: () => at.harness.prompt(asked, steer),
-              catch: (cause) => asFailure(cause),
-            }).pipe(Effect.onError(() => Effect.sync(() => {
-              // NOTHING OPENED, so nothing may go on claiming a turn.
-              if (opens) move({ person: false })
-            })))
+            // THE ROW IS THE PERSON'S, whether it starts a turn now or waits
+            // for the agent behind one: the agent runs the held message as a
+            // turn of its own, and `harness.turn()` names that row when it
+            // does. A steered row never becomes a turn, so its entry is never
+            // read.
+            return Effect.tap(
+              Effect.tryPromise({
+                try: () => at.harness.prompt(asked, steer),
+                catch: (cause) => asFailure(cause),
+              }),
+              (sent) => Effect.sync(() => { turnsOpen.set(sent.rowId, "person") }),
+            )
           }))
           outgoing.set(sent.rowId, body)
           // ... AND THE CONTRACT IS SAID AND MARKED, both halves together and
@@ -3437,14 +3473,12 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // alerted on that nobody is there to answer
           // ({@link ChatState.sleep}).
           //
-          // ...AND IT IS NOT THE PERSON'S TURN, whatever the last one was: this
-          // message opens this one, and a restricted chat changes nothing in
-          // it (`ChatState.person`; the turn's end clears it either way).
-          move({ ...(sleep ? { sleep: true } : {}), person: false })
+          if (sleep) move({ sleep: true })
           const started = yield* Effect.result(Effect.tryPromise({
             try: () => at.harness.hostTurn({ kind: "user", text: body, rang: from }, body),
             catch: (cause) => asFailure(cause),
           }))
+          if (started._tag === "Success") turnsOpen.set(started.success.rowId, "plugin")
           // A CONVERSATION THAT WOULD NOT TAKE IT IS ONE THAT IS HOLDING IT:
           // the body stays where it was and the next boundary tries again,
           // which is the same answer a running turn gives. There is nobody to
@@ -3706,6 +3740,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           outgoing.set(id, prompt)
           return yield* Effect.fail(went.failure)
         }
+        // THE SAME ROW, SENT AGAIN, with the opener its mark says: a plugin's
+        // row keeps its turn, and a person's starts theirs.
+        const again = rows.get(id)
+        turnsOpen.set(id, again?.kind === "user" && again.rang !== undefined ? "plugin" : "person")
       }))
 
     /**
@@ -4204,6 +4242,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         if (now !== state.bound) move({ bound: now })
       },
       send,
+      personTurn,
       // Under the SAME permit as a session change, because the two touch one
       // directory: a chunk that found the conversation's directory a moment
       // before `discard` removed it would be writing into a directory being

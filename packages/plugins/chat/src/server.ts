@@ -1502,7 +1502,7 @@ export default definePlugin({
             () => {
               const said = restrictionAt(node)
               if (said === null) return null
-              return chat?.live().get(node)?.person === true
+              return chat?.personTurnAt(node) === true
                 ? { ...restrictionIn(said), open: true }
                 : restrictionIn(said)
             },

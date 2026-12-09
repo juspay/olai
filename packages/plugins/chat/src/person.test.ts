@@ -129,10 +129,10 @@ describe("who opened the turn", () => {
     await closing(chat, async () => {
       await run(chat.send("wait:900", [], []))
       await until("the turn to be running", () => chat.state().status === "thinking")
-      expect(chat.state().person).toBe(true)
+      expect(chat.personTurn()).toBe(true)
       await run(chat.cancel)
       await until("the cancelled turn's end", () => chat.state().status !== "thinking")
-      expect(chat.state().person).toBe(false)
+      expect(chat.personTurn()).toBe(false)
     })
   }, 20_000)
 
@@ -142,7 +142,7 @@ describe("who opened the turn", () => {
       await run(chat.doorFor(KOLU).deliver(open(chat), () => RANG))
       await until("the machine's row", () => rung(chat).length === 1)
       expect(rung(chat)[0]?.rang).toBe(KOLU)
-      expect(chat.state().person).toBe(false)
+      expect(chat.personTurn()).toBe(false)
     })
   }, 20_000)
 
@@ -154,11 +154,11 @@ describe("who opened the turn", () => {
         // write inside it.
         await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:2000"))
         await until("the plugin's turn", () => chat.state().status === "thinking")
-        expect(chat.state().person).toBe(false)
+        expect(chat.personTurn()).toBe(false)
         await run(chat.send("quick", [], []))
         // ...AND IT IS STILL NOT THE PERSON'S while the plugin's turn runs:
         // whatever the agent does with the words, it opened no turn.
-        expect(chat.state().person).toBe(false)
+        expect(chat.personTurn()).toBe(false)
       })
     }, 25_000)
   }
@@ -167,14 +167,14 @@ describe("who opened the turn", () => {
     const chat = await panel()
     await closing(chat, async () => {
       await run(chat.send("wait:900", [], []))
-      await until("the person's turn", () => chat.state().status === "thinking" && chat.state().person)
+      await until("the person's turn", () => chat.state().status === "thinking" && chat.personTurn())
       await run(chat.doorFor(KOLU).deliver(open(chat), () => RANG))
       // Held: no row yet, and the person's turn still owns the panel.
       expect(rung(chat)).toEqual([])
-      expect(chat.state().person).toBe(true)
+      expect(chat.personTurn()).toBe(true)
       await until("the boundary to let it in", () => rung(chat).length === 1)
       await until("the person's turn's end", () => chat.state().status !== "thinking")
-      expect(chat.state().person).toBe(false)
+      expect(chat.personTurn()).toBe(false)
     })
   }, 25_000)
 
@@ -182,8 +182,8 @@ describe("who opened the turn", () => {
     const chat = await panel()
     await closing(chat, async () => {
       await run(chat.send("fail", [], []))
-      await until("the person's turn", () => chat.state().status === "thinking" && chat.state().person)
-      await until("the failed turn's end", () => chat.state().status !== "thinking" && !chat.state().person)
+      await until("the person's turn", () => chat.state().status === "thinking" && chat.personTurn())
+      await until("the failed turn's end", () => chat.state().status !== "thinking" && !chat.personTurn())
     })
   }, 20_000)
 })
