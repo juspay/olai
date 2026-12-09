@@ -99,7 +99,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^unasked]: Nothing asks you about these now. An agent's call can invite a guest, who is mailed, add a video link or a repeat, and change or delete an event that has guests. It can move a thread to Trash or restore one, make, rename or recolour a label, and read mail or an event somebody outside your organization owns.
 
-[^unasked2]: The agent that sorts the Now page may open outside mail like any other; a sort changes nothing. [The Now page](dashboard.md) says what a turn of yours may change, and that olai cannot undo it.
+[^unasked2]: The agent that sorts the Now page may open outside mail like any other; [the Now page](dashboard.md) says what it may change. A change you did not want shows in the conversation and in Google, and olai cannot undo it; `google_mail_untrash` restores a thread from Trash.
 
 [^refused]: When Google refuses a service outright, such as an MCP API not enabled in your project, the `google` line names the service and shows Google's own message, such as `Calendar MCP API has not been used in project olai-example before or it is disabled`, and moves under **Needs attention**. The agent's call is refused with the same words. The message goes once a call to that service goes through, or the connection changes. A passing failure, such as a rate limit, refuses that one call and leaves the line as it was.
 
