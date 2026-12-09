@@ -17,7 +17,7 @@ import { agoOf, createNow } from "@olai/web/client/ago.ts"
 import { Dynamic, type JSX } from "@solidjs/web"
 import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js"
 
-import type { AgentLineProps, NowPart } from "../index.ts"
+import type { AgentLineProps, NowChatProps, NowPart } from "../index.ts"
 import { NOTE } from "../index.ts"
 import { openingOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
@@ -29,6 +29,9 @@ import { Line } from "./Line.tsx"
 import { panelDoor } from "./panel-door.ts"
 
 const CARD = "now-card rounded-surface border border-rule bg-panel p-3"
+
+/** The note the chat in the page's seat belongs to. */
+const ITEM = { kind: "note", path: NOTE } as const
 
 const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
 const BUTTON = "rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
@@ -59,13 +62,13 @@ function AgentLine(props: {
 }) {
   const [engine, setEngine] = createSignal<string | undefined>(undefined)
   const chosen = () => engine() ?? props.now.engines[0]?.id
-  /** A press is reading its lists, and no sort runs yet. */
-  const reading = () => props.now.reading !== null && props.now.sorting === null
+  /** A press is reading its lists, and no update runs yet. */
+  const reading = () => props.now.reading !== null && props.now.updating === null
   const ticking = createNow()
   const LINE = "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-surface border border-rule bg-panel px-3 py-1 text-label text-muted"
   return (
     // THE AGENTS THIS OLAI CAN START ARE CHAT'S, so an empty list is chat off,
-    // and then there is no agent whatever was sorted before it went: the line
+    // and then there is no agent whatever was updated before it went: the line
     // says so without waiting for a press, and the timer it would name is
     // doing nothing.
     <Show when={props.now.engines.length > 0} fallback={
@@ -78,34 +81,34 @@ function AgentLine(props: {
     }>
       <Show when={props.now.agent !== null} fallback={
         <div class={LINE} data-testid={TESTID.nowAgentLine} data-state={reading() ? "reading" : "pick"}>
-          <span class="text-ink">{reading() ? READING_SAID : "Pick an agent to sort this page"}</span>
+          <span class="text-ink">{reading() ? READING_SAID : "Pick an agent for this page"}</span>
           <select aria-label="Agent" class="bg-transparent text-caption text-muted" data-testid={TESTID.nowAgentPick}
             value={chosen()} onChange={(event) => setEngine(event.currentTarget.value)}>
             <For each={props.now.engines}>{(one) => <option value={one.id}>{one.name}</option>}</For>
           </select>
-          <button type="button" disabled={props.asking || reading() || chosen() === undefined} data-testid={TESTID.nowSort}
+          <button type="button" disabled={props.asking || reading() || chosen() === undefined} data-testid={TESTID.nowUpdate}
             class="flex h-8 shrink-0 items-center justify-center rounded-control border border-transparent bg-accent px-3 text-label font-semibold text-paper hover:opacity-90"
-            onClick={() => { const picked = chosen(); if (picked !== undefined) props.pick(picked) }}>Sort this page</button>
-          <span class="basis-full">Reads your lists and your note <span class="font-mono text-caption">{NOTE}</span>. Sorts {everySaid(props.now.every)}, also while this page is closed.</span>
+            onClick={() => { const picked = chosen(); if (picked !== undefined) props.pick(picked) }}>Update this page</button>
+          <span class="basis-full">It updates this page from your lists and your note <span class="font-mono text-caption">{NOTE}</span>, {everySaid(props.now.every)}, also while the page is closed. You can talk to it here; it changes your notes and mail only when you ask.</span>
         </div>
       }>
         <div class={LINE} data-testid={TESTID.nowAgentLine}
-          data-state={props.now.sorting !== null ? "sorting" : reading() ? "reading" : props.now.failed !== null ? "failed" : "sorted"}>
+          data-state={props.now.updating !== null ? "updating" : reading() ? "reading" : props.now.failed !== null ? "failed" : "updated"}>
           <Show when={props.seat} fallback={<span class="text-ink" data-testid={TESTID.nowAgentName}>{props.now.agent?.name}</span>}>
             {(seat) => <Dynamic component={seat()} item={{ kind: "note", path: NOTE }} draws="agent" />}
           </Show>
           <span data-testid={TESTID.nowStanding}>
-            {/* THE COUNT DOES NOT CHANGE WHEN THE SORT ENDS: the running sort's
+            {/* THE COUNT DOES NOT CHANGE WHEN THE UPDATE ENDS: the running update's
                 number is the one its page will say. */}
-            <Show when={props.now.sorting === null} fallback={<>Working… reading {props.now.sorting?.count} items</>}>
+            <Show when={props.now.updating === null} fallback={<>Working… reading {props.now.updating?.count} items</>}>
               <Show when={!reading()} fallback={<>{READING_SAID}</>}>
                 <Show when={props.now.failed === null} fallback={
                   // The failure's clock time is a stamp rather than an age: it
                   // says when a run gave up and does not go on counting.
                   <><span class="text-doing">Could not update at {clockOf(props.now.failed?.at ?? "")}.</span> {props.now.failed?.said}</>
                 }>
-                  <Show when={props.now.sorted !== null} fallback={<>Not sorted yet</>}>
-                    <>Sorted {agoOf(props.now.sorted?.at ?? "", ticking())} · {props.now.sorted?.count} items</>
+                  <Show when={props.now.updated !== null} fallback={<>Not updated yet</>}>
+                    <>Updated {agoOf(props.now.updated?.at ?? "", ticking())} · {props.now.updated?.count} items</>
                   </Show>
                 </Show>
               </Show>
@@ -114,7 +117,7 @@ function AgentLine(props: {
           <Show when={panelDoor()} fallback={<span class="px-1.5" data-testid={TESTID.nowEvery}>{everySaid(props.now.every)}</span>}>
             {(door) => <button type="button" class={BUTTON} data-testid={TESTID.nowEvery} onClick={() => door().open("dashboard")}>{everySaid(props.now.every)}</button>}
           </Show>
-          <button type="button" class={BUTTON} data-testid={TESTID.nowRefresh} disabled={props.asking || reading() || props.now.sorting !== null}
+          <button type="button" class={BUTTON} data-testid={TESTID.nowRefresh} disabled={props.asking || reading() || props.now.updating !== null}
             onClick={() => props.refresh()}>{props.now.failed !== null ? "Try again" : "Refresh"}</button>
           {/* THE WAY INTO THE CHAT IS THE SEAT'S OTHER HALF, so the address is
               spelled by the plugin whose page it opens and the link comes and
@@ -130,6 +133,8 @@ export function NowPage(props: {
   readonly now: () => Now
   readonly today: () => string
   readonly seat: () => ((props: AgentLineProps) => JSX.Element) | undefined
+  /** Chat's card for the conversation that updates the page (`now.chat`). */
+  readonly chat: () => ((props: NowChatProps) => JSX.Element) | undefined
   /** Sources' whole lists drawn by their owners (`now.part`). */
   readonly parts: () => ReadonlyArray<NowPart>
   /** The part this address opens, by its word, and its filter. */
@@ -175,8 +180,18 @@ export function NowPage(props: {
   }, { equals: false })
   const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today(), (key) => partOf(key) !== undefined))
   const ticking = createNow()
+  /** THE CARD ITSELF, decided once: the column the page reserves and the card
+   *  drawn in it answer the same question, so a chat that is off leaves no
+   *  empty seat. */
+  const card = () => props.now().agent !== null ? props.chat() : undefined
   return (
-    <section class={`now-page min-h-full w-full bg-desk px-4 md:px-6 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
+    // THE PAGE IS THE CONTAINER, and the inset is INSIDE it: a container
+    // query measures the content box, so padding on this very element would
+    // make the page report itself narrower than it is. What the query decides
+    // is where the chat goes (`./all.css`), and it is the page's width that
+    // decides it — never the window's.
+    <section class="now-page min-h-full w-full bg-desk" data-testid={TESTID.nowPage}>
+      <div class={`px-4 md:px-6 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`}>
       <header class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 class="m-0 font-sans text-[1.5rem] font-semibold tracking-tight italic">Now</h1>
         <span class="text-body text-muted tabular-nums" data-testid={TESTID.nowDay} data-date={props.today()}>{feltOn(props.today(), props.today()).calendar} · {stampAt(ticking()).slice(11, 16)}</span>
@@ -185,29 +200,51 @@ export function NowPage(props: {
       </header>
       <Show when={refused()}>{(said) => <p class="m-0 text-label text-doing" data-testid={TESTID.nowRefused}>{said()}</p>}</Show>
       <Show when={frame()} fallback={
+        // NO AGENT PICKED: one column, and the parts as they were — there is no
+        // chat until an update opens one.
         <div class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))]">
           <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} wide />}</For>
         </div>
       }>
-        {(shown) => <>
-          <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().sorting === null && props.now().reading === null}>
-            <Empty line="Nothing needs you right now." />
-          </Show>
-          <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
-            <Show when={shown().counts.length > 0}>
-              <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
-                <h2 class={HEADING}>Also waiting</h2>
-                <ul class="m-0 list-none p-0">
-                  <For each={shown().counts} keyed={(one) => one.key}>{(one) =>
-                    <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
-                  </For>
-                </ul>
-              </section>
+        {(shown) => (
+          /* THE PAGE MEASURED ON ITS OWN WIDTH (a container query, `./all.css`),
+             never the window: the board and the Agenda are one column until
+             there is room for the chat beside them, and the chat is a card on
+             the right at that width only. THE THREE ARE IN READING ORDER in
+             the DOM — board, chat, parts — and the grid places them, so the
+             order a person reads and the order Tab visits are one. */
+          <div class="now-columns" data-chat={card() === undefined ? undefined : ""}>
+            <div class="now-board">
+                <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().updating === null && props.now().reading === null}>
+                  <Empty line="Nothing needs you right now." />
+                </Show>
+              <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>
+                <Show when={shown().counts.length > 0}>
+                  <section class={`${CARD} mb-3`} data-testid={TESTID.nowAlso}>
+                    <h2 class={HEADING}>Also waiting</h2>
+                    <ul class="m-0 list-none p-0">
+                      <For each={shown().counts} keyed={(one) => one.key}>{(one) =>
+                        <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
+                      </For>
+                    </ul>
+                  </section>
+                </Show>
+              </WidgetGrid>
+            </div>
+            <Show when={card()}>
+              {(chat) => (
+                <div class="now-chat" data-testid={TESTID.nowChat}>
+                  <Dynamic component={chat()} item={ITEM} />
+                </div>
+              )}
             </Show>
-          </WidgetGrid>
-          <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
-        </>}
+            <div class="now-parts">
+              <For each={parts()} keyed={(part) => part.key}>{(part) => <Part part={part()} />}</For>
+            </div>
+          </div>
+        )}
       </Show>
+      </div>
     </section>
   )
 }

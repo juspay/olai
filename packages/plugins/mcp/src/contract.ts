@@ -3,7 +3,7 @@
 import { serviceTag } from "@olai/plugin-api/contracts"
 import type { AgentItem } from "@olai/format"
 import type { Confinement } from "@olai/ops"
-import type { ReadOnly } from "@olai/plugin-api/services"
+import type { Restricted } from "@olai/plugin-api/services"
 
 export interface TicketMint {
   readonly mint: (
@@ -17,8 +17,8 @@ export interface TicketMint {
      *  matching it. */
     confined?: () => Confinement | null,
     /** ...and whether this session changes anything at all, read the same way
-     *  — see `@olai/plugin-api`'s `Tools.ticket` and `ReadOnly`. */
-    readOnly?: () => ReadOnly | null,
+     *  — see `@olai/plugin-api`'s `Tools.ticket` and `Restricted`. */
+    readOnly?: () => Restricted | null,
   ) => { readonly bearer: string; readonly release: () => void }
 }
 export const ticketMint = serviceTag<TicketMint>("mcp.ticket-mint")

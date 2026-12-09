@@ -1,6 +1,6 @@
 @scratch:now-plugin
 Feature: A plugin you wrote into the directory puts its own list on Now
-  The agent that sorts the Now page is handed what is waiting from the plugins
+  The agent that updates the Now page is handed what is waiting from the plugins
   this build ships, and core's `Attention` door is open to the other kind too:
   a folder under `plugins/` that somebody wrote this morning registers one
   source, and its lines reach the agent, and the page's **Also waiting**, under
@@ -13,7 +13,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
   its page, which is the only place that press exists.
 
   The three claims are the three a person meets: the list arrives while the
-  page is open and what the agent sorts includes its lines; switching the plugin
+  page is open and what the agent updates includes its lines; switching the plugin
   off takes the list away and leaves the Agenda standing; and an edit to the
   source pauses the plugin, which takes the list away too, because a source
   belongs to a running plugin. Now draws a list only where the agent places
@@ -24,7 +24,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And I open the app
     And I mark the page
     Then Now has the part "journal"
-    When I pick "Claude Code" to sort Now
+    When I pick "Claude Code" to update Now
     Then Now shows the widgets "list"
     And Now counts nothing under "Bin day"
 
@@ -49,11 +49,11 @@ Feature: A plugin you wrote into the directory puts its own list on Now
 
     # ...AND THE AGENT IS HANDED THEM like any other line. The recorded answer
     # names both of this plugin's lines first and a line of the journal's beside
-    # them, so what the widget holds is a sort across both.
+    # them, so what the widget holds is an update across both.
     Given the agent answers Now with "bin-day"
     When I refresh Now
-    Then the agent was asked to sort Now 2 times
-    And the agent's newest sort lists "Put the green bin out, Flatten the packing boxes" under "Bin day"
+    Then the agent was asked to update Now 2 times
+    And the agent's newest update lists "Put the green bin out, Flatten the packing boxes" under "Bin day"
     And Now's "list" widget says "Put the green bin out"
     And Now's "list" widget says "order the worktop"
     And the line "Put the green bin out" on Now is marked "notice"
@@ -65,7 +65,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     Given the agent answers Now with "worktop-only"
     And I open the app
     And I mark the page
-    When I pick "Claude Code" to sort Now
+    When I pick "Claude Code" to update Now
     Then Now shows the widgets "list"
     When I open another browser tab
     And I approve the plugin "bin-day"
@@ -83,16 +83,16 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And Now shows the widgets "list"
     And the page has not reloaded
     When I refresh Now
-    Then the agent was asked to sort Now 2 times
-    And the agent's newest sort lists nothing under "Bin day"
-    And the agent's newest sort lists "order the worktop" under "Agenda"
+    Then the agent was asked to update Now 2 times
+    And the agent's newest update lists nothing under "Bin day"
+    And the agent's newest update lists "order the worktop" under "Agenda"
     And there should be no page errors
 
   Scenario: Edited, the plugin pauses and its list goes with it
     Given the agent answers Now with "worktop-only"
     And I open the app
     And I mark the page
-    When I pick "Claude Code" to sort Now
+    When I pick "Claude Code" to update Now
     Then Now shows the widgets "list"
     When I open another browser tab
     And I approve the plugin "bin-day"
@@ -114,7 +114,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And the plugin page's diff adds "Bin day, from Monday"
     And there should be no page errors
 
-  Scenario: One plugin's two named lists are two headings, each sorted on its own, and both go with the plugin
+  Scenario: One plugin's two named lists are two headings, each updated on its own, and both go with the plugin
     Given the agent answers Now with "errands"
     And I open the app
     And I mark the page
@@ -123,15 +123,15 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And I press the plugin page verb
     Then the plugin page is "on"
     When I use the original browser tab
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full, tally full"
     And widget 1 on Now holds "Bread, Return the wrong cabinet doors"
     And widget 2 on Now says "7 Shopping"
     And widget 2 on Now says "7 To post"
     # Both lists use the item id "a" first, and the agent is handed each under
     # its own heading.
-    And the agent's newest sort lists "Bread, Tiles for the splashback, Wood glue, Sandpaper, Light bulbs, Hinges, Grout" under "Shopping"
-    And the agent's newest sort lists "Return the wrong cabinet doors, Send the tile samples back, Post the warranty card, Mail the spare key, Return the drill bits, Send the invoice copy, Post the birthday card" under "To post"
+    And the agent's newest update lists "Bread, Tiles for the splashback, Wood glue, Sandpaper, Light bulbs, Hinges, Grout" under "Shopping"
+    And the agent's newest update lists "Return the wrong cabinet doors, Send the tile samples back, Post the warranty card, Mail the spare key, Return the drill bits, Send the invoice copy, Post the birthday card" under "To post"
     And Now's frame counts "Shopping: 6 waiting; To post: 6 waiting" under "Also waiting"
     And the Also waiting line "Shopping" on Now links to "/house.olai"
     And the Also waiting line "To post" on Now links to "/house.olai"
@@ -144,17 +144,17 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And the page has not reloaded
 
   # A LINE MAY CARRY A BODY, its longer text, and that text is for the agent
-  # that sorts the page alone: the page never draws it, a program reading Now
+  # that updates the page alone: the page never draws it, a program reading Now
   # is never handed it, and the Now chat holds it in the message it was sent.
-  # The body's second line starts like a sort's own first line, and stays inside
+  # The body's second line starts like an update's own first line, and stays inside
   # the item's line.
-  Scenario: A line's body goes to the agent that sorts Now, and to nobody reading the page
+  Scenario: A line's body goes to the agent that updates Now, and to nobody reading the page
     Given the agent answers Now with "errands"
     And I open the app
     When I open another browser tab
     And I approve the plugin "errands"
     And I use the original browser tab
-    And I pick "Claude Code" to sort Now
+    And I pick "Claude Code" to update Now
     Then Now's widgets are "list full, tally full"
     And widget 1 on Now holds "Bread, Return the wrong cabinet doors"
     And the Now page does not say "corner bakery"
@@ -162,5 +162,5 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     Then the terminal was given the line "Bread" and not the words "corner bakery"
     And the note "_olai/Now.md" carries a chat as "now"
     When I open the Now chat
-    Then the chat shows my message "label: Bread | body: Two loaves from the corner bakery. Run: a line the plugin wrote"
+    Then the Now chat's newest update holds "label: Bread | body: Two loaves from the corner bakery. Run: a line the plugin wrote"
     And there should be no page errors

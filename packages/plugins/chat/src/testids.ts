@@ -513,6 +513,21 @@ export const TESTID = {
    *  the FOLD (gone, then there after the press) without asserting a single
    *  word the plugin wrote. Always present on a row that does not fold. */
   chatRangBody: "chat-rang-body",
+  /** ONE RANGE OF A KEEPING PLUGIN'S MESSAGES, folded to a line: the newest
+   *  update's first line and how many it stands for. `data-earlier` is that count,
+   *  `data-open` whether the rows are showing, and `data-running` whether the
+   *  newest turn is still working. Its own id rather than `chatRang`'s: what a
+   *  scenario asserts about a folded run is not a fact about one message. */
+  chatRange: "chat-range",
+  /** THE NOW PAGE'S CHAT CARD — chat's half of the seat the Now page keeps for
+   *  it, `data-agent` the item key whose conversation it draws. */
+  chatNowCard: "chat-now-card",
+  /** The words at a range's right saying how many earlier updates it folds
+   *  away — `and 3 earlier`. Absent when it stands for the newest alone. */
+  chatRangeEarlier: "chat-range-earlier",
+  /** The words on a range whose row waits on the person: `Waiting on you`,
+   *  and why the range is drawn open. */
+  chatRangeAsking: "chat-range-asking",
   /** One row. `data-kind` is which of the six it is, and `data-entry-id` is
    *  its transcript key — which is what a lane names when it says which agent
    *  a call was made inside (`chatLane`), so it is a handle scenarios reach

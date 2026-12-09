@@ -47,7 +47,8 @@
     "src/mail/mailbox.ts": 5,
     "src/mail/story.ts": 3,
     "src/mail/tools.ts": 2,
-    "src/mail/writes.ts": 22
+    "src/mail/writes.ts": 22,
+    "src/mail/now.ts": 1
   },
   "//files": "Drive's own word: the `files` of Google's Drive answers (`search_files`, `list_recent_files`), and the draft tool's description telling an agent which files it may attach: Google's vocabulary and a word in a sentence, not the files row.",
   "files": {

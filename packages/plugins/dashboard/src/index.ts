@@ -5,7 +5,7 @@
  * `now.agent-line` is the agent's part of the line under the page's heading:
  * one occupant, drawn twice and told which half it is drawing — the agent
  * itself at the head of the line, the way into its chat at the end — and
- * handed the item whose chat sorts the page (the note `_olai/Now.md`). The
+ * handed the item whose chat updates the page (the note `_olai/Now.md`). The
  * chat plugin fills it with the pieces its own lines draw, and spells that
  * address itself. With nobody contributing, the page names the agent alone
  * and offers no way in. The seat is a child of the page's own contribution,
@@ -18,16 +18,33 @@ import type { JSX } from "@solidjs/web"
 
 export const name = "dashboard"
 
-/** The note the sorting agent's chat belongs to. */
+/** The note the updating agent's chat belongs to. */
 export const NOTE = "_olai/Now.md"
 
 export interface AgentLineProps {
-  /** The item whose chat sorts the page. */
+  /** The item whose chat updates the page. */
   readonly item: AgentItem
   /** Which half of the line this is: the agent, or the way into its chat. */
   readonly draws: "agent" | "door"
 }
 export const agentLine = location<(props: AgentLineProps) => JSX.Element>("now.agent-line", "one")
+
+/**
+ * THE CHAT ITSELF, ON THE PAGE — one occupant, handed the item whose chat updates
+ * the page (the note `_olai/Now.md`). The chat plugin fills it with the
+ * conversation drawn as a fold; with nobody contributing it, or with no chat for
+ * the item, the page draws no card and stays the one column it is today.
+ *
+ * A SEAT OF ITS OWN RATHER THAN A SECOND HALF OF `now.agent-line`: the line is a
+ * line under the heading, and this is a card in the page's layout, whose place
+ * the page decides by its own width. The page imports nothing of chat's; it
+ * hands over the item and draws whatever comes back.
+ */
+export interface NowChatProps {
+  /** The item whose chat updates the page. */
+  readonly item: AgentItem
+}
+export const nowChat = location<(props: NowChatProps) => JSX.Element>("now.chat", "one")
 
 /**
  * A SOURCE'S WHOLE LIST, drawn in place by the plugin that owns it: many

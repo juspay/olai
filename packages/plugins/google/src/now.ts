@@ -47,6 +47,10 @@ export interface NowList {
   readonly href: string
   /** This plugin's read tools that go with the list, by their names. */
   readonly tools: ReadonlyArray<string>
+  /** ...AND WHAT A PERSON'S OWN TURN MAY ALSO CALL, by their names — the
+   *  tools that file this list's items. An update changes no note and no mail; a person who
+   *  asked does (`@olai/plugin-api`'s `AttentionSource.acts`). */
+  readonly acts?: ReadonlyArray<string>
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It says
    *  what it did on `trace`. */
   readonly look: (day: string, trace: Trace) => Effect.Effect<AttentionReading, Refused>
@@ -148,7 +152,7 @@ interface Last {
 const NOTHING: AttentionReading = { items: [] }
 
 /** WHAT A LIST THAT COULD NOT BE READ SAYS, to the person and so to the agent
- *  that sorts the page: what happened, and what to do about it. */
+ *  that updates the page: what happened, and what to do about it. */
 export const UNREAD: Readonly<Record<Mend, (what: string) => string>> = {
   reconnect: (what) => `olai could not read your ${what}: press Reconnect on the Google line in the Plugins panel.`,
   wait: (what) => `olai could not read your ${what} just now, and tries again by itself.`,
@@ -232,6 +236,7 @@ export const nowLists = (deps: {
           order: list.order,
           href: list.href,
           tools: list.tools,
+          ...(list.acts === undefined ? {} : { acts: list.acts }),
           read: (day) => Effect.suspend(() => present() ? one.withPermits(1)(look(day)) : Effect.succeed(NOTHING)),
         })
         return [list.list, changed] as const

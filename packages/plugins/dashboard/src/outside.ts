@@ -1,20 +1,21 @@
 /**
  * THE READING FOR OUTSIDE PROGRAMS — what the plugin holds, as one JSON value
  * a status bar can draw: what is waiting on you, the dashboard the agent
- * composed over it, and how the sorting stands.
+ * composed over it, and how the updating stands.
  *
  * One pure function over the server's own value (`./wire.ts`'s `Now`, which
- * the sorter makes), the catalogue and the day. It starts no run, reads no
+ * the updater makes), the catalogue and the day. It starts no run, reads no
  * list and changes nothing: everything here is already in hand.
  *
  * EVERY WORD HERE IS A LINE'S OWN, as its list handed it in, beside the
  * agent's short reasons: a `Now` holds no other words, and of the lines only
  * those a widget places, so this value cannot carry anything else either.
  *
- * `version` IS `3`. Within a version fields are only added, so a reader keeps
+ * `version` IS `4`. Within a version fields are only added, so a reader keeps
  * working; a widget kind it does not know it skips, which is why a new widget
  * is not a new version. Version 3 has no line waiting on your answer, so
- * `waiting` has no `answers`. With no agent picked `needsYou`, `widgets` and
+ * `waiting` has no `answers`. Version 4 renamed `sorting` and `sortedAt` to
+ * `updating` and `updatedAt`. With no agent picked `needsYou`, `widgets` and
  * `waiting` are empty and `asOf` is `null`: Now holds no list then.
  */
 import { type Catalogue, placedOf, reportOf, sentenceOf, type Tone } from "@olai/widgets"
@@ -23,7 +24,7 @@ import { frameOf } from "./frame.ts"
 import { cellLookupOf } from "./lookup.ts"
 import type { Now } from "./wire.ts"
 
-export const VERSION = 3
+export const VERSION = 4
 
 /** One line of {@link Outside.needsYou} — the host's words, and the agent's
  *  reason where it gave one. */
@@ -47,17 +48,17 @@ export interface Outside {
   readonly asOf: string | null
   /** The picked agent's name, or `null`. */
   readonly agent: string | null
-  readonly sorting: boolean
+  readonly updating: boolean
   readonly paused: boolean
   /** `null` until an answer was accepted. */
-  readonly sortedAt: string | null
+  readonly updatedAt: string | null
   readonly failed: { readonly at: string; readonly said: string } | null
   readonly count: number
   readonly headline: string | null
   readonly needsYou: ReadonlyArray<OutsideLine>
   readonly widgets: ReadonlyArray<Readonly<Record<string, unknown>>>
   /** Per source, the lines not in `needsYou` (**Also waiting**): how many
-   *  there are, and how many arrived since the last sort. */
+   *  there are, and how many arrived since the last update. */
   readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number; readonly new: number }>
 }
 
@@ -110,14 +111,14 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
   })
   const place = (id: string): number => order.indexOf(id)
   const widgets = reportOf(catalogue, frame?.shown ?? [], place)
-  const headline = frame === null || now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, cellLookupOf(now, today))
+  const headline = frame === null || now.updated === null ? undefined : sentenceOf(catalogue, now.updated.widgets, cellLookupOf(now, today))
   const value = {
     version: VERSION as typeof VERSION,
     asOf: now.agent === null ? null : asOf,
     agent: now.agent?.name ?? null,
-    sorting: now.sorting !== null,
+    updating: now.updating !== null,
     paused: now.paused,
-    sortedAt: now.sorted?.at ?? null,
+    updatedAt: now.updated?.at ?? null,
     failed: now.failed,
     count: needsYou.length,
     headline: headline ?? null,

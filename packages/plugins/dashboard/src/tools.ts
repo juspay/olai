@@ -10,9 +10,9 @@ import { calls, type Tool } from "@olai/ops"
 import { type Catalogue, toolsOf } from "@olai/widgets"
 import { Effect, Schema } from "effect"
 
-import type { Sorter } from "./sorter.ts"
+import type { Updater } from "./updater.ts"
 
-export const toolsFor = (catalogue: Catalogue, sorter: Pick<Sorter, "call">): ReadonlyArray<Tool> =>
+export const toolsFor = (catalogue: Catalogue, updater: Pick<Updater, "call">): ReadonlyArray<Tool> =>
   toolsOf(catalogue).map((tool) => calls(
     tool.name,
     tool.title,
@@ -21,7 +21,7 @@ export const toolsFor = (catalogue: Catalogue, sorter: Pick<Sorter, "call">): Re
     true,
     (_client: unknown, args: { readonly run: string } & Record<string, unknown>) => Effect.suspend(() => {
       const { run, ...input } = args
-      const answer = sorter.call(tool.name, run, input)
+      const answer = updater.call(tool.name, run, input)
       return answer.ok
         ? Effect.succeed({ accepted: true, widgets: answer.widgets })
         : Effect.fail(new UsageFailure({ reason: answer.refused }))

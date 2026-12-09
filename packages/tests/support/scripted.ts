@@ -145,9 +145,9 @@ export const MARKER = {
   /** ... and the next session OPEN, whichever verb asked for it: the window
    *  between picking an agent and having a conversation. */
   holdOpen: ".agent-hold-open",
-  /** Make the next NOW SORT stop once it is asked, before it sends a widget,
-   *  until released: the stretch in which a sort is running and the page
-   *  still stands on the last one. One arming holds one sort. */
+  /** Make the next NOW UPDATE stop once it is asked, before it sends a widget,
+   *  until released: the stretch in which an update is running and the page
+   *  still stands on the last one. One arming holds one update. */
   holdNow: ".agent-hold-now",
   /** Make the next handshake ADVERTISE NOTHING — no queue, no steering. A
    *  property of the machine rather than of anything the client says, like the

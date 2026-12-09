@@ -19,10 +19,10 @@ const SOURCES: ReadonlyArray<ReadSource> = [
   ] },
 ]
 
-/** The last sort as the server keeps it: the page's fields, and what it was
+/** The last update as the server keeps it: the page's fields, and what it was
  *  given, which no reader is sent. */
-type KeptSort = NonNullable<Now["sorted"]> & { readonly known: ReadonlyArray<string> }
-const SORTED: KeptSort = {
+type KeptUpdate = NonNullable<Now["updated"]> & { readonly known: ReadonlyArray<string> }
+const UPDATED: KeptUpdate = {
   widgets: [{ kind: "list", width: "full", data: { items: [{ id: "letters:quote" }, { id: "journal:worktop" }] } }],
   at: "2026-08-12T09:00:00Z",
   known: ["letters:quote", "letters:budget", "letters:plan", "journal:worktop", "journal:alcove"],
@@ -30,19 +30,19 @@ const SORTED: KeptSort = {
 }
 
 /** The cell the server makes from `sources` on `today`, with an agent picked. */
-const nowOf = (sorted: KeptSort | null, sources: ReadonlyArray<ReadSource> = SOURCES, today = "2026-08-12"): Now => ({
+const nowOf = (updated: KeptUpdate | null, sources: ReadonlyArray<ReadSource> = SOURCES, today = "2026-08-12"): Now => ({
   ...NOTHING_READ,
   agent: { engine: "claude", name: "Claude Code" },
-  sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, count: sorted.count },
-  ...cellOf(sources, sorted, CATALOGUE, today),
+  updated: updated === null ? null : { widgets: updated.widgets, at: updated.at, count: updated.count },
+  ...cellOf(sources, updated, CATALOGUE, today),
 })
-const NOW = nowOf(SORTED)
+const NOW = nowOf(UPDATED)
 
 const counted = (now: Now, today = "2026-08-12", parted?: (key: string) => boolean) =>
   frameOf(now, CATALOGUE, today, parted)!.counts.map((one) => [one.said, one.waiting, one.fresh])
 
 test("with no agent picked there is no frame, whatever dashboard is stored", () => {
-  expect(frameOf({ ...NOW, agent: null, sorted: null }, CATALOGUE, "2026-08-12")).toBeNull()
+  expect(frameOf({ ...NOW, agent: null, updated: null }, CATALOGUE, "2026-08-12")).toBeNull()
   expect(frameOf({ ...NOW, agent: null }, CATALOGUE, "2026-08-12")).toBeNull()
 })
 
@@ -53,7 +53,7 @@ test("the cell carries the lines a widget places and every list's counts, and no
     { key: "journal", said: "Agenda", href: "/house.olai", lines: 4, waiting: 1, fresh: 1 },
   ])
   const said = JSON.stringify(NOW)
-  // The ids of what the last sort knew are kept, never a line's words.
+  // The ids of what the last update knew are kept, never a line's words.
   for (const words of ["budget", "plan", "measure the alcove", "call the electrician", "the joiner starts"]) expect(said).not.toContain(`"${words}"`)
   expect(said).not.toContain("The quote is attached.")
 })
@@ -64,10 +64,10 @@ test("a known line waits, an unknown line is new, and a coming-up line is in no 
   // The joiner is on a later day, so it is neither new nor waiting.
   expect(counted(NOW)).toEqual([["Letters", 2, 0], ["Agenda", 1, 1]])
   // On its own day the same line is new like any other.
-  expect(counted(nowOf(SORTED, SOURCES, "2026-08-20"), "2026-08-20")).toEqual([["Letters", 2, 0], ["Agenda", 1, 2]])
+  expect(counted(nowOf(UPDATED, SOURCES, "2026-08-20"), "2026-08-20")).toEqual([["Letters", 2, 0], ["Agenda", 1, 2]])
 })
 
-test("with an agent picked and nothing sorted yet, or a first sort that failed, every list is counted and no line is drawn", () => {
+test("with an agent picked and nothing updated yet, or a first update that failed, every list is counted and no line is drawn", () => {
   const first: Now = { ...nowOf(null), failed: { at: "2026-08-12T09:00:00Z", said: "The agent finished without sending a widget olai could show." } }
   const frame = frameOf(first, CATALOGUE, "2026-08-12")!
   expect(frame.shown).toEqual([])
@@ -77,12 +77,12 @@ test("with an agent picked and nothing sorted yet, or a first sort that failed, 
 
 test("a list with a part of its own is in no count, and a list with nothing left over is in none either", () => {
   expect(counted(NOW, "2026-08-12", (key) => key === "journal")).toEqual([["Letters", 2, 0]])
-  const quiet = nowOf(SORTED, [{ plugin: "letters", key: "letters", said: "Letters", items: [{ id: "quote", label: "the worktop quote" }] }])
+  const quiet = nowOf(UPDATED, [{ plugin: "letters", key: "letters", said: "Letters", items: [{ id: "quote", label: "the worktop quote" }] }])
   expect(counted(quiet)).toEqual([])
 })
 
 test("a line dealt with leaves the cell and its widget, and a widget left empty is gone", () => {
-  const dealt = nowOf(SORTED, SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "quote" && line.id !== "worktop") })))
+  const dealt = nowOf(UPDATED, SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "quote" && line.id !== "worktop") })))
   expect(dealt.items).toEqual([])
   expect(frameOf(dealt, CATALOGUE, "2026-08-12")!.shown).toEqual([])
 })

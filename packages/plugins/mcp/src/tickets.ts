@@ -10,7 +10,8 @@ import { type Bound } from "./authority.ts"
 import type { RootedSurfaceClients } from "@kolu/surface/client"
 import { clientsFor, type Row } from "./bundle.ts"
 import type { Reading } from "./live-client.ts"
-import type { ReadOnly } from "@olai/plugin-api/services"
+import { opened } from "./restriction.ts"
+import type { Restricted } from "@olai/plugin-api/services"
 
 /**
  * THE WORDS NO SESSION MAY WRITE, whatever node it is on.
@@ -74,7 +75,7 @@ export interface Tickets {
      *  door is the thing being withheld — and `./tools.ts` reads the same
      *  answer back off {@link Tickets.readOnlyAt} to refuse another row's
      *  mutating tool, which never reaches that door at all. */
-    readOnly?: () => ReadOnly | null,
+    readOnly?: () => Restricted | null,
   ) => Ticket
   readonly doorAt: (held: RootedSurfaceClients) => RootedSurfaceClients
   /** WHICH CONVERSATION THIS REQUEST COMES FROM: the item its ticket was minted
@@ -91,7 +92,7 @@ export interface Tickets {
    * touches a write gate — so the one place both can be judged is the tool
    * handler, and it asks this.
    */
-  readonly readOnlyAt: () => ReadOnly | null
+  readonly readOnlyAt: () => Restricted | null
 }
 
 export const ticketing = (options: {
@@ -114,7 +115,7 @@ export const ticketing = (options: {
    *  the bundle above, because what a tool handler asks is a question about the
    *  CALLER and not about the clients: the bundle is the write face, and a
    *  mutating tool that writes nothing in the vault never reaches it. */
-  const restrictions = new Map<string, () => ReadOnly | null>()
+  const restrictions = new Map<string, () => Restricted | null>()
 
   /** ONE BUNDLE PER RULE, and every sibling client in it carries that rule. It
    *  was one flat client until juspay/kolu#2234 gave the adapter a rooted
@@ -164,7 +165,7 @@ export const ticketing = (options: {
       /** The restriction as it stands right now — read per call like the fence
        *  beside it, and `null` once the ticket is released, which is a bearer
        *  nothing resolves any more. */
-      const restriction = (): ReadOnly | null =>
+      const restriction = (): Restricted | null =>
         released || readOnly === undefined ? null : readOnly()
       const rule = {
         // ...AND A READ-ONLY CONVERSATION IS `closed` FOR THE WHOLE VAULT, which
@@ -172,8 +173,18 @@ export const ticketing = (options: {
         // forbidden-key table: what a read-only chat may not do is WRITE, not
         // write these words, so a rule listing keys would be a fence with the
         // whole directory beside it.
+        //
+        // ...UNLESS THE TURN IS THE PERSON'S OWN, which the provider answers on
+        // the restriction itself (`@olai/plugin-api`'s `Restricted`): an
+        // update changes no note and no mail, and the person who opened this turn asked. The
+        // MCP face reads the same answer for the tools a list names in `acts`,
+        // and neither widens the other.
         get _tag(): SessionRule["_tag"] {
-          return released || restriction() !== null ? "closed" : "open"
+          if (released) return "closed"
+          const held = restriction()
+          // AN UNRESTRICTED CONVERSATION has no rule to answer; a restricted one
+          // is open only where {@link opened} says a person's turn may change.
+          return held !== null && !opened(held) ? "closed" : "open"
         },
         // READ PER CALL, like the table above it: the fence is up exactly while
         // the caller's own work is, and the ticket outlives that.

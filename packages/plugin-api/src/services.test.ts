@@ -1435,16 +1435,20 @@ test("a list's count moves only when it says changed, every time, and a list reg
     expect([second.moved(), first.moved(), entry("home.bins").moved()]).toEqual([1, 0, 2])
   }))))
 
-test("the read tools a list names reach its entry", () =>
+test("the read tools and the person's acts a list names reach its entry", () =>
   Effect.runPromise(Effect.scoped(Effect.gen(function*() {
     const plugins = yield* runtime()
     const attention = yield* readerOf(plugins)
     yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
-      yield* door.register({ ...listOf("mail", "Mail", 10), tools: ["mail_search", "mail_thread"] })
+      yield* door.register({
+        ...listOf("mail", "Mail", 10),
+        tools: ["mail_search", "mail_thread"],
+        acts: ["mail_archive"],
+      })
       yield* door.register(listOf("bins", "Bins", 20))
     })))
-    expect(attention.current().map((one) => [one.key, one.tools])).toEqual([
-      ["home.mail", ["mail_search", "mail_thread"]], ["home.bins", undefined],
+    expect(attention.current().map((one) => [one.key, one.tools, one.acts])).toEqual([
+      ["home.mail", ["mail_search", "mail_thread"], ["mail_archive"]], ["home.bins", undefined, undefined],
     ])
   }))))
 

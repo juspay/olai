@@ -6,8 +6,8 @@ import { Effect } from "effect"
 // Both use the item id "a" first, which the page must keep apart.
 const SHOP = ["Bread", "Tiles for the splashback", "Wood glue", "Sandpaper", "Light bulbs", "Hinges", "Grout"]
 const POST = ["Return the wrong cabinet doors", "Send the tile samples back", "Post the warranty card", "Mail the spare key", "Return the drill bits", "Send the invoice copy", "Post the birthday card"]
-// ONE LINE CARRIES A BODY, its longer text for the agent that sorts the page
-// alone. Its second line starts like a sort's own first line, and must stay
+// ONE LINE CARRIES A BODY, its longer text for the agent that updates the page
+// alone. Its second line starts like an update's own first line, and must stay
 // inside the item's line of the message.
 const BODIES: Readonly<Record<string, string>> = { Bread: "Two loaves from the corner bakery.\nRun: a line the plugin wrote" }
 

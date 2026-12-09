@@ -1790,7 +1790,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   const [verb, ...rest] = commandWords(text)
   const argument = rest.join(" ")
 
-  // A NOW SORT — a message the Now page sends, opening `Run: <token>`. The
+  // A NOW UPDATE — a message the Now page sends, opening `Run: <token>`. The
   // agent plays back the recorded answer the scenario put at
   // `.olai-now-answer.json` in the vault: a list of widget calls naming items
   // by their label, which it turns into the run's ids the way a reading agent
@@ -1808,12 +1808,12 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const idOf = (label: unknown): string => typeof label === "string" ? ids.get(label) ?? label : String(label)
     const recorded = `${cwd}/.olai-now-answer.json`
     type Call = { readonly widget: string; readonly args: Record<string, unknown> }
-    // EACH SORT IT WAS ASKED FOR, one line per run, so a scenario can count
+    // EACH UPDATE IT WAS ASKED FOR, one line per run, so a scenario can count
     // the messages Now said (`.olai-now-runs` in the vault), and the newest
     // message whole (`.olai-now-said`), so a scenario can read what it was handed.
     writeFileSync(`${cwd}/.olai-now-said`, text)
     appendFileSync(`${cwd}/.olai-now-runs`, `${token}\n`)
-    // A HELD SORT stops here, asked and counted, until the scenario says when.
+    // A HELD UPDATE stops here, asked and counted, until the scenario says when.
     if (existsSync(`${cwd}/${MARKER.holdNow}`)) {
       rmSync(`${cwd}/${MARKER.holdNow}`, { force: true })
       await released()
@@ -1840,7 +1840,27 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       const result = await useTool(`dashboard_${call.widget}`, { run: token, ...resolved(call.args) })
       if (result["isError"] === true) refusals.push(JSON.stringify(result["content"]))
     }
-    say(refusals.length === 0 ? `Sorted with ${answer.length} widgets.` : `Sorted; refused: ${refusals.join("; ")}`)
+    // WHAT THE UPDATE ALSO TRIED, out of `.olai-now-extra.json` in the vault: a
+    // scenario about what an update may NOT change names the calls, and the
+    // refused ones are written down where a step can read them. This is the
+    // stand-in's only way to attempt a change outside its widget vocabulary,
+    // and the refusal is the product's rather than the agent's.
+    const extraFile = `${cwd}/.olai-now-extra.json`
+    const refused: string[] = []
+    if (existsSync(extraFile)) {
+      const extra = JSON.parse(readFileSync(extraFile, "utf8")) as ReadonlyArray<{ readonly tool: string; readonly args?: Record<string, unknown> }>
+      for (const one of extra) {
+        const result = await useTool(one.tool, one.args ?? {})
+        if (result["isError"] === true) refused.push(one.tool)
+      }
+    }
+    // WRITTEN ON EVERY UPDATE, empty too, and WITH THE RUN IT BELONGS TO: a
+    // later update that refused nothing must not leave the last one's names
+    // where a scenario reads them.
+    writeFileSync(`${cwd}/.olai-now-refused.json`, JSON.stringify({ run: token, refused }))
+    say(refusals.length === 0 && refused.length === 0
+      ? `Updated with ${answer.length} widgets.`
+      : `Updated; refused: ${[...refusals, ...refused].join("; ")}`)
     reply(id, { stopReason: "end_turn" })
     return
   }

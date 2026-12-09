@@ -1,6 +1,6 @@
 /**
  * NOW'S LOOKS AT ITS LISTS — the last look of each list, and the reads in
- * flight, owned by the sorter (`./sorter.ts`) and gone with it.
+ * flight, owned by the updater (`./updater.ts`) and gone with it.
  *
  * A read is a look (the `Attention` door's `read`), ONE AT A TIME PER LIST:
  * finding no read in flight and recording a new one is one synchronous step,

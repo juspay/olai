@@ -1,8 +1,8 @@
 /**
- * THE STEPS OF A SORTED NOW PAGE — the widgets the agent's recorded answer
+ * THE STEPS OF AN UPDATED NOW PAGE — the widgets the agent's recorded answer
  * left, read as `data-` facts (`data-widget`, `data-width`, `data-line-id`)
  * and as the labels a person reads, never as the classes that paint them; the
- * frame around them; how many sorts the stand-in was asked for; and the
+ * frame around them; how many updates the stand-in was asked for; and the
  * `every` and `soon` settings.
  */
 import * as assert from "node:assert";
@@ -29,15 +29,15 @@ const setting = (world: OlaiWorld, key: "every" | "soon", value: string): void =
   else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", [key]: value } });
   world.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
 };
-Given("Now sorts every {string}", function (this: OlaiWorld, value: string) {
+Given("Now updates every {string}", function (this: OlaiWorld, value: string) {
   setting(this, "every", value);
 });
-Given("Now sorts new lines {string} after a sort began", function (this: OlaiWorld, value: string) {
+Given("Now updates for new lines {string} after an update began", function (this: OlaiWorld, value: string) {
   setting(this, "soon", value);
 });
 
-/** The stand-in's next sort stops once asked, until `the agent is released`. */
-When("the agent holds its next sort of Now", function (this: OlaiWorld) {
+/** The stand-in's next update stops once asked, until `the agent is released`. */
+When("the agent holds its next update of Now", function (this: OlaiWorld) {
   writeFileSync(join(this.scratch(), MARKER.holdNow), "");
 });
 
@@ -187,16 +187,16 @@ Then("Now counts nothing under {string}", async function (this: OlaiWorld, said:
   await this.waitUntil(async () => !(await names.allInnerTexts()).map(oneLine).includes(said), `Now to count nothing under ${said}`);
 });
 
-/** HOW MANY SORTS THE STAND-IN WAS ASKED FOR, one line each in the vault. */
-const sorts = (world: OlaiWorld): number => {
+/** HOW MANY UPDATES THE STAND-IN WAS ASKED FOR, one line each in the vault. */
+const updates = (world: OlaiWorld): number => {
   const file = join(world.scratch(), ".olai-now-runs");
   return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).length : 0;
 };
-Then("the agent was asked to sort Now {int} time(s)", async function (this: OlaiWorld, count: number) {
-  await this.waitUntil(async () => sorts(this) === count, `the agent to have been asked ${count} time(s)`);
+Then("the agent was asked to update Now {int} time(s)", async function (this: OlaiWorld, count: number) {
+  await this.waitUntil(async () => updates(this) === count, `the agent to have been asked ${count} time(s)`);
 });
 
-/** WHAT THE AGENT WAS HANDED: the newest sort's message whole, as the
+/** WHAT THE AGENT WAS HANDED: the newest update's message whole, as the
  *  stand-in wrote it down (`.olai-now-said` in the vault), and its item lines'
  *  labels under one heading, in order. */
 const said = (world: OlaiWorld): ReadonlyArray<string> => {
@@ -208,28 +208,28 @@ const listedUnder = (lines: ReadonlyArray<string>, heading: string): ReadonlyArr
     const item = /^- \[(.*?)\] id=\S+ \| label: (.*?)(?: \| |$)/.exec(line);
     return item !== null && item[1] === heading ? [item[2]!] : [];
   });
-Then("the agent's newest sort lists {string} under {string}", async function (this: OlaiWorld, labels: string, heading: string) {
+Then("the agent's newest update lists {string} under {string}", async function (this: OlaiWorld, labels: string, heading: string) {
   const want = labels.split(",").map((one) => one.trim());
   let seen: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
     seen = listedUnder(said(this), heading);
     return JSON.stringify(seen) === JSON.stringify(want);
-  }, `the agent's newest sort to list ${labels} under ${heading}`).catch((error: unknown) => {
+  }, `the agent's newest update to list ${labels} under ${heading}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; it lists ${JSON.stringify(seen)}`);
   });
 });
-Then("the agent's newest sort lists nothing under {string}", async function (this: OlaiWorld, heading: string) {
+Then("the agent's newest update lists nothing under {string}", async function (this: OlaiWorld, heading: string) {
   await this.waitUntil(async () => said(this).length > 0 && listedUnder(said(this), heading).length === 0,
-    `the agent's newest sort to list nothing under ${heading}`);
+    `the agent's newest update to list nothing under ${heading}`);
 });
 /** Some line of it holds `words`, such as `body: The quote is attached.`. */
-Then("the agent's newest sort holds {string}", async function (this: OlaiWorld, words: string) {
-  await this.waitUntil(async () => said(this).some((line) => line.includes(words)), `the agent's newest sort to hold ${words}`)
+Then("the agent's newest update holds {string}", async function (this: OlaiWorld, words: string) {
+  await this.waitUntil(async () => said(this).some((line) => line.includes(words)), `the agent's newest update to hold ${words}`)
     .catch((error: unknown) => { throw new Error(`${String(error)}; its items read ${JSON.stringify(said(this).filter((line) => line.startsWith("- [")))}`) });
 });
-Then("the agent's newest sort does not hold {string}", async function (this: OlaiWorld, words: string) {
+Then("the agent's newest update does not hold {string}", async function (this: OlaiWorld, words: string) {
   await this.waitUntil(async () => said(this).length > 0 && !said(this).some((line) => line.includes(words)),
-    `the agent's newest sort not to hold ${words}`)
+    `the agent's newest update not to hold ${words}`)
     .catch((error: unknown) => { throw new Error(`${String(error)}; its items read ${JSON.stringify(said(this).filter((line) => line.startsWith("- [")))}`) });
 });
 
@@ -249,67 +249,71 @@ Then("Now's model is {string}", async function (this: OlaiWorld, model: string) 
   await this.waitUntil(async () => (await picker.count()) === 1 && oneLine(await picker.innerText()).includes(model), `Now's model to be ${model}`);
 });
 
-/** THE NEWEST SORT IN THE NOW CHAT, read line by line: the last row in the
- *  person's lane. The first sort opens the chat and is drawn as the person's
- *  own; a later one is said into it by Now and drawn as a machine's row,
- *  folded to its first line, so it is opened first. */
-const lastSort = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
-  const lane = world.wholeWindow().locator(`${selector(PLUGIN_TESTID.chatMine)}, ${selector(PLUGIN_TESTID.chatRang)}`);
-  const row = world.chat(selector(PLUGIN_TESTID.chatEntry)).filter({ has: lane }).last();
+/** THE NEWEST UPDATE IN THE NOW CHAT, read line by line. An update is the KEEPING
+ *  PLUGIN's message: a machine's row, folded to its first line. Updates between
+ *  the person's messages are one range line, so a range is opened first — and
+ *  then the newest update row in it, whose body holds what the agent was handed. */
+const lastUpdate = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
+  const ranges = world.chat(selector(PLUGIN_TESTID.chatRange));
+  if (await ranges.count() > 0) {
+    const range = ranges.last();
+    if (await range.getAttribute("data-open") !== "true") await world.press(range.locator("button"));
+  }
+  const row = world.chat(selector(PLUGIN_TESTID.chatRang)).filter({ hasText: "Update the Now page:" }).last();
   const fold = row.locator(selector(PLUGIN_TESTID.chatRangFold));
   if ((await fold.count()) === 1 && (await row.locator(selector(PLUGIN_TESTID.chatRangBody)).count()) === 0) await world.press(fold);
   return (await row.innerText({ timeout: POLL_TIMEOUT })).split("\n").map((line) => line.trim());
 };
-Then("the Now chat's newest sort holds the line {string}", async function (this: OlaiWorld, said: string) {
+Then("the Now chat's newest update holds the line {string}", async function (this: OlaiWorld, said: string) {
   let lines: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    lines = await lastSort(this);
+    lines = await lastUpdate(this);
     return lines.filter((line) => line === said).length === 1;
-  }, `the Now chat's newest sort to hold the line ${said} once`).catch((error: unknown) => {
+  }, `the Now chat's newest update to hold the line ${said} once`).catch((error: unknown) => {
     throw new Error(`${String(error)}; it reads ${JSON.stringify(lines)}`);
   });
 });
 /** Some line of it holds `said`, such as `label: worktop quote`. */
-Then("the Now chat's newest sort holds {string}", async function (this: OlaiWorld, said: string) {
+Then("the Now chat's newest update holds {string}", async function (this: OlaiWorld, said: string) {
   let lines: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    lines = await lastSort(this);
+    lines = await lastUpdate(this);
     return lines.some((line) => line.includes(said));
-  }, `the Now chat's newest sort to hold ${said}`).catch((error: unknown) => {
+  }, `the Now chat's newest update to hold ${said}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; it reads ${JSON.stringify(lines)}`);
   });
 });
-/** No line of it holds `said`. The sort before it held it, so this waits for
- *  the newest sort to be drawn, and fails while the newest still holds it. */
-Then("the Now chat's newest sort does not hold {string}", async function (this: OlaiWorld, said: string) {
+/** No line of it holds `said`. The update before it held it, so this waits for
+ *  the newest update to be drawn, and fails while the newest still holds it. */
+Then("the Now chat's newest update does not hold {string}", async function (this: OlaiWorld, said: string) {
   let lines: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    lines = await lastSort(this);
+    lines = await lastUpdate(this);
     return lines.length > 0 && !lines.some((line) => line.includes(said));
-  }, `the Now chat's newest sort not to hold ${said}`).catch((error: unknown) => {
+  }, `the Now chat's newest update not to hold ${said}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; it reads ${JSON.stringify(lines.filter((line) => line.includes(said)))}`);
   });
 });
 /** The labels of the lines it marks `(new)`, in order. */
-Then("the Now chat's newest sort marks {string} new, and no other line", async function (this: OlaiWorld, labels: string) {
+Then("the Now chat's newest update marks {string} new, and no other line", async function (this: OlaiWorld, labels: string) {
   const want = labels.split(",").map((one) => one.trim());
   let lines: ReadonlyArray<string> = [];
   let seen: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    lines = await lastSort(this);
+    lines = await lastUpdate(this);
     seen = lines.filter((line) => line.includes(" | (new)")).map((line) => /label: (.*?) \|/.exec(line)?.[1] ?? line);
     return JSON.stringify(seen) === JSON.stringify(want);
-  }, `the Now chat's newest sort to mark ${labels} new`).catch((error: unknown) => {
+  }, `the Now chat's newest update to mark ${labels} new`).catch((error: unknown) => {
     throw new Error(`${String(error)}; it marks ${JSON.stringify(seen)} in the lines ${JSON.stringify(lines.filter((line) => line.includes("label:")))}`);
   });
 });
 /** One line of it, by its label, carries a mark such as `(notice)`. */
-Then("the Now chat's newest sort marks the line {string} {string}", async function (this: OlaiWorld, label: string, mark: string) {
+Then("the Now chat's newest update marks the line {string} {string}", async function (this: OlaiWorld, label: string, mark: string) {
   let line: string | undefined;
   await this.waitUntil(async () => {
-    line = (await lastSort(this)).find((one) => one.split(" | ").includes(`label: ${label}`));
+    line = (await lastUpdate(this)).find((one) => one.split(" | ").includes(`label: ${label}`));
     return line !== undefined && line.split(" | ").includes(mark);
-  }, `the Now chat's newest sort to mark the line ${label} ${mark}`).catch((error: unknown) => {
+  }, `the Now chat's newest update to mark the line ${label} ${mark}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; the line reads ${JSON.stringify(line ?? "(no such line)")}`);
   });
 });

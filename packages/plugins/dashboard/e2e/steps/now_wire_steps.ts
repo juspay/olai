@@ -1,6 +1,6 @@
 /**
  * A PICK WHOSE CONNECTION IS REPLACED UNDER IT — the tab's socket routed
- * through the scenario, so a press of **Sort this page** can be cut in either
+ * through the scenario, so a press of **Update this page** can be cut in either
  * half of its call and the socket then closed under it, the way a plugin
  * restart's redial closes it: the request kept from the server, or the
  * server's answer kept from the tab. The tab dials again by itself; what the
@@ -16,7 +16,7 @@ import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_PICK, NOW_PAGE, NOW_REFUSED, NOW_SORT } from "../selectors.ts";
+import { NOW_AGENT_PICK, NOW_PAGE, NOW_REFUSED, NOW_UPDATE } from "../selectors.ts";
 
 interface Held {
   /** Which half of the pick's call is kept: its request, its answer, or neither. */
@@ -79,7 +79,7 @@ const cutPick = async (world: OlaiWorld, agent: string, half: "request" | "answe
   state.holding = half;
   const window = world.wholeWindow();
   await window.locator(`${NOW_PAGE} ${NOW_AGENT_PICK}`).selectOption({ label: agent }, { timeout: POLL_TIMEOUT });
-  await window.locator(`${NOW_PAGE} ${NOW_SORT}`).click({ timeout: POLL_TIMEOUT });
+  await window.locator(`${NOW_PAGE} ${NOW_UPDATE}`).click({ timeout: POLL_TIMEOUT });
   await world.waitUntil(async () => state.kept === 1, half === "request" ? "the pick's request to be kept from the server" : "the server's answer to the pick to be kept from the tab");
   state.holding = null;
   const live = state.links.at(-1);
@@ -89,11 +89,11 @@ const cutPick = async (world: OlaiWorld, agent: string, half: "request" | "answe
   await world.connectionLive("the tab's connection to come back", HYDRATION_TIMEOUT);
 };
 
-When("I pick {string} to sort Now and its connection is replaced before the server hears it", async function (this: OlaiWorld, agent: string) {
+When("I pick {string} to update Now and its connection is replaced before the server hears it", async function (this: OlaiWorld, agent: string) {
   await cutPick(this, agent, "request");
 });
 
-When("I pick {string} to sort Now and its connection is replaced before the tab hears the answer", async function (this: OlaiWorld, agent: string) {
+When("I pick {string} to update Now and its connection is replaced before the tab hears the answer", async function (this: OlaiWorld, agent: string) {
   await cutPick(this, agent, "answer");
 });
 

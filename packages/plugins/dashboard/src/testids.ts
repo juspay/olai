@@ -18,11 +18,11 @@ export const TESTID = {
   nowThumb: "now-thumb",
   nowPart: "now-part",
   /** The agent's line under the heading; `data-state` is `no-agent`, `pick`,
-   *  `reading`, `sorting`, `failed` or `sorted`. */
+   *  `reading`, `updating`, `failed` or `updated`. */
   nowAgentLine: "now-agent-line",
   nowAgentPick: "now-agent-pick",
   nowAgentName: "now-agent-name",
-  nowSort: "now-sort",
+  nowUpdate: "now-update",
   nowStanding: "now-standing",
   nowRefresh: "now-refresh",
   nowEvery: "now-every",
@@ -30,6 +30,10 @@ export const TESTID = {
   nowRefused: "now-refused",
   /** The frame's section of counts after a dashboard. */
   nowAlso: "now-also",
+  /** THE CHAT CARD, where chat's `now.chat` seat draws the conversation that
+   *  updates the page. Absent with chat off, with no agent picked, and with no
+   *  chat for the note. */
+  nowChat: "now-chat",
 } as const
 
 export type TestId = (typeof TESTID)[keyof typeof TESTID]

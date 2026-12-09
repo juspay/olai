@@ -220,7 +220,7 @@ const SLEEPING_MARK =
  * too.
  */
 const RESTRICTION =
-  "it is what makes this conversation one that reads and changes nothing, so a session that rewrote it would be lifting its own restriction"
+  "it is what makes this conversation one whose changes are yours to start, so a session that rewrote it would be lifting its own restriction"
 
 export default definePlugin({
   name,
@@ -1123,8 +1123,8 @@ export default definePlugin({
       // something about a panel it knows nothing about — and every mint came
       // back saying the conversation had changed while the words landed
       // nowhere.
-      send: (to, text, preamble) =>
-        withChat(open => open.inConversation(to, undefined, panel => panel.send(text, [], [], false, preamble))),
+      send: (to, text, preamble, rang) =>
+        withChat(open => open.inConversation(to, undefined, panel => panel.send(text, [], [], false, preamble, rang))),
       // THE CHAT OF AN ITEM, read off the vault as it stands now rather
       // than off whichever revision last reached this row — a caller following
       // a revision of its own is answered about that one or a later one. One
@@ -1491,9 +1491,16 @@ export default definePlugin({
             // key is the one source — so the answer survives this process, and
             // a fresh start of this chat is restricted because the ITEM is
             // (`./server/agents.ts`'s `readOnlyAt`).
+            //
+            // ...AND WHO OPENED THE TURN IT IS IN, from the live panel
+            // (`../scoped.ts`'s `personTurnAt`): a restriction is what this
+            // chat may change, and the turn is the one it may change it in.
+            // The thunk is asked on every tool call and against the vault as it
+            // stands, so a turn that ends closes the door on the next call.
             () => {
               const said = restrictionAt(node)
-              return said === null ? null : restrictionIn(said)
+              if (said === null) return null
+              return { rule: restrictionIn(said), person: chat?.personTurnAt(node) === true }
             },
           ),
         onState: () => {},

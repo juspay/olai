@@ -39,9 +39,13 @@ test("the week is the asked day at midnight to seven days on, in local time", ()
   expect(weekOf("2026-12-29")).toEqual({ start: "2026-12-29T00:00:00", end: "2027-01-05T00:00:00" })
 })
 
-test("Calendar names its read tools, and no other", async () => {
+test("Calendar names its read tools, no acts, and no other", async () => {
   const b = await bench()
-  expect(calendarList({ google: b.one.google }).tools).toEqual(["calendar_list", "calendar_events", "calendar_event", "calendar_search"])
+  const list = calendarList({ google: b.one.google })
+  expect(list.tools).toEqual(["calendar_list", "calendar_events", "calendar_event", "calendar_search"])
+  // A person's own turn may change no calendar: Google mails the guests and
+  // the organizer, so that route out is not offered at all.
+  expect(list.acts).toBeUndefined()
 })
 
 test("a day that is no day asks Google nothing", async () => {

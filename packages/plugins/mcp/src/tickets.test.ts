@@ -141,7 +141,7 @@ test("a released retained ticket remains closed when a provider returns with fre
 test("a read-only ticket is closed for every write, and names the plugin it keeps", async () => {
   const only = generation("only", true)
   let bearer: string | null = null
-  let keeps: string | null = null
+  let rule: { readonly keeps: string } | null = null
   const tickets = ticketing({
     reservations: [],
     bound: () => only.bound(),
@@ -152,7 +152,7 @@ test("a read-only ticket is closed for every write, and names the plugin it keep
     rows: () => only.rows(),
   })
   const panel = () => clientsFor(only.rows(), () => only.bound(), { writer: "mcp" })
-  const ticket = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" }, undefined, () => keeps === null ? null : { keeps })
+  const ticket = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" }, undefined, () => rule === null ? null : { rule, person: false })
   bearer = ticket.bearer
   try {
     // Unrestricted while the vault says nothing: the credential is an ordinary
@@ -160,14 +160,55 @@ test("a read-only ticket is closed for every write, and names the plugin it keep
     await Effect.runPromise(run(tickets.doorAt(panel()), "change"))
     expect(tickets.readOnlyAt()).toBe(null)
 
-    keeps = "dashboard"
+    rule = { keeps: "dashboard" }
     await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
-    expect(tickets.readOnlyAt()).toEqual({ keeps: "dashboard" })
+    expect(tickets.readOnlyAt()).toEqual({ rule: { keeps: "dashboard" }, person: false })
     expect(only.invoked).toEqual(["only:chat-agent"])
 
     // ...and the bearer is forgotten with the seat, so nothing resolves it.
     ticket.release()
     expect(tickets.readOnlyAt()).toBe(null)
+  } finally {
+    await only.close()
+  }
+})
+
+test("a read-only ticket is open for the vault only while the person's own turn runs", async () => {
+  const only = generation("only", true)
+  let bearer: string | null = null
+  let held: { readonly rule: { readonly keeps: string; readonly reads?: "lists" }; readonly person: boolean } | null = null
+  const tickets = ticketing({
+    reservations: [],
+    bound: () => only.bound(),
+    face: () => only.bound().expose,
+    ops: liveOps(() => undefined),
+    token: "operator",
+    currentTicket: () => bearer,
+    rows: () => only.rows(),
+  })
+  const panel = () => clientsFor(only.rows(), () => only.bound(), { writer: "mcp" })
+  const ticket = tickets.mint(() => [], "chat-agent", { kind: "node", id: "seat" }, undefined, () => held)
+  bearer = ticket.bearer
+  try {
+    // An update's turn: closed, in the same arm a released credential takes.
+    held = { rule: { keeps: "dashboard" }, person: false }
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
+    // ...the person's own turn of a chat that reads the lists: open, and read
+    // on THIS call rather than at mint.
+    held = { rule: { keeps: "dashboard", reads: "lists" }, person: true }
+    await Effect.runPromise(run(tickets.doorAt(panel()), "change"))
+    expect(only.invoked).toEqual(["only:chat-agent"])
+    // ...and the next call, after that turn ended, is closed again.
+    held = { rule: { keeps: "dashboard" }, person: false }
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
+    // A plain read-only chat has no turn that may change: the person's own
+    // leaves its write door closed.
+    held = { rule: { keeps: "dashboard" }, person: true }
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
+    // A released credential stays closed whatever the turn now says.
+    ticket.release()
+    held = { rule: { keeps: "dashboard", reads: "lists" }, person: true }
+    await expect(Effect.runPromise(run(tickets.doorAt(panel()), "change"))).rejects.toThrow("released credential")
   } finally {
     await only.close()
   }

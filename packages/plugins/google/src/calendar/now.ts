@@ -7,7 +7,7 @@
  * local time as Google's page asks, by start time, {@link EVENTS_PAGE} a page.
  * An event the person was invited to and has not answered is marked and says
  * who invited them. Each line carries the event's organizer, guests, place and
- * description for the agent that sorts the page.
+ * description for the agent that updates the page.
  */
 
 import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"

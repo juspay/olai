@@ -39,6 +39,8 @@ Three rules follow from it, each kept where it can be kept:
 
 `readOnly` may also say `reads: "lists"`. Then the chat keeps the tools that read the directory olai serves, the keeping plugin's own, and the read tools a list on the Now page names right now. Any other tool of another plugin's is refused, even one that changes nothing, and so is a named tool that changes something.
 
+The same rule opens by one turn: the turn a person's own message started. The provider asks its panel who opened the turn in flight on every call, and while that turn runs the directory's write door answers `open` and the tools a list names in `acts` answer beside its `tools`. A turn olai started carries no such answer, so an update changes no note and no mail.
+
 The word is written in the same mark and holds the same way, and a mark that says `reads directory` is read as the same rule. The Now page opens its chat this way.
 
 What is not olai's to take away is the agent program's own built-in tools: its file editing, its shell, its web access are the engine's, and olai does not hand them over or withhold them.

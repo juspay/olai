@@ -3,10 +3,11 @@
  *
  * The page is this plugin's contribution to navigation's front-page seat
  * (`olai-plugin-navigation/contract`'s `frontPage`), and the same page answers
- * Now's own address, `/now[/<word>]` (`./route.ts`). It declares its three
+ * Now's own address, `/now[/<word>]` (`./route.ts`). It declares its four
  * seats as its own children, so each exists exactly while the page does: the
- * agent's part of its line, a source's whole list drawn by its owner, and what
- * hangs on Now's sidebar entry (`./index.ts`). What is waiting is read off this
+ * agent's part of its line, the chat that updates the page, a source's whole list
+ * drawn by its owner, and what hangs on Now's sidebar entry (`./index.ts`).
+ * What is waiting is read off this
  * plugin's own `now` cell, in one root owned by this activation, so a page
  * cannot go on drawing a sibling that has left.
  */
@@ -28,7 +29,7 @@ import { createEffect, createRoot, runWithOwner, untrack } from "solid-js"
 import { NowEntry, NowRail, NowThumb } from "./browser/Entry.tsx"
 import { NowPage } from "./browser/Page.tsx"
 import { holdPanelDoor } from "./browser/panel-door.ts"
-import { agentLine, entryMark, nowPart, type NowRunning } from "./index.ts"
+import { agentLine, entryMark, nowChat, nowPart, type NowRunning } from "./index.ts"
 import { nowPartRoute, nowRoute } from "./route.ts"
 import { name, NOTHING_READ, surface } from "./wire.ts"
 
@@ -114,6 +115,7 @@ export default definePlugin({
         now={owned.now}
         today={clocks.today}
         seat={() => slots.read(agentLine)[0]?.value}
+        chat={() => slots.read(nowChat)[0]?.value}
         parts={parts}
         arrived={() => props.part}
         filter={() => props.filter}
@@ -125,7 +127,7 @@ export default definePlugin({
     yield* slots.contribute(frontPage, {
       title: "Now",
       Page: () => <Now filter="" />,
-    }, { children: [agentLine, nowPart, entryMark] })
+    }, { children: [agentLine, nowChat, nowPart, entryMark] })
     const registry = yield* Slots
     yield* registry.register("app.route", defineSelfDrawnPage(nowRoute, (props) =>
       <Now {...(props.value.part === undefined ? {} : { part: props.value.part })} filter={props.filter} narrow={props.narrow} />))

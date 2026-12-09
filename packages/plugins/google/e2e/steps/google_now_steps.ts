@@ -70,7 +70,7 @@ const backAfter = async (world: OlaiWorld, was: number) => {
   }, "the open tab's readout to be live again after the Google row restarted")
 }
 
-/** THE SCRIPTED AGENT'S ANSWER for Now's next sort, from this plugin's own
+/** THE SCRIPTED AGENT'S ANSWER for Now's next update, from this plugin's own
  *  recordings (`../recorded/`): widget calls naming Google's lines by label,
  *  put where the stand-in reads a Now answer (`packages/tests/agent/scripted-acp.ts`). */
 Given("the agent answers Now with the Google recording {string}", function (this: OlaiWorld, recording: string) {

@@ -114,6 +114,17 @@ export default definePlugin({
 </details>
 
 <details>
+<summary>Local state: a record file and a directory per plugin</summary>
+
+### Local state
+
+One record file per plugin and served directory, kept where olai keeps machine-local state rather than in the served directory. Core owns its path and writes saves one after another, and each save finishes with the result of its write.
+
+`LocalState.directory` is a directory beside that record, for state that is a tree of files another program writes. Olai creates it readable by its owner only, marks it with the served path, refuses it if it belongs to another path, and deletes it with the records when that path stops being served. What goes inside it is the plugin's business. It fails rather than hand back a path it could not keep private.
+
+</details>
+
+<details>
 <summary>How the runtime mounts one, its hooks, and work that starts outside Effect</summary>
 
 | Mechanism | What it means |

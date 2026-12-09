@@ -1,5 +1,5 @@
 /**
- * THE SORTER — what is waiting, the agent's runs over it, and the dashboard
+ * THE UPDATER — what is waiting, the agent's runs over it, and the dashboard
  * they leave, as one value a test can hold.
  *
  * It owns no fiber and reads no service: the server half hands it a clock,
@@ -15,16 +15,16 @@
  * leavings. A read is a look (the `Attention` door's `read`), one at a time
  * per list, and lists do not wait on each other (`./looks.ts`).
  *
- * NO SORT WITHOUT A LOOK: the timer's step, `pick` and `refresh` each read
- * every list, after whatever started them, before a sort begins.
+ * NO UPDATE WITHOUT A LOOK: the timer's step, `pick` and `refresh` each read
+ * every list, after whatever started them, before an update begins.
  *
  * A RUN gets a random token and a snapshot of what is waiting. ONE PLACE
  * CLAIMS IT, so a tick, a `pick` and a `refresh` cannot start two, and one
  * place ends it. Each accepted widget call adds one widget to the run's
  * draft; nothing is shown while the turn runs. The end is the finished turn
- * OF THE CONVERSATION the sort was said into: a draft with a widget replaces
+ * OF THE CONVERSATION the update was said into: a draft with a widget replaces
  * the dashboard whole and is kept. An empty draft, a refusal, and a
- * conversation that has gone or been started again are each a failed sort,
+ * conversation that has gone or been started again are each a failed update,
  * in a sentence the next Refresh clears.
  */
 import { scopedToolName } from "@kolu/surface-mcp"
@@ -44,7 +44,11 @@ import { type Now } from "./wire.ts"
 
 /** A day with no Now page opened pauses the timer. */
 export const PAUSE_AFTER = 24 * 3_600_000
-/** How many presses the sorter remembers the answers of. */
+/** How long after a turn that was not an update's ends the timer starts none: a
+ *  constant rather than a setting, because it is what keeps updates out of a
+ *  person's back-and-forth. `refresh` and `pick` are not held by it. */
+export const QUIET_AFTER = 2 * 60_000
+/** How many presses the updater remembers the answers of. */
 const PRESSES_KEPT = 16
 export const NOTE_ITEM = { kind: "note" as const, path: NOTE }
 
@@ -52,28 +56,35 @@ export const SAID = {
   chatOff: "No agent is set up: the chat plugin is off.",
   unreachable: "The Now chat could not be reached; open it from the chat link and try again.",
   empty: "The agent finished without sending a widget olai could show.",
-  running: "A sort is already running.",
+  running: "An update is already running.",
   noAgent: "Pick an agent first.",
   working: "The Now chat is in the middle of a turn; try again once it has finished.",
-  chatGone: "The chat plugin went while the sort was running.",
-  noteGone: `${NOTE} went while the sort was running.`,
-  restarted: "The Now chat was started again while the sort was running.",
+  chatGone: "The chat plugin went while the update was running.",
+  noteGone: `${NOTE} went while the update was running.`,
+  restarted: "The Now chat was started again while the update was running.",
   token: "This is not the current Now run's token; only the run olai just sent may compose the page.",
 } as const
+
+const Dashboard = Schema.Struct({
+  widgets: Schema.Array(Stored),
+  at: Schema.String,
+  known: Schema.Array(Schema.String),
+  count: Schema.Number,
+  fingerprint: Schema.String,
+})
 
 /** What is kept between restarts: the last dashboard and when a page was
  *  last open. */
 const Kept = Schema.Struct({
-  sorted: Schema.optionalKey(Schema.NullOr(Schema.Struct({
-    widgets: Schema.Array(Stored),
-    at: Schema.String,
-    known: Schema.Array(Schema.String),
-    count: Schema.Number,
-    fingerprint: Schema.String,
-  }))),
+  updated: Schema.optionalKey(Schema.NullOr(Dashboard)),
   opened: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
 export type Kept = typeof Kept.Type
+
+/** THE RECORD AS IT WAS WRITTEN WHILE THE PAGE SAID "SORT": the same dashboard
+ *  under `sorted`. Read, never written: the first save writes `updated`, and
+ *  the old key goes with the record that save replaces. */
+const KeptBefore = Schema.Struct({ sorted: Schema.optionalKey(Schema.NullOr(Dashboard)) })
 
 /** Which agent: the note's own tie. */
 export interface Tie {
@@ -83,7 +94,7 @@ export interface Tie {
 
 export type Door = Pick<Conversations, "engines" | "open" | "say">
 
-export interface SorterDeps {
+export interface UpdaterDeps {
   readonly now: () => string
   readonly entries: () => ReadonlyArray<AttentionEntry>
   /** The conversation door, while chat is on. */
@@ -91,7 +102,7 @@ export interface SorterDeps {
   /** Whatever was kept last; anything unreadable is a fresh start. */
   readonly kept: unknown
   readonly save: (kept: Kept) => Effect.Effect<void>
-  /** Writes the note, when it is missing, before a first sort. */
+  /** Writes the note, when it is missing, before a first update. */
   readonly createNote: Effect.Effect<void>
   /** The plugin that keeps the chat's tools: this one. */
   readonly keeps: string
@@ -111,14 +122,17 @@ export interface SorterDeps {
 interface Run {
   readonly token: string
   readonly at: string
-  /** The agent the sort was said to. */
+  /** The agent the update was said to. */
   readonly engine: string
-  /** The conversation it landed in — `null` until the note's tie names it,
-   *  which a first sort's own turn can end before. */
+  /** The conversation the note's tie named when the update started — `null` for
+   *  a first update, whose tie may not be written yet. */
   session: string | null
-  /** Turns that ended while `session` was still `null`. */
-  readonly ended: Set<string>
-  /** The note held this sort's conversation when the run started, so a note
+  /** THE CONVERSATION THE UPDATE'S OWN MESSAGE WAS DELIVERED INTO, named by the
+   *  `delivered` event that carried this run's `Run:` line, or `null` until
+   *  one is. Only that conversation's finished turn ends the run: a turn that
+   *  ends before the message lands is somebody else's. */
+  delivered: string | null
+  /** The note held this update's conversation when the run started, so a note
    *  going is a conversation gone rather than one not written yet. */
   readonly tied: boolean
   readonly sources: ReadonlyArray<ReadSource>
@@ -134,30 +148,30 @@ const reasonOf = (failure: unknown): string =>
 
 export type Called = { readonly ok: true; readonly widgets: number } | { readonly ok: false; readonly refused: string }
 
-export interface Sorter {
+export interface Updater {
   readonly view: () => Now
   readonly every: () => string
   /** The day the lists are read for. */
   readonly today: () => string
   /** The oldest read time among the held lists, `null` with none. */
   readonly asOf: () => string | null
-  /** Why the timer starts no sort now, or `null` when it may. */
+  /** Why the timer starts no update now, or `null` when it may. */
   readonly holdOf: () => string | null
   /** How long the timer may sleep before it looks again, unless woken: until
    *  a beat has passed since every list was last read ({@link tick}), or less
-   *  when lines the last sort did not know wait for `soon` to run out; `null`
+   *  when lines the last update did not know wait for `soon` to run out; `null`
    *  with `every` off. It answers 0 only when the next step reads every list. */
   readonly nextWake: () => number | null
   /** THE TIMER'S STEP: read the due lists (every list when a beat has passed
    *  since every list was last read, whatever woke the step, and on the first
-   *  step and after a page opened), then, if a sort may start, every list not
+   *  step and after a page opened), then, if an update may start, every list not
    *  read in this step, then start it. With no agent it reads nothing. */
   readonly tick: Effect.Effect<void>
-  /** Pick the agent, read every list and start its first sort; a refusal, or
+  /** Pick the agent, read every list and start its first update; a refusal, or
    *  `null`. `press` is the page's one press: the same press again starts
    *  nothing and is answered with that press's own answer. */
   readonly pick: (engine: string, press: string) => Effect.Effect<string | null>
-  /** Read every list and sort now, whatever the interval and the pause say;
+  /** Read every list and update now, whatever the interval and the pause say;
    *  `press` as for `pick`. */
   readonly refresh: (press: string) => Effect.Effect<string | null>
   /** A page is open, drawn for `day`; ends a pause, and the next step reads
@@ -187,11 +201,14 @@ export interface Sorter {
   readonly call: (kind: string, token: string, input: unknown) => Called
 }
 
-export const makeSorter = (deps: SorterDeps): Sorter => {
+export const makeUpdater = (deps: UpdaterDeps): Updater => {
   const kept = Schema.decodeUnknownOption(Kept)(deps.kept ?? {})
-  let sorted = kept._tag === "Some" ? kept.value.sorted ?? null : null
+  const before = Schema.decodeUnknownOption(KeptBefore)(deps.kept ?? {})
+  let updated = (kept._tag === "Some" ? kept.value.updated : undefined)
+    ?? (before._tag === "Some" ? before.value.sorted : undefined)
+    ?? null
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
-  const save = Effect.suspend(() => deps.save({ sorted, opened }))
+  const save = Effect.suspend(() => deps.save({ updated, opened }))
 
   /** Every list is due on the next step: the first one, and after a page
    *  opened. */
@@ -206,19 +223,22 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   let day: string | undefined
   let every = DEFAULT_EVERY
   let soon = DEFAULT_SOON
-  /** The lists' fingerprint the soon rule last started a sort over: it starts
-   *  none again over the same lists, so a sort that failed is not retried by
+  /** The lists' fingerprint the soon rule last started an update over: it starts
+   *  none again over the same lists, so an update that failed is not retried by
    *  it until a list moves. */
   let soonTried: string | null = null
   let tie: Tie | null = null
   let noteHeld = false
   let run: Run | null = null
   let lastRun = Number.NEGATIVE_INFINITY
+  /** WHEN THE QUIET AFTER A TURN ENDS (ms): the timer starts no update before
+   *  it, and a press is not held by it. */
+  let quietUntil = Number.NEGATIVE_INFINITY
   let failed: { readonly at: string; readonly said: string } | null = null
 
   /** THE CONVERSATIONS WHOSE TURN IS RUNNING, as the events say, keyed by
-   *  agent and session: a sort is never said into a Now chat that is
-   *  working, so no earlier turn's end can be taken for the sort's own. */
+   *  agent and session: an update is never said into a Now chat that is
+   *  working, so no earlier turn's end can be taken for the update's own. */
   const turning = new Set<string>()
   /** Whether a conversations provider stood at the last change {@link conversationsChanged} was told of. */
   let providerThere = deps.door() !== undefined
@@ -272,13 +292,13 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     const engines = deps.door()?.engines() ?? []
     return {
       version,
-      ...cellOf(sources(), sorted, deps.catalogue, dayNow()),
+      ...cellOf(sources(), updated, deps.catalogue, dayNow()),
       reading: readingSince,
       engines: [...engines],
       agent: tie === null ? null : { engine: tie.engine, name: engines.find((one) => one.id === tie!.engine)?.name ?? tie.engine },
-      sorting: run === null ? null : { at: run.at, count: handedOf(run.sources, dayNow()) },
-      // WHAT THE LAST SORT WAS GIVEN stays here: it is kept, never sent.
-      sorted: sorted === null ? null : { widgets: sorted.widgets, at: sorted.at, count: sorted.count },
+      updating: run === null ? null : { at: run.at, count: handedOf(run.sources, dayNow()) },
+      // WHAT THE LAST UPDATE WAS GIVEN stays here: it is kept, never sent.
+      updated: updated === null ? null : { widgets: updated.widgets, at: updated.at, count: updated.count },
       failed,
       every,
       paused: paused(),
@@ -306,7 +326,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       return Effect.void
     }
     run = null
-    sorted = {
+    updated = {
       widgets: finished.draft, at: deps.now(), known: [...itemsOf(finished.sources).keys()],
       count: handedOf(finished.sources, dayNow()), fingerprint: finished.fingerprint,
     }
@@ -318,7 +338,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
   })
 
   /** WHY NO TURN CAN END THE RUN IN FLIGHT ANY MORE — chat gone, the note
-   *  gone, or a conversation that is not the one the sort was said into — or
+   *  gone, or a conversation that is not the one the update was said into — or
    *  `null` while a turn still can. */
   const lostOf = (): string | null => {
     if (run === null) return null
@@ -335,7 +355,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
 
   /** A PRESS REFUSED BEFORE IT LOOKS: what the claim would refuse that is
    *  known before any list is read, so a refused press asks no list. Chat
-   *  off is a failed sort in its own sentence, as when the claim finds it.
+   *  off is a failed update in its own sentence, as when the claim finds it.
    *  The claim checks again after the reads. */
   const refusedBefore = (engine: string | null): string | null => {
     lost()
@@ -366,7 +386,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       at: deps.now(),
       engine: who,
       session: tie !== null && tie.engine === who ? tie.session : null,
-      ended: new Set(),
+      delivered: null,
       tied: noteHeld,
       sources: now,
       fingerprint: fingerprintOf(now),
@@ -392,7 +412,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     // THE READ TOOLS THE HELD LISTS NAME, as an agent calls them: by the one
     // rule the MCP face serves a row's tool under (`google_mail_search`).
     const tools = looked().flatMap((one) => (one.entry.tools ?? []).map((tool) => scopedToolName(one.entry.plugin, tool)))
-    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, sorted?.known ?? null, tools)
+    const message = messageOf(mine.token, { day: dayNow(), time: clockOf(deps.now()) }, mine.sources, updated?.known ?? null, tools)
     if (engine !== null) {
       if (!noteHeld) yield* deps.createNote
       const answer = yield* Effect.result(door.open({ about: NOTE_ITEM, engine, say: message, teach: TEACH, readOnly: { keeps: deps.keeps, reads: "lists" } }))
@@ -406,7 +426,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
    *  made: the page mints a press id once and sends it again when a replaced
    *  connection cut the call. A press already taken is answered with its own
    *  answer, waiting for it if it is still being made, and starts nothing.
-   *  The work runs apart from the call ({@link SorterDeps.detach}), so a call
+   *  The work runs apart from the call ({@link UpdaterDeps.detach}), so a call
    *  that goes leaves the press to finish, and the answer is however the work
    *  ended: a work that dies ends every call waiting on it with that defect.
    *  The newest {@link PRESSES_KEPT} presses are kept: a call is made again
@@ -425,16 +445,16 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       return Effect.andThen(deps.detach(Effect.asVoid(settled)), Deferred.await(answer))
     })
 
-  /** WHAT THE SOON RULE SORTS: a line the last sort did not know that is not
-   *  only coming up, or a line the last sort was given that no list holds
+  /** WHAT THE SOON RULE UPDATES: a line the last update did not know that is not
+   *  only coming up, or a line the last update was given that no list holds
    *  now, coming up or not. */
   const unseen = (): boolean => {
-    const known = new Set(sorted?.known ?? [])
+    const known = new Set(updated?.known ?? [])
     const items = itemsOf(sources())
     return [...items.values()].some((item) => !known.has(item.id) && !comingUp(item.at, dayNow()))
       || [...known].some((id) => !items.has(id))
   }
-  /** How long until the soon rule may start a sort, or `null` when it starts
+  /** How long until the soon rule may start an update, or `null` when it starts
    *  none over these lists: soon off, nothing arrived or left, or tried
    *  already. */
   const soonLeft = (): number | null => {
@@ -443,7 +463,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return lastRun + ms - Date.parse(deps.now())
   }
 
-  /** THE BEAT: how often every list is looked at. `soon` while a sort may
+  /** THE BEAT: how often every list is looked at. `soon` while an update may
    *  start, else `every`; `null` with `every` off. */
   const beat = (): number | null => {
     const ms = everyMillis(every)
@@ -458,7 +478,7 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     return everyDue || (ms !== null && Date.parse(deps.now()) - lookedAll >= ms)
   }
 
-  /** Why the timer starts no sort now, or `null` when it may. */
+  /** Why the timer starts no update now, or `null` when it may. */
   const holdOf = (): string | null => {
     const ms = everyMillis(every)
     if (ms === null || ms === undefined) return "off"
@@ -467,9 +487,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
     if (deps.door() === undefined) return "chat off"
     if (busy()) return "working"
     if (paused()) return "paused"
+    if (Date.parse(deps.now()) < quietUntil) return "quiet"
     const left = soonLeft()
     if (Date.parse(deps.now()) - lastRun < ms && (left === null || left > 0)) return "too soon"
-    if (fingerprintOf(sources()) === (sorted?.fingerprint ?? "")) return "unchanged"
+    if (fingerprintOf(sources()) === (updated?.fingerprint ?? "")) return "unchanged"
     return null
   }
 
@@ -489,9 +510,13 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       // With no agent a step reads nothing, so nothing becomes due.
       if (tie === null) return ms
       // UNTIL THE BEAT IS DUE, not for a whole beat: a wake in between (a list
-      // saying it changed, a sort ending) does not put off the look at every
+      // saying it changed, an update ending) does not put off the look at every
       // list. At 0 the beat has passed, so the next step reads every list.
       const untilBeat = Math.max(0, lookedAll + ms - Date.parse(deps.now()))
+      // THE QUIET ENDS BEFORE ANYTHING ELSE: a step then starts nothing, so
+      // this is the only moment worth waking for until it has passed.
+      const quiet = quietUntil - Date.parse(deps.now())
+      if (quiet > 0) return Math.min(quiet, untilBeat)
       const left = run === null ? soonLeft() : null
       return left !== null && left > 0 && left < untilBeat ? left : untilBeat
     },
@@ -507,10 +532,10 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       if (all) lookedAll = Date.parse(deps.now())
       yield* readEach(all ? entries : entries.filter(looks.due), since)
       if (holdOf() !== null) return
-      // A SORT MAY START: every list it is handed is read in this step.
+      // AN UPDATE MAY START: every list it is handed is read in this step.
       yield* readEach(deps.entries(), since)
       if (holdOf() !== null) return
-      // Started inside `every`, the sort is the soon rule's: it is tried once
+      // Started inside `every`, the update is the soon rule's: it is tried once
       // over these lists.
       if (Date.parse(deps.now()) - lastRun < (everyMillis(every) ?? 0)) soonTried = fingerprintOf(sources())
       yield* begin(null)
@@ -565,11 +590,12 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       lost()
       forget()
       const mine = run
-      // THE TIE NAMES THE CONVERSATION a first sort opened, which a turn can
-      // end before the note says which one it is.
+      // THE TIE NAMES THE CONVERSATION a first update opened, which keeps the
+      // restart rule able to see it move. What ENDS the run is the delivered
+      // message and its turn's end, not this.
       if (mine === null || mine.session !== null || next === null || next.engine !== mine.engine || next.session === null) return Effect.void
       mine.session = next.session
-      return mine.ended.has(next.session) ? settle : Effect.void
+      return Effect.void
     }),
     conversationsChanged: (present) => Effect.sync(() => {
       // GONE OR REPLACED: nobody is left to end the old provider's turns or
@@ -581,9 +607,21 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
       if (lost && run !== null) stop(SAID.chatGone)
       else changed()
     }),
-    // THE TURN'S END IS THE VERDICT — the turn of the conversation the sort
+    // THE TURN'S END IS THE VERDICT — the turn of the conversation the update
     // was said into, and of no other.
     seen: (event) => Effect.suspend(() => {
+      // THE UPDATE'S OWN MESSAGE LANDS: this is the one event that says which
+      // conversation the update's turn belongs to, and until it arrives no turn
+      // can end the run — a person's turn that ends while the message waits is
+      // somebody else's (R6).
+      if (event.kind === "delivered") {
+        const mine = run
+        if (
+          mine !== null && mine.delivered === null && event.from === deps.keeps
+          && event.body.split("\n").some((line) => line.trim() === `Run: ${mine.token}`)
+        ) mine.delivered = event.session
+        return Effect.void
+      }
       if (event.kind !== "turn") return Effect.void
       const who = `${event.agent}\n${event.session}`
       if (event.status === "working") {
@@ -591,12 +629,18 @@ export const makeSorter = (deps: SorterDeps): Sorter => {
         return Effect.void
       }
       turning.delete(who)
-      if (run === null || event.agent !== run.engine) return Effect.void
-      if (run.session === null) {
-        run.ended.add(event.session)
-        return Effect.void
+      // THE TURN THE UPDATE'S OWN MESSAGE OPENED, and only that one, ends it.
+      if (run !== null && event.agent === run.engine && run.delivered === event.session) return settle
+      // A TURN THAT WAS NOT AN UPDATE'S ENDED IN THE NOW CHAT: the timer stays off
+      // for the quiet, so a back-and-forth is not cut into (R7). `refresh` and
+      // `pick` do not ask it.
+      const nowAgent = tie?.engine ?? run?.engine ?? null
+      const nowSession = tie?.session ?? run?.session ?? null
+      if (nowAgent !== null && nowSession !== null && event.agent === nowAgent && event.session === nowSession) {
+        quietUntil = Date.parse(deps.now()) + QUIET_AFTER
+        deps.wake()
       }
-      return event.session === run.session ? settle : Effect.void
+      return Effect.void
     }),
     call: (kind, token, input) => {
       if (run === null || token !== run.token) return { ok: false, refused: SAID.token }

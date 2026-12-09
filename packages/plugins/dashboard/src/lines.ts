@@ -20,7 +20,7 @@ const atOf = (at: string): string => {
   return Number.isNaN(taken.getTime()) ? at : stampOf(taken)
 }
 
-/** A line as the plugin read it: its words and, for the sorting agent alone,
+/** A line as the plugin read it: its words and, for the updating agent alone,
  *  the item's body. Only the agent's message reads `body` (`./message.ts`);
  *  the cell carries only the lines a widget places, with no body
  *  (`./frame.ts`'s `cellOf`). */

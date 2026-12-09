@@ -10,7 +10,7 @@ One engine plugin, the plugin that runs one agent program: [claude](claude.md), 
 
 ## Where a conversation is drawn
 
-Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter] A read-only chat says so.[^readonly]
+Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter] A read-only chat says so.[^readonly][^nowreadonly]
 
 ## Give a row or a document a chat
 
@@ -34,13 +34,15 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^workflow]: [Talking to an agent](../chat.md) explains how to work with an agent. This page describes the plugin itself: what it needs, what it draws, and what it stores. The seven services it offers other plugins have [a page of their own](../architecture/chat-services.md).
 
-[^readonly]: Its header reads **This chat can read your notes and change nothing.** A plugin opens one to report on something. Only that plugin's tools change anything, and no terminal, CI or browser is handed over. The Now page's reads your notes and, of another plugin's tools, only the read tools Now's lists name. The agent program's built-in tools stay the engine's. The mark, `chat-read-only`, is on the item: it survives a restart and no agent removes it.
+[^readonly]: A plain one reads **This chat can read your notes and change nothing.** Only that plugin's own tools change anything, with no terminal, CI or browser handed over. A plugin opens one to report, not change. The engine's own tools still work; no agent removes the mark, and `chat-read-only` is on the item: it survives a restart.
+
+[^nowreadonly]: The Now page's chat reads **This chat changes your notes and mail only in a turn you start. An update changes neither.** [The Now page](dashboard.md) says what that turn may change.
 
 [^none]: With no engine available the agent menu says `No agent is set up` and offers **Open plugins**. The palette offers no **New chat** row while nothing can start.
 
 [^engine]: Each engine plugin names the program it runs in a variable of its own, such as `OLAI_OPENCODE`. Set it to a path to run that copy, or to the empty string to switch that engine off; unset, olai downloads the agent itself ([agent downloads](agent-distro.md)). Switching one engine plugin off makes only that engine unavailable, and conversations with the others carry on.
 
-[^fetch]: The first conversation with such an agent waits while olai downloads it and then checks it. The conversation says which of the two is happening, with Nix's own latest line, such as `/nix/store/…-opencode: 12.0 MiB of 129.0 MiB`, and opens once the check passes. Your message is sent then. A download that fails says why, and the conversation does not open. The agent line of a conversation on a downloaded agent names that copy's version after the agent's name, as `OpenCode · opencode 0.0.0-fake`.
+[^fetch]: The first conversation with such an agent waits while olai downloads it and then checks it, and your message is sent then. A download that fails says why, and the conversation does not open. [Agent downloads](agent-distro.md) says how the wait reads and how a downloaded agent is named.
 
     Nothing else in the chat waits with it: another agent picked while it downloads starts at once.
 
@@ -50,7 +52,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^drawnonce]: The **Open beside ›** button opens the conversation in a new pane to the right, taking no pane already open. Pressing the item's name on a chat page puts the item in a pane beside the conversation, or goes to the pane already showing it; a deleted document leaves that name as plain text. Where a pane already holds a conversation, every other place reads **Shown beside** and takes you to that pane.
 
-[^faces]: Chat draws in ten places, from inside a row to the phone's bottom bar. The closed block below says what it draws in each.
+[^faces]: Chat draws in eleven places. The closed block below says what it draws in each.
 
 [^noteline]: A document's page carries one line at the top, under the path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda, the Trash or a file olai only shows. It reads nothing, so opening the document wakes no agent.
 
@@ -95,6 +97,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | a node's page | The agent line under the title, and the conversation and the box after the rows. |
 | the chat's own page | The whole conversation, headed by the name of the row or document it is about, with the agent line on its box on a desktop. |
 | the line at the top of a document | How that document's chat stands, **Chat about this page** and **Open beside ›**, or the box that starts a chat. |
+| the Now page | The conversation of `_olai/Now.md` in a card under the board, or one **Shown beside** line while a pane holds it. |
 | beside a row | What the row's agent is doing, or a button to start an agent while one is available. |
 | a row's menu | **Start an agent** on a plain row; **Fresh start**, **Close the chat** and the sleep entries on a row that has one. |
 | the breadcrumbs | A mark on an ancestor row that has an agent, on a trail, a day's row and a search result. |
@@ -102,7 +105,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | the palette | Every agent, the **New chat** row, **Chat about this page** and **Say to a chat**, while an engine can start. |
 | a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens the drawer and puts the caret on the **Chats** list. |
 
-Where a pane already holds a conversation, the fold under its row and that row's page take you to it.
+Where a pane already holds a conversation, the fold under its row, that row's page and the Now page's card take you to it.
 
 On a phone the chat page fills the screen. The line with the item's name and its door stays pinned under the app's bar for the whole scroll; the rest of the head scrolls. With the document as a second tab, that strip is pinned too, and each tab keeps its place. Pressing the name there puts the row or document in the next tab along.
 

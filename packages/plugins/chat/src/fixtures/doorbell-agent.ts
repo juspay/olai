@@ -17,11 +17,19 @@
  * Prompt text:
  *   wait:<ms> — end_turn after that many milliseconds, so a turn can be held
  *               open for as long as a test needs to deliver into it
+ *   fail — the prompt answers with an error, so the turn FAILS rather than
+ *   fail-once:wait:<ms> — the FIRST prompt answers with that error (a row to
+ *   resend), and a second one is the ordinary held turn of `wait:<ms>`
+ *               ending, the arm a panel's state has to clear its mark on
  *   anything else — end_turn immediately
  *
  * `--refuse-load` makes `session/load` answer with an error instead of opening,
  * the shape an agent has when it will not resume a conversation — which is the
  * one case a boot's own reopen has to drop rather than retry.
+ *
+ * `--queue` makes a prompt sent while another runs wait for that one to finish
+ *   and then run, the way an agent that advertised a queue keeps a message:
+ *   without it every prompt is answered at once, which is the steering arm.
  *
  * `--hold-load` makes it never answer, so a test can see that `chat.start` does
  * not wait for a boot's reopen and that a stop interrupts one.
@@ -33,8 +41,57 @@ let minted = 0
 /** The prompts this agent has been asked and not yet answered, with the timer
  *  that would answer them — a cancel takes both. */
 const running = new Map<unknown, ReturnType<typeof setTimeout> | null>()
+/** The `fail-once:` prompts that have already failed, so a resend succeeds. */
+const failedOnce = new Set<string>()
+/** `--queue`: the prompts waiting their turn, and whether one is running. */
+const queued: Array<{ readonly id: unknown; readonly text: string }> = []
+let active = false
 
 process.stderr.write("doorbell-agent: started\n")
+
+/** The next queued prompt runs, now that nothing is. */
+const drain = (): void => {
+  if (!process.argv.includes("--queue") || active) return
+  const next = queued.shift()
+  if (next === undefined) return
+  active = true
+  ask(next.id, next.text)
+}
+
+const finished = (id: unknown): void => {
+  active = false
+  running.delete(id)
+  drain()
+}
+
+/** ONE PROMPT, answered by the command it carries. */
+const ask = (id: unknown, text: string): void => {
+  if (text === "fail") {
+    write({ jsonrpc: "2.0", id, error: { code: -32603, message: "failed on purpose" } })
+    finished(id)
+    return
+  }
+  const failsOnce = /^fail-once:wait:(\d+)$/.exec(text)
+  if (failsOnce !== null && !failedOnce.has(text)) {
+    failedOnce.add(text)
+    write({ jsonrpc: "2.0", id, error: { code: -32603, message: "failed once on purpose" } })
+    finished(id)
+    return
+  }
+  const held = failsOnce !== null ? [text, failsOnce[1]] as const : /^wait:(\d+)$/.exec(text)
+  if (held !== null) {
+    running.set(
+      id,
+      setTimeout(() => {
+        respond(id, { stopReason: "end_turn" })
+        finished(id)
+      }, Number(held[1])),
+    )
+    return
+  }
+  respond(id, { stopReason: "end_turn" })
+  finished(id)
+}
 
 listen<{
   readonly id?: unknown
@@ -75,23 +132,19 @@ listen<{
         respond(id, { stopReason: "cancelled" })
       }
       running.clear()
+      for (const one of queued.splice(0)) respond(one.id, { stopReason: "cancelled" })
+      active = false
+      drain()
       return
     }
     case "session/prompt": {
       const text = message.params?.prompt?.[0]?.text ?? ""
-      const held = /^wait:(\d+)$/.exec(text)
-      if (held !== null) {
-        const id = message.id
-        running.set(
-          id,
-          setTimeout(() => {
-            running.delete(id)
-            respond(id, { stopReason: "end_turn" })
-          }, Number(held[1])),
-        )
+      if (process.argv.includes("--queue") && active) {
+        queued.push({ id: message.id, text })
         return
       }
-      respond(message.id, { stopReason: "end_turn" })
+      active = true
+      ask(message.id, text)
       return
     }
     default:

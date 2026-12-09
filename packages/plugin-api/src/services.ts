@@ -563,6 +563,22 @@ export interface Conversations {
 export const Conversations = serviceTag<Conversations>("conversations")
 
 /**
+ * A RESTRICTION AS A TICKET HOLDS IT, asked on every call: the written rule,
+ * and whether the turn the call arrives in is the person's own.
+ *
+ * The written rule is the vault's — `keeps`, and `reads` — and the turn is the
+ * provider's live fact. They are two kinds of thing and they travel together
+ * because one question is asked of both: may this call change anything? A
+ * plain `keeps` chat changes nothing in any turn; only a chat that reads the
+ * lists has a turn that may, and only the person's. ({@link ReadOnly} stays
+ * what a vault writes; this is never written down.)
+ */
+export interface Restricted {
+  readonly rule: ReadOnly
+  readonly person: boolean
+}
+
+/**
  * ...AND CORE'S NARROW BROKER OVER IT, which is the whole reason a row can
  * offer a person a *New plugin* button on a serve with no chat at all.
  *
@@ -883,7 +899,7 @@ export interface AttentionItem {
   readonly tone?: "alarm" | "notice" | "quiet"
   /** When: a day (`YYYY-MM-DD`) or an instant. A timeline needs it. */
   readonly at?: string
-  /** Longer text of the item, such as the start of a mail, for whoever sorts
+  /** Longer text of the item, such as the start of a mail, for whoever updates
    *  the page: never drawn, and a reader may cut it. */
   readonly body?: string
 }
@@ -915,6 +931,20 @@ export interface AttentionSource {
    *  plugin registers them under (`mail_search`): a conversation that reads
    *  only the lists may call them while this list is registered. */
   readonly tools?: ReadonlyArray<string>
+  /**
+   * ...AND WHAT A PERSON'S OWN TURN MAY ALSO CALL, BESIDE THEM.
+   *
+   * A conversation that reads only the lists changes nothing in a turn olai
+   * started, and that stays true: what is named here answers ONLY in a turn
+   * the person opened themselves, which the provider reads off its own panel
+   * ({@link Restricted}). Mail's list names the tools that file mail; an
+   * updated page still cannot archive a thread, and the person can.
+   *
+   * The same spelling {@link tools} takes, and read afresh on every call, so a
+   * list withdrawn takes its `acts` with it. A tool a list names nowhere is
+   * refused, whoever the turn belongs to.
+   */
+  readonly acts?: ReadonlyArray<string>
 }
 /** A registration as a reader sees it: stamped with its plugin's name, and its
  *  `read` gated on that registration, so a reading started after the plugin
@@ -1812,7 +1842,7 @@ export interface Tools {
      *  which is what `keeps` names. A THUNK for the fence's reason: the ticket
      *  outlives the reading, and what the vault says about this conversation
      *  can move under it. */
-    readOnly?: () => ReadOnly | null,
+    readOnly?: () => Restricted | null,
   ) => MintedTicket
 }
 export const Tools = serviceTag<Tools>("tools")
@@ -2059,7 +2089,7 @@ export interface PluginsConfig {
     writer: string,
     about: AgentItem,
     confined?: () => { readonly under: string; readonly says: string } | null,
-    readOnly?: () => ReadOnly | null,
+    readOnly?: () => Restricted | null,
   ) => MintedTicket | null
   /** Optional live display lookup; absence means no tool is recognized as ours. */
   readonly advertisedFor?: Tools["advertised"]
@@ -2237,6 +2267,7 @@ export const openPlugins = (
           order: source.order,
           ...(source.href === undefined ? {} : { href: source.href }),
           ...(source.tools === undefined ? {} : { tools: [...source.tools] }),
+          ...(source.acts === undefined ? {} : { acts: [...source.acts] }),
           moved: () => moved,
           // A READ THAT DIES OR ANSWERS NO LIST OF ITEMS is one notice line: the
           // list cannot say what waits, which is not "nothing waits". A read

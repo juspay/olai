@@ -12,7 +12,7 @@ import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIM
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_SORT, NOW_STANDING, NOW_WORD } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_UPDATE, NOW_STANDING, NOW_WORD } from "../selectors.ts";
 
 Then("the Now page is drawn", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -117,7 +117,7 @@ Then("no line on Now says {string}", async function (this: OlaiWorld, detail: st
 });
 
 /** WORDS THE PAGE NEVER DRAWS anywhere — a line's body, which is for the
- *  sorting agent alone. Asked once the lines it would sit beside are drawn. */
+ *  updating agent alone. Asked once the lines it would sit beside are drawn. */
 Then("the Now page does not say {string}", async function (this: OlaiWorld, said: string) {
   const page = this.wholeWindow().locator(NOW_PAGE);
   await page.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -131,7 +131,7 @@ When("I click the line {string} on Now", async function (this: OlaiWorld, label:
   await this.press(line.locator(".wk-line"));
 });
 
-/** THE SCRIPTED AGENT'S ANSWER for the next sort: a recorded list of widget
+/** THE SCRIPTED AGENT'S ANSWER for the next update: a recorded list of widget
  *  calls naming items by label (`../recorded/`), put where the stand-in reads
  *  it (`packages/tests/agent/scripted-acp.ts`). */
 Given("the agent answers Now with {string}", function (this: OlaiWorld, recording: string) {
@@ -146,7 +146,7 @@ Then("the Now agent line reads {string}", async function (this: OlaiWorld, state
 
 /** WHAT THE AGENT'S LINE OFFERS — its presses and its links, by the words on
  *  them. Which ones there are is the whole of some states: with chat off
- *  there is no sort to refresh, no interval to open and no chat to go to. */
+ *  there is no update to refresh, no interval to open and no chat to go to. */
 const offersOn = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_AGENT_LINE}`).locator("a, button");
 Then("Now's line offers {string}", async function (this: OlaiWorld, said: string) {
   await this.waitUntil(async () => (await offersOn(this).allInnerTexts()).map(oneLine).includes(said), `Now's line to offer ${JSON.stringify(said)}`);
@@ -166,10 +166,10 @@ Then("Now's press {string} is off", async function (this: OlaiWorld, said: strin
   await this.waitUntil(async () => (await press.count()) === 1 && await press.isDisabled(), `Now's press ${JSON.stringify(said)} to be off`);
 });
 
-When("I pick {string} to sort Now", async function (this: OlaiWorld, agent: string) {
+When("I pick {string} to update Now", async function (this: OlaiWorld, agent: string) {
   const window = this.wholeWindow();
   await window.locator(`${NOW_PAGE} ${NOW_AGENT_PICK}`).selectOption({ label: agent }, { timeout: POLL_TIMEOUT });
-  await window.locator(`${NOW_PAGE} ${NOW_SORT}`).click({ timeout: POLL_TIMEOUT });
+  await window.locator(`${NOW_PAGE} ${NOW_UPDATE}`).click({ timeout: POLL_TIMEOUT });
 });
 
 When("I refresh Now", async function (this: OlaiWorld) {

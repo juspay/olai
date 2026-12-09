@@ -121,6 +121,17 @@ export const NodeAgentRow = Schema.Struct({
    * (`@olai/plugin-api`'s `Conversations.open`).
    */
   readOnly: Schema.optionalKey(Schema.String),
+  /**
+   * WHETHER THAT CHAT READS ONLY THE LISTS (`@olai/plugin-api`'s
+   * `ReadOnly.reads`), joined beside the plugin it keeps for the same reason:
+   * the line a restricted chat draws is not the same sentence for a chat that
+   * only reads as for one that reads the directory, and a browser cannot ask
+   * the vault's declarations.
+   *
+   * ABSENT IS THE PLAIN RESTRICTION and the ordinary chat alike; it is read
+   * only where {@link NodeAgentRow.readOnly} is present.
+   */
+  readsLists: Schema.optionalKey(Schema.Boolean),
   /** {@link Forecast}, or `null` where there is none to give — `sleep: off` in
    *  this directory's settings, or a sleeper that has not read the set yet. */
   sleep: Schema.NullOr(Forecast),

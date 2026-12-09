@@ -5,14 +5,13 @@
   },
   "//chat": "The Now page's agent is a chat: the words in the agent's teaching and in its refusals (a press refused before it reads lists, because chat is off, among them), and the plugins panel opened at chat's row.",
   "chat": {
-    "src/browser/Page.tsx": 1,
+    "src/browser.tsx": 1,
+    "src/browser/Page.tsx": 7,
+    "src/index.ts": 1,
     "src/message.ts": 2,
     "src/server.ts": 1,
-    "src/sorter.ts": 15
-  },
-  "//files": "The agent is told to change no files.",
-  "files": {
-    "src/message.ts": 1
+    "src/updater.ts": 15,
+    "src/testids.ts": 1
   },
   "//vault": "The server half reads the note's tie off the `Vault` door's revisions.",
   "vault": {

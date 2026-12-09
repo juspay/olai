@@ -26,7 +26,7 @@ Each entry says what the word means, what it carries, and what leaving it out co
 | [`wake`](#wake) | this plugin's wording for the control that turns that on |
 | [`Attention`](#attention) | the lines this plugin hands in for the Now page |
 | [watching](#watching) | being told what happened in a conversation |
-| [local state](#local-state) | one record file and one directory per plugin |
+| [local state](plugin-system.md#local-state) | one record file and one directory per plugin |
 | [offer](#offer) | a service the plugin provides to other plugins |
 | [engine](#engine) | a coding agent olai can run |
 | [slot](#slot) | a named place in the page the plugin may draw in |
@@ -277,9 +277,7 @@ A service that tells the plugin what happened in a conversation: a message of it
 
 ### local state
 
-One record file per plugin and served directory, kept where olai keeps machine-local state rather than in the served directory. Core owns its path and writes saves one after another, and each save finishes with the result of its write.
-
-`LocalState.directory` is a directory beside that record, for state that is a tree of files another program writes. Olai creates it readable by its owner only, marks it with the served path, refuses it if it belongs to another path, and deletes it with the records when that path stops being served. What goes inside it is the plugin's business. It fails rather than hand back a path it could not keep private.
+A plugin's record file and directory are [in the plugin system](plugin-system.md#local-state).
 
 ### `Attention`
 
@@ -290,7 +288,7 @@ yield* (yield* Attention).register({
   said: "Plants",                        // the list's name
   order: 50,                             // lower first; ties in registry order
   href: "/plants.olai",                  // where the whole list is
-  tools: ["search"],                     // this plugin's read tools the Now chat may call
+  tools: ["search"],                     // read tools, named by the bullet below
   // a look: reads afresh, and only while Now has an agent; one that dies, or
   // answers no `items`, is shown as one notice line
   read: (day) => Effect.succeed({ items: [{ id: "tomatoes", label: "Water the tomatoes" }] }),
@@ -300,6 +298,7 @@ yield* (yield* Attention).register({
 
 - One unnamed list per plugin, plus named ones (`list: "bins"`), keyed `<plugin>.<list>`. Each leaves with its own scope; a repeated or misspelled name is refused.
 - `read` never fails: it answers one `notice` item instead. Run `changed` when it moved.
+- `tools` are read tools any turn of the Now chat may call. `acts` are the tools a person's own turn may also call; an update calls none of them, and a withdrawn list takes both.
 
 ### offer
 

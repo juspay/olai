@@ -28,3 +28,35 @@
 
 .now-page .wk-board { margin: 0 0 0.875rem; }
 .now-page .now-card { box-shadow: var(--wk-shadow); }
+
+/* THE PAGE'S TWO COLUMNS, MEASURED ON THE PAGE (a container query — the same
+ * way the board's own grid decides, `@olai/widgets`' sheet). The container is
+ * the page section itself (`Page.tsx`'s `now-page`), with the inset inside it,
+ * so the query sees the page's own width.
+ *
+ * THE CHAT IS 20rem, AND THAT IS THE BOARD'S OWN RULE READ BACK. At the
+ * breakpoint the page is 64rem, the inset is 2 × 1.5rem, the gap 0.875rem and
+ * the chat 20rem: 64 − 3 − 0.875 − 20 = 40.125rem for the board, just over the
+ * kit's own 40rem where a row's halves stack. A 24rem chat left it 36.125rem
+ * and the board drew its phone layout at every two-column width.
+ *
+ * THE THREE ARE IN THE DOM IN READING ORDER — board, chat, parts — and the
+ * grid only places them, so Tab follows the words. `[data-chat]` is set where
+ * the card is decided (`Page.tsx`), so a page with no chat draws one column
+ * and reserves no seat for one. The chat spans both rows, so a tall chat never
+ * opens a gap between the board and the Agenda. */
+.now-page { container-type: inline-size; }
+.now-chat { margin-bottom: 0.75rem; }
+
+@container (min-width: 64rem) {
+  .now-columns[data-chat] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: auto 1fr;
+    column-gap: 0.875rem;
+    align-items: start;
+  }
+  .now-columns[data-chat] > .now-board,
+  .now-columns[data-chat] > .now-parts { grid-column: 1; min-width: 0; }
+  .now-columns[data-chat] > .now-chat { grid-column: 2; grid-row: 1 / span 2; min-width: 0; margin-bottom: 0; }
+}

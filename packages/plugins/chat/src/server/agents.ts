@@ -390,6 +390,7 @@ export const roster = (): Roster => {
       const located = read?.derived.byId.get(row.id)
       const changed = located !== undefined && isRegular(located) ? located.node.changed : undefined
       const keeps = restricted(row.id)
+      const shortening = keeps === null ? null : restrictionIn(keeps)
       // ...AND WHETHER THIS ONE IS TIDIED ON ITS OWN CLOCK, joined here for
       // {@link Roster.sleeps}'s reason: the row is what a verb labels itself
       // off, and a browser cannot ask the vault's declarations.
@@ -398,8 +399,10 @@ export const roster = (): Roster => {
         sleeps: sleeping(row.id),
         // ...AND WHOSE TOOLS IT KEEPS, for the same reason one field over: the
         // page draws the line off the row it is on, and a browser cannot ask
-        // the vault's declarations. Absent for the ordinary chat.
-        ...(keeps === null ? {} : { readOnly: restrictionIn(keeps).keeps }),
+        // the vault's declarations. Absent for the ordinary chat. A chat that
+        // reads only the lists says so beside it, because the sentence it
+        // stands under is a different one.
+        ...(shortening === null ? {} : { readOnly: shortening.keeps, ...(shortening.reads === "lists" ? { readsLists: true } : {}) }),
         sleep: sleep?.(row.id) ?? null,
         ...(changed === undefined ? {} : { changed }),
       }

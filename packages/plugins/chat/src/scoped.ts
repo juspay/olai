@@ -115,6 +115,14 @@ export interface Chat extends Panel {
   readonly seen: (to: Conversing, at: string) => Effect.Effect<void, OpFailure>
   readonly live: () => ReadonlyMap<string, LiveSession>
   /**
+   * WHETHER THE TURN THIS NODE AGENT IS ON WAS OPENED BY THE PERSON'S OWN SEND
+   * — the panel's own fact ({@link Panel.personTurn}), read per call.
+   *
+   * `false` for a node with no live seat and no such panel: there is no turn
+   * there to open, which is the same answer as a turn a plugin opened.
+   */
+  readonly personTurnAt: (node: string) => boolean
+  /**
    * TAKE BACK ONE PLUGIN'S UNDELIVERED WORDS for one conversation — BOTH HOLDS,
    * because a body can be waiting in either of them.
    *
@@ -1519,6 +1527,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       reading,
       entries: () => panelOf().entries(),
       state: () => panelOf().state(),
+      personTurn: () => panelOf().personTurn(),
       withdraw,
       /**
        * ONE CLOSE, AND IT IS THE WHOLE VERB ({@link Chat.sleep}).
@@ -1545,6 +1554,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       seats: (listen: () => void) => {
         seatWatchers.add(listen)
         return () => { seatWatchers.delete(listen) }
+      },
+      personTurnAt: (node) => {
+        for (const one of nodes.values()) {
+          if (one.node === node && !one.history && !one.closing) return one.panel.personTurn()
+        }
+        return false
       },
       live: () => new Map(
         [...nodes.values()].filter((slot) => !slot.history).map((slot) => [slot.node, {
