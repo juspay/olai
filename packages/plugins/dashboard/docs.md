@@ -20,7 +20,7 @@ With an agent picked, the page draws:
 2. The agent reads what is waiting and your note `_olai/Now.md`, then sends a few widgets: a headline, today as a strip of hours, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
 3. olai draws them as cards, the day across the top and a timeline down the side, and counts the rest per list.[^frame]
 
-A line that arrives or leaves starts a sort within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** asks every list first, reading `Reading your lists…` with its buttons off, then sorts[^ended]; **Open chat ›** opens its conversation, and the page draws it too.[^when][^chat][^chatplace][^sorts]
+A line that arrives or leaves starts a sort within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** asks every list first, reading `Reading your lists…` with its buttons off, then sorts[^ended][^sent]; **Open chat ›** opens its conversation, and the page draws it too.[^when][^chat][^chatmsg][^chatplace][^sorts]
 
 ## Reach Now, or switch it off
 
@@ -44,11 +44,13 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^frame]: A line is drawn only where a widget puts it, even before a first sort ends. After the widgets, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list, such as Gmail's unread mail in a new tab. New means the last sort was not given it. A line whose day is ahead is in no count. Now reads at most fifty lines of each list. With nothing waiting, it says `Nothing needs you right now.`
 
-[^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts a sort that long after the last began. A failed `soon` sort waits for a list to change. With `every` off, nothing starts on its own. A sort already claimed when your turn ends is delivered and runs; the quiet holds the next sort.
+[^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts a sort that long after the last began. A failed `soon` sort waits for a list to change. With `every` off, nothing starts on its own.
 
 [^beat]: How often olai reads every list: every `soon` while a sort can start, else every `every` (chat off, the page paused). It is timed from when olai last read them all, whatever else happened since. A list that says it changed, such as Mail after an agent archives a mail, is read at once, alone.
 
 [^ended]: While the Now chat is in a turn, **Refresh** says so instead of sending into it. After a turn that was not a sort's ends there, olai starts no sort for two minutes; **Refresh** is not held by it. A sort ends when its conversation goes: chat switched off, `_olai/Now.md` deleted, or that chat started again. A turn the old chat ran is forgotten, and the next **Refresh** starts a fresh sort.
+
+[^sent]: A sort olai had already sent when your turn began runs as soon as that turn ends; the two minutes hold the one after it.
 
 [^when]: The setting `every` on the **Now** row of the **Plugins** panel, also in **Preferences**: a duration such as `15m` or `2h`, or `off`, which leaves only **Refresh**. After a day with no Now page opened, the agent sorts nothing until you open one. A sort that fails keeps the last dashboard and says what went wrong, with **Try again**. Switch the chat plugin off and the line reads `No agent is set up`, with **Open plugins**, until chat is on again.
 
@@ -60,7 +62,9 @@ This prints the page as JSON for a status bar or script.[^read] It starts no sor
 
 [^read]: The same answer an agent gets by calling the tool `dashboard_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
-[^chat]: It is the conversation of the note `_olai/Now.md`. Every sort is a turn in this one conversation, which only lengthens; **Fresh start** begins another. One agent and one model do both jobs, and while the agent waits on your answer the page is not sorted. A message you send while a sort runs is held and answered in a turn of its own, and a change you ask for there is made.
+[^chat]: It is the conversation of the note `_olai/Now.md`. Every sort is a turn in this one conversation, which only lengthens; **Fresh start** begins another. One agent and one model do both jobs, and while the agent waits on your answer the page is not sorted.
+
+[^chatmsg]: A message you send while a sort runs goes to the agent as in any chat. An agent that keeps it answers in a turn of its own, where a change you ask for is made; one that takes it into the sort's turn refuses the change, and you ask again.
 
 [^chatplace]: The **Open beside ›** button puts the chat in a pane, where the page draws one **Shown beside** line instead. From 1,152 pixels of the page's width it is a 360-pixel right column, with the board and the Agenda on the left. Beside the chat, the board's timeline stays under the other cards until the page is 1,510 pixels wide. Narrower, the order is board, chat, Agenda. It scrolls inside itself and is not pinned; **Close** unpicks the agent.
 
