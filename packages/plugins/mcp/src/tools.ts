@@ -187,9 +187,11 @@ export const bespokeFrom = (
         const lists = restriction?.rule.reads === "lists"
         const person = restriction?.person === true
         const called = scopedToolName(owner, tool.name)
-        const startedSaid = `olai started this turn, and nothing but \`${restriction?.rule.keeps ?? ""}\`'s own tools `
+        /** ONE SPELLING EACH, built only where a call is refused: the two
+         *  clauses cannot disagree, and a call that passes pays for neither. */
+        const startedSaid = (): string => `olai started this turn, and nothing but \`${restriction!.rule.keeps}\`'s own tools `
           + `changes anything in it. A change the person asks for is made in the turn their own message starts.`
-        const personSaid = `in this conversation the person's own turn may change the directory and call the tools `
+        const personSaid = (): string => `in this conversation the person's own turn may change the directory and call the tools `
           + `the lists on Now name for it, and \`${called}\` is not one of them.`
         // ...AND THE DIRECTORY'S OWN WRITES GO TO THE DIRECTORY'S DOOR. A
         // `write` or `plan` is a request `@olai/ops` will run against the
@@ -204,7 +206,7 @@ export const bespokeFrom = (
               ? `this conversation reads and `
                 + `changes nothing. Only \`${restriction.rule.keeps}\`'s own tools change anything here; everything `
                 + `else is yours to read.`
-              : person ? personSaid : startedSaid}`,
+              : person ? personSaid() : startedSaid()}`,
             { kind: "read-only", keeps: restriction.rule.keeps, ...(restriction.rule.reads === undefined ? {} : { reads: restriction.rule.reads }) },
           ))
         }
@@ -220,7 +222,7 @@ export const bespokeFrom = (
         ) {
           return Effect.fail(new ToolFailure(
             `\`${called}\` was refused (read-only): ${person
-              ? personSaid
+              ? personSaid()
               : `this conversation reads the `
                 + `directory olai serves, what it was handed, and the read tools the lists on Now name, `
                 + `and nothing else of another plugin's.`}`,
