@@ -26,7 +26,7 @@ Each entry says what the word means, what it carries, and what leaving it out co
 | [`wake`](#wake) | this plugin's wording for the control that turns that on |
 | [`Attention`](#attention) | the lines this plugin hands in for the Now page |
 | [watching](#watching) | being told what happened in a conversation |
-| [local state](#local-state) | one record file and one directory per plugin |
+| [local state](plugin-system.md#local-state) | one record file and one directory per plugin |
 | [offer](#offer) | a service the plugin provides to other plugins |
 | [engine](#engine) | a coding agent olai can run |
 | [slot](#slot) | a named place in the page the plugin may draw in |
@@ -251,7 +251,7 @@ interface Deliveries {
 | The message arrives the way a person's does | it lands in a `user` row marked with the plugin's name, taken from the registry, so one plugin cannot sign another's words |
 | Core decides only when it arrives | an idle agent takes it as its next turn, a busy agent gets it when the turn ends, and a conversation nobody has open keeps it until somebody opens it |
 
-> A person chooses, per conversation, which file this plugin may send about. No setting is for the whole server or changed by an agent, and a new or cleared conversation starts off.
+> A person chooses, per conversation, which file this plugin may send about. There is no setting for the whole server and none an agent can change, and a new or cleared conversation starts with it off.
 
 ### `wake`
 
@@ -264,11 +264,11 @@ readonly wake?: {
 }
 ```
 
-Everything around those words belongs to core: the picker, the separator and the number in `3 fleet events waiting`. The declaration sits in the server code, because `chat.scope` refuses a plugin declaring no `wake`, checked against the mounted plugins.
+Everything around those words belongs to core: the picker, the separator and the number in `3 fleet events waiting`. The declaration sits in the plugin's server code, because `chat.scope` refuses a plugin whose server code declares no `wake`, checked against the plugins this running olai mounted.
 
 ### watching
 
-A service that tells the plugin what happened in a conversation: a message of its own that landed, an agent reply that finished, a turn that started or ended. What a person typed is not among them, and there is no transcript. Each handler runs on its own, so one failing does not bring the turn down.
+A service that tells the plugin what happened in a conversation: a message of its own that landed, an agent reply that finished, a turn that started or ended. What a person typed is not among those events, and there is no transcript to read. Each handler is run on its own, so a plugin that fails on one event does not bring the turn down.
 
 </details>
 
@@ -277,23 +277,20 @@ A service that tells the plugin what happened in a conversation: a message of it
 
 ### local state
 
-One record file per plugin and served directory, kept in olai's machine-local state, not the served directory. Core owns its path and writes saves in turn, each finishing with its write's result.
-
-`LocalState.directory` is a directory beside that record, for state that is a tree of files another program writes. Olai creates it readable by its owner only, marks it with the served path, refuses it if it belongs to another path, and deletes it with the records when that path stops being served. What goes inside it is the plugin's business. It fails rather than hand back a path it could not keep private.
+A plugin's record file and directory are [in the plugin system](plugin-system.md#local-state).
 
 ### `Attention`
 
-Hands in what waits on the person, for the Now page. Core always provides it.
+Hands in what is waiting on the person, for the Now page ([../plugins/dashboard.md](../plugins/dashboard.md)). Core always provides it.
 
 ```ts
 yield* (yield* Attention).register({
   said: "Plants",                        // the list's name
   order: 50,                             // lower first; ties in registry order
   href: "/plants.olai",                  // where the whole list is
-  tools: ["search"],                     // this plugin's read tools the Now chat may call
-  acts: ["archive", "label"],             // ...and what your own turn may also call
-  // a look: reads afresh, only while Now has an agent; one that dies or
-  // answers no `items` is one notice line
+  tools: ["search"],                     // read tools, named by the bullet below
+  // a look: reads afresh, and only while Now has an agent; one that dies, or
+  // answers no `items`, is shown as one notice line
   read: (day) => Effect.succeed({ items: [{ id: "tomatoes", label: "Water the tomatoes" }] }),
   // lines kept from an earlier look add `from`: when they were read
 })
@@ -301,7 +298,7 @@ yield* (yield* Attention).register({
 
 - One unnamed list per plugin, plus named ones (`list: "bins"`), keyed `<plugin>.<list>`. Each leaves with its own scope; a repeated or misspelled name is refused.
 - `read` never fails: it answers one `notice` item instead. Run `changed` when it moved.
-- `tools` are read tools a sort may call. `acts` are changing tools a list names for a person's turn; a sort calls neither, and a withdrawn list takes both.
+- `tools` are read tools any turn of the Now chat may call. `acts` are the tools a person's own turn may also call; a sort calls none of them, and a withdrawn list takes both.
 
 ### offer
 
