@@ -937,7 +937,7 @@ export interface AttentionSource {
    * A conversation that reads only the lists changes nothing in a turn olai
    * started, and that stays true: what is named here answers ONLY in a turn
    * the person opened themselves, which the provider reads off its own panel
-   * ({@link ReadOnly.open}). Mail's list names the tools that file mail; a
+   * ({@link Restricted}). Mail's list names the tools that file mail; a
    * sorted page still cannot archive a thread, and the person can.
    *
    * The same spelling {@link tools} takes, and read afresh on every call, so a
