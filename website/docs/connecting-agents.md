@@ -136,8 +136,10 @@ once.[^recipes]
 [^url]: `--url` goes anywhere after `surface`. Left out, the variable
     `OLAI_SURFACE_URL` names the olai. With neither, a subcommand that only
     reads calls `http://127.0.0.1:7714`, where the home-manager module starts
-    olai ([deploying.md](deploying.md)), and one that changes something is
-    refused before anything is sent. An empty `--url ""` is an error.
+    olai unless its host or port was changed ([deploying.md](deploying.md)).
+    Any other olai is named with `--url` or `OLAI_SURFACE_URL`, and a subcommand
+    that changes something is refused unless one names it, before anything is
+    sent. An empty `--url ""` is an error.
 
 [^spacing]: JSON on stdout is indented when you run the command at a terminal,
     and is one line when another program reads it. `--json` never changes what a

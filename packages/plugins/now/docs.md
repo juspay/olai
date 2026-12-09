@@ -64,7 +64,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^read]: The same answer an agent gets by calling the tool `now_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
-[^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer. It calls the olai on this machine, at `http://127.0.0.1:7714`, unless `--url` or `OLAI_SURFACE_URL` names another ([../connecting-agents.md](../connecting-agents.md)).
+[^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer. It calls the olai the home-manager module starts, at `http://127.0.0.1:7714`, unless that module's host or port was changed; any other olai is named with `--url` or `OLAI_SURFACE_URL` ([../connecting-agents.md](../connecting-agents.md)).
 
 [^chat]: It is the conversation of the note `_olai/Now.md`. A message you send while an update runs goes to the agent as in any chat. An agent that keeps it answers in a turn of its own, where a change you ask for is made; one that takes it into the update's turn refuses the change, and you ask again.
 
