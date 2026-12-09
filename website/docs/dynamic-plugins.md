@@ -211,15 +211,15 @@ export default definePlugin({
 | `vault-plugins_run` | the state of one plugin right now: its state, its version, and the fault sentence if it has one |
 | `vault-plugins_stop` | switches one plugin off for good, by writing `on: no` |
 
-- Call `vault-plugins_inspect` before you write code. Each service record says which file it belongs to, and `availability` says whether a server file provides it now or has declared it for the browser.
-- Its `taken` list holds every name this server uses, built-in plugins and folders under `plugins/` alike: a new plugin may use neither.
-- `vault-plugins_write` creates the folder if it is not there. You name the file by its path in the folder, such as `lib/sm2.ts`; no other paths, no rules about which files olai claims, no guessing.
+- Call `vault-plugins_inspect` before you write code. Each service record names its file, and `availability` says whether a server file provides it or has declared it for the browser.
+- `taken` holds every name this server uses, built-in plugins and folders under `plugins/` alike, and a word a built-in plugin had is also refused. A new plugin may use none of them.
+- `vault-plugins_write` creates the folder if it is missing. You name the file by its path in the folder, such as `lib/sm2.ts`; no other paths, no rules about which files olai claims, no guessing.
 - `vault-plugins_run` answers `pending` for a plugin nobody has approved. That is the approval boundary answering you: say so and stop.
 - `vault-plugins_stop` works on these plugins only. Naming a built-in plugin is answered as no such plugin.
 
 ## Check a file before you ask for approval
 
-Every edit changes the version, and every version costs a person a decision, so be sure the file is right before you ask for approval.
+Every edit changes the version, and every version costs a person a decision, so be sure the file is right first.
 
 Write each file with `vault-plugins_write`, which says in the same reply whether the plugin compiles with that file in it. Or compile it yourself, with the call the server makes:
 

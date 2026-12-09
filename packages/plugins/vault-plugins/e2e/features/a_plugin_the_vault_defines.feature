@@ -364,6 +364,30 @@ Feature: A plugin the vault defines
     And there should be no page errors
 
   @scratch:plugins
+  Scenario: A folder named after a word a built-in plugin had defines nothing and says why
+    # A WORD A ROW HAD is refused like a word a row has: `dashboard` names the
+    # settings node, the switch and the chat restriction of the row now called
+    # `now`, so a folder under it would be read as that row's. The folder stays
+    # a fact on disk and nothing of it runs.
+    Given I open the app
+    When I rewrite "plugins/dashboard/server.ts" as:
+      """
+      import { definePlugin } from "@olai/plugin-api"
+      import { Effect } from "effect"
+
+      export default definePlugin({ name: "whatever", needs: [], apply: Effect.void })
+      """
+    And I open the plugins panel
+    Then the plugins panel says "dashboard" is "is the word the"
+
+    When I close the plugins panel
+    # THE SAME MARKS AS ANY OTHER FAULT — nothing of this plugin runs — and the
+    # sentence where a person looks for what went wrong.
+    Then the Plugins row "dashboard" is marked "problem"
+    And the Plugins row "dashboard" is "broken"
+    And there should be no page errors
+
+  @scratch:plugins
   Scenario: A face written with a Solid 1 name is refused in words, and the page keeps working
     # A plugin somebody wrote from the older docs imports `onMount`, which the
     # Solid this build binds does not have. Bound as written, the name would be
