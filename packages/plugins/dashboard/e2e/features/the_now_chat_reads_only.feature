@@ -54,5 +54,5 @@ Feature: The Now chat changes nothing in a sort, and is handed no other plugin's
     When I show the done nodes
     Then node "alcove" is done
     When I ask the agent "servers"
-    Then the agent's answer mentions "servers: [olai kolu]"
+    Then the agent's answer mentions "servers: [olai kolu odu]"
     And there should be no page errors
