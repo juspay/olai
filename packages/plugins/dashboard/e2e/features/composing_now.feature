@@ -19,6 +19,7 @@ Feature: The agent composes Now from the kit's widgets
 
   Scenario: The kitchen week: a headline, a focus, and a half list beside a half tally
     Given the agent answers Now with "kitchen-week-half"
+    And the window is 1500 by 900
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "headline full, focus full, list half, tally half"
@@ -43,6 +44,7 @@ Feature: The agent composes Now from the kit's widgets
 
   Scenario: Planning the day: a headline, a timeline down the side, and two half lists
     Given the agent answers Now with "plan-the-day"
+    And the window is 1500 by 900
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "headline full, timeline full, list half, list half"
@@ -62,8 +64,11 @@ Feature: The agent composes Now from the kit's widgets
     And widget 1 on Now says "late"
     And there should be no page errors
 
+  # THE BOARD'S SIDE NEEDS A WINDOW WIDE ENOUGH with the chat beside it: the
+  # board measures itself, and the chat takes 24rem of the page.
   Scenario: The board: the day across the top, a timeline down the side, the rest in the agent's order
     Given the agent answers Now with "the-board"
+    And the window is 1900 by 1000
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
@@ -90,6 +95,7 @@ Feature: The agent composes Now from the kit's widgets
 
   Scenario: In a narrow pane the timeline goes under the main column, and the halves still share a row
     Given the agent answers Now with "the-board"
+    And the window is 1900 by 1000
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's side holds "timeline"
@@ -102,6 +108,7 @@ Feature: The agent composes Now from the kit's widgets
 
   Scenario: Clearing the day: a headline, tiles over two half lists, and the tile of late rows is red
     Given the agent answers Now with "clearing-the-day"
+    And the window is 1500 by 900
     And I open the app
     When I pick "Claude Code" to sort Now
     Then Now's widgets are "headline full, tally full, list half, list half"
@@ -265,7 +272,8 @@ Feature: The agent composes Now from the kit's widgets
   Scenario: Before an agent is picked, Now shows the pick line and the Agenda, and no list
     Given I open the app
     Then the Now agent line reads "pick"
-    And Now's line says "Reads your lists and your note _olai/Now.md."
+    And Now's line says "It sorts this page from your lists and your note _olai/Now.md"
+    And Now's line says "You can talk to it here; it changes your notes and mail only when you ask."
     And Now has the part "journal"
     And Now shows no widget
     And Now's frame has no "Also waiting"

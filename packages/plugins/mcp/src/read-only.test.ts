@@ -93,6 +93,10 @@ test("an ordinary conversation's mutating tool is not refused", async () => {
  *  keeping plugin's tools, the directory's reads answer, and the read tools a
  *  list on Now names. */
 const LISTS = (): ReadOnly => ({ keeps: "dashboard", reads: "lists" })
+/** The directory's own WRITE, as `@olai/ops` declares one: its rule is the
+ *  vault's ticket, not this face. Constructed here because the builder needs a
+ *  request schema, and what is under test is the decision before the bundle. */
+const WRITES = { name: "done", title: "Done", description: "Mark a row done", schema: NOTHING, kind: "write", fixed: { op: "done" } } as unknown as Tool
 /** Another row's tool that says it changes nothing, and another. */
 const LOOKS: Tool = calls("inbox", "Inbox", "List the inbox", NOTHING, false, () => Effect.succeed({}))
 const DRAFTS: Tool = calls("drafts", "Drafts", "List the drafts", NOTHING, false, () => Effect.succeed({}))
@@ -183,4 +187,13 @@ test("a plain keeps chat is unchanged by open: the keeping row's tools answer, a
   const KEEPS = (): ReadOnly => ({ keeps: "dashboard", open: true })
   expect(await called("dashboard", CHANGES, KEEPS)).not.toContain("read-only")
   expect(await called("letters", CHANGES, KEEPS)).toContain("`letters_archive` was refused (read-only)")
+})
+
+test("the directory's own write goes to the directory's write door in the person's turn", async () => {
+  // Open: the ops layer's gate is where it is answered, so this face must not
+  // refuse it. (With a closed ticket the write is refused there, not here.)
+  expect(await called("outlines", WRITES, MINE)).not.toContain("read-only")
+  // ...and in a sort's turn the face keeps its rule, so nothing reaches a door
+  // a sort could open.
+  expect(await called("outlines", WRITES, LISTS)).toContain("`outlines_done` was refused (read-only)")
 })

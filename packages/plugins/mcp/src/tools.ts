@@ -179,7 +179,13 @@ export const bespokeFrom = (
         // asking for their mail to be filed gets it filed. Read afresh on every
         // call, so a list withdrawn takes its `acts` with it.
         const acted = restriction?.open === true && at.acted?.(owner, tool.name) === true
-        if (restriction !== null && changes(tool) && owner !== restriction.keeps && !acted) {
+        // ...AND THE DIRECTORY'S OWN WRITES GO TO THE DIRECTORY'S DOOR. A
+        // `write` or `plan` is a request `@olai/ops` will run against the vault,
+        // so the ticket's rule — not this face — is what answers for it: open in
+        // the person's turn, closed in a sort's. This face stays the judge of
+        // everything whose subject is somewhere else (`surface`, `act`).
+        const vault = restriction?.open === true && (tool.kind === "write" || tool.kind === "plan")
+        if (restriction !== null && changes(tool) && owner !== restriction.keeps && !acted && !vault) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads and `
               + `changes nothing. Only \`${restriction.keeps}\`'s own tools change anything here; everything `
@@ -195,7 +201,7 @@ export const bespokeFrom = (
         // whatever it says it does.
         if (
           restriction?.reads === "lists" && owner !== restriction.keeps && tool.kind !== "read"
-          && at.listed?.(owner, tool.name) !== true && !acted
+          && at.listed?.(owner, tool.name) !== true && !acted && !vault
         ) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads the `

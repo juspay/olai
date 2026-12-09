@@ -249,13 +249,17 @@ Then("Now's model is {string}", async function (this: OlaiWorld, model: string) 
   await this.waitUntil(async () => (await picker.count()) === 1 && oneLine(await picker.innerText()).includes(model), `Now's model to be ${model}`);
 });
 
-/** THE NEWEST SORT IN THE NOW CHAT, read line by line: the last row in the
- *  person's lane. The first sort opens the chat and is drawn as the person's
- *  own; a later one is said into it by Now and drawn as a machine's row,
- *  folded to its first line, so it is opened first. */
+/** THE NEWEST SORT IN THE NOW CHAT, read line by line. A sort is the KEEPING
+ *  PLUGIN's message: a machine's row, folded to its first line. Sorts between
+ *  the person's messages are one range line, so a range is opened first — and
+ *  then the newest sort row in it, whose body holds what the agent was handed. */
 const lastSort = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
-  const lane = world.wholeWindow().locator(`${selector(PLUGIN_TESTID.chatMine)}, ${selector(PLUGIN_TESTID.chatRang)}`);
-  const row = world.chat(selector(PLUGIN_TESTID.chatEntry)).filter({ has: lane }).last();
+  const ranges = world.chat(selector(PLUGIN_TESTID.chatRange));
+  if (await ranges.count() > 0) {
+    const range = ranges.last();
+    if (await range.getAttribute("data-open") !== "true") await world.press(range.locator("button"));
+  }
+  const row = world.chat(selector(PLUGIN_TESTID.chatRang)).filter({ hasText: "Sort the Now page:" }).last();
   const fold = row.locator(selector(PLUGIN_TESTID.chatRangFold));
   if ((await fold.count()) === 1 && (await row.locator(selector(PLUGIN_TESTID.chatRangBody)).count()) === 0) await world.press(fold);
   return (await row.innerText({ timeout: POLL_TIMEOUT })).split("\n").map((line) => line.trim());

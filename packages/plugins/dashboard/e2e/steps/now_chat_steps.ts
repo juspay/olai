@@ -1,0 +1,224 @@
+/**
+ * THE CHAT ON THE NOW PAGE — the card chat's `now.chat` seat draws, and what a
+ * person says in it.
+ *
+ * The conversation inside the card is chat's own surface (its composer, its
+ * rows, its tool rows), so these steps only SCOPE those ids to the card and let
+ * chat's own steps own their meanings elsewhere. What is asserted here is this
+ * row's promise: the card is on the page, it is drawn where the page puts it,
+ * and what is asked there is answered there.
+ */
+import * as assert from "node:assert";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Given, Then, When } from "@olai/tests/harness/runner.ts";
+import { attr, HYDRATION_TIMEOUT, oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
+import { selector } from "@olai/web/testlib";
+import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+
+import { NOW_CHAT, NOW_PAGE, NOW_REFUSED, NOW_REFRESH } from "../selectors.ts";
+
+const card = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_CHAT}`);
+const inCard = (world: OlaiWorld, control: string) => card(world).locator(control);
+
+Then("the Now chat is on the page", async function (this: OlaiWorld) {
+  await card(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+Then("the Now chat is not on the page", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => (await card(this).count()) === 0, "the Now chat to be gone");
+});
+
+/** A message sent in the card, through the composer every conversation has. */
+When("I ask the Now chat {string}", async function (this: OlaiWorld, text: string) {
+  const box = inCard(this, selector(PLUGIN_TESTID.chatInput));
+  await box.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await box.fill(text);
+  await inCard(this, selector(PLUGIN_TESTID.chatSend)).click({ timeout: POLL_TIMEOUT });
+});
+
+/** THE CARD'S WHOLE TRANSCRIPT, hidden rows included: `textContent` rather
+ *  than `innerText`, because a conversation scrolled out of view is still a
+ *  conversation and this is a question about what was said, not about where
+ *  the scroll is. */
+const cardText = async (world: OlaiWorld): Promise<string> =>
+  oneLine(await inCard(world, selector(PLUGIN_TESTID.chatTranscript)).evaluate((element) => element.textContent ?? ""));
+
+Then("the Now chat's answer mentions {string}", async function (this: OlaiWorld, text: string) {
+  await this.waitUntil(async () => (await cardText(this)).includes(text), `the Now chat to mention ${JSON.stringify(text)}`)
+    .catch(async (error: unknown) => {
+      throw new Error(`${String(error)}; the Now chat ends: ${(await cardText(this)).slice(-300)}`);
+    });
+});
+
+Then("the Now chat shows my message {string}", async function (this: OlaiWorld, text: string) {
+  await this.waitUntil(async () =>
+    (await inCard(this, selector(PLUGIN_TESTID.chatMine)).allInnerTexts()).map(oneLine).includes(text),
+  `the Now chat to show my message ${JSON.stringify(text)}`);
+});
+
+Then("the Now chat's last tool call {string}", async function (this: OlaiWorld, status: string) {
+  const last = inCard(this, selector(PLUGIN_TESTID.chatTool)).last();
+  await this.waitUntil(async () => (await last.getAttribute("data-tool-status")) === status, `the Now chat's last tool call to be ${status}`);
+});
+
+/** THE SENTENCE A RESTRICTED CHAT STANDS UNDER — chat draws it, and which of
+ *  the two sentences it says is the Now chat's own restriction
+ *  (`../src/index.ts`). */
+Then("the Now chat says {string}", async function (this: OlaiWorld, said: string) {
+  const line = inCard(this, selector(PLUGIN_TESTID.chatReadOnly));
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(oneLine(await line.innerText()), said);
+});
+
+/** ONE FOLDED RANGE OF SORTS: its newest line, and how many it stands for. */
+const range = (world: OlaiWorld) => inCard(world, selector(PLUGIN_TESTID.chatRange)).last();
+
+Then("the Now chat's sort line says {string}", async function (this: OlaiWorld, said: string) {
+  await this.waitUntil(async () => oneLine(await range(this).innerText()).includes(said), `the Now chat's sort line to say ${JSON.stringify(said)}`);
+});
+
+Then("the Now chat's sort line stands for {int} earlier sort(s)", async function (this: OlaiWorld, count: number) {
+  await this.waitUntil(async () => (await range(this).getAttribute("data-earlier")) === String(count), `the sort line to stand for ${count} earlier`);
+});
+
+When("I press the Now chat's sort line", async function (this: OlaiWorld) {
+  await range(this).click({ timeout: POLL_TIMEOUT });
+});
+
+/** THE SORTS DRAWN IN THE CARD: a folded range's line, or a lone sort's own
+ *  `rang` row — one line either way. */
+const sortLines = (world: OlaiWorld) =>
+  inCard(world, `:is(${selector(PLUGIN_TESTID.chatRange)}, ${selector(PLUGIN_TESTID.chatRang)})`)
+    .filter({ hasText: "Sort the Now page:" });
+Then("the Now chat draws {int} sort(s)", async function (this: OlaiWorld, count: number) {
+  await this.waitUntil(async () => (await sortLines(this).count()) === count, `the Now chat to draw ${count} sorts`);
+});
+
+Then("the Now chat draws no sort row", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await sortLines(this).count()) === 0, "the Now chat to draw no sort row");
+});
+
+/** WHERE THE CARD IS, measured against the page it is drawn in — the page's
+ *  own width is what decides (a container query), never the window. */
+const boxOf = async (world: OlaiWorld, control: string) => {
+  const at = await world.wholeWindow().locator(`${NOW_PAGE} ${control}`).first().boundingBox();
+  assert.ok(at !== null, `${control} has no box`);
+  return at;
+};
+const board = (world: OlaiWorld) => boxOf(world, ".now-board");
+const parts = (world: OlaiWorld) => boxOf(world, ".now-parts");
+
+Then("the Now chat is to the right of the board", async function (this: OlaiWorld) {
+  const [one, chat] = [await board(this), await boxOf(this, `${NOW_CHAT}`)];
+  assert.ok(chat.x >= one.x + one.width - 1, `the chat starts at ${chat.x}, the board ends at ${one.x + one.width}`);
+});
+
+Then("the Now chat is under the board and over the Agenda", async function (this: OlaiWorld) {
+  const [one, chat, agenda] = [await board(this), await boxOf(this, `${NOW_CHAT}`), await parts(this)];
+  assert.ok(chat.y >= one.y + one.height - 1, `the chat starts at ${chat.y}, the board ends at ${one.y + one.height}`);
+  assert.ok(agenda.y >= chat.y + chat.height - 1, `the Agenda starts at ${agenda.y}, the chat ends at ${chat.y + chat.height}`);
+});
+
+Then("the Now page is no wider than the screen", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => await this.page.evaluate(() =>
+    document.documentElement.scrollWidth <= window.innerWidth
+  ), "the Now page to be no wider than the screen");
+});
+
+/** NOT IN THE PERSON'S LANE: a sort the agent opened is a `rang` row, and a
+ *  first sort drawn as a bubble somebody typed is the one thing this fold
+ *  exists to avoid. */
+Then("the Now chat draws no sort as my message", async function (this: OlaiWorld) {
+  await this.waitUntil(async () =>
+    !(await inCard(this, selector(PLUGIN_TESTID.chatMine)).allInnerTexts()).some((one) => one.includes("Sort the Now page:")),
+  "no sort to be drawn as the person's");
+});
+
+/** WHAT A NOTE THE CHAT WROTE NOW SAYS, off the note's own rendered body — the
+ *  proof that a write asked for in a person's turn reached the file rather than
+ *  stopping at the tool row. */
+Then("the note holds {string}", async function (this: OlaiWorld, text: string) {
+  const body = this.documentBody();
+  await body.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await body.innerText()).includes(text), `the note to hold ${JSON.stringify(text)}`);
+});
+
+// ── what a sort may not do ─────────────────────────────────────────────
+
+/** THE CALLS A SORT ALSO MAKES, out of the scripted stand-in's own vocabulary:
+ *  a JSON list of `{tool, args}` put where it reads for the next sort. It is
+ *  how a scenario asks a SORT to try a change no widget can, and the refusal
+ *  is olai's rather than the agent's. */
+Given("the agent's sort also calls {string}", function (this: OlaiWorld, calls: string) {
+  this.writeServed(".olai-now-extra.json", calls);
+});
+
+Then("the agent's newest sort was refused {string}", async function (this: OlaiWorld, tool: string) {
+  const file = join(this.scratch(), ".olai-now-refused.json");
+  await this.waitUntil(async () => existsSync(file) && (JSON.parse(readFileSync(file, "utf8")) as ReadonlyArray<string>).includes(tool),
+    `the newest sort to be refused ${tool}`);
+});
+
+// ── the folds ──────────────────────────────────────────────────────────
+
+/** The sort MESSAGES drawn in the card, each its own `rang` row: after a range
+ *  is opened, its rows are these. */
+const sortMessages = (world: OlaiWorld) =>
+  inCard(world, selector(PLUGIN_TESTID.chatRang)).filter({ hasText: "Sort the Now page:" });
+Then("the Now chat shows {int} sort message(s)", async function (this: OlaiWorld, count: number) {
+  await this.waitUntil(async () => (await sortMessages(this).count()) === count, `the Now chat to show ${count} sort messages`);
+});
+
+/** The line a running range says so with. */
+Then("the Now chat's sort line says it is working", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await range(this).getAttribute("data-running")) === "true", "the sort line to say it is working");
+});
+
+// ── beside the page ────────────────────────────────────────────────────
+
+When("I open the Now chat beside", async function (this: OlaiWorld) {
+  await this.press(card(this).locator(selector(PLUGIN_TESTID.chatBeside)));
+});
+
+Then("the Now page says the Now chat is shown beside", async function (this: OlaiWorld) {
+  const line = card(this).locator(selector(PLUGIN_TESTID.chatBesideLine));
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await line.innerText()) === "Shown beside", "the page to say the chat is shown beside");
+});
+
+Then("the Now chat's conversation is not drawn on the page", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await card(this).locator(selector(PLUGIN_TESTID.chatPanel)).count()) === 0,
+    "the conversation not to be drawn in the card");
+});
+
+// ── the card's own controls ────────────────────────────────────────────
+
+When("I press {string} in the Now chat", async function (this: OlaiWorld, name: string) {
+  await this.press(card(this).getByRole("button", { name, exact: false }).first());
+});
+
+/** WAIT FOR THE TURN THE CHAT IS IN TO END, by the one control the page
+ *  disables while it runs: Refresh is off while a sort or a turn holds the
+ *  panel, and on again when neither does. */
+Then("the turn ends", async function (this: OlaiWorld) {
+  const refresh = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_REFRESH}`);
+  await this.waitUntil(async () => await refresh.isEnabled(), "the turn to end", 20_000);
+});
+
+
+/** THE STRIP A CHAT SHOWS WHILE A TURN IS IN FLIGHT. */
+Then("the Now chat is working", async function (this: OlaiWorld) {
+  const working = inCard(this, selector(PLUGIN_TESTID.chatWorking));
+  await working.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+/** WHAT A PRESS ON THE PAGE WAS REFUSED WITH — the one line under the header,
+ *  which is where a press's answer lands. */
+Then("the Now page refuses with {string}", async function (this: OlaiWorld, said: string) {
+  const line = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_REFUSED}`);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(oneLine(await line.innerText()), said);
+});

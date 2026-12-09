@@ -1840,7 +1840,24 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       const result = await useTool(`dashboard_${call.widget}`, { run: token, ...resolved(call.args) })
       if (result["isError"] === true) refusals.push(JSON.stringify(result["content"]))
     }
-    say(refusals.length === 0 ? `Sorted with ${answer.length} widgets.` : `Sorted; refused: ${refusals.join("; ")}`)
+    // WHAT THE SORT ALSO TRIED, out of `.olai-now-extra.json` in the vault: a
+    // scenario about what a sort may NOT change names the calls, and the
+    // refused ones are written down where a step can read them. This is the
+    // stand-in's only way to attempt a change outside its widget vocabulary,
+    // and the refusal is the product's rather than the agent's.
+    const extraFile = `${cwd}/.olai-now-extra.json`
+    const refused: string[] = []
+    if (existsSync(extraFile)) {
+      const extra = JSON.parse(readFileSync(extraFile, "utf8")) as ReadonlyArray<{ readonly tool: string; readonly args?: Record<string, unknown> }>
+      for (const one of extra) {
+        const result = await useTool(one.tool, one.args ?? {})
+        if (result["isError"] === true) refused.push(one.tool)
+      }
+      if (refused.length > 0) writeFileSync(`${cwd}/.olai-now-refused.json`, JSON.stringify(refused))
+    }
+    say(refusals.length === 0 && refused.length === 0
+      ? `Sorted with ${answer.length} widgets.`
+      : `Sorted; refused: ${[...refusals, ...refused].join("; ")}`)
     reply(id, { stopReason: "end_turn" })
     return
   }

@@ -100,6 +100,33 @@ const FOLD_WINDOW = 20
 
 /** A range's head on screen: the line and whether it is open. */
 type RangePlace = { readonly kind: "range"; readonly range: Range; readonly open: boolean }
+/** What one drawn position is: a row, a folded range's head, or nothing. */
+type Place = RangePlace | { readonly kind: "hidden" } | { readonly kind: "row" }
+
+/** The two positions with nothing in them — stable references, because
+ *  `./Transcript.tsx`'s `<Show>` is keyed by the value it is handed and a fresh
+ *  object would remount a row that did not move. */
+const ROW_PLACE: Place = { kind: "row" }
+const HIDDEN_PLACE: Place = { kind: "hidden" }
+
+/** The same position, for a memo's equality gate. */
+const samePlace = (one: Place, other: Place): boolean =>
+  one.kind === other.kind && (one.kind !== "range" || other.kind === "range"
+    && one.range.id === other.range.id && one.range.said === other.range.said
+    && one.range.earlier === other.range.earlier && one.open === other.open)
+
+/** The same rows as the range rule saw them, field for field. */
+const sameFacts = (one: ReadonlyArray<RangeRow>, other: ReadonlyArray<RangeRow>): boolean =>
+  one.length === other.length && one.every((row, at) =>
+    row.id === other[at]!.id && row.person === other[at]!.person && row.rang === other[at]!.rang && row.first === other[at]!.first)
+
+/** The same ranges, field for field. */
+const sameRanges = (one: ReadonlyArray<Range>, other: ReadonlyArray<Range>): boolean =>
+  one.length === other.length && one.every((range, at) => {
+    const rest = other[at]!
+    return range.first === rest.first && range.last === rest.last && range.id === rest.id
+      && range.said === rest.said && range.earlier === rest.earlier
+  })
 
 export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
@@ -356,26 +383,49 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     if (entry === undefined || entry.kind !== "user") return { id: key, person: false }
     if (entry.rang === undefined) return { id: key, person: true }
     return { id: key, person: false, rang: entry.rang, first: entry.text.split(/\r\n|[\n\r]/)[0] ?? "" }
-  }))
+  }), { equals: sameFacts })
   /** ...and the ranges among them, for a conversation a plugin keeps. */
-  const ranges = createMemo(() => rangesOf(facts(), readOnlyOf(props.chat)))
+  const ranges = createMemo(() => rangesOf(facts(), readOnlyOf(props.chat)), { equals: sameRanges })
   /** The fold a range is remembered under — the NEWEST message's key, so a
    *  range somebody opened stays open as its own turns stream in. */
   const rangeKey = (range: Range): string => `range:${range.id}`
   const rangeKeys = (range: Range): ReadonlyArray<string> =>
     facts().slice(range.first, range.last + 1).map((one) => one.id)
-  /** A range whose newest turn is running says so: the last group on screen is
-   *  the conversation's own, and the panel is the one that knows it is working. */
-  const running = (range: Range): boolean =>
-    props.chat.state().status === "thinking" && range.last === facts().length - 1
+  /** The two range places one range can be in, made once per range: a range
+   *  object is stable while its fields do not move (`sameRanges`), so the same
+   *  position comes back as the same value and a keyed `<Show>` keeps its
+   *  subtree. */
+  const placed = new WeakMap<Range, { readonly shut: RangePlace; readonly open: RangePlace }>()
   /** WHAT IS DRAWN AT ONE POSITION: nothing inside a folded range, the line at
    *  its head, or the row itself. */
-  const placeAt = (index: number): RangePlace | { readonly kind: "hidden" } | { readonly kind: "row" } => {
+  const placeAt = (index: number): Place => {
     const one = ranges().find((range) => index >= range.first && index <= range.last)
-    if (one === undefined) return { kind: "row" }
-    if (index !== one.first) return { kind: "hidden" }
-    return { kind: "range", range: one, open: folds.isUnfolded(rangeKey(one)) }
+    if (one === undefined) return ROW_PLACE
+    if (index !== one.first) return HIDDEN_PLACE
+    let pair = placed.get(one)
+    if (pair === undefined) {
+      pair = { shut: { kind: "range", range: one, open: false }, open: { kind: "range", range: one, open: true } }
+      placed.set(one, pair)
+    }
+    return folds.isUnfolded(rangeKey(one)) ? pair.open : pair.shut
   }
+  /** WHAT ONE POSITION SHOWS: a row, a folded range's line, or nothing. Read
+   *  in one place so the union is narrowed once, and by a function so neither
+   *  branch is built for the other. */
+  const viewOf = (at: Place, key: string) =>
+    at.kind === "row"
+      ? drawRow(key)
+      : at.kind === "range"
+        ? <>
+          <RangeLine range={at.range} open={at.open}
+            running={() => props.chat.state().status === "thinking" && at.range.last === facts().length - 1}
+            toggle={() => folds.toggleFold(rangeKey(at.range))} />
+          <Show when={at.open}>
+            <For each={rangeKeys(at.range)}>{(one) => drawRow(one)}</For>
+          </Show>
+        </>
+        : null
+
   /** ONE ROW, DRAWN — the same drawing for a row in the column and for one a
    *  range opens, so a folded run and the ordinary transcript cannot drift.
    *  Every rule it needs that a row cannot see for itself (the row above, the
@@ -513,21 +563,13 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
         <Show when={!markdownWaiting()}>
         <For each={drawnRows()}>
           {(key, index) => {
-            const place = createMemo(() => placeAt(index()))
-            return <>
-              {/* A RANGE OF THE KEEPING PLUGIN'S MESSAGES, as one line — and,
-                  when somebody has pressed it, the rows it stands for. */}
-              <Show when={place().kind === "range" ? place() as RangePlace : undefined}>
-                {(held) => <>
-                  <RangeLine range={held().range} open={held().open} running={running(held().range)}
-                    toggle={() => folds.toggleFold(rangeKey(held().range))} />
-                  <Show when={held().open}>
-                    <For each={rangeKeys(held().range)}>{(one) => drawRow(one)}</For>
-                  </Show>
-                </>}
-              </Show>
-              <Show when={place().kind === "row" ? key : undefined}>{(one) => drawRow(one())}</Show>
-            </>
+            const place = createMemo(() => placeAt(index()), { equals: samePlace })
+            // KEYED, so the child is handed the VALUE and never reads the
+            // condition's accessor in its own body — a reactive read Solid's
+            // strict mode rightly calls unwatched. The position's values are
+            // stable references (`placeAt`), so a row does not remount for a
+            // frame that did not move it.
+            return <Show when={place()} keyed>{(at) => viewOf(at, key)}</Show>
           }}
         </For>
         </Show>

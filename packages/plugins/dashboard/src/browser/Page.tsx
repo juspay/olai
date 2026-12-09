@@ -181,7 +181,13 @@ export function NowPage(props: {
   const frame = createMemo(() => frameOf(whole(), CATALOGUE, props.today(), (key) => partOf(key) !== undefined))
   const ticking = createNow()
   return (
-    <section class={`now-page min-h-full w-full bg-desk px-4 md:px-6 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`} data-testid={TESTID.nowPage}>
+    // THE PAGE IS THE CONTAINER, and the inset is INSIDE it: a container
+    // query measures the content box, so padding on this very element would
+    // make the page report itself narrower than it is. What the query decides
+    // is where the chat goes (`./all.css`), and it is the page's width that
+    // decides it — never the window's.
+    <section class="now-page min-h-full w-full bg-desk" data-testid={TESTID.nowPage}>
+      <div class={`px-4 md:px-6 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`}>
       <header class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 class="m-0 font-sans text-[1.5rem] font-semibold tracking-tight italic">Now</h1>
         <span class="text-body text-muted tabular-nums" data-testid={TESTID.nowDay} data-date={props.today()}>{feltOn(props.today(), props.today()).calendar} · {stampAt(ticking()).slice(11, 16)}</span>
@@ -235,6 +241,7 @@ export function NowPage(props: {
           </div>
         )}
       </Show>
+      </div>
     </section>
   )
 }

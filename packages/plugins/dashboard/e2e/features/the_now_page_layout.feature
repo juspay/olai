@@ -1,0 +1,36 @@
+@scratch:now
+Feature: The Now page's chat sits beside the board when there is room, and under it when there is not
+  The page measures its OWN width, never the window: at 64rem the chat is a
+  24rem column on the right and the board and the Agenda stack on the left;
+  narrower, one column in the order board, chat, Agenda.
+
+  Background:
+    Given the row "alcove" is due today in "house.olai"
+    And the agent answers Now with "one-list"
+
+  Scenario: On a 1,440-pixel window the chat is right of the board and over the Agenda
+    When I open the app
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And the Now chat is on the page
+    And the Now chat is to the right of the board
+    And the Now page is no wider than the screen
+    And there should be no page errors
+
+  Scenario: In a narrow pane the order is the board, the chat, the Agenda
+    When I open the app
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    When the window is 1100 by 900
+    Then the Now chat is under the board and over the Agenda
+    And the Now page is no wider than the screen
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone the order is the board, the chat, the Agenda
+    When I open the app
+    And I pick "Claude Code" to sort Now
+    Then Now's widgets are "list full"
+    And the Now chat is under the board and over the Agenda
+    And the Now page is no wider than the screen
+    And there should be no page errors

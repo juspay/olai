@@ -25,7 +25,7 @@ import type { Range } from "./ranges.ts"
 export function RangeLine(props: {
   readonly range: Range
   readonly open: boolean
-  readonly running: boolean
+  readonly running: () => boolean
   readonly toggle: () => void
 }) {
   return (
@@ -34,7 +34,7 @@ export function RangeLine(props: {
       data-testid={TESTID.chatRange}
       data-earlier={props.range.earlier}
       data-open={String(props.open)}
-      data-running={String(props.running)}
+      data-running={String(props.running())}
       data-entry-id={props.range.id}
     >
       <button
@@ -50,7 +50,7 @@ export function RangeLine(props: {
             and {props.range.earlier} earlier
           </span>
         </Show>
-        <Show when={props.running}>
+        <Show when={props.running()}>
           <span class="whitespace-nowrap text-caption text-doing">Working…</span>
         </Show>
       </button>

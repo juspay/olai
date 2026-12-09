@@ -87,9 +87,9 @@ Feature: Mail and Calendar from Google on the Now page
     Then the terminal was given the line "worktop quote" and not the words "The quote for the worktop is attached."
     And the note "_olai/Now.md" carries a chat as "now"
     When I open the Now chat
-    Then the chat shows my message "label: worktop quote | detail: bob@olai.example.com"
-    And the chat shows my message "body: The quote for the worktop is attached."
-    And the chat shows my message "Place: house. Bring the worktop template."
+    Then the Now chat's newest sort holds "label: worktop quote | detail: bob@olai.example.com"
+    And the Now chat's newest sort holds "body: The quote for the worktop is attached."
+    And the Now chat's newest sort holds "Place: house. Bring the worktop template."
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors

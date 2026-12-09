@@ -2263,6 +2263,7 @@ export const openPlugins = (
           order: source.order,
           ...(source.href === undefined ? {} : { href: source.href }),
           ...(source.tools === undefined ? {} : { tools: [...source.tools] }),
+          ...(source.acts === undefined ? {} : { acts: [...source.acts] }),
           moved: () => moved,
           // A READ THAT DIES OR ANSWERS NO LIST OF ITEMS is one notice line: the
           // list cannot say what waits, which is not "nothing waits". A read

@@ -22,3 +22,4 @@ export const NOW_EVERY = selector(TESTID.nowEvery);
 export const NOW_AGENT_NAME = selector(TESTID.nowAgentName);
 export const NOW_WORD = selector(TESTID.nowWord);
 export const NOW_PART = selector(TESTID.nowPart);
+export const NOW_CHAT = selector(TESTID.nowChat);
