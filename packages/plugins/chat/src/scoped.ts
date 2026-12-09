@@ -1555,8 +1555,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         seatWatchers.add(listen)
         return () => { seatWatchers.delete(listen) }
       },
-      personTurnAt: (node) => [...nodes.values()]
-        .find((one) => one.node === node && !one.history && !one.closing)?.panel.personTurn() ?? false,
+      personTurnAt: (node) => {
+        for (const one of nodes.values()) {
+          if (one.node === node && !one.history && !one.closing) return one.panel.personTurn()
+        }
+        return false
+      },
       live: () => new Map(
         [...nodes.values()].filter((slot) => !slot.history).map((slot) => [slot.node, {
           status: slot.state.status,

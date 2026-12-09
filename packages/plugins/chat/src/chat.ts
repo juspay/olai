@@ -1844,7 +1844,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      */
     const personTurn = (): boolean => {
       const on = talking?.harness.turn() ?? null
-      return on !== null && turnsOpen.get(on) === "person" && ![...turnsOpen.values()].includes("plugin")
+      if (on === null || turnsOpen.get(on) !== "person") return false
+      for (const who of turnsOpen.values()) if (who === "plugin") return false
+      return true
     }
 
     /**
