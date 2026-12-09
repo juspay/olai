@@ -4,7 +4,8 @@ Feature: With chat off the page has no card, and back on it is the same conversa
   card and says no agent is set up. On again, the conversation is the same one.
 
   Background:
-    Given the row "alcove" is due today in "house.olai"
+    Given the harness keeps distinct sessions on disk
+    And the row "alcove" is due today in "house.olai"
     And the agent answers Now with "one-list"
 
   Scenario: Chat off draws no card; on again, the same conversation
@@ -25,6 +26,7 @@ Feature: With chat off the page has no card, and back on it is the same conversa
     And I switch the plugin "chat" on
     And I close the plugins panel
     Then the Now chat is on the page
+    And the Now chat shows my message "name worktop"
     And the note "_olai/Now.md" carries a chat as "now"
     And there should be no page errors
 
