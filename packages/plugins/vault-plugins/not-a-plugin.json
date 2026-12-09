@@ -70,7 +70,7 @@
     "src/uses.ts": 3,
     "src/browser/alerts.ts": 1
   },
-  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "//now": "The time word (a variable or Date.now()), the page's own `I'll read it now` and the current-version words, and the Now page in the sentence a plugin's `Attention` use is described with.",
   "now": {
     "src/browser/Page.tsx": 5,
     "src/browser/alerts.ts": 3,

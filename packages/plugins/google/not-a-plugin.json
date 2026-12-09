@@ -79,7 +79,7 @@
   "chat": {
     "src/mail/mailbox.ts": 1
   },
-  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "//now": "The time word (a variable or Date.now()), its own `now` setting (Mail and Calendar on the Now page), and the `now` attention sources Mail and Calendar hand in with their warnings about Now's list.",
   "now": {
     "src/account.ts": 15,
     "src/appliance/testlib/fake-google.ts": 2,

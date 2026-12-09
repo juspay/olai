@@ -100,7 +100,7 @@
     "src/browser/chat/outline.ts": 4,
     "src/server.ts": 10
   },
-  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "//now": "The time word (a variable or Date.now()), and the Now plugin's declared seats: its `nowRunning` service, the `agentLine` and `nowChat` contributions (one is chat's own component keyed `now`), and the words `the Now page` in its teaching.",
   "now": {
     "src/browser.tsx": 12,
     "src/browser/agents/AgentPalette.ts": 5,
