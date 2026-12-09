@@ -62,7 +62,7 @@ import { useWaitingForms } from "./waiting-forms.ts"
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, createRoot, createSignal, For, getOwner, runWithOwner, Show, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
 import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import { TRANSCRIPT_PAGE, TRANSCRIPT_WINDOW } from "olai-plugin-chat/wire"
@@ -89,7 +89,7 @@ import { holdEntry } from "./held.ts"
 import { RangeLine } from "./RangeLine.tsx"
 import { type Range, type RangeRow } from "./ranges.ts"
 import { createRangeFacts } from "./range-facts.ts"
-import { windowStart } from "./window.ts"
+import { decideWindow, type WindowAnswer } from "./window.ts"
 import { readOnlyOf } from "./Standing.tsx"
 
 /** A question still waiting on somebody — `./AskForm.tsx`'s row with its own
@@ -114,14 +114,6 @@ const HIDDEN_PLACE: Place = { kind: "hidden" }
  *  that begins its range, not the range's moving fields. */
 const samePlace = (one: Place, other: Place): boolean =>
   one.kind === other.kind && (one.kind !== "head" || other.kind === "head" && one.first === other.first)
-
-/** The same ranges, field for field. */
-const sameRanges = (one: ReadonlyArray<Range>, other: ReadonlyArray<Range>): boolean =>
-  one.length === other.length && one.every((range, at) => {
-    const rest = other[at]!
-    return range.first === rest.first && range.last === rest.last && range.id === rest.id
-      && range.said === rest.said && range.earlier === rest.earlier
-  })
 
 export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
@@ -156,33 +148,39 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    * rows the view first sees, and moved only by the door (`moved`).
    */
   const [moved, setMoved] = createSignal<{ readonly key: string | null } | undefined>(undefined)
-  const from = createMemo<string | null | undefined>((was) => {
-    const door = moved()
-    if (door !== undefined) return door.key
-    if (was !== undefined) return was
-    const all = props.chat.rows()
-    if (all.length === 0) return undefined
-    const drawn = props.page ? TRANSCRIPT_WINDOW : FOLD_WINDOW
-    // A KEPT CHAT OPENS ON A MESSAGE, not on the naked tail of a sort
-    // (`./window.ts`).
-    return windowStart(all, drawn, readOnlyOf(props.chat) !== undefined, (key) => props.chat.entry(key)()?.kind)
-  }, { name: "transcript.from" })
-  /** How many held rows are above the first one drawn. */
+  /** Which plugin keeps this chat: a memo of its own, so its readers wake when
+   *  the roster says so and not on every frame of the chat's state. */
+  const kept = createMemo(() => readOnlyOf(props.chat))
+  /** THE WINDOW, DECIDED ONCE PER ANSWER (`./window.ts`'s `decideWindow`): the
+   *  roster that says a chat is kept can land after the transcript mounts, and
+   *  the answer then is decided again on a message rather than staying an
+   *  ordinary chat's. */
+  const from = createMemo<WindowAnswer | undefined>((was) => decideWindow(
+    was,
+    moved(),
+    props.chat.rows(),
+    props.page ? TRANSCRIPT_WINDOW : FOLD_WINDOW,
+    kept() !== undefined,
+    (key) => props.chat.entry(key)()?.kind,
+  ), { name: "transcript.from" })
+  /** How many held rows are above the first one drawn: `undefined` before the
+   *  window is decided, `0` for all of them. */
   const hidden = createMemo(() => {
-    const first = from()
-    if (first === null || first === undefined) return 0
-    return Math.max(0, props.chat.rows().indexOf(first))
+    const answer = from()
+    if (answer === undefined) return undefined
+    if (answer.key === null) return 0
+    return Math.max(0, props.chat.rows().indexOf(answer.key))
   }, { name: "transcript.hidden" })
   /** ...and how many the door says are earlier: those, and the server's. */
-  const earlier = () => hidden() + props.chat.earlier()
+  const earlier = () => (hidden() ?? 0) + props.chat.earlier()
   const drawnRows = createMemo(() => {
-    const above = hidden()
+    const above = hidden() ?? 0
     const all = props.chat.rows()
     return above === 0 ? all : all.slice(above)
   }, { name: "transcript.drawn", equals: sameList })
   /** THE DOOR'S PRESS: the next page this tab holds, or the server's. */
   const showEarlier = (): void => {
-    const above = hidden()
+    const above = hidden() ?? 0
     if (above > TRANSCRIPT_PAGE) { setMoved({ key: props.chat.rows()[above - TRANSCRIPT_PAGE]! }); return }
     setMoved({ key: null })
     if (above === 0) props.chat.loadEarlier()
@@ -380,20 +378,14 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
    *  not made one wide memo for a rule that folds nothing. */
   const NO_FACTS: ReadonlyArray<RangeRow> = []
   const NO_RANGES: ReadonlyArray<Range> = []
-  /** The machinery is built for a kept chat only, when the roster says so,
-   *  in the component's own owner so it outlives the memo that builds it: an
-   *  ordinary chat pays for no fact, and a transcript of hundreds of rows is
-   *  not made one wide memo for a rule that folds nothing. */
-  const owner = getOwner()
-  let built: { readonly keeps: string; readonly held: ReturnType<typeof createRangeFacts> } | undefined
+  /** The machinery is built for a kept chat only: an ordinary chat pays for
+   *  no fact, and a transcript of hundreds of rows is not made one wide memo
+   *  for a rule that folds nothing. What a memo creates it owns. */
   const machinery = createMemo(() => {
-    const keeps = readOnlyOf(props.chat)
-    if (keeps === undefined) return undefined
-    if (built?.keeps !== keeps) {
-      built = { keeps, held: runWithOwner(owner, () => createRoot(() =>
-        createRangeFacts({ rows: drawnRows, entry: (key) => props.chat.entry(key), keeps: () => keeps }))) }
-    }
-    return built.held
+    const keeps = kept()
+    return keeps === undefined
+      ? undefined
+      : createRangeFacts({ rows: drawnRows, entry: (key) => props.chat.entry(key), keeps: () => keeps })
   })
   const facts = (): ReadonlyArray<RangeRow> => machinery()?.facts() ?? NO_FACTS
   const ranges = (): ReadonlyArray<Range> => machinery()?.ranges() ?? NO_RANGES

@@ -31,3 +31,31 @@ export const windowStart = (
   }
   return keys[at] ?? null
 }
+
+/** What a view has decided about its window: the first key it draws, and
+ *  whether the conversation was kept when it decided. */
+export interface WindowAnswer {
+  readonly key: string | null
+  readonly kept: boolean
+}
+
+/** ONE ANSWER, FROM THE ROWS AND THE ROSTER AS THEY ARE NOW. `was` is the
+ *  previous answer, `door` a press of the earlier-messages door. The answer is
+ *  the same value when nothing it depends on moved, so a memo over it wakes
+ *  nobody; a door is never undone by a later roster, and a roster that says
+ *  "kept" after the rows arrived decides again, on a message. */
+export const decideWindow = (
+  was: WindowAnswer | undefined,
+  door: { readonly key: string | null } | undefined,
+  keys: ReadonlyArray<string>,
+  drawn: number,
+  kept: boolean,
+  kindOf: (key: string) => string | undefined,
+): WindowAnswer | undefined => {
+  if (door !== undefined) {
+    return was?.key === door.key && was.kept === kept ? was : { key: door.key, kept }
+  }
+  if (was !== undefined && was.kept === kept) return was
+  if (keys.length === 0) return undefined
+  return { key: windowStart(keys, drawn, kept, kindOf), kept }
+}
