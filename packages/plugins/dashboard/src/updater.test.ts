@@ -1005,10 +1005,10 @@ describe("a run", () => {
     expect(w.updater.view().updating).toBeNull()
     expect(w.updater.view().failed?.said).toBe(SAID.chatOff)
   })
-  test("a record written under `updated` is read, starts no update, and is saved under `updated`", async () => {
+  test("a record written under `sorted` is read, starts no update, and is saved under `updated`", async () => {
     const w = await updatedWorld()
     const saved = w.saved()!
-    const old = world({ kept: { updated: saved.updated, opened: saved.opened } })
+    const old = world({ kept: { sorted: saved.updated, opened: saved.opened } })
     expect(old.updater.view().updated).toEqual(w.updater.view().updated)
     await run(old.tie(TIE))
     await run(old.updater.tick)
@@ -1017,7 +1017,7 @@ describe("a run", () => {
     expect(old.updater.view().updating).toBeNull()
     await run(old.updater.opened("2026-08-12"))
     expect(old.saved()?.updated?.at).toBe(saved.updated?.at)
-    expect(old.saved()).not.toHaveProperty("updated")
+    expect(old.saved()).not.toHaveProperty("sorted")
   })
   test("the dashboard survives a reload of the record", async () => {
     const w = await updatedWorld()

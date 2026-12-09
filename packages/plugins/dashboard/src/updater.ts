@@ -81,10 +81,10 @@ const Kept = Schema.Struct({
 })
 export type Kept = typeof Kept.Type
 
-/** THE RECORD AS IT WAS WRITTEN WHILE THE PAGE SAID "UPDATE": the same dashboard
- *  under `updated`. Read, never written: the first save writes `updated`, and
+/** THE RECORD AS IT WAS WRITTEN WHILE THE PAGE SAID "SORT": the same dashboard
+ *  under `sorted`. Read, never written: the first save writes `updated`, and
  *  the old key goes with the record that save replaces. */
-const KeptBefore = Schema.Struct({ updated: Schema.optionalKey(Schema.NullOr(Dashboard)) })
+const KeptBefore = Schema.Struct({ sorted: Schema.optionalKey(Schema.NullOr(Dashboard)) })
 
 /** Which agent: the note's own tie. */
 export interface Tie {
@@ -205,7 +205,7 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
   const kept = Schema.decodeUnknownOption(Kept)(deps.kept ?? {})
   const before = Schema.decodeUnknownOption(KeptBefore)(deps.kept ?? {})
   let updated = (kept._tag === "Some" ? kept.value.updated : undefined)
-    ?? (before._tag === "Some" ? before.value.updated : undefined)
+    ?? (before._tag === "Some" ? before.value.sorted : undefined)
     ?? null
   let opened: string = (kept._tag === "Some" ? kept.value.opened : null) ?? deps.now()
   const save = Effect.suspend(() => deps.save({ updated, opened }))

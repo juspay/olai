@@ -17,7 +17,7 @@ const asking = (id: string): RangeRow => ({ id, person: false, asks: true })
 
 test("two updates between two of the person's messages are one line: the newest update's, counting the earlier one", () => {
   const rows = [
-    mine("p1"), rung("s1", "Update the Now page: 2 items at 09:00."), agent("a1"),
+    mine("p1"), rung("s1", "Sort the Now page: 2 items at 09:00."), agent("a1"),
     rung("s2", "Update the Now page: 3 items at 09:15."), agent("a2"), mine("p2"),
   ]
   expect(rangesOf(rows, "dashboard")).toEqual([
