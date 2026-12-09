@@ -38,6 +38,20 @@ Feature: A program on this machine reads what Now holds
     Then the terminal was given no list named "Chats"
     And there should be no page errors
 
+  Scenario: The server's address may come before the plugin's name
+    Given I open the app
+    Then the Now agent line reads "pick"
+    When I read Now from a terminal with the address before the plugin's name
+    Then the terminal was given no line and no count
+    And there should be no page errors
+
+  Scenario: The address may come from the variable
+    Given I open the app
+    Then the Now agent line reads "pick"
+    When I read Now from a terminal with the address from the variable
+    Then the terminal was given no line and no count
+    And there should be no page errors
+
   Scenario: With no agent picked, the terminal is given no line and no count
     Given the row "alcove" is due today in "house.olai"
     And I open the app

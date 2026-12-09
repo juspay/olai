@@ -6,11 +6,10 @@ Feature: A line captured from a terminal arrives on the page
   agent sends. There is no second face and nothing was widened for it. The
   bespoke `POST /capture` it replaced is gone.
 
-  `--url` is required on every call and there is no fallback of any kind. That
-  is the feature, not an inconvenience: the design this replaced walked to a
-  per-user socket path both ends agreed on because neither chose it, and a
-  capture meant for one vault landed in another and answered exactly like a
-  capture that had not.
+  Every step below names this scenario's own server — with `--url`, or with
+  `$OLAI_SURFACE_URL`, which a write accepts as a named address too — and the
+  spawn also carries a dead `$OLAI_SURFACE_URL` otherwise: a test must never
+  fall through to the olai installed on the machine running it.
 
   What the verb itself promises is asserted where it lives: which file a capture
   lands in, what it refuses, what the record holds (`@olai/format`'s
@@ -38,6 +37,15 @@ Feature: A line captured from a terminal arrives on the page
     Given I open the outline "house.olai"
     And the sidebar offers no Inbox
     When I capture "look into the new cabinets" from a terminal
+    Then the sidebar offers the Inbox
+    And the Inbox wears a count of 1
+    And there should be no page errors
+
+  Scenario: A capture with the address in the variable, and no flag
+    # The variable names the olai for a write as it does for a read: a person
+    # who exported it named the server they meant.
+    Given I open the outline "house.olai"
+    When I capture "measure the sill" from a terminal with the address from the variable
     Then the sidebar offers the Inbox
     And the Inbox wears a count of 1
     And there should be no page errors
@@ -81,15 +89,11 @@ Feature: A line captured from a terminal arrives on the page
     Then what was captured is on today
     And there should be no page errors
 
-  Scenario: A capture cannot say who made it, and cannot guess where to go
-    # Two absences, on the real binary. `captured-by` is written from the
-    # identity the door has, and a capture has no field to put one in — so
-    # there is no flag to forge with, which is a stronger arrangement than the
-    # refusal it replaced. And a call that names no server is a usage error
-    # that never leaves the process, rather than a write into whichever vault
-    # happened to be reachable.
+  Scenario: A capture cannot say who made it
+    # `captured-by` is written from the identity the door has, and a capture has
+    # no field to put one in — so there is no flag to forge with, which is a
+    # stronger arrangement than the refusal it replaced.
     Given I open the outline "house.olai"
     Then capturing while claiming "captured-by" is not something this door takes
-    And capturing without saying which server is refused before anything is sent
     And the sidebar offers no Inbox
     And there should be no page errors
