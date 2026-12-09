@@ -7,5 +7,9 @@
   },
   "trash": {
     "src/index.ts": 9
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/index.ts": 1
   }
 }

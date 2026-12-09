@@ -14,5 +14,10 @@
   },
   "vault": {
     "src/server.ts": 7
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/mirror.ts": 4,
+    "src/server.ts": 10
   }
 }

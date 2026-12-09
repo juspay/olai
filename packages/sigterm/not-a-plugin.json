@@ -1,5 +1,9 @@
 {
   "journal": {
     "src/sigterm.ts": 3
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/sigterm.ts": 4
   }
 }

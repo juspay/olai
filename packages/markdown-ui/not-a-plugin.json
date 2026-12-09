@@ -17,5 +17,12 @@
     "src/root.ts": 1,
     "src/testids.ts": 1,
     "src/title.ts": 4
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/Markdown.tsx": 6,
+    "src/ReferrersSection.tsx": 3,
+    "src/chunk.ts": 1,
+    "src/title.ts": 3
   }
 }

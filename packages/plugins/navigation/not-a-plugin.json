@@ -39,5 +39,11 @@
     "src/address/address.ts": 2,
     "src/palette/items.ts": 4,
     "src/routes.ts": 6
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/palette/Palette.tsx": 1,
+    "src/palette/level-owner.ts": 4,
+    "src/router.tsx": 18
   }
 }

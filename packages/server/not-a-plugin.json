@@ -2,9 +2,6 @@
   "capture": {
     "src/main.ts": 7
   },
-  "dashboard": {
-    "src/main.ts": 1
-  },
   "files": {
     "src/main.ts": 2
   },
@@ -42,5 +39,11 @@
   },
   "vault-plugins": {
     "src/main.ts": 1
+  },
+  "//now": "The time word (a variable or Date.now()), and the Now plugin, which this build's command line names.",
+  "now": {
+    "src/diary.ts": 2,
+    "src/listener.ts": 1,
+    "src/main.ts": 2
   }
 }

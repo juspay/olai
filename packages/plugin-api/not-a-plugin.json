@@ -21,5 +21,9 @@
   "vault": {
     "src/configuration.ts": 3,
     "src/services.ts": 32
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/services.ts": 6
   }
 }

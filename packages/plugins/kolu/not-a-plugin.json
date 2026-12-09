@@ -42,5 +42,26 @@
   "vault": {
     "src/client/index.ts": 1,
     "src/server.ts": 8
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/appliance/padi/events.ts": 2,
+    "src/appliance/padi/said.ts": 7,
+    "src/appliance/props/EventsFeed.tsx": 4,
+    "src/appliance/props/KoluUi.tsx": 3,
+    "src/appliance/props/LivePane.tsx": 3,
+    "src/appliance/props/TerminalDoor.tsx": 4,
+    "src/appliance/props/fleet.tsx": 6,
+    "src/browser.tsx": 1,
+    "src/browser/Padi.tsx": 1,
+    "src/browser/status.ts": 2,
+    "src/client/index.ts": 4,
+    "src/client/link.ts": 7,
+    "src/client/mirror.ts": 13,
+    "src/client/screen.ts": 2,
+    "src/client/testlib/fake-padi.ts": 4,
+    "src/client/watch.ts": 2,
+    "src/doorbell.ts": 30,
+    "src/server.ts": 5
   }
 }

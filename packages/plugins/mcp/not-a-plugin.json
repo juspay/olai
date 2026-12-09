@@ -12,5 +12,11 @@
   },
   "trash": {
     "src/endpoint.ts": 2
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/endpoint.ts": 6,
+    "src/tickets.ts": 3,
+    "src/tools.ts": 3
   }
 }

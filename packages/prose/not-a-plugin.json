@@ -11,5 +11,10 @@
   "//image": "read.ts reads the parser's `image` and `imageReference` nodes, Markdown's own words for a picture, not the image row.",
   "image": {
     "src/read.ts": 2
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/bounded.ts": 1,
+    "src/comment.ts": 2
   }
 }

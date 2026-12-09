@@ -15,5 +15,19 @@
   },
   "vault": {
     "src/server.ts": 8
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/appliance/index.ts": 3,
+    "src/appliance/link.ts": 7,
+    "src/appliance/testlib/fake-service.ts": 1,
+    "src/appliance/testlib/until.ts": 2,
+    "src/browser/CiChip.tsx": 2,
+    "src/browser/RunMatrix.tsx": 4,
+    "src/browser/clocks.tsx": 2,
+    "src/browser/words.ts": 4,
+    "src/doorbell.ts": 5,
+    "src/server.ts": 2,
+    "src/surface.check.ts": 1
   }
 }

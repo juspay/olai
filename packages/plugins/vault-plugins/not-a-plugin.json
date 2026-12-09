@@ -69,5 +69,14 @@
     "src/tools.ts": 8,
     "src/uses.ts": 3,
     "src/browser/alerts.ts": 1
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/Page.tsx": 5,
+    "src/browser/alerts.ts": 3,
+    "src/browser/page/Verbs.tsx": 1,
+    "src/source.ts": 1,
+    "src/tools.ts": 1,
+    "src/uses.ts": 1
   }
 }
