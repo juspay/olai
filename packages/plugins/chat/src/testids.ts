@@ -808,7 +808,7 @@ export const TESTID = {
    *  `data-path` is the file, `data-expanded` whether the trim has been
    *  opened. */
   chatOutlineDiff: "chat-outline-diff",
-  /** One node inside it, in the Commit panel's own words. `data-update` is the
+  /** One node inside it, in the Commit panel's own words. `data-sort` is the
    *  format's classification, `data-node-id` which node. */
   chatOutlineChange: "chat-outline-change",
   /** ... or the sentence that replaces those rows when one side of the file

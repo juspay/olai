@@ -14,7 +14,7 @@
  * `version` IS `4`. Within a version fields are only added, so a reader keeps
  * working; a widget kind it does not know it skips, which is why a new widget
  * is not a new version. Version 3 has no line waiting on your answer, so
- * `waiting` has no `answers`. Version 4 renamed `updating` and `updatedAt` to
+ * `waiting` has no `answers`. Version 4 renamed `sorting` and `sortedAt` to
  * `updating` and `updatedAt`. With no agent picked `needsYou`, `widgets` and
  * `waiting` are empty and `asOf` is `null`: Now holds no list then.
  */

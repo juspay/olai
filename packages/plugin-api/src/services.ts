@@ -2097,8 +2097,8 @@ export interface PluginsConfig {
    * WHERE EACH PLUGIN SITS IN THE BUILD'S LIST OF ROWS — see {@link Bundle}.
    *
    * OPTIONAL, and absent means ONE RANK FOR EVERYBODY: a root with no bundle
-   * behind it has no list to be a position in, and `Array.prototype.update` is
-   * stable, so a plugin updating by it gets arrival order back. A default of `0`
+   * behind it has no list to be a position in, and `Array.prototype.sort` is
+   * stable, so a plugin sorting by it gets arrival order back. A default of `0`
    * rather than a refusal, because "this root has no opinion" is a real state
    * (every bench here) and not a misconfiguration.
    */
@@ -2240,7 +2240,7 @@ export const openPlugins = (
     const sources = registry<string, AttentionEntry>(attentionPulse)
     const rankOf = config.rank ?? (() => 0)
     let sortedFrom: ReadonlyMap<string, AttentionEntry> | null = null
-    let updated: ReadonlyArray<AttentionEntry> = []
+    let sorted: ReadonlyArray<AttentionEntry> = []
     const attentionChanges = Stream.callback<void>((queue) => Effect.acquireRelease(
       Effect.sync(() => {
         const notify = () => { Queue.offerUnsafe(queue, undefined) }
@@ -2301,9 +2301,9 @@ export const openPlugins = (
         const table = sources.read()
         if (table !== sortedFrom) {
           sortedFrom = table
-          updated = [...table.values()].sort((a, b) => a.order - b.order || rankOf(a.plugin) - rankOf(b.plugin))
+          sorted = [...table.values()].sort((a, b) => a.order - b.order || rankOf(a.plugin) - rankOf(b.plugin))
         }
-        return updated
+        return sorted
       },
       changes: attentionChanges,
     }))

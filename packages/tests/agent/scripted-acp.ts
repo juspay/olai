@@ -356,7 +356,7 @@ const compactionReport = (label: string): string => {
  * open carried, not only the two {@link compactionReport} reads. The session's
  * settings replace the ones Claude Code was launched with, so a key olai adds
  * here beside the compaction pair would outrank a person's own setting for it;
- * this report is what lets a scenario see one. Keys updated, each value as
+ * this report is what lets a scenario see one. Keys sorted, each value as
  * JSON, so the line differs whenever the object does:
  *
  *   carried <label>: autoCompactEnabled=true, autoCompactWindow=233000; opened by session/new
@@ -1107,7 +1107,7 @@ const EDITED = {
  *
  * The hunks are the three the {@link EDITED} rewrite is made of, each carrying
  * its own WINDOW of the file rather than only the lines that moved — which is
- * what the helper produces. It walks the hunk's lines and updates them by their
+ * what the helper produces. It walks the hunk's lines and sorts them by their
  * marker: a `-` line goes to `oldText`, a `+` line to `newText`, and a CONTEXT
  * line — neither — is pushed to BOTH. So a block's two sides are that hunk
  * whole, the unchanged rows around the change included and identical on each
@@ -3693,7 +3693,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const listed = (outlines["structuredContent"] as
       | { outlines?: ReadonlyArray<{ file: string }> }
       | undefined)?.outlines ?? []
-    // `_olai/Trash.olai` updates first, and capturing into the trash is not
+    // `_olai/Trash.olai` sorts first, and capturing into the trash is not
     // a capture — the tree would never show the row (#226).
     const file = listed.find((one) => one.file !== "_olai/Trash.olai")?.file
     await useTool("outlines_add", { file, title: argument })

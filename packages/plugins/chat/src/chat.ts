@@ -1359,7 +1359,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * engine that would not start — and there is no harness then to say it
      * with. The id is this panel's own (`olai:N`) so it cannot collide with one
      * the conversation minted, and the `seq` follows the last row there is, so
-     * it updates where it happened.
+     * it sorts where it happened.
      *
      * A REFUSAL is the same act for the same reason read from the other end:
      * the agent is handed the structured detail in its tool result, and what it
