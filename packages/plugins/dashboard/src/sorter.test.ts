@@ -564,6 +564,7 @@ describe("the timer", () => {
     // A changed word on a line the sort knew, so nothing is new, read with
     // every off so that no sort starts.
     w.setItems([{ id: "worktop", label: "order the oak worktop", tone: "alarm", at: "2026-08-09" }, AGENDA[1]!])
+    w.journal.change()
     w.sorter.setEvery("off")
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("off")
@@ -638,10 +639,12 @@ describe("the soon rule", () => {
     const w = await sortedWorld()
     w.pass(30_000)
     w.setItems([...known, fresh])
+    // A page opens: every list is read now, so the beat is two minutes away.
+    await run(w.sorter.opened("2026-08-12"))
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("too soon")
     expect(w.told).toHaveLength(1)
-    // The timer's own next wake is when soon runs out, with nothing else to wake it.
+    // The soon rule's own wake, sooner than the beat's 120 s.
     expect(w.sorter.nextWake()).toBe(90_000)
     w.pass(89_999)
     await run(w.sorter.tick)
@@ -678,6 +681,7 @@ describe("the soon rule", () => {
     expect(await run(w.sorter.refresh(press()))).toBeNull()
     w.pass(30_000)
     w.setItems([...known, fresh])
+    w.journal.change()
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("running")
     const wakes = w.wakes()
@@ -718,8 +722,9 @@ describe("the soon rule", () => {
   test("a line the last sort was given that leaves starts no sort before soon, and one at soon, the timer waking for it by itself", async () => {
     const w = await sortedWorld()
     w.pass(30_000)
-    // Done where it lives, and nothing said to Now.
+    // Done where it lives, and Agenda says so.
     w.setItems([known[1]!])
+    w.journal.change()
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("too soon")
     expect(w.sorter.nextWake()).toBe(90_000)
@@ -747,6 +752,7 @@ describe("the soon rule", () => {
     expect(await run(w.sorter.refresh(press()))).toBeNull()
     w.pass(30_000)
     w.setItems([known[1]!])
+    w.journal.change()
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("running")
     expect(w.sorter.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
@@ -780,6 +786,7 @@ describe("the soon rule", () => {
   test("every off, a paused page, chat off and a working Now chat start none, and the timer is not woken for soon", async () => {
     const w = await sortedWorld({ reports: true })
     w.setItems([...known, fresh])
+    w.journal.change()
     w.pass(3 * MINUTE)
     w.sorter.setEvery("off")
     await run(w.sorter.tick)
@@ -817,6 +824,7 @@ describe("the soon rule", () => {
     expect(w.sorter.setSoon("off")).toBe(true)
     w.pass(3 * MINUTE)
     w.setItems([...known, fresh])
+    w.journal.change()
     await run(w.sorter.tick)
     expect(w.sorter.holdOf()).toBe("too soon")
     expect(w.told).toHaveLength(1)
