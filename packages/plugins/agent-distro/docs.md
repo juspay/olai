@@ -4,7 +4,7 @@ This plugin downloads a coding agent from [agent-distro](https://github.com/jusp
 
 ## What happens the first time
 
-olai reads agent-distro's published list for your kind of machine, has your Nix copy that agent from agent-distro's binary cache, and checks the copy before it is used.[^check] Every conversation asking for the same agent waits on the one download.[^owner]
+olai reads agent-distro's published list for your kind of machine, has your Nix copy that agent from agent-distro's binary cache, and checks the copy before it is used.[^check] Every conversation asking for the same agent waits on the one download.[^owner][^wait]
 
 ## How it stays up to date
 
@@ -39,6 +39,8 @@ A packaged olai sets each of these from agent-distro's own settings. Set one you
 </details>
 
 [^check]: The check has three parts. Nix verifies the copy against the cache's signature, or against its own hash for a content-addressed copy. The program must answer `--version`, which is the version olai shows. The agent must then complete olai's handshake; signing in comes later, in the conversation. Both run in a directory of olai's own, never the one you serve, so a project's settings cannot fail a good copy. A copy that fails is never used.
+
+[^wait]: The waiting conversation says whether the download or the check is happening, with Nix's own latest line, such as `/nix/store/…-opencode: 12.0 MiB of 129.0 MiB`, and opens once the check passes. The agent line of a conversation on a downloaded agent names that copy's version after the agent's name, as `OpenCode · opencode 0.0.0-fake`.
 
 [^owner]: The download belongs to this plugin, not to the conversation that started it. Closing that conversation does not stop it; switching this plugin off or stopping olai does. A conversation still waiting then reads that agent downloads was switched off.
 
