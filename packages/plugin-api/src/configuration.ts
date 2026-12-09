@@ -176,6 +176,15 @@ export const configurationNode = (nodes: ReadonlyArray<Located>, name: string, f
     ?? (formerly === undefined ? undefined : top.find(({ node }) => node.parent === undefined && node.title === formerly))
 }
 
+/** THE WORD EACH ROW HAD, by the row's current name — the map a reader asks
+ *  {@link configurationNode} with when a person's settings file may still say
+ *  the old word. One reading of the modules' `formerly`, so the row's own
+ *  reader and the composition root's edit path cannot build it differently. */
+export const formerlyOf = (
+  modules: ReadonlyArray<{ readonly name: string; readonly formerly?: string }>,
+): ReadonlyMap<string, string> => new Map(modules.flatMap((one) =>
+  one.formerly === undefined ? [] : [[one.name, one.formerly] as const]))
+
 /** Decode each leaf independently, preserving valid siblings when one is bad.
  * Numeric/boolean properties are text in an outline; the schema's default
  * supplies their representation. The schema remains the validity check. */

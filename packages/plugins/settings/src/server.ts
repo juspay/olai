@@ -1,5 +1,5 @@
 import { BundleModules, definePlugin, Offers, ConfigurationSource, Vault } from "@olai/plugin-api/services"
-import { CONFIGURATION_FILE, type Configuration } from "@olai/plugin-api/configuration"
+import { CONFIGURATION_FILE, formerlyOf, type Configuration } from "@olai/plugin-api/configuration"
 import type { Plugin } from "@olai/plugin-api"
 import { claimedOf, type Reading } from "@olai/format"
 import { Effect, Exit, Scope, Semaphore, SubscriptionRef } from "effect"
@@ -13,7 +13,7 @@ export default definePlugin({
   apply: Effect.gen(function*() {
     const vault = yield* Vault
     const modules = yield* (yield* BundleModules).read
-    const formerly = new Map(modules.flatMap((one) => one.formerly === undefined ? [] : [[one.name, one.formerly] as const]))
+    const formerly = formerlyOf(modules)
     const offers = yield* Offers
     const declarations: Declarations = new Map(modules.map((one) => [one.name,
       (one.exports as { default: Plugin }).default.config]))

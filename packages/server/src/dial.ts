@@ -11,8 +11,8 @@
  *
  * `--url` names it, and goes anywhere after `surface`. Left out,
  * `$OLAI_SURFACE_URL` names it. With neither, a command that only READS calls
- * `http://127.0.0.1:7714` — where `nix/runtime.nix` starts the service on this
- * machine — and a command that changes something is refused before a dial, as a
+ * `http://127.0.0.1:7714` — where `nix/runtime.nix` starts the service by
+ * default — and a command that changes something is refused before a dial, as a
  * usage error worded by the CLI library.
  *
  * A READ IS THE SAFE DEFAULT and a WRITE IS NOT: reading the wrong olai shows
@@ -57,7 +57,7 @@ import { Command, Flag } from "effect/cli"
 import { AGENT_SIBLINGS } from "@olai/bundle/agent-face"
 import { type McpConnection, McpUnreachable, openMcp } from "./mcpClient.ts"
 
-/** Where an installed olai listens: the host and port `nix/runtime.nix` starts the service on. */
+/** Where an installed olai listens by default: the host and port `nix/runtime.nix` starts the service on unless the module's options change them. */
 export const INSTALLED_URL = "http://127.0.0.1:7714"
 /** The variable that names the olai when no flag does. Not `OLAI_URL`: the browser suite reads that. */
 export const URL_ENV = "OLAI_SURFACE_URL"
