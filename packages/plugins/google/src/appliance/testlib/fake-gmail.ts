@@ -199,6 +199,9 @@ export interface FakeGmail {
    *  the mailbox holds; a string is answered as prose. The searches after
    *  them read the mailbox. */
   readonly answerSearchesWith: (...answers: ReadonlyArray<unknown>) => void
+  /** Google's answer to a search of the mailbox as it is now, to replay
+   *  later through {@link answerSearchesWith}: a search that lags. */
+  readonly searched: (query: string) => unknown
   /** The attachments route, as `/gmail/v1/users/me/messages/{m}/attachments/{a}`. */
   readonly attachment: (message: string, id: string) => { readonly size: number; readonly data: string } | undefined
   /** The permissions the attachments route accepts. */
@@ -284,23 +287,24 @@ export const makeGmail = (): FakeGmail => {
   })
   /** What olai must never call: each answers an error, and its count is what a test holds at zero. */
   const never = { accepts: READ, plan: () => ({ run: () => ({ error: "fake-google: olai never sends mail" }) }) }
+  /** One search of the mailbox as it is now, as `search_threads` answers it. */
+  const search = (args: Readonly<Record<string, unknown>>) => {
+    const terms = (text(args["query"]) ?? "").split(/\s+/).filter(Boolean)
+    const trash = args["includeTrash"] === true
+    const found = threads
+      .filter((thread) => trash || !thread.labelIds.includes("TRASH"))
+      .filter((thread) => terms.every((term) => matches(thread, term)))
+    const size = Math.min(typeof args["pageSize"] === "number" ? args["pageSize"] : 20, 50)
+    const from = Number(text(args["pageToken"]) ?? "0") || 0
+    const slice = found.slice(from, from + size)
+    return { threads: slice.map(summaryOf), resultCountEstimate: String(found.length), ...(from + size < found.length ? { nextPageToken: String(from + size) } : {}) }
+  }
   const tools: ToolTable = {
     search_threads: {
       accepts: READ,
       plan: (args) => ({
         ...(askSearch ? { ask: { message: `**Search your mail**  \n${text(args["query"]) ?? ""}`, verb: "to search your mail" } } : {}),
-        run: () => {
-          if (searchAnswers.length > 0) return { output: searchAnswers.shift() }
-          const terms = (text(args["query"]) ?? "").split(/\s+/).filter(Boolean)
-          const trash = args["includeTrash"] === true
-          const found = threads
-            .filter((thread) => trash || !thread.labelIds.includes("TRASH"))
-            .filter((thread) => terms.every((term) => matches(thread, term)))
-          const size = Math.min(typeof args["pageSize"] === "number" ? args["pageSize"] : 20, 50)
-          const from = Number(text(args["pageToken"]) ?? "0") || 0
-          const slice = found.slice(from, from + size)
-          return { output: { threads: slice.map(summaryOf), resultCountEstimate: String(found.length), ...(from + size < found.length ? { nextPageToken: String(from + size) } : {}) } }
-        },
+        run: () => ({ output: searchAnswers.length > 0 ? searchAnswers.shift() : search(args) }),
       }),
     },
     get_thread: {
@@ -494,6 +498,7 @@ export const makeGmail = (): FakeGmail => {
     askOnEverySearch: () => {
       askSearch = true
     },
+    searched: (query) => search({ query }),
     answerSearchesWith: (...answers) => {
       searchAnswers.push(...answers)
     },

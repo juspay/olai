@@ -37,7 +37,9 @@ Three rules follow from it, each kept where it can be kept:
 - **Everything else olai can change.** A call to any olai tool that changes something is refused in a sentence the agent can read, unless the tool belongs to the keeping plugin. Reads are untouched.
 - **Other programs.** The conversation is handed olai's own tool server and none of the MCP servers this machine is running beside it, so a terminal, a CI runner or a browser is not in the room at all.
 
-`readOnly` may also say `reads: "directory"`. Then the chat keeps only the tools that read the directory olai serves and the keeping plugin's own, and any other plugin's tool is refused, even one that changes nothing. The word is written in the same mark and holds the same way. The Now page opens its chat this way.
+`readOnly` may also say `reads: "lists"`. Then the chat keeps the tools that read the directory olai serves, the keeping plugin's own, and the read tools a list on the Now page names right now. Any other tool of another plugin's is refused, even one that changes nothing, and so is a named tool that changes something.
+
+The word is written in the same mark and holds the same way, and a mark that says `reads directory` is read as the same rule. The Now page opens its chat this way.
 
 What is not olai's to take away is the agent program's own built-in tools: its file editing, its shell, its web access are the engine's, and olai does not hand them over or withhold them.
 

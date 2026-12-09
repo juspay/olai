@@ -3,23 +3,24 @@
  * a status bar can draw: what is waiting on you, the dashboard the agent
  * composed over it, and how the sorting stands.
  *
- * One pure function over the browser's own value (`./wire.ts`'s `Now`), the
- * catalogue and the day. It starts no run, reads no source and changes
- * nothing: everything here is already in hand.
+ * One pure function over the server's own value (`./wire.ts`'s `Now`, which
+ * the sorter makes), the catalogue and the day. It starts no run, reads no
+ * list and changes nothing: everything here is already in hand.
  *
- * EVERY WORD HERE IS A LINE'S OWN, as its source handed it in, beside the
- * agent's short reasons: a `Now` holds nothing else, so this value cannot
- * carry anything else either.
+ * EVERY WORD HERE IS A LINE'S OWN, as its list handed it in, beside the
+ * agent's short reasons: a `Now` holds no other words, and of the lines only
+ * those a widget places, so this value cannot carry anything else either.
  *
  * `version` IS `3`. Within a version fields are only added, so a reader keeps
  * working; a widget kind it does not know it skips, which is why a new widget
  * is not a new version. Version 3 has no line waiting on your answer, so
- * `waiting` has no `answers`, and with no agent picked `needsYou` is empty.
+ * `waiting` has no `answers`. With no agent picked `needsYou`, `widgets` and
+ * `waiting` are empty and `asOf` is `null`: Now holds no list then.
  */
 import { type Catalogue, placedOf, reportOf, sentenceOf, type Tone } from "@olai/widgets"
 
-import { countsOf, frameOf } from "./frame.ts"
-import { itemsOf, lookupOf } from "./lookup.ts"
+import { frameOf } from "./frame.ts"
+import { cellLookupOf } from "./lookup.ts"
 import type { Now } from "./wire.ts"
 
 export const VERSION = 3
@@ -42,7 +43,7 @@ export interface Outside {
   readonly version: typeof VERSION
   /** Moves whenever any other field does, and only then. */
   readonly revision: number
-  /** When the sources were last read, or `null` before the first read. */
+  /** The oldest time a list Now holds was read, or `null` with none held. */
   readonly asOf: string | null
   /** The picked agent's name, or `null`. */
   readonly agent: string | null
@@ -79,24 +80,20 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
 
 /**
  * THE READING, over a `Now`, the catalogue it was composed from, the day it is
- * drawn for and when the sources were last read.
+ * drawn for and the oldest time a held list was read.
  *
- * `needsYou` is the page's own order. With an agent picked, it is the
- * widgets' lines, widget by widget, each line once, with the first reason
- * given for it, and every other line is counted in `waiting`. With no agent,
- * `needsYou` is empty whatever dashboard is stored: there are no widgets and
- * no headline, every line is counted, and none is new, as nothing sorts. A
- * line that is only coming up is in no count: it is not waiting on you today.
+ * `needsYou` is the page's own order: the widgets' lines, widget by widget,
+ * each line once, with the first reason given for it, and every other line is
+ * counted in `waiting`. A line that is only coming up is in no count: it is
+ * not waiting on you today.
  */
 export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
-  const items = itemsOf(now.sources)
-  const lookup = lookupOf(now.sources, today)
+  const items = new Map(now.items.map((item) => [item.id, item] as const))
   const frame = frameOf(now, catalogue, today)
   const placed = frame === null ? [] : placedOf(frame.shown)
   const order = placed.map((one) => one.id)
   const why = new Map(placed.flatMap((one) => one.why === undefined ? [] : [[one.id, one.why] as const]))
-  // Nothing is new with no frame: nothing sorts.
-  const counts = frame?.counts ?? countsOf(now.sources, new Set(order), null, today)
+  const counts = frame?.counts ?? []
   const needsYou = order.flatMap((id) => {
     const item = items.get(id)
     if (item === undefined) return []
@@ -113,10 +110,10 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
   })
   const place = (id: string): number => order.indexOf(id)
   const widgets = reportOf(catalogue, frame?.shown ?? [], place)
-  const headline = frame === null || now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, lookup)
+  const headline = frame === null || now.sorted === null ? undefined : sentenceOf(catalogue, now.sorted.widgets, cellLookupOf(now, today))
   const value = {
     version: VERSION as typeof VERSION,
-    asOf,
+    asOf: now.agent === null ? null : asOf,
     agent: now.agent?.name ?? null,
     sorting: now.sorting !== null,
     paused: now.paused,

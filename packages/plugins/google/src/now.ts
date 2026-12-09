@@ -1,37 +1,35 @@
 /**
- * GOOGLE'S LISTS ON THE NOW PAGE — what the activation last read of Google
- * for each list, handed to core's `Attention` door, and the one fiber that
- * reads it again.
+ * GOOGLE'S LISTS ON THE NOW PAGE — Mail and Calendar, handed to core's
+ * `Attention` door, each read by looking at Google.
  *
- * A list's `read` NEVER WAITS ON GOOGLE: it answers what is held at once, so
- * the Now page, which waits for every source on each beat, is never held up by
- * a network round trip. When what is held was asked for more than `poll` ago
- * (the `Clock` service's time), or for another day, the `read` wakes the
- * refresh, and the list says `changed` once the new reading has moved. With
- * nobody reading, nothing is asked of Google. With no account, a list holds no
- * line and makes no call.
+ * A LIST'S `read` IS A LOOK: it asks Google for `day` when it is called and
+ * answers what Google said then. It runs on the reader's own fiber, which the
+ * door's gate runs as a root fiber this activation cuts and joins before its
+ * resources close, and which is interrupted when the reader is: either cuts
+ * the request the look waits on. One look at a time per list, so two reads
+ * at once go one after the other. With no account, a read is no line and no
+ * call.
  *
- * ONE REFRESH AT A TIME, on one fiber forked on the activation's scope: a stop
- * interrupts it and the request it is waiting on. Google refusing, or out of
- * reach, leaves the last reading standing; with none, the list is one `notice`
- * line saying, for the person, what to do ({@link unreadLine}). A look that
- * dies is warned of once and leaves the fiber standing for the next one.
+ * WHAT IS KEPT is each list's last good reading for the connection (its
+ * lines, its day and the `Clock` time), in the activation's `Held`
+ * (`./connection.ts`). It is kept for one thing: when Google refuses a look,
+ * or the look dies, the list answers one `notice` line ({@link unreadLine})
+ * saying what happened and from when what is listed is, then those lines,
+ * when they are for the same day. A look that dies is warned of once until
+ * a look ends without dying.
+ *
+ * A LOOK THAT ENDS AFTER THE CONNECTION CHANGED hands that connection's lines
+ * to nobody: it answers nothing. {@link NowLists.changed} says every list
+ * changed, as it does when the account comes, goes, breaks or heals.
  *
  * EVERY LOOK LEAVES ONE LINE AT INFO when it ends ({@link Trace}): how it
  * ended, how long it took, its calls by Google's tool name, its counts and the
- * answer's key names. A read that starts no look says nothing, and no line
- * holds a word Google gave.
- *
- * WHAT IS HELD BELONGS TO THE CONNECTION (`./connection.ts`): each list's
- * reading lives in the activation's `Held`, so Disconnect or a new connection
- * forgets it with the labels. A refresh still running for the old connection
- * writes into what was forgotten, never into the new one.
- * {@link NowLists.changed} then says every list changed and looks again at
- * once, as it does when the account comes, goes, breaks or heals.
+ * answer's key names. No line holds a word Google gave.
  */
 
+import { stampOf } from "@olai/format"
 import type { Attention, AttentionItem, AttentionReading, Clock } from "@olai/plugin-api/services"
-import { Effect, Queue, type Scope } from "effect"
+import { Effect, Semaphore, type Scope } from "effect"
 
 import type { Held } from "./connection.ts"
 import { type Mend, mendOf, type Refused } from "./calls.ts"
@@ -45,8 +43,10 @@ export interface NowList {
    *  (`Mail`). */
   readonly said: string
   readonly order: number
-  /** Where the whole list is: the address the list's last line opens. */
+  /** Where the whole list is. */
   readonly href: string
+  /** This plugin's read tools that go with the list, by their names. */
+  readonly tools: ReadonlyArray<string>
   /** ONE LOOK AT GOOGLE for `day`: a reading, or Google's refusal. It says
    *  what it did on `trace`. */
   readonly look: (day: string, trace: Trace) => Effect.Effect<AttentionReading, Refused>
@@ -63,7 +63,7 @@ export interface Trace {
   /** Adds `by` to the count `name`: `pages`, `threads`, `lines`. */
   readonly count: (name: string, by?: number) => void
   /** Adds `by` to `name` within `group`: `dropped` by the part a thread or
-   *  event lacks, `omitted` by Google's reason, `texts` by what became of one. */
+   *  event lacks, `omitted` by Google's reason, `refused` by tool and kind. */
   readonly tally: (group: string, name: string, by?: number) => void
   /** The key names of Google's answer. */
   readonly keys: (names: ReadonlyArray<string>) => void
@@ -120,10 +120,14 @@ const kindSaid = (refusal: Refused): string => `${refusal.kind}${refusal.status 
 
 export interface NowLists {
   /** What the lists read may have moved with no look of theirs: the
-   *  connection changed and its readings were forgotten, or the account came,
-   *  went, broke or healed. Says every list changed, and looks again whatever
-   *  `poll` says. */
+   *  connection changed, or the account came, went, broke or healed. Says
+   *  every list changed. */
   readonly changed: Effect.Effect<void>
+  /** ONE LIST CHANGED, by its name, which is its service's word (`mail`): an
+   *  agent's call through olai changed something there. It looks at nothing
+   *  itself; whoever reads the list next looks. A name no list has says
+   *  nothing. */
+  readonly changedList: (list: string) => Effect.Effect<void>
   /** Whether the account `next` came, went, broke or healed since the last
    *  one seen, which is when {@link changed} is due; takes note of it. */
   readonly moved: (next: Account) => boolean
@@ -133,13 +137,12 @@ export interface NowLists {
  *  whether olai is waiting out a failure. */
 const stateOf = (account: Account): string => `${account.status}:${account.retrying}`
 
-/** One list's standing for one connection. */
-interface Standing {
-  reading: AttentionReading | null
-  /** The day the reading is about. */
-  day: string | null
-  /** When Google was last asked, in milliseconds. */
-  tried: number | null
+/** One list's last good reading for one connection: its lines, the day they
+ *  are about, and the clock time the look answered. */
+interface Last {
+  readonly items: ReadonlyArray<AttentionItem>
+  readonly day: string
+  readonly at: string
 }
 
 const NOTHING: AttentionReading = { items: [] }
@@ -151,16 +154,18 @@ export const UNREAD: Readonly<Record<Mend, (what: string) => string>> = {
   wait: (what) => `olai could not read your ${what} just now, and tries again by itself.`,
 }
 
-/** A list that could not be read and holds no earlier reading: one `notice`
- *  line in {@link UNREAD}'s words. */
-export const unreadLine = (said: string, mend: Mend): AttentionItem =>
-  ({ id: "unread", label: UNREAD[mend](said.toLowerCase()), tone: "notice" })
+/** A list that could not be read: one `notice` line in {@link UNREAD}'s
+ *  words, and, when lines read earlier stand under it, the clock time (this
+ *  machine's, `HH:MM`) they are from. */
+export const unreadLine = (said: string, mend: Mend, from?: string): AttentionItem => ({
+  id: "unread",
+  label: `${UNREAD[mend](said.toLowerCase())}${from === undefined ? "" : ` What is listed is from ${stampOf(new Date(from)).slice(11, 16)}.`}`,
+  tone: "notice",
+})
 
 export const nowLists = (deps: {
   readonly attention: Pick<Attention, "register">
   readonly clock: Clock
-  /** The `poll` setting: the youngest a reading is asked for again. */
-  readonly pollMs: number
   readonly held: Held
   /** The account as the line reads it: absent is no lines and no call. */
   readonly account: () => Account
@@ -170,80 +175,71 @@ export const nowLists = (deps: {
   readonly lists: ReadonlyArray<NowList>
 }): Effect.Effect<NowLists, never, Scope.Scope> =>
   Effect.gen(function*() {
-    const { attention, clock, pollMs, held, account, warn, info } = deps
-    const wakes = yield* Queue.sliding<void>(1)
-    const wake = Queue.offer(wakes, undefined)
-    const millis = (): number => Date.parse(clock.now())
+    const { attention, clock, held, account, warn, info } = deps
     const present = (): boolean => account().status !== "absent"
     let seen = stateOf(account())
 
-    const lanes = yield* Effect.forEach(deps.lists, (list) =>
+    const changes = yield* Effect.forEach(deps.lists, (list) =>
       Effect.gen(function*() {
-        /** The day the page last asked for: the page's, not the account's. */
-        let wanted: string | null = null
-        /** Whether the last look died and was warned of. */
+        /** ONE LOOK AT A TIME for this list. */
+        const one = yield* Semaphore.make(1)
+        /** Whether a look died and was warned of, until one ends without dying. */
         let warned = false
-        const standing = (): Standing => held.get(`now.${list.list}`, (): Standing => ({ reading: null, day: null, tried: null }))
-        const stale = (day: string): boolean => {
-          const now = standing()
-          return now.day !== day || now.tried === null || millis() - now.tried >= pollMs
-        }
+        /** This connection's slot: a new connection is a new one. */
+        const slot = (): { last: Last | null } => held.get(`now.${list.list}`, () => ({ last: null }))
+        /** What a look that could not read answers: the notice, then the lines
+         *  read earlier for the same day, with when they were read (`from`). */
+        const unread = (mend: Mend, day: string, last: Last | null): AttentionReading =>
+          last === null || last.day !== day
+            ? { items: [unreadLine(list.said, mend)] }
+            : { items: [unreadLine(list.said, mend, last.at), ...last.items], from: last.at }
+        const look = (day: string): Effect.Effect<AttentionReading> => Effect.suspend(() => {
+          const mine = slot()
+          const { trace, ended } = traceOf(list.said, info)
+          /** What this look answers, for the connection it started on only. */
+          const answer = (reading: AttentionReading): AttentionReading => slot() === mine ? reading : NOTHING
+          // The look is called inside the guarded effect: one that throws as it
+          // is called is the same bug as one that dies while it runs.
+          return Effect.result(Effect.suspend(() => list.look(day, trace))).pipe(
+            Effect.map((result) => {
+              warned = false
+              if (result._tag === "Failure") {
+                ended(`refused ${kindSaid(result.failure)}`)
+                return answer(unread(mendOf(result.failure, account(), list.said), day, mine.last))
+              }
+              ended("read")
+              mine.last = { items: result.success.items, day, at: clock.now() }
+              return answer(result.success)
+            }),
+            // A LOOK THAT DIES is a bug, said once until a look ends without
+            // dying; the list answers as a look Google could not do.
+            Effect.catchDefect((defect) =>
+              Effect.sync(() => {
+                ended("died")
+                if (!warned) warn(`google: Now's ${list.said} list failed to read; it looks again next time: ${String(defect)}`)
+                warned = true
+                return answer(unread("wait", day, mine.last))
+              })
+            ),
+            // A LOOK CUT, by the activation stopping or its reader being
+            // interrupted, leaves its line too.
+            Effect.onInterrupt(() => Effect.sync(() => ended("cut"))),
+          )
+        })
         const { changed } = yield* attention.register({
           list: list.list,
           said: list.said,
           order: list.order,
           href: list.href,
-          read: (day) =>
-            Effect.suspend(() => {
-              if (!present()) return Effect.succeed(NOTHING)
-              wanted = day
-              const reading = standing().reading ?? NOTHING
-              return stale(day) ? Effect.as(wake, reading) : Effect.succeed(reading)
-            }),
+          tools: list.tools,
+          read: (day) => Effect.suspend(() => present() ? one.withPermits(1)(look(day)) : Effect.succeed(NOTHING)),
         })
-        const refresh = Effect.suspend(() => {
-          const day = wanted
-          if (day === null || !present() || !stale(day)) return Effect.void
-          // THIS CONNECTION'S STANDING, held across the look: a connection that
-          // changes meanwhile has a standing of its own.
-          const mine = standing()
-          mine.tried = millis()
-          const { trace, ended } = traceOf(list.said, info)
-          // The look is called inside the guarded effect: one that throws as it
-          // is called is the same bug as one that dies while it runs.
-          return Effect.result(Effect.suspend(() => list.look(day, trace))).pipe(
-            Effect.flatMap((answer) => {
-              warned = false
-              ended(answer._tag === "Success" ? "read" : `refused ${kindSaid(answer.failure)}`)
-              const next = answer._tag === "Success"
-                ? answer.success
-                : mine.reading ?? { items: [unreadLine(list.said, mendOf(answer.failure, account(), list.said))] }
-              const moved = JSON.stringify(next) !== JSON.stringify(mine.reading)
-              mine.reading = next
-              mine.day = day
-              return moved && standing() === mine ? changed : Effect.void
-            }),
-            // A LOOK THAT DIES is a bug, said once, and the fiber stays for the
-            // next look; what was read before stands.
-            Effect.catchDefect((defect) =>
-              Effect.sync(() => {
-                ended("died")
-                if (warned) return
-                warned = true
-                warn(`google: Now's ${list.said} list failed to read; it tries again next time: ${String(defect)}`)
-              })
-            ),
-          )
-        })
-        /** The next refresh looks, whatever `poll` says. */
-        const due = Effect.sync(() => { standing().tried = null })
-        return { refresh, again: Effect.andThen(due, changed) }
+        return [list.list, changed] as const
       }))
 
-    yield* Effect.forkScoped(Effect.forever(Effect.andThen(Queue.take(wakes), Effect.forEach(lanes, (lane) => lane.refresh, { discard: true }))))
-
     return {
-      changed: Effect.andThen(Effect.forEach(lanes, (lane) => lane.again, { discard: true }), wake),
+      changed: Effect.forEach(changes, ([, changed]) => changed, { discard: true }),
+      changedList: (list) => changes.find(([name]) => name === list)?.[1] ?? Effect.void,
       moved: (next) => {
         const state = stateOf(next)
         if (state === seen) return false

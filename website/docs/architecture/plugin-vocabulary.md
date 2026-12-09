@@ -287,10 +287,14 @@ Hands in what is waiting on the person, for the Now page ([../plugins/dashboard.
 
 ```ts
 yield* (yield* Attention).register({
-  said: "Plants",                        // the heading
+  said: "Plants",                        // the list's name
   order: 50,                             // lower first; ties in registry order
   href: "/plants.olai",                  // where the whole list is
+  tools: ["search"],                     // this plugin's read tools the Now chat may call
+  // a look: reads afresh, and only while Now has an agent; one that dies, or
+  // answers no `items`, is shown as one notice line
   read: (day) => Effect.succeed({ items: [{ id: "tomatoes", label: "Water the tomatoes" }] }),
+  // lines kept from an earlier look add `from`: when they were read
 })
 ```
 

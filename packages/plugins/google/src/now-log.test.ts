@@ -14,7 +14,7 @@ import { ADDRESS } from "./appliance/testlib/fixtures.ts"
 import { CALENDAR_LIST, EVENTS } from "./calendar/index.ts"
 import { calendarList } from "./calendar/now.ts"
 import { makeHeld } from "./connection.ts"
-import { session, type Session, until } from "./google.testlib.ts"
+import { session, type Session } from "./google.testlib.ts"
 import { mailList } from "./mail/now.ts"
 import { MODIFY } from "./mail/tools.ts"
 import { nowLists } from "./now.ts"
@@ -23,7 +23,6 @@ import type { Google } from "./calls.ts"
 import { GOOGLE_UNCONNECTED } from "./wire.ts"
 
 const DAY = "2026-08-12"
-const POLL = 120_000
 
 const opened: Session[] = []
 afterEach(async () => {
@@ -54,71 +53,42 @@ const watch = async (over: Parameters<typeof session>[0] = {}) => {
         Effect.tapError((refusal) => Effect.sync(() => { GIVEN.push(refusal.reason) })),
       ),
   }
-  let at = Date.parse("2026-08-12T09:00:00Z")
+  const at = Date.parse("2026-08-12T09:00:00Z")
   const sources: AttentionSource[] = []
   const held = makeHeld()
-  const lists = await Effect.runPromise(nowLists({
+  await Effect.runPromise(nowLists({
     attention: { register: (source) => Effect.sync(() => {
       sources.push(source)
       return { changed: Effect.void }
     }) },
     clock: { now: () => new Date(at).toISOString() },
-    pollMs: POLL,
     held,
     account: () => ({ ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS }),
     warn: say,
     info: say,
     lists: [mailList({ google, held, address: () => ADDRESS, warn: say }), calendarList({ google })],
   }).pipe(Scope.provide(one.scope)))
-  const ended = () => logged.filter((line) => / look (read|refused \S+(?: \d+)?|died) in /.test(line)).length
-  const read = () => {
-    for (const source of sources) Effect.runSync(source.read(DAY))
-  }
-  /** Both lists read; done once both looks ended. */
-  const look = async () => {
-    const before = ended()
-    read()
-    await Effect.runPromise(until(() => ended() === before + 2))
-  }
+  /** Both lists read, each a look, done once both answered. */
+  const look = () => Effect.runPromise(Effect.all(sources.map((source) => source.read(DAY)), { concurrency: "unbounded" }))
   return {
     one,
     logged,
-    read,
     look,
-    /** Both lists read a poll after the last look. */
-    again: () => {
-      at += POLL
-      return look()
-    },
     /** The lines about one list's looks, times taken out. */
     of: (said: string) => logged.filter((line) => line.startsWith(`google: Now's ${said} look `)).map(timeless),
   }
-}
-
-/** One unread inbox thread from `sender`. */
-const arrive = (one: Session, id: string, sender: string, date: string) =>
-  one.fake.gmail.add({
-    id,
-    labelIds: ["INBOX", "UNREAD"],
-    messages: [{ id: `m-${id}`, subject: `about ${id}`, sender, toRecipients: [ADDRESS], date, plaintextBody: `The whole text of ${id}.`, attachments: [] }],
-  })
-
-/** Ten turns of the loop with nothing to wait for. */
-const settled = async () => {
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
 }
 
 test("a look that reads cleanly leaves one line: how it ended, its calls, its counts and the answer's key names", async () => {
   const w = await watch()
   await w.look()
   expect(w.logged.map(timeless)).toEqual([
-    "google: Now's Mail look read in Nms; calls search_threads 1 (Nms), get_thread 2 (Nms); pages 1; threads 2; lines 2; texts read 2; keys [threads, resultCountEstimate]",
+    "google: Now's Mail look read in Nms; calls search_threads 1 (Nms); pages 1; threads 2; lines 2; keys [threads, resultCountEstimate]",
     "google: Now's Calendar look read in Nms; calls list_events 1 (Nms); events 4; lines 4; keys [summary, timeZone, events]",
   ])
-  // A read inside poll starts no look, and logs nothing.
-  w.read()
-  await settled()
-  expect(w.logged).toHaveLength(2)
+  // Every read is a look, and each leaves its line.
+  await w.look()
+  expect(w.logged).toHaveLength(4)
 })
 
 /** A post that answers every tool call with `status`, and everything else as Google would. */
@@ -235,14 +205,6 @@ test("a calendar answer keyed by an address: the key is counted by what it holds
   w.one.fake.calendar.answerListsWith({ "hidden.sender@example.org": ["hidden-value"], events: [] })
   await w.look()
   expect(w.of("Calendar")[0]).toBe("google: Now's Calendar look read in Nms; calls list_events 1 (Nms); events 0; lines 0; keys [events, 1 other key holding a list]")
-})
-
-test("a call Google answers with an error is counted by its kind, and the look reads on", async () => {
-  const w = await watch()
-  w.one.fake.gmail.answerSearchesWith({ threads: [{ id: "t-not-held", messages: [{ id: "m-not-held", subject: "not held anywhere", date: "2026-08-12T08:00:00Z" }] }] })
-  await w.look()
-  expect(w.of("Mail")[0]).toContain("; refused get_thread call 1; ")
-  expect(w.of("Mail")[0]).toStartWith("google: Now's Mail look read in ")
 })
 
 test("threads that make no line are counted by what they lack, and mail Google left out by Google's reason", async () => {

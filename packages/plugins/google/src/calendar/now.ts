@@ -22,9 +22,7 @@ import { READ_EVENTS } from "./tools.ts"
 
 /** How many events the list holds. */
 const EVENTS_PAGE = 50
-/** The list's last line when the week holds more events than that. */
-export const MORE_EVENTS = "More events this week are in Google Calendar"
-/** Google Calendar's week, which the list's last line opens. */
+/** Google Calendar's week, where the whole list is. */
 const WEEK_PAGE = "https://calendar.google.com/calendar/r/week"
 /** The keys Google's page gives a `list_events` answer, and the `text` olai
  *  reads a prose answer as: the only keys a log line names. */
@@ -132,17 +130,19 @@ export const calendarLook = (deps: {
       trace.count("events", events.length)
       trace.count("lines", items.length)
       if (more) trace.count("next page left unread")
-      return { items, ...(more ? { rest: MORE_EVENTS } : {}) }
+      return { items }
     },
   )
 }
 
 /** NOW'S CALENDAR LIST, as `../now.ts` takes a list: its name, heading,
- *  order, the page its last line opens, and the look. */
+ *  order, the page of the whole list, the read tools that go with it, and
+ *  the look. */
 export const calendarList = (deps: { readonly google: Pick<Google, "call"> }): NowList => ({
   list: "calendar",
   said: calendar.label,
   order: 40,
   href: WEEK_PAGE,
+  tools: ["calendar_list", "calendar_events", "calendar_event", "calendar_search"],
   look: calendarLook({ google: deps.google }),
 })

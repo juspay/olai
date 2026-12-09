@@ -434,10 +434,10 @@ export const Deliveries = serviceTag<Deliveries>("deliveries")
 
 /** A conversation that changes nothing ({@link Conversations.open}'s
  *  `readOnly`): the plugin whose own tools it keeps, and whether it reads only
- *  the served directory besides them. */
+ *  the directory and the lists' own read tools besides them. */
 export interface ReadOnly {
   readonly keeps: string
-  readonly reads?: "directory"
+  readonly reads?: "lists"
 }
 
 /**
@@ -526,9 +526,11 @@ export interface Conversations {
      * conversation rather than about this call: it survives a restart, and a
      * fresh start of that same chat, exactly as the tie does.
      *
-     * `reads: "directory"` narrows it further: the chat keeps only the tools that
-     * read the directory olai serves and the keeping plugin's own; any other
-     * plugin's tool is refused, whether or not it changes anything.
+     * `reads: "lists"` narrows it further: the chat keeps the tools that read
+     * the directory olai serves, the keeping plugin's own, and the read tools
+     * a list registered now names ({@link AttentionSource.tools}). Any other
+     * plugin's tool is refused, whether or not it changes anything, and so is
+     * a named tool that changes something.
      */
     readonly readOnly?: ReadOnly
   }) => Effect.Effect<{ readonly refusal: string | null }, Refusal>
@@ -885,11 +887,12 @@ export interface AttentionItem {
    *  the page: never drawn, and a reader may cut it. */
   readonly body?: string
 }
-/** One source's reading. `rest` is the plain list's last line, drawn after the
- *  first few lines the reader draws, in the plugin's own words. */
+/** One source's reading: what is waiting, as the source answered it. */
 export interface AttentionReading {
   readonly items: ReadonlyArray<AttentionItem>
-  readonly rest?: string
+  /** When these lines were read, when that is not now: a source answering
+   *  the lines it kept from an earlier look says when that look was. */
+  readonly from?: string
 }
 export interface AttentionSource {
   /** This list's name, for a plugin that hands in more than one: lowercase
@@ -902,20 +905,32 @@ export interface AttentionSource {
   readonly order: number
   /** Where the whole list is. */
   readonly href?: string
-  /** What is waiting on `day` (`YYYY-MM-DD`). Never fails: a source that cannot
-   *  read answers one `notice` item saying so. */
+  /** WHAT IS WAITING ON `day` (`YYYY-MM-DD`), TRUE WHEN IT ANSWERS. A read is
+   *  a look: it asks its source when called, may take a network round trip,
+   *  and never answers from a copy kept to be quick. Never fails: a source
+   *  that cannot look says so in one `notice` item, beside the lines it last
+   *  read if it kept them. */
   readonly read: (day: string) => Effect.Effect<AttentionReading>
+  /** This plugin's own read tools that go with the list, by the names the
+   *  plugin registers them under (`mail_search`): a conversation that reads
+   *  only the lists may call them while this list is registered. */
+  readonly tools?: ReadonlyArray<string>
 }
 /** A registration as a reader sees it: stamped with its plugin's name, and its
  *  `read` gated on that registration, so a reading started after the plugin
  *  left answers nothing and one already running is cut before the plugin's
- *  resources close. */
+ *  resources close. A read that dies, or answers no list of items, answers one
+ *  `notice` line saying the list could not be read: the door keeps the
+ *  source's contract for a source that broke it. */
 export interface AttentionEntry extends AttentionSource {
   /** Who owns the list. */
   readonly plugin: string
   /** The list's identity: the plugin's name for its unnamed list, and
    *  `<plugin>.<list>` for a named one. The table is keyed by it. */
   readonly key: string
+  /** How many times this registration said `changed`, from zero. A list
+   *  registered again is another entry, from zero again. */
+  readonly moved: () => number
 }
 /** What a list's name may be: a plugin's own names' grammar. */
 export const ATTENTION_LIST = /^[a-z][a-z0-9-]*$/
@@ -923,19 +938,24 @@ export interface Attention {
   /** Hand in a source for as long as the calling scope is open. One list per
    *  name, where no name is a name: a second unnamed list, a name used twice
    *  and a name outside {@link ATTENTION_LIST} are refused. The answer is how
-   *  the plugin says this list's reading may have moved; said after the
-   *  registration ended, it says nothing. */
+   *  the plugin says this list's reading may have moved: it adds one to the
+   *  entry's `moved`, then pulses. Said after the registration ended, it says
+   *  nothing. */
   readonly register: (source: AttentionSource) =>
     Effect.Effect<{ readonly changed: Effect.Effect<void> }, never, Scope.Scope>
   /** Every source registered now, by `order` and then bundle order. */
   readonly current: () => ReadonlyArray<AttentionEntry>
-  /** A pulse on subscribing, and whenever a source arrives, leaves or says it
-   *  changed. */
+  /** A bare pulse on subscribing, and whenever a source arrives, leaves or
+   *  says it changed. Which list moved is each entry's `moved`. */
   readonly changes: Stream.Stream<void>
 }
 export const Attention = serviceTag<Attention>("attention")
-/** What a source that has left, or whose reading died, answers. */
+/** What a source that has left answers: it is leaving, so it says nothing. */
 const NOTHING_WAITING: AttentionReading = { items: [] }
+/** What a list whose own read failed answers: it cannot say what waits. */
+const unread = (said: string): AttentionReading => ({
+  items: [{ id: "unread", label: `olai could not read ${said} just now, and tries again by itself.`, tone: "notice" }],
+})
 
 /**
  * WHICH ACP ENGINES THIS BUILD CAN SEAT — one registration per engine plugin,
@@ -2208,6 +2228,7 @@ export const openPlugins = (
         }
         const key = source.list === undefined ? plugin : `${plugin}.${source.list}`
         const shut = yield* gate(plugin, "an attention source")
+        let moved = 0
         const entry: AttentionEntry = {
           plugin,
           key,
@@ -2215,10 +2236,17 @@ export const openPlugins = (
           said: source.said,
           order: source.order,
           ...(source.href === undefined ? {} : { href: source.href }),
+          ...(source.tools === undefined ? {} : { tools: [...source.tools] }),
+          moved: () => moved,
+          // A READ THAT DIES OR ANSWERS NO LIST OF ITEMS is one notice line: the
+          // list cannot say what waits, which is not "nothing waits". A read
+          // never started, or cut because its plugin is stopping, answers
+          // nothing: that list is leaving.
           read: (day) => shut.through(
             Effect.catchCause(
-              Effect.suspend(() => source.read(day)),
-              (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on an attention reading`, cause), NOTHING_WAITING),
+              Effect.map(Effect.suspend(() => source.read(day)),
+                (reading) => Array.isArray((reading as AttentionReading | undefined)?.items) ? reading : unread(source.said)),
+              (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on an attention reading`, cause), unread(source.said)),
             ),
             (started) => started === undefined
               ? Effect.succeed(NOTHING_WAITING)
@@ -2230,7 +2258,13 @@ export const openPlugins = (
             + "one unnamed list, and the second would silently replace the first; name each list."
           : `plugins: "${plugin}" registered the attention list "${source.list}" twice — `
             + "each list's name is used once, and the second would silently replace the first.")
-        return { changed: Effect.sync(() => { if (sources.read().get(key) === entry) attentionPulse() }) }
+        return {
+          changed: Effect.sync(() => {
+            if (sources.read().get(key) !== entry) return
+            moved++
+            attentionPulse()
+          }),
+        }
       }),
       current: () => {
         const table = sources.read()

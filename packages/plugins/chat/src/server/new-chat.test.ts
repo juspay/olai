@@ -86,18 +86,20 @@ test("a read-only chat is restricted before it is started, on the item", async (
   expect(it.restrictions.get(`/${NOTE}`)).toBe("dashboard")
 })
 
-/** ...AND ONE THAT READS ONLY THE DIRECTORY carries that word in the same
- *  mark, so a fresh start of the chat, which reads the item's mark again, is
- *  narrowed the same way. */
-test("a chat that reads only the directory writes that word beside the tie, and it reads back", async () => {
+/** ...AND ONE THAT READS ONLY THE LISTS carries that word in the same mark,
+ *  so a fresh start of the chat, which reads the item's mark again, is
+ *  narrowed the same way. The wording a Now chat stored before, `reads
+ *  directory`, reads back as the same rule, so that chat needs no new pick. */
+test("a chat that reads only the lists writes that word beside the tie, and both stored wordings read back as it", async () => {
   const it = fixture()
   await Effect.runPromise(newChat(it.owner, {
     agent: "claude",
     item: { kind: "note", path: NOTE },
-    readOnly: { keeps: "dashboard", reads: "directory" },
+    readOnly: { keeps: "dashboard", reads: "lists" },
   }))
-  expect(it.events).toEqual([`restrict:/${NOTE}:dashboard reads directory`, "start:claude"])
-  expect(restrictionIn(it.restrictions.get(`/${NOTE}`)!)).toEqual({ keeps: "dashboard", reads: "directory" })
+  expect(it.events).toEqual([`restrict:/${NOTE}:dashboard reads lists`, "start:claude"])
+  expect(restrictionIn(it.restrictions.get(`/${NOTE}`)!)).toEqual({ keeps: "dashboard", reads: "lists" })
+  expect(restrictionIn("dashboard reads directory")).toEqual({ keeps: "dashboard", reads: "lists" })
   expect(restrictionIn("dashboard")).toEqual({ keeps: "dashboard" })
 })
 

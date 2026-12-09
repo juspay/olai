@@ -299,21 +299,23 @@ One outline and one note, for the Now page's features under `packages/plugins/da
 ## `now-plugin/` — a plugin the vault defines, with a list of its own on Now
 
 `house.olai` is `now/`'s outline, so `worktop` is late on every day this suite
-runs and the Agenda has a heading before this plugin has one. Beside it is
+runs and the Agenda has a line before this plugin's list does. Beside it is
 `plugins/bin-day/`, two files, for
-`packages/plugins/dashboard/e2e/features/a_plugin_in_the_served_directory.feature`.
+`packages/plugins/dashboard/e2e/features/a_plugin_in_the_served_directory.feature`,
+and `plugins/errands/`, which hands in two named lists (`Shopping` and
+`To post`) and nothing else.
 
 The plugin is the OTHER half of what core's `Attention` door is for: the Now
-page lists what is waiting from the plugins a build ships, and this is a folder
-somebody wrote into their own directory this morning doing exactly the same
-thing — one `register` call in `server.ts`, no browser half, no slot, and two
-lines of invented data (`Put the green bin out`, `Flatten the packing boxes`)
-that no file in the corpus holds. `read` is handed the day the page is drawn
-for and stamps each line with it, which is why the source needs no clock.
+page's agent is handed what is waiting from the plugins a build ships, and this
+is a folder somebody wrote into their own directory this morning doing exactly
+the same thing — one `register` call in `server.ts`, no browser half, no slot,
+and two lines of invented data (`Put the green bin out`, `Flatten the packing
+boxes`) that no file in the corpus holds. `read` is handed the day the page is
+drawn for and stamps each line with it, which is why the source needs no clock.
 
 **There is no consent anywhere in the corpus** — no `_olai/Settings.olai` — so
 the folder arrives off and unapproved, like `morning-agenda/` and `plugins/`,
-and a scenario that wants the heading on the page presses **Turn on** on the
+and a scenario that wants its list in the agent's sort presses **Turn on** on the
 plugin's own page. Scenarios are `@scratch:now-plugin`, because approving
 writes the settings file and one scenario edits `server.ts` to pause the plugin.
 

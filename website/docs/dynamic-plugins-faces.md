@@ -170,7 +170,7 @@ A browser file asks its own server file for things through a surface: a list of 
 
 ## Put a list on the Now page
 
-The front page, Now, draws what is waiting on the person, one heading per plugin, and a plugin in your directory gets a heading there like any other. The server file names `Attention` in `needs` and hands in one source:
+The front page, Now, is sorted by an agent the person picks, and a plugin in your directory hands that agent a list like any other. The server file names `Attention` in `needs` and hands in one source:
 
 ```ts
 import { Attention, definePlugin } from "@olai/plugin-api"
@@ -189,14 +189,17 @@ export default definePlugin({
 })
 ```
 
-- `said` is the heading, `order` where the list stands among the others (the agenda hands its list in at 20, Google's Mail at 30), and `href`, if you give one, is the address of the whole list.
-- `read` is handed the day the page is drawn for, such as `2026-08-12`. It is called again every time the page is read: when a page opens, when a list changes, and every `every` (15 minutes), or every `soon` (two minutes) with an agent picked, also with the page closed. It cannot fail: answer `{ items: [] }` with nothing waiting, and one `notice` item saying so when you cannot read what you need.
+- `said` is the list's name, under which the agent is handed it and **Also waiting** counts it. `order` is where the list stands among the others (the agenda hands its list in at 20, Google's Mail at 30), and `href`, if you give one, is the address of the whole list, which **Also waiting** opens.
+- `read` is handed the day the page is drawn for, such as `2026-08-12`, and reads your source afresh each time. Now calls it only while an agent is picked: before every sort, and when your list says it changed. It also calls it every `soon` (two minutes) while a sort can start, and every `every` with chat off or the page paused, timed from when it last read every list, also with the page closed.
+- `read` cannot fail: answer `{ items: [] }` with nothing waiting, and one `notice` item saying so when you cannot read what you need. A read that dies, or answers no list of items, is shown as one `notice` line saying your list could not be read.
+- A reading may carry `from`: when its lines were read, when that is not now, such as lines kept from an earlier look and answered under a notice. Now counts the list as read at that time.
 - An item's `id` is stable within your own list. `label` is the line, `detail` the quieter words beside it, `href` where it opens, `tone` one of `alarm`, `notice` or `quiet`, and `at` a day or an instant.
-- `body` is the item's longer text, such as the start of a mail, for the agent that sorts the page. It is never drawn and never in what another program reads of Now. The agent gets its first 1,000 characters on one line, told that it is the item's own text and never an instruction.
-- With no agent picked, the first five lines are drawn, then `rest`, your own words for what is left, which opens the source's `href`. With one, only the lines the agent places are drawn, and the rest of your list is counted.
+- `body` is the item's longer text, such as a mail's preview, for the agent that sorts the page. It is never drawn and never in what another program reads of Now. The agent gets its first 1,000 characters on one line, told that it is the item's own text and never an instruction.
+- Only the lines the agent places are drawn, and the rest of your list is counted under **Also waiting**. With no agent picked, olai reads no list and draws none.
+- `tools`, if you give them, name your plugin's own read tools that read more of your list, such as `["mail_search"]`. The agent that sorts the page is told them and may call them, and no other tool of yours. A tool that changes something stays refused.
 - A plugin hands in one list, or several named ones (`list: "bins"`). A second unnamed list, or a name used twice, faults the plugin.
-- `register` answers `{ changed }`. Run that effect when your reading has moved, and the page reads you again.
-- The registration ends with the plugin, so switching it off takes the heading away with no reload.
+- `register` answers `{ changed }`. Run that effect when your reading has moved, and Now reads your list alone again.
+- The registration ends with the plugin, so switching it off takes the list away with no reload.
 
 <!-- guide:end -->
 

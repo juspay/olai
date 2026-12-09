@@ -31,6 +31,8 @@ const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
   second: { email: "carol@olai.example.com" },
   /** An administrator's rule: Google offers Allow once and Don't allow, and no always-allow choice. */
   once: { email: ADDRESS, persistent: false },
+  /** Gmail's tool server answers every call 503, as when it is out of reach for a while. */
+  mailDown: { email: ADDRESS, failing: { gmailmcp: 503 } },
 }
 
 /** The two values `@google-doors` puts in the serve's environment. Neither is

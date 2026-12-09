@@ -22,12 +22,12 @@ Feature: A new vault can become useful through the browser
     And there should be no page errors
 
   Scenario: An empty directory opens on Now, and the + under Files makes the first outline
-    # Nothing is waiting in a directory with nothing in it, so olai opens on
-    # Now, and the first outline starts where every outline does: the
-    # sidebar's `+` › New outline.
+    # An empty directory opens on Now, which asks for an agent to sort it, and
+    # the first outline starts where every outline does: the sidebar's `+` ›
+    # New outline.
     Given the served directory holds no file at all
     And I open the app
-    Then Now says "Nothing needs you right now."
+    Then the Now agent line reads "pick"
     When I mark the page
     And I open the new outline box
     Then the new outline box has the caret

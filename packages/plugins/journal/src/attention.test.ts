@@ -15,12 +15,6 @@ test("late rows come first with the alarm, today's after, each linking to its ro
     { id: "d4", label: "book the electrician", detail: "Today", href: "/#d4", at: "2026-08-12", tone: "quiet" },
     { id: "e5", label: "measure the alcove", detail: "Today", href: "/#e5", at: "2026-08-12", tone: "quiet" },
   ])
-  expect(reading.rest).toBeUndefined()
-})
-
-test("more than five owed rows end with how many more are on the agenda", () => {
-  const rows = Array.from({ length: 8 }, (_, n) => row(`r${n}`, `task ${n}`, "2026-08-12"))
-  expect(agendaAttention({ overdue: 0, today: 8, rows }, "2026-08-12").rest).toBe("3 more on the agenda")
 })
 
 /**
@@ -39,9 +33,6 @@ test("the days ahead come after the owed rows, each carrying its own day", () =>
     { id: "f6", label: "the gas safety check", detail: "Tomorrow", href: "/#f6", at: "2026-08-13", tone: "quiet" },
     { id: "g7", label: "collect the keys", detail: "in 7 days", href: "/#g7", at: "2026-08-19", tone: "quiet" },
   ])
-  // `rest` counts what is OWED and not drawn, which is nothing here: a row on
-  // a day ahead is not something the sidebar's five-line list left behind.
-  expect(reading.rest).toBeUndefined()
 })
 
 test("one cap over both halves: a directory owing fifty has no room left for next week", () => {

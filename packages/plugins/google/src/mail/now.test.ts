@@ -13,10 +13,10 @@ import { Effect, Exit, Scope } from "effect"
 import { ADDRESS } from "../appliance/testlib/fixtures.ts"
 import type { FakeMessage } from "../appliance/testlib/fake-gmail.ts"
 import { makeHeld } from "../connection.ts"
-import { session, type Session, until } from "../google.testlib.ts"
+import { session, type Session } from "../google.testlib.ts"
 import { nowLists, traceOf } from "../now.ts"
 import { GOOGLE_UNCONNECTED } from "../wire.ts"
-import { INBOX_PAGE, MAIL_PAGE, MAIL_SAID, mailHeld, mailLook, MORE_MAIL, threadPage } from "./now.ts"
+import { INBOX_PAGE, MAIL_PAGE, MAIL_SAID, mailHeld, mailList, mailLook, threadPage } from "./now.ts"
 import { MODIFY } from "./tools.ts"
 
 const opened: Session[] = []
@@ -52,7 +52,7 @@ const arrive = (one: Session, id: string, sender: string, date: string, over: Pa
     messages: [{ id: `m-${id}`, subject: `about ${id}`, sender, toRecipients: [ADDRESS], date, plaintextBody: `The whole text of ${id}.`, attachments: [], ...over }],
   })
 
-test("one line per unread inbox thread, newest first, with its subject, sender, date, link and text", async () => {
+test("one line per unread inbox thread, newest first, with its subject, sender, date, link and Google's preview", async () => {
   const b = await bench()
   const reading = await b.look()
   expect(reading).toEqual({
@@ -62,10 +62,10 @@ test("one line per unread inbox thread, newest first, with its subject, sender, 
     ],
   })
   expect(threadPage(ADDRESS, "t-quote")).toBe("https://mail.google.com/mail/u/alice%40olai.example.com/#inbox/t-quote")
-  expect(b.one.fake.calls()).toEqual({ search_threads: 1, get_thread: 2 })
+  expect(b.one.fake.calls()).toEqual({ search_threads: 1 })
 })
 
-test("a twenty-first unread thread is left out, the rest are newest first, and the last line says more is in Gmail", async () => {
+test("a twenty-first unread thread is left out, and the rest are newest first", async () => {
   const b = await bench()
   for (let n = 0; n < 19; n++) arrive(b.one, `t-n${n}`, "bob@olai.example.com", `2026-08-12T10:${String(n).padStart(2, "0")}:00Z`)
   const reading = await b.look()
@@ -76,20 +76,17 @@ test("a twenty-first unread thread is left out, the rest are newest first, and t
   const dates = reading.items.map((one) => one.at!)
   expect(dates).toEqual([...dates].sort().reverse())
   expect(reading.items[0]!.id).toBe("t-n17")
-  expect(reading.rest).toBe(MORE_MAIL)
-  expect(b.one.fake.calls()).toEqual({ search_threads: 1, get_thread: MAIL_PAGE })
+  expect(b.one.fake.calls()).toEqual({ search_threads: 1 })
 })
 
-test("a thread's text is read once, and again when its newest date moves", async () => {
+test("a look opens no thread: a line's body is the search answer's preview, however long the mail", async () => {
   const b = await bench()
-  await b.look()
-  await b.look()
-  expect(b.one.fake.calls()).toEqual({ search_threads: 2, get_thread: 2 })
-  const quote = b.one.fake.gmail.threads().find((one) => one.id === "t-quote")!
-  quote.messages.unshift({ id: "m-quote-2", subject: "worktop quote", sender: "bob@olai.example.com", toRecipients: [ADDRESS], date: "2026-08-12T11:00:00Z", plaintextBody: "The price went down.", attachments: [] })
-  const reading = await b.look()
-  expect(b.one.fake.calls()).toEqual({ search_threads: 3, get_thread: 3 })
-  expect(reading.items[0]).toMatchObject({ id: "t-quote", at: "2026-08-12T11:00:00Z", body: "The price went down." })
+  const long = "Can we fit the worktop on the twelfth? The van is booked for the morning, so the kitchen must be clear by eight."
+  arrive(b.one, "t-fitter", "bob@olai.example.com", "2026-08-12T10:00:00Z", { plaintextBody: long, snippet: long.slice(0, 80) })
+  const first = await b.look()
+  const second = await b.look()
+  for (const reading of [first, second]) expect(reading.items.find((one) => one.id === "t-fitter")?.body).toBe(long.slice(0, 80))
+  expect(b.one.fake.calls()).toEqual({ search_threads: 2 })
 })
 
 test("a newest message with no plain text carries Google's preview", async () => {
@@ -99,22 +96,12 @@ test("a newest message with no plain text carries Google's preview", async () =>
   expect(reading.items[0]).toMatchObject({ id: "t-photo", body: "A photo of the splashback" })
 })
 
-test("a sender from outside is read like any other: its line carries its text, and no question is left", async () => {
+test("a sender from outside is a line like any other, with its preview, and Google asks olai nothing", async () => {
   const b = await bench()
   arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "Can we fit the worktop on the twelfth? The van is booked.", snippet: "Can we fit the worktop" })
   const reading = await b.look()
-  expect(reading.items.find((one) => one.id === "t-fitter")?.body).toBe("Can we fit the worktop on the twelfth? The van is booked.")
-  expect(b.one.fake.answers()).toEqual([{ tool: "get_thread", choice: "ALLOW_TOOL_ALWAYS" }])
-})
-
-test("where Google offers no always-allow, each outside mail is answered Allow once, once, and its text is held", async () => {
-  const b = await bench({ scopes: [MODIFY], fixture: { persistent: false } })
-  arrive(b.one, "t-fitter", "joiner@example.org", "2026-08-12T10:00:00Z", { plaintextBody: "Can we fit the worktop on the twelfth? The van is booked." })
-  const first = await b.look()
-  expect(first.items.find((one) => one.id === "t-fitter")?.body).toBe("Can we fit the worktop on the twelfth? The van is booked.")
-  const second = await b.look()
-  expect(second.items.find((one) => one.id === "t-fitter")?.body).toBe("Can we fit the worktop on the twelfth? The van is booked.")
-  expect(b.one.fake.answers().map((answer) => answer.choice)).toEqual(["ALLOW_ONCE"])
+  expect(reading.items.find((one) => one.id === "t-fitter")?.body).toBe("Can we fit the worktop")
+  expect(b.one.fake.answers()).toEqual([])
 })
 
 test("Google asking about the inbox search is answered, and Mail lists the mail", async () => {
@@ -133,33 +120,28 @@ const onNow = async (first: Session) => {
   const held = makeHeld()
   const sources: AttentionSource[] = []
   let changes = 0
-  let looks = 0
   let at = Date.parse("2026-08-12T09:00:00Z")
   const scope = Effect.runSync(Scope.make())
   scopes.push(scope)
   const google = { call: (asking: Parameters<Session["google"]["call"]>[0]) => one.google.call(asking) }
-  const look = mailLook({ google, held: () => held.get("now.mail.held", mailHeld), address: () => ADDRESS, warn: () => undefined })
   const lists = await Effect.runPromise(nowLists({
     attention: { register: (source) => Effect.sync(() => {
       sources.push(source)
       return { changed: Effect.sync(() => { changes++ }) }
     }) },
     clock: { now: () => new Date(at).toISOString() },
-    pollMs: 120_000,
     held,
     account: () => present ? { ...GOOGLE_UNCONNECTED, status: "connected", address: ADDRESS } : GOOGLE_UNCONNECTED,
     warn: () => undefined,
     info: () => undefined,
-    lists: [{ list: "mail", said: "Mail", order: 30, href: INBOX_PAGE, look: (day, trace) => Effect.ensuring(look(day, trace), Effect.sync(() => { looks++ })) }],
+    lists: [mailList({ google, held, address: () => ADDRESS, warn: () => undefined })],
   }).pipe(Scope.provide(scope)))
   return {
-    read: () => Effect.runSync(sources[0]!.read(DAY)),
+    read: () => Effect.runPromise(sources[0]!.read(DAY)),
+    source: () => sources[0]!,
     changes: () => changes,
-    looks: () => looks,
     pass: (ms: number) => { at += ms },
     absent: () => { present = false },
-    /** What the list holds for this connection. */
-    mail: () => held.get("now.mail.held", mailHeld),
     /** A new connection: another mailbox, what the old one held forgotten. */
     reconnect: (next: Session) => {
       one = next
@@ -169,55 +151,46 @@ const onNow = async (first: Session) => {
   }
 }
 
-/** Ten turns of the loop with nothing to wait for: a look that was going to
- *  start has started. */
-const settled = async () => {
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
-}
+test("Mail names its read tools, and its whole list is Gmail's unread inbox", async () => {
+  const now = await onNow(await connect())
+  expect(now.source()).toMatchObject({ list: "mail", href: INBOX_PAGE, tools: ["mail_inbox", "mail_search", "mail_thread"] })
+})
 
-test("Google out of reach keeps the last reading on Now", async () => {
+test("Google out of reach after a look: the notice, with the time of the lines read before, then those lines", async () => {
   const one = await connect()
   const now = await onNow(one)
-  now.read()
-  await Effect.runPromise(until(() => now.changes() === 1))
-  const before = now.read()
+  const before = await now.read()
   expect(before.items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
   one.fake.rewrite({ email: ADDRESS, failing: { gmailmcp: 503 } })
   now.pass(120_000)
-  now.read()
-  await Effect.runPromise(until(() => now.looks() === 2))
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
-  expect(now.read()).toEqual(before)
-  expect(now.changes()).toBe(1)
+  const after = await now.read()
+  expect(after.items[0]!.label.startsWith("olai could not read your mail just now, and tries again by itself. What is listed is from ")).toBe(true)
+  expect(after.items.slice(1)).toEqual([...before.items])
 })
 
 test("with no account Now's read calls nothing", async () => {
   const one = await connect()
   const now = await onNow(one)
   now.absent()
-  expect(now.read()).toEqual({ items: [] })
-  for (let n = 0; n < 10; n++) await Effect.runPromise(until(() => true))
+  expect(await now.read()).toEqual({ items: [] })
   expect(one.fake.calls()).toEqual({})
 })
 
-test("a new connection's first reading holds nothing of the old one", async () => {
+test("a new connection's reading holds nothing of the old one", async () => {
   const first = await connect()
   const now = await onNow(first)
-  now.read()
-  await Effect.runPromise(until(() => now.changes() === 1))
-  expect(now.read().items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
+  expect((await now.read()).items.map((item) => item.id)).toEqual(["t-quote", "t-plans"])
   const second = await connect()
-  const held = second.fake.gmail.threads().find((one) => one.id === "t-quote")!
-  for (const message of held.messages) message.labelIds = ["INBOX"]
-  arrive(second, "t-tiles", "dave@olai.example.com", "2026-08-12T10:00:00Z")
+  const quote = second.fake.gmail.threads().find((one) => one.id === "t-quote")!
+  for (const message of quote.messages) message.labelIds = ["INBOX"]
+  arrive(second, "t-tiles", "dave@olai.example.com", "2026-08-12T10:00:00Z", { snippet: "The whole text of t-tiles." })
   await now.reconnect(second)
-  expect(now.read()).toEqual({ items: [] })
-  await Effect.runPromise(until(() => now.changes() === 3))
-  expect(now.read().items.map((item) => [item.id, item.body])).toEqual([
+  expect(now.changes()).toBe(1)
+  expect((await now.read()).items.map((item) => [item.id, item.body])).toEqual([
     ["t-tiles", "The whole text of t-tiles."],
     ["t-plans", "Plans attached; see cabinets.md for the widths."],
   ])
-  expect(second.fake.calls()).toEqual({ search_threads: 1, get_thread: 2 })
+  expect(second.fake.calls()).toEqual({ search_threads: 1 })
 })
 
 // ── the search's answer, read as Google's page promises it ──────────────

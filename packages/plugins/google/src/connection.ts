@@ -1,8 +1,7 @@
 /**
  * WHAT BELONGS TO ONE CONNECTION — the mailbox's label list, the attachments a
  * thread read has shown, the files saved from them and from Drive, Google's
- * refusals of a service, and what Now's lists last read with the mail texts
- * behind them (`./now.ts`).
+ * refusals of a service, and what Now's lists last read (`./now.ts`).
  *
  * Each is about one account's data, so none outlives the connection it came
  * from: a label id from one mailbox must not be sent to another, and what Google

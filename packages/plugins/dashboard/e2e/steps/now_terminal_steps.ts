@@ -22,7 +22,9 @@ const run = promisify(execFile);
 /** The fields these steps read of the verb's answer. */
 interface Reading {
   readonly headline: string | null;
+  readonly asOf: string | null;
   readonly needsYou: ReadonlyArray<{ readonly source: string; readonly label: string }>;
+  readonly widgets: ReadonlyArray<unknown>;
   readonly waiting: ReadonlyArray<{ readonly source: string }>;
 }
 
@@ -98,6 +100,28 @@ Then("the terminal was given no list named {string}", function (this: OlaiWorld,
     !said.waiting.some((one) => one.source === source) && !said.needsYou.some((line) => line.source === source),
     `the reading holds the list ${source}: ${printed}`,
   );
+});
+
+/** WITH NO AGENT PICKED NOW HOLDS NO LIST: no line, no widget, no count, and
+ *  no time it was read at. */
+Then("the terminal was given no line and no count", function (this: OlaiWorld) {
+  const { said, printed } = printedIn(this);
+  assert.deepStrictEqual([said.needsYou, said.widgets, said.waiting, said.asOf], [[], [], [], null], `the reading holds a line or a count: ${printed}`);
+});
+
+/** HOW MANY LINES OF ONE LIST WAIT, as a program reads it, read again until
+ *  it is `count`: a list with none is not in `waiting` at all. Reading from
+ *  a terminal opens no page, so it starts no look of its own. */
+Then("a terminal reads {int} waiting under {string}", async function (this: OlaiWorld, count: number, source: string) {
+  let printed = "";
+  await this.waitUntil(async () => {
+    const { stdout } = await run(binary(), ["surface", "dashboard", "read", "--url", this.baseUrl], { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 });
+    printed = stdout;
+    const said = JSON.parse(stdout) as { readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number }> };
+    return (said.waiting.find((one) => one.source === source)?.count ?? 0) === count;
+  }, `a terminal to read ${count} waiting under ${source}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it read ${printed}`);
+  });
 });
 
 Then("the terminal was given the page's headline", async function (this: OlaiWorld) {

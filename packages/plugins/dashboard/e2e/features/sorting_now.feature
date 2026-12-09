@@ -53,6 +53,24 @@ Feature: An agent sorts the Now page with widgets
     And Now's standing says "The agent finished without sending a widget olai could show."
     And Now has the part "journal"
 
+  # Done in the file another writer keeps, while the page is open: the
+  # Agenda drops it, and the next sort is handed what the journal holds now.
+  Scenario: A row finished outside olai is not in what Refresh sends the agent
+    Given the row "alcove" is due today in "house.olai"
+    And the agent answers Now with "kitchen-week"
+    And I open the app
+    When I pick "Claude Code" to sort Now
+    Then Now shows the widgets "headline, focus, list"
+    And the agent's newest sort holds "label: measure the alcove"
+    When the row "alcove" is marked done in "house.olai"
+    And I unfold the agenda part
+    Then the agenda does not list "alcove"
+    When I refresh Now
+    Then the agent was asked to sort Now 2 times
+    And the agent's newest sort does not hold "label: measure the alcove"
+    And the agent's newest sort holds "label: order the worktop"
+    And there should be no page errors
+
   Scenario: The Now chat reads and changes nothing but the page
     Given the row "alcove" is due today in "house.olai"
     And the agent answers Now with "kitchen-week"

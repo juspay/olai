@@ -21,10 +21,6 @@ export const name = "dashboard"
 /** The note the sorting agent's chat belongs to. */
 export const NOTE = "_olai/Now.md"
 
-/** How many lines a source's plain list draws before its last line, which is
- *  what a source counts what it left out against (`AttentionReading.rest`). */
-export const PLAIN_CAP = 5
-
 export interface AgentLineProps {
   /** The item whose chat sorts the page. */
   readonly item: AgentItem
@@ -36,10 +32,10 @@ export const agentLine = location<(props: AgentLineProps) => JSX.Element>("now.a
 /**
  * A SOURCE'S WHOLE LIST, drawn in place by the plugin that owns it: many
  * occupants, each naming the source it draws by its `key` (the `Attention`
- * entry's) and the word its address takes (`/now/<word>`). The page draws them
- * in the sources' order, under the widgets or the plain lists and above
- * **Also waiting**; a source with a part has no plain list and no line in
- * **Also waiting**. Nothing an agent chose changes a part.
+ * entry's) and the word its address takes (`/now/<word>`). The page draws
+ * every part, also before an agent is picked, in the lists' order, under the
+ * widgets; a source with a part has no line in **Also waiting**. Nothing an
+ * agent chose changes a part.
  */
 export interface PartProps {
   /** The page was opened through this part's own address: unfold it and

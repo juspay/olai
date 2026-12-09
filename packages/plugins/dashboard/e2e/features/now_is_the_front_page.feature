@@ -1,15 +1,17 @@
 Feature: olai opens on Now
-  The front page is Now: what is waiting on you, gathered from your plugins.
-  Every way home lands there, and its tab reads `Now`. Switched off, the front
-  page is the first outline again, with no reload; `/?q=…` and `/#<id>` stay
-  the first outline's whichever plugin draws `/`.
+  The front page is Now: what is waiting on you, gathered from your plugins
+  and sorted by an agent you pick. Every way home lands there, and its tab
+  reads `Now`. Switched off, the front page is the first outline again, with
+  no reload; `/?q=…` and `/#<id>` stay the first outline's whichever plugin
+  draws `/`.
 
   @corpus:reader @shipped-build
-  Scenario: Opening the app shows Now, and with nothing waiting it says so
+  Scenario: Opening the app shows Now, asking for an agent and drawing no list
     Given I open the app
     Then the Now page is drawn
-    And Now says "Nothing needs you right now."
-    And Now lists no source
+    And the Now agent line reads "pick"
+    And Now shows no widget
+    And Now's frame has no "Also waiting"
     And the address is "/"
     And tab 0 is titled "Now"
     And the sidebar's first entry is Now
@@ -93,5 +95,5 @@ Feature: olai opens on Now
   Scenario: On a phone, Now is the page olai opens on
     Given I open the app
     Then the Now page is drawn
-    And Now says "Nothing needs you right now."
+    And the Now agent line reads "pick"
     And there should be no page errors

@@ -24,14 +24,14 @@ export default definePlugin({
       said: "Shopping",
       order: 60,
       href: "/house.olai",
-      read: () => Effect.succeed({ items: lines(SHOP), rest: "2 more to buy" }),
+      read: () => Effect.succeed({ items: lines(SHOP) }),
     })
     yield* attention.register({
       list: "post",
       said: "To post",
       order: 61,
       href: "/house.olai",
-      read: () => Effect.succeed({ items: lines(POST), rest: "2 more to post" }),
+      read: () => Effect.succeed({ items: lines(POST) }),
     })
   }),
 })

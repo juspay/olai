@@ -102,6 +102,13 @@ export interface FakeGoogle {
   readonly lapse: () => void
   /** The next `n` tool calls are answered HTTP 401. */
   readonly expire: (n: number) => void
+  /** The next inbox search waits, unanswered and uncounted, until
+   *  {@link releaseSearch}: a gate the test opens, never a timer. */
+  readonly holdNextSearch: () => void
+  /** Whether a held search is waiting now. */
+  readonly searchHeld: () => boolean
+  /** The held search goes on and is answered from the mailbox as it is then. */
+  readonly releaseSearch: () => void
   readonly stop: () => Promise<void>
 }
 
@@ -239,6 +246,9 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
 
   const wrongMethod = (expected: string): Response =>
     Response.json({ error: "method_not_allowed", error_description: `fake-google: this endpoint answers ${expected} alone` }, { status: 405 })
+  /** THE SEARCH HOLD: armed by `holdNextSearch`, then the waiting search's gate. */
+  let holdArmed = false
+  let held: PromiseWithResolvers<void> | undefined
 
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -266,6 +276,12 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
         return found === undefined ? Response.json({ error: { code: 404, message: "Requested entity was not found." } }, { status: 404 }) : Response.json(found)
       }
       const host = /^\/([a-z]+)\/mcp\/v1$/.exec(url.pathname)?.[1]
+      if (host === "gmailmcp" && holdArmed && request.headers.get("mcp-name") === "search_threads") {
+        holdArmed = false
+        const gate = Promise.withResolvers<void>()
+        held = gate
+        await gate.promise
+      }
       if (host !== undefined) return toolServer.handle(request, body, host)
       return Response.json({ error: "not_found", error_description: `fake-google: ${url.pathname} is not an address this fake serves` }, { status: 404 })
     },
@@ -283,6 +299,15 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
     drive,
     calendar,
     lapse: toolServer.lapse,
+    holdNextSearch: () => {
+      holdArmed = true
+    },
+    searchHeld: () => held !== undefined,
+    releaseSearch: () => {
+      const gate = held
+      held = undefined
+      gate?.resolve()
+    },
     expire: toolServer.expire,
     stop: async () => {
       await server.stop(true)

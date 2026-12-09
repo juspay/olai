@@ -179,15 +179,20 @@ export const bespokeFrom = (
             { kind: "read-only", keeps: restriction.keeps, ...(restriction.reads === undefined ? {} : { reads: restriction.reads }) },
           ))
         }
-        // ...AND ONE THAT READS ONLY THE DIRECTORY: besides the keeping row's
-        // own tools, only the table's `read` kind answers (the directory's
-        // queries), and any other row's tool is refused whatever it says it
-        // does. Judged on the same two facts, the tool's kind and its owner.
-        if (restriction?.reads === "directory" && owner !== restriction.keeps && tool.kind !== "read") {
+        // ...AND ONE THAT READS ONLY THE LISTS: besides the keeping row's own
+        // tools, the table's `read` kind answers (the directory's queries),
+        // and so does a tool that changes nothing whose row has a list on Now
+        // naming it, asked afresh on every call so a list withdrawn takes its
+        // tools with it. Any other row's tool is refused whatever it says it
+        // does.
+        if (
+          restriction?.reads === "lists" && owner !== restriction.keeps && tool.kind !== "read"
+          && at.listed?.(owner, tool.name) !== true
+        ) {
           return Effect.fail(new ToolFailure(
             `\`${scopedToolName(owner, tool.name)}\` was refused (read-only): this conversation reads the `
-              + `directory olai serves and what it was handed, and nothing else of another plugin's. `
-              + `Compose from the lines in the message.`,
+              + `directory olai serves, what it was handed, and the read tools the lists on Now name, `
+              + `and nothing else of another plugin's.`,
             { kind: "read-only", keeps: restriction.keeps, reads: restriction.reads },
           ))
         }
@@ -267,6 +272,14 @@ export interface Served {
    * state they were already in.
    */
   readonly readOnly?: () => ReadOnly | null
+  /**
+   * WHETHER A LIST ON NOW NAMES `tool` AMONG `owner`'S READ TOOLS — core's
+   * `Attention` table, read afresh on each call, which is what a conversation
+   * that reads only the lists may reach beyond the directory.
+   *
+   * OPTIONAL, and absent is no list.
+   */
+  readonly listed?: (owner: string, tool: string) => boolean
   /**
    * RECORD A WRITE, with this face's writer already bound — `ops.commit`
    * through the ledger door. A serve that did not mount the git row refuses

@@ -137,6 +137,9 @@ export interface FakeCalendar {
   /** Put one more event on a calendar (the primary one by default), as
    *  somebody else's invitation or another device's entry arriving. */
   readonly add: (event: FakeEvent, calendar?: string) => void
+  /** Take one event off a calendar (the primary one by default), as another
+   *  device deleting it. */
+  readonly remove: (id: string, calendar?: string) => void
   /** Google asks before every listing of events, as its own rules may. */
   readonly askOnEveryList: () => void
   /** The next listings of events are answered with these, one each, in turn,
@@ -373,6 +376,11 @@ export const makeCalendar = (): FakeCalendar => {
     notified: (): ReadonlyArray<Notified> => notified,
     add: (event: FakeEvent, calendar: string = PRIMARY) => {
       calendars.get(calendar)?.push(event)
+    },
+    remove: (id: string, calendar: string = PRIMARY) => {
+      const events = calendars.get(calendar)
+      const at = events?.findIndex((event) => event.id === id) ?? -1
+      if (at >= 0) events!.splice(at, 1)
     },
     askOnEveryList: () => {
       askList = true

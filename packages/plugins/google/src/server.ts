@@ -11,19 +11,20 @@
  *      with;
  *   4. with the `now` setting on, Mail's and Calendar's lists on the Now page
  *      (`./now.ts`), each registered with core's `Attention` while its service
- *      is on, and the one fiber that reads them again;
+ *      is on; a list's read is a look at Google, run through the gate core's
+ *      door keeps for this activation, one at a time per list;
  *   5. the tools (`./tools.ts`) behind one gate, and the browser-only
  *      procedures, on its surface registration;
  *   6. the redirect route `/_olai/google/oauth`, passive, on the listener the
  *      serve already has;
  *   7. the boot and the refresh fiber, forked onto this scope.
  *
- * It lets go in this order: the activation first shuts the tools' gate and
- * cuts every running call (aborting its request), before anything else closes;
- * then, last acquired first, the alert, refresh and boot fibers are
- * interrupted, the route and the surface are withdrawn, Now's refresh fiber is
- * interrupted with its request and its lists are withdrawn, and what the
- * lists read and the access token go with the closure.
+ * It lets go in this order: the activation first shuts its gates, the tools'
+ * and each Now list's, and cuts every running call and every look (aborting
+ * its request), joining them before anything else closes; then, last acquired
+ * first, the alert, refresh and boot fibers are interrupted, the route and the
+ * surface are withdrawn, Now's lists are withdrawn, and what the lists last
+ * read and the access token go with the closure.
  * Nothing is offered to another plugin: the lists go through core's door.
  */
 
@@ -63,7 +64,8 @@ const doorOf = (vars: Record<string, string | undefined>, key: string): string |
   return value === undefined || value.trim() === "" ? undefined : value.trim()
 }
 
-/** How often olai looks by itself when the setting holds nothing it can use. */
+/** How often the alert looks by itself when the setting holds nothing it can
+ *  use. */
 const DEFAULT_POLL_MS = 120_000
 
 export default definePlugin({
@@ -130,9 +132,8 @@ export default definePlugin({
     const refusals = ownedCell(NO_REFUSALS)
     const calls = makeGoogle({ machine, endpoints: google, post, report: refusals.paint, info })
     const held = makeHeld()
-    const pollMs = pollMillis(config.poll) ?? DEFAULT_POLL_MS
-    // NOW'S LISTS, with the switch on: one per service that is on, read off
-    // what this activation holds for the connection.
+    // NOW'S LISTS, with the switch on: one per service that is on, each read
+    // by a look at Google, keeping its last good reading for the connection.
     const lists: ReadonlyArray<NowList> = config.now
       ? [
         ...(services.includes(mail) ? [mailList({ google: calls, held, address: () => memory.current()?.address ?? undefined, warn })] : []),
@@ -141,13 +142,15 @@ export default definePlugin({
       : []
     const now = lists.length === 0
       ? undefined
-      : yield* nowLists({ attention: yield* Attention, clock, pollMs, held, account: machine.current, warn, info, lists })
+      : yield* nowLists({ attention: yield* Attention, clock, held, account: machine.current, warn, info, lists })
     const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, calls, saved, forgotten: now?.changed ?? Effect.void, run })
 
     yield* surfaces.register({
       surface,
       faces,
-      tools: yield* makeTools(calls, saved, services, held),
+      // A CALL THAT CHANGES SOMETHING tells its service's list on Now, when
+      // there is one, so Now's next read of that list looks again.
+      tools: yield* makeTools(calls, saved, services, held, (word) => now?.changedList(word) ?? Effect.void),
       deps: {
         cells: {
           account: { store: account.store, connect: account.connect(machine.current) },
@@ -175,7 +178,7 @@ export default definePlugin({
     if (services.includes(mail)) {
       yield* (yield* Wakes).register(wake)
       const alert = makeAlert({ google: calls, memory, signedIn: () => machine.bearer() !== undefined, deliveries: yield* Deliveries, clock, warn })
-      yield* Effect.forkScoped(alertLoop(alert.check, pollMs))
+      yield* Effect.forkScoped(alertLoop(alert.check, pollMillis(config.poll) ?? DEFAULT_POLL_MS))
     }
   }),
 })

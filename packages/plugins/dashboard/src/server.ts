@@ -3,12 +3,15 @@
  * door, and the agent that sorts it.
  *
  * WHAT IT OWNS, all on this plugin's own scope, so switching it off stops
- * every part: the `now` cell every tab reads; one timer fiber that reads the
- * sources on a tick, on a source's change and on a page opening, and starts a
- * sort when it may; one fiber following the conversation watcher for the end
- * of a sort's turn; the work of each pick or Refresh press, forked here so a
- * call a replaced connection cut leaves its press to finish; and the widget
- * tools the sorting agent calls.
+ * every part: the `now` cell every tab reads; one timer fiber that steps when
+ * its sleep runs out (reading every list), when woken by a list's change, a
+ * page opening, a changed setting, an agent tied or a run's end (reading the
+ * lists that are due), and starts a sort when it may; one fiber following the
+ * conversation watcher for the end of a sort's turn; the work of each pick or
+ * Refresh press, forked here so a call a replaced connection cut leaves its
+ * press to finish; and the widget tools the sorting agent calls. A list's read
+ * runs on the fiber that needs it, the timer's or a press's, and the door's
+ * gate cuts it when that fiber is interrupted.
  *
  * THE AGENT IS THE CHAT OF THE NOTE `_olai/Now.md`. Which agent is that
  * note's own `chat-agent-session`; which model is chat's. Chat is reached per
@@ -86,8 +89,8 @@ export default definePlugin({
     }
     /** This activation's scope: a press's work runs on it, so it ends with Now. */
     const scope = yield* Effect.scope
-    /** THE TIMER'S WAKES: a source's change, a page opening, a changed setting
-     *  and a run's end. */
+    /** THE TIMER'S WAKES: a source's change, a page opening, a changed
+     *  setting, an agent tied and a run's end. */
     const wakes = yield* Queue.sliding<void>(1)
     const wake = Queue.offer(wakes, undefined)
     const sorter: Sorter = makeSorter({
@@ -101,13 +104,15 @@ export default definePlugin({
       keeps: name,
       catalogue: CATALOGUE,
       changed: () => paint(),
-      ended: () => { Queue.offerUnsafe(wakes, undefined) },
+      wake: () => { Queue.offerUnsafe(wakes, undefined) },
       detach: (work) => Effect.asVoid(Effect.forkIn(work, scope)),
     })
 
-    /** THE TIMER: a tick, then a sleep the sorter sizes (`every`, or until
-     *  `soon` runs out over lines it has not sorted) or a wake — one fiber, so
-     *  ticks never overlap. */
+    /** THE TIMER: a step, then a sleep the sorter sizes (until a beat has
+     *  passed since every list was last read, or until `soon` runs out over
+     *  lines that arrived or left) or a wake — one fiber, so steps never
+     *  overlap. Whatever ended the sleep, the step reads every list once a
+     *  beat has passed, and the lists that are due before that. */
     yield* Effect.forkScoped(Effect.forever(Effect.gen(function*() {
       yield* sorter.tick
       const ms = sorter.nextWake()
@@ -141,7 +146,7 @@ export default definePlugin({
     yield* (yield* Surfaces).register({
       surface,
       faces,
-      tools: [...toolsFor(CATALOGUE, sorter), readToolFor(() => outsideOf(sorter.view(), CATALOGUE, sorter.today(), sorter.readAt()))],
+      tools: [...toolsFor(CATALOGUE, sorter), readToolFor(() => outsideOf(sorter.view(), CATALOGUE, sorter.today(), sorter.asOf()))],
       deps: {
         cells: { now: { store } },
         procedures: {

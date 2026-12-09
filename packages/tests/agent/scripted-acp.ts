@@ -1809,7 +1809,9 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const recorded = `${cwd}/.olai-now-answer.json`
     type Call = { readonly widget: string; readonly args: Record<string, unknown> }
     // EACH SORT IT WAS ASKED FOR, one line per run, so a scenario can count
-    // the messages Now said (`.olai-now-runs` in the vault).
+    // the messages Now said (`.olai-now-runs` in the vault), and the newest
+    // message whole (`.olai-now-said`), so a scenario can read what it was handed.
+    writeFileSync(`${cwd}/.olai-now-said`, text)
     appendFileSync(`${cwd}/.olai-now-runs`, `${token}\n`)
     // A HELD SORT stops here, asked and counted, until the scenario says when.
     if (existsSync(`${cwd}/${MARKER.holdNow}`)) {

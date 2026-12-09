@@ -1,6 +1,6 @@
 /** THE NOW PLUGIN'S TWO SETTINGS: how often the agent sorts the page, and how
- *  soon after a sort began lines it has not seen may start another. Each a
- *  duration (`15m`, `2h`) or `off`; `every` off leaves only **Refresh**. */
+ *  soon after a sort began lines that arrived or left may start another. Each
+ *  a duration (`15m`, `2h`) or `off`; `every` off leaves only **Refresh**. */
 import { Effect, Schema } from "effect"
 import { preference } from "@olai/plugin-api/configuration"
 
@@ -29,7 +29,7 @@ export const Config = Schema.Struct({
   ),
   soon: duration.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SOON)),
-    Schema.annotate({ description: "How soon after a sort began new lines the agent has not seen start another, and how often the lists are read while an agent can sort; off leaves both to every" }),
+    Schema.annotate({ description: "How soon after a sort began lines that arrived or left start another, and how often Now looks at the lists while an agent can sort; off leaves both to every" }),
     preference,
   ),
 })
