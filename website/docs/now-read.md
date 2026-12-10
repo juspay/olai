@@ -77,7 +77,7 @@ One answer, shortened to one widget and one count:
 | `reading` | `Reading your lists…` |
 | `updating` | `Working… reading 11 items`, where 11 is `updating.count` |
 | `failed` | `Could not update at 09:18.` followed by `failed.said` |
-| `updated` | `Updated 3 min ago · 11 items`, from `updated`, or `Not updated yet` while `updated` is `null` |
+| `updated` | `Updated 3m ago · 11 items`, from `updated`, or `Not updated yet` while `updated` is `null` |
 
 </details>
 
