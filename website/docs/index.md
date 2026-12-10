@@ -39,6 +39,7 @@ Chat with a coding agent, such as Claude Code, beside your notes, and give it wo
 | [Node agents: giving a row or a document its own agent](node-agents.md) | A chat that belongs to one row or one Markdown document: starting it, reading it in a pane, and managing the agent behind it. |
 | [When olai interrupts you, and what it marks unread](attention.md) | How olai tells you an agent is waiting on you, and which messages you have not read. |
 | [Point an agent at a running olai](connecting-agents.md) | Letting an agent that runs outside olai use a running olai: `/mcp`, `olai surface`, and capture from a terminal. |
+| [What `olai surface now read` prints](now-read.md) | Every field of the Now page as JSON: the widgets, the day, the lines, the Agenda's part, and where now goes on the day strip. |
 
 ### Each agent
 

@@ -125,13 +125,13 @@ once.[^recipes]
     `--url` changes nothing there. It is still accepted, so a script that loops
     over the subcommands does not break on it.
 
-[^now]: The answer holds the lines waiting on you, the dashboard the agent
-    composed over them, and how its updates stand. Anyone who may call the
-    server may read it, under the same rule as every other subcommand. A bar
-    compares `revision`, which changes only when something else in the answer
-    does. Reading it starts no update and counts as nobody opening the page.
-    Every field is on the plugin's own page
-    ([plugins/now.md](plugins/now.md)).
+[^now]: The answer is version 5: the page's own widgets, where each stands,
+    what else waits, and the Agenda's part. A reader of version 4 must be
+    updated. Anyone who may call the server may read it, under the same rule
+    as every other subcommand. A bar compares `revision`, which changes only
+    when something else in the answer does. Reading it starts no update and
+    counts as nobody opening the page. Every field is on its own page
+    ([now-read.md](now-read.md)).
 
 [^url]: `--url` goes anywhere after `surface`. Left out, the variable
     `OLAI_SURFACE_URL` names the olai. With neither, a subcommand that only

@@ -11,7 +11,7 @@ The journal plugin is on by default.[^owns]
 | `/today` | Your current local day. |
 | `/d/YYYY-MM-DD` | One named day, such as `/d/2026-08-12`. |
 
-The agenda itself is one part of your [Now page](now.md), drawn as a line of time.[^part] The address `/agenda` opens it,[^agenda] as does **Go to Agenda** in the command palette.[^claims] The rows on all of these are the dated rows of your outlines.[^rows] A day with nothing on it offers to create that day's note.[^empty]
+The agenda itself is one part of your [Now page](now.md), drawn as a line of time.[^part][^nowread] The address `/agenda` opens it,[^agenda] as does **Go to Agenda** in the command palette.[^claims] The rows on all of these are the dated rows of your outlines.[^rows] A day with nothing on it offers to create that day's note.[^empty]
 
 ## What the journal adds to the sidebar
 
@@ -40,6 +40,8 @@ Another plugin, including one [your own directory defines](../dynamic-plugins.md
 [^part]: Every past day that still owes something, oldest first, then today, then the next seven days that hold anything. Today is on the line whether or not anything is due on it. A day says how far away it feels, such as `in 2 weeks`, a long wait is named, and the future is drawn fainter.
 
     Folded, the part is one line saying how much is owed and how much is coming. Unfolded it is a filter box[^filter] and the whole line. The fold is remembered under `olai.now.agenda-part` and starts folded. An empty agenda says `Nothing due`.
+
+[^nowread]: `olai surface now read` prints this part too, as the page draws it ([now-read.md](../now-read.md)).
 
 [^filter]: The box is the one an outline page wears ([filtering](../filtering.md)). It narrows the agenda alone: the widgets above it, the other lists on Now and every count stay as they are. The query is in the address, so a narrowed agenda is a link you can keep.
 
