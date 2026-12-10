@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { CATALOGUE } from "../catalogue.ts"
-import { accept, type Draft, type Item, type Lookup, reportOf, shownOf } from "../kit.ts"
+import { accept, type Draft, type Item, type Lookup, shownOf } from "../kit.ts"
 import { alongOf, DAY_TAG, type DayPin, type DayView } from "./model.ts"
 
 const TODAY = "2026-08-12"
@@ -114,15 +114,6 @@ describe("the day", () => {
     expect((shownOf(CATALOGUE, draft, later)[0]!.view as DayView).pins.map((pin) => pin.item.id)).toEqual(["morning"])
     const emptied = lookupOver([])
     expect(shownOf(CATALOGUE, draft, emptied)).toEqual([])
-  })
-
-  test("the outside reading lists the day's items, chips first", () => {
-    const draft = taken(["morning", "late", "bare"])
-    const shown = shownOf(CATALOGUE, draft, LOOKUP)
-    const places: Readonly<Record<string, number>> = { late: 0, bare: 1, morning: 2 }
-    expect(reportOf(CATALOGUE, shown, (id) => places[id]!)).toEqual([
-      { kind: "day", width: "full", items: [0, 1, 2] },
-    ])
   })
 
   test("where a clock stands on a strip", () => {

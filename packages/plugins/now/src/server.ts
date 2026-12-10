@@ -146,7 +146,7 @@ export default definePlugin({
     yield* (yield* Surfaces).register({
       surface,
       faces,
-      tools: [...toolsFor(CATALOGUE, updater), readToolFor(() => outsideOf(updater.view(), CATALOGUE, updater.today(), updater.asOf()))],
+      tools: [...toolsFor(CATALOGUE, updater), readToolFor(Effect.sync(() => outsideOf(updater.view(), CATALOGUE, updater.today(), updater.asOf())))],
       deps: {
         cells: { now: { store } },
         procedures: {

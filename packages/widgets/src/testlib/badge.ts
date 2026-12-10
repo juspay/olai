@@ -26,7 +26,6 @@ export const badge = defineWidget<typeof Data.Type, typeof Data.Type, { readonly
     const item = lookup.item(data.id)
     return item === undefined ? undefined : { item }
   },
-  report: (view, place) => ({ items: [place(view.item.id)] }),
   sentence: (data) => data.said,
 })
 

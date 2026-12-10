@@ -87,6 +87,19 @@ test("a line dealt with leaves the cell and its widget, and a widget left empty 
   expect(frameOf(dealt, CATALOGUE, "2026-08-12")!.shown).toEqual([])
 })
 
+test("the page says nothing needs you only with no widget, no count and nothing running", () => {
+  const nothing = (fields: Partial<Now>, sources: ReadonlyArray<ReadSource> = []) =>
+    frameOf({ ...nowOf(null, sources), ...fields }, CATALOGUE, "2026-08-12")!.nothing
+  expect(nothing({})).toBe(true)
+  // A count is something waiting.
+  expect(nothing({}, SOURCES)).toBe(false)
+  // A widget drawn is something waiting.
+  expect(frameOf(NOW, CATALOGUE, "2026-08-12")!.nothing).toBe(false)
+  // An update that is running, or a press reading its lists, is not a quiet page.
+  expect(nothing({ updating: { at: "2026-08-12T09:10:00Z", count: 6 } })).toBe(false)
+  expect(nothing({ reading: "2026-08-12T09:00:00Z" })).toBe(false)
+})
+
 test("a list's Also waiting words", () => {
   expect([alsoSaid({ waiting: 17, fresh: 0 }), alsoSaid({ waiting: 17, fresh: 3 }), alsoSaid({ waiting: 0, fresh: 3 })])
     .toEqual(["17 waiting", "17 waiting, 3 new", "3 new"])

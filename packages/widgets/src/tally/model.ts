@@ -56,5 +56,4 @@ export const tally = defineWidget<typeof Data.Type, typeof Data.Type, TallyView>
     })
     return tiles.length === 0 ? undefined : { tiles }
   },
-  report: (view) => ({ tiles: view.tiles.map((tile) => ({ title: tile.caption, count: tile.count })) }),
 })

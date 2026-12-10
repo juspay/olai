@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { CATALOGUE } from "./catalogue.ts"
-import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, placedOf, reportOf, rowsOf, sentenceOf, shownOf, toolsOf } from "./kit.ts"
+import { accept, CAPS, type Catalogue, type Draft, type Item, type Lookup, placedOf, rowsOf, sentenceOf, shownOf, toolsOf } from "./kit.ts"
 import { DRAWINGS } from "./solid/catalogue.ts"
 import { drawnBadge, badge } from "./testlib/badge.ts"
 import { rungsOf } from "./timeline/spine.ts"
@@ -171,8 +171,8 @@ describe("a stored dashboard drawn over a later lookup", () => {
     expect((shown[1]!.view as { lines: ReadonlyArray<{ item: Item }> }).lines.map((line) => line.item.id)).toEqual(["b"])
     expect(shown[2]!.view).toEqual({ tiles: [{ count: 1, caption: "Kitchen" }, { count: 31, caption: "Agenda" }, { count: 1, caption: "unread letters" }] })
   })
-  test("each item is placed once, with the first reason given", () => {
-    expect(placedOf(shownOf(CATALOGUE, draft, LOOKUP))).toEqual([{ id: "a", why: "first" }, { id: "b" }])
+  test("each item is placed once, in the order it first appears", () => {
+    expect(placedOf(shownOf(CATALOGUE, draft, LOOKUP))).toEqual(["a", "b"])
   })
   test("a tile over a list the host no longer has is gone, and a tally with none left is absent", () => {
     const tally = draftOf(["tally", { tiles: [{ source: "Agenda" }, { source: "Letters" }] }])
@@ -184,15 +184,6 @@ describe("a stored dashboard drawn over a later lookup", () => {
   test("a kind the catalogue does not hold, or data its widget cannot read, is absent", () => {
     const odd: Draft = [{ kind: "weather", width: "full", data: {} }, { kind: "focus", width: "full", data: { id: 3 } }]
     expect(shownOf(CATALOGUE, odd, LOOKUP)).toEqual([])
-  })
-  test("each widget reports its own entry, pointing at the reader's places", () => {
-    const places = new Map([["a", 0], ["b", 1]])
-    expect(reportOf(CATALOGUE, shownOf(CATALOGUE, draft, LOOKUP), (id) => places.get(id)!)).toEqual([
-      { kind: "headline", width: "full", text: "The worktop is late." },
-      { kind: "focus", width: "full", items: [0] },
-      { kind: "list", width: "full", items: [0, 1] },
-      { kind: "tally", width: "full", tiles: [{ title: "Kitchen", count: 2 }, { title: "Agenda", count: 32 }, { title: "unread letters", count: 1 }] },
-    ])
   })
   test("the page's sentence is the first widget supplying one, and a draft with none has none", () => {
     expect(sentenceOf(CATALOGUE, draft, LOOKUP)).toBe("The worktop is late.")
@@ -224,7 +215,6 @@ test("a sixth widget is its own directory handed to the generic parts", () => {
   expect(call(answer.draft, "badge", { id: "zz" }, catalogue).ok).toBe(false)
   const shown = shownOf(catalogue, answer.draft, LOOKUP)
   expect(shown).toEqual([{ kind: "badge", width: "half", view: { item: ITEMS[1] }, placed: [{ id: "b" }] }])
-  expect(reportOf(catalogue, shown, () => 4)).toEqual([{ kind: "badge", width: "half", items: [4] }])
   const drawing = drawings.find((one) => one.kind === shown[0]!.kind)!
   expect(drawing.Component({ view: shown[0]!.view as never, Link: () => null as never, now: undefined, nth: 1 })).toBe("measure the alcove")
 })

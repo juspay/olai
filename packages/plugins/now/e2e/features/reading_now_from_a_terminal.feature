@@ -18,6 +18,39 @@ Feature: A program on this machine reads what Now holds
     And the terminal was given the page's headline
     And there should be no page errors
 
+  Scenario: Each widget keeps its own reason
+    Given the agent answers Now with "two-reasons"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "focus full, list full"
+    And widget 1 on Now says "Order it first."
+    And widget 2 on Now says "The fitters need it."
+    When I read Now from a terminal
+    Then the terminal was given each widget's own reasons
+    And there should be no page errors
+
+  Scenario: A red tile is red to a terminal
+    Given the agent answers Now with "clearing-the-day"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "headline full, tally full, list half, list half"
+    And Now's tile "late" is marked "alarm"
+    When I read Now from a terminal
+    Then the terminal's tile "late" is marked "alarm"
+    And there should be no page errors
+
+  Scenario: The line under the heading reads the same to a terminal
+    Given the agent answers Now with "kitchen-week-half"
+    And I open the app
+    Then the Now agent line reads "pick"
+    When I read Now from a terminal
+    Then the terminal was given the state "pick"
+    When I pick "Claude Code" to update Now
+    Then Now's standing says "Updated"
+    When I read Now from a terminal
+    Then the terminal was given the state "updated"
+    And there should be no page errors
+
   Scenario: A chat waiting on your answer is not on Now, not in what the agent updates, and not in what the terminal reads
     # The node's chat and the Now chat are two conversations of one agent, so
     # each gets an identity of its own.

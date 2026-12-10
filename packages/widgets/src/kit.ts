@@ -1,13 +1,12 @@
 /**
  * THE WIDGET KIT — what a widget is, and everything written once against that
  * interface: the tool definitions, acceptance by tool name, the caps across a
- * draft, the rows a sequence of widths makes, the view of stored widgets,
- * and the outside reading.
+ * draft, the rows a sequence of widths makes, and the view of stored widgets.
  *
  * A widget is a value (`Widget`) whose `kind` is also its tool's name. A
  * catalogue is a list of them, handed in by the host. Nothing here names a
  * kind or branches on one: a stored widget whose kind the catalogue does not
- * hold draws nothing, reports nothing and breaks nothing.
+ * hold draws nothing, places nothing and breaks nothing.
  *
  * THE HOST'S DATA arrives through one small contract, `Item` and `Lookup`. A
  * stored widget holds ids and the agent's own short sentences, never an item's
@@ -89,9 +88,6 @@ export interface Widget<Input, Data, View> {
   placed(data: Data): ReadonlyArray<Placed>
   /** What to draw now, or nothing (a widget left with no line). */
   view(data: Data, lookup: Lookup): View | undefined
-  /** Its entry in the outside reading, over what it draws now, given each
-   *  placed item's position there. */
-  report(view: View, place: (id: string) => number): Readonly<Record<string, unknown>> | undefined
   /** The page's one sentence, where this widget supplies it. A widget that
    *  never does leaves this out. */
   sentence?(data: Data, lookup: Lookup): string | undefined
@@ -190,19 +186,10 @@ export const shownOf = (catalogue: Catalogue, widgets: Draft, lookup: Lookup): R
     return [{ kind: stored.kind, width: stored.width, view, placed }]
   })
 
-/** Every item the shown widgets place, once, in the order it first appears,
- *  with the first reason given for it. */
-export const placedOf = (shown: ReadonlyArray<Shown>): ReadonlyArray<Placed> => {
-  const seen = new Map<string, Placed>()
-  for (const widget of shown) {
-    for (const one of widget.placed) {
-      const held = seen.get(one.id)
-      if (held === undefined) seen.set(one.id, one)
-      else if (held.why === undefined && one.why !== undefined) seen.set(one.id, one)
-    }
-  }
-  return [...seen.values()]
-}
+/** The id of every item the shown widgets place, once, in the order it first
+ *  appears. */
+export const placedOf = (shown: ReadonlyArray<Shown>): ReadonlyArray<string> =>
+  [...new Set(shown.flatMap((widget) => widget.placed.map((one) => one.id)))]
 
 /**
  * THE ROWS A SEQUENCE OF WIDTHS MAKES: a full widget has a row of its own;
@@ -226,22 +213,6 @@ export const rowsOf = (widths: ReadonlyArray<Width>): ReadonlyArray<ReadonlyArra
   })
   return rows
 }
-
-/**
- * THE OUTSIDE READING OF A DASHBOARD: each widget still drawn, in order, as its
- * kind, its width and its own entry. A reader skips a kind it does not know.
- */
-export const reportOf = (
-  catalogue: Catalogue,
-  shown: ReadonlyArray<Shown>,
-  place: (id: string) => number,
-): ReadonlyArray<Readonly<Record<string, unknown>>> =>
-  shown.flatMap((one) => {
-    const widget = kindOf(catalogue, one.kind)
-    if (widget === undefined) return []
-    const entry = widget.report(one.view, place)
-    return entry === undefined ? [] : [{ kind: one.kind, width: one.width, ...entry }]
-  })
 
 /**
  * THE PAGE'S ONE SENTENCE: the first widget that supplies one, as it is drawn

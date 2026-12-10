@@ -28,6 +28,8 @@ import type { ListCount, Now, PlacedLine } from "./wire.ts"
 export interface Frame {
   readonly shown: ReadonlyArray<Shown>
   readonly counts: ReadonlyArray<ListCount>
+  /** The page says `Nothing needs you right now.` */
+  readonly nothing: boolean
 }
 
 /** THE ONE COUNT RULE, for every list: of the lines `placed` does not hold,
@@ -56,8 +58,8 @@ export const cellOf = (
 ): { readonly items: ReadonlyArray<PlacedLine>; readonly lists: ReadonlyArray<ListCount> } => {
   const shown = updated === null ? [] : shownOf(catalogue, updated.widgets, lookupOf(sources, today))
   const items = itemsOf(sources)
-  const placed = placedOf(shown).flatMap((one) => {
-    const item = items.get(one.id)
+  const placed = placedOf(shown).flatMap((id) => {
+    const item = items.get(id)
     return item === undefined ? [] : [item]
   })
   return {
@@ -71,7 +73,12 @@ export const cellOf = (
 export const frameOf = (now: Now, catalogue: Catalogue, today: string, parted: (key: string) => boolean = () => false): Frame | null => {
   if (now.agent === null) return null
   const shown = now.updated === null ? [] : shownOf(catalogue, now.updated.widgets, cellLookupOf(now, today))
-  return { shown, counts: now.lists.filter((one) => !parted(one.key) && one.waiting + one.fresh > 0) }
+  const counts = now.lists.filter((one) => !parted(one.key) && one.waiting + one.fresh > 0)
+  return {
+    shown,
+    counts,
+    nothing: shown.length === 0 && counts.length === 0 && now.updating === null && now.reading === null,
+  }
 }
 
 /** The **Also waiting** line's words for one list: `17 waiting`,

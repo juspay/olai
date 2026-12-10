@@ -5,7 +5,7 @@ import type { Tool } from "@olai/ops"
 import { CATALOGUE } from "@olai/widgets"
 import { Effect } from "effect"
 
-import { cellOf } from "./frame.ts"
+import { cellOf, frameOf } from "./frame.ts"
 import type { ReadSource } from "./lines.ts"
 import { type Outside, outsideOf, VERSION } from "./outside.ts"
 import { NOT_SERVING, readToolFor, tools } from "./read-tool.ts"
@@ -44,7 +44,8 @@ const UPDATED: KeptUpdate = {
     { kind: "focus", width: "full", data: { id: "journal:worktop", why: "Three days late, and no longer blocked." } },
     { kind: "list", width: "half", data: { title: "Kitchen", items: [{ id: "post:kitchen", why: "Collect it today." }, { id: "letters:quote" }] } },
     { kind: "timeline", width: "half", data: { ids: ["journal:alcove"] } },
-    { kind: "tally", width: "full", data: { tiles: [{ source: "Agenda" }, { title: "unread letters", ids: ["letters:quote"] }] } },
+    { kind: "tally", width: "full", data: { tiles: [{ source: "Agenda" }, { title: "unread letters", ids: ["letters:quote"] }, { title: "late work", ids: ["journal:worktop"] }] } },
+    { kind: "day", width: "full", data: { ids: ["journal:worktop", "letters:quote"] } },
   ],
   at: "2026-08-12T09:12:00Z",
   known: KNOWN,
@@ -52,18 +53,19 @@ const UPDATED: KeptUpdate = {
 }
 
 const CLAUDE = { engine: "claude", name: "Claude Code" }
+const ENGINES = [{ id: "claude", name: "Claude Code" }]
 
 /** A `Now` as the server makes it: these fields, and the lines and counts it
  *  reads off `sources`, the lists it holds, on `today`. */
 const nowOf = (fields: Partial<Omit<Now, "updated">> & { readonly updated?: KeptUpdate | null }, sources: ReadonlyArray<ReadSource> = SOURCES, today = TODAY): Now => {
   const { updated = null, ...rest } = fields
-  const base = { ...NOTHING_READ, ...rest, updated: updated === null ? null : { widgets: updated.widgets, at: updated.at, count: updated.count } }
+  const base = { ...NOTHING_READ, engines: ENGINES, ...rest, updated: updated === null ? null : { widgets: updated.widgets, at: updated.at, count: updated.count } }
   return { ...base, ...cellOf(sources, updated, CATALOGUE, today) }
 }
 const RUNNING = { at: "2026-08-12T09:10:00Z", count: 6 }
 
 /** With no agent picked Now holds no list. */
-const NONE: Now = nowOf({}, [])
+const NONE: Now = nowOf({ engines: [] }, [])
 const PICKED: Now = nowOf({ agent: CLAUDE })
 const WHOLE: Now = nowOf({ agent: CLAUDE, updated: UPDATED })
 
@@ -71,14 +73,16 @@ test("with no agent Now holds no list: nothing needs you, nothing is counted, an
   const said = reading(NONE)
   expect(said.version).toBe(VERSION)
   expect(said.agent).toBeNull()
-  expect(said.updating).toBe(false)
-  expect(said.updatedAt).toBeNull()
+  expect(said.state).toBe("no-agent")
+  expect(said.updating).toBeNull()
+  expect(said.updated).toBeNull()
   expect(said.failed).toBeNull()
   expect(said.headline).toBeNull()
   expect(said.widgets).toEqual([])
   expect(said.needsYou).toEqual([])
   expect(said.count).toBe(0)
   expect(said.waiting).toEqual([])
+  expect(said.nothing).toBe(false)
   expect(said.asOf).toBeNull()
 })
 
@@ -102,9 +106,9 @@ const LATER: ReadonlyArray<ReadSource> = SOURCES.map((source) => source.said ===
 test("a line that is only coming up is neither waiting on you nor counted", () => {
   const said = reading(nowOf({ agent: CLAUDE }, LATER))
   expect(said.needsYou).toEqual([])
-  expect(said.waiting.map((one) => [one.source, one.count])).toEqual([["Post", 3], ["Agenda", 2], ["Letters", 1]])
+  expect(said.waiting.map((one) => [one.source, one.waiting + one.new])).toEqual([["Post", 3], ["Agenda", 2], ["Letters", 1]])
   // On the day it falls on, the same line is waiting like any other.
-  expect(outsideOf(nowOf({ agent: CLAUDE }, LATER, "2026-08-20"), CATALOGUE, "2026-08-20", AS_OF).waiting.map((one) => [one.source, one.count]))
+  expect(outsideOf(nowOf({ agent: CLAUDE }, LATER, "2026-08-20"), CATALOGUE, "2026-08-20", AS_OF).waiting.map((one) => [one.source, one.waiting + one.new]))
     .toEqual([["Post", 3], ["Agenda", 3], ["Letters", 1]])
 })
 
@@ -124,23 +128,28 @@ test("a coming-up line the agent put on the page is on it, and counted nowhere e
   ])
   expect(said.count).toBe(5)
   // Two lines the update knew, placed by no widget, are counted.
-  expect(said.waiting).toEqual([{ source: "Post", count: 2, new: 0 }])
+  expect(said.waiting).toEqual([{
+    key: "post", source: "Post", waiting: 2, new: 0, said: "2 waiting",
+  }])
 })
 
 test("the first update is running, with nothing updated yet: no line needs you, and every line is counted as new", () => {
   const said = reading({ ...PICKED, updating: RUNNING })
   expect(said.agent).toBe("Claude Code")
-  expect(said.updating).toBe(true)
-  expect(said.updatedAt).toBeNull()
+  expect(said.state).toBe("updating")
+  expect(said.updating).toEqual(RUNNING)
+  expect(said.updated).toBeNull()
   expect(said.widgets).toEqual([])
   expect(said.count).toBe(0)
   expect(said.waiting).toEqual([
-    { source: "Post", count: 3, new: 3 }, { source: "Agenda", count: 2, new: 2 }, { source: "Letters", count: 1, new: 1 },
+    { key: "post", source: "Post", waiting: 0, new: 3, said: "3 new" },
+    { key: "journal", source: "Agenda", waiting: 0, new: 2, said: "2 new" },
+    { key: "letters", source: "Letters", waiting: 0, new: 1, said: "1 new" },
   ])
   expect(said.asOf).toBe(AS_OF)
 })
 
-test("a dashboard of every widget kind reads back in page order, each widget pointing into needsYou", () => {
+test("a dashboard of every widget kind reads back in page order, as the page draws it", () => {
   const said = reading(WHOLE)
   // Widget by widget, each line once, and nothing a widget does not place.
   expect(said.needsYou.map((line) => line.label)).toEqual([
@@ -148,22 +157,19 @@ test("a dashboard of every widget kind reads back in page order, each widget poi
   ])
   expect(said.count).toBe(4)
   expect(said.headline).toBe("The worktop quote came in this morning.")
-  expect(said.updatedAt).toBe("2026-08-12T09:12:00Z")
+  expect(said.updated).toEqual({ at: "2026-08-12T09:12:00Z", count: 6 })
+  expect(said.state).toBe("updated")
   expect(said.needsYou[0]).toEqual({
-    source: "Agenda", label: "order the worktop", detail: "3 days ago",
-    why: "Three days late, and no longer blocked.", href: "/house.olai#a1b2c3", tone: "alarm", at: "2026-08-09",
+    id: "journal:worktop", source: "Agenda", label: "order the worktop", detail: "3 days ago",
+    href: "/house.olai#a1b2c3", tone: "alarm", at: "2026-08-09",
   })
-  expect(said.needsYou[1]!.why).toBe("Collect it today.")
-  expect(said.widgets).toEqual([
-    { kind: "headline", width: "full", text: "The worktop quote came in this morning." },
-    { kind: "focus", width: "full", items: [0] },
-    { kind: "list", width: "half", title: "Kitchen", items: [1, 2] },
-    { kind: "timeline", width: "half", items: [3] },
-    { kind: "tally", width: "full", tiles: [{ title: "Agenda", count: 2 }, { title: "unread letters", count: 1 }] },
-  ])
+  // The reasons sit with the widgets that placed the lines, not on the line.
+  expect(said.needsYou.every((line) => !("why" in line))).toBe(true)
   // The lines of a source that are not in needsYou, and no entry for a source
   // with none.
-  expect(said.waiting).toEqual([{ source: "Post", count: 2, new: 0 }])
+  expect(said.waiting).toEqual([{
+    key: "post", source: "Post", waiting: 2, new: 0, said: "2 waiting",
+  }])
   // No line no widget places is in the value, and so in the reading.
   for (const label of ["budget", "plan"]) {
     expect(JSON.stringify(WHOLE)).not.toContain(`"${label}"`)
@@ -171,11 +177,115 @@ test("a dashboard of every widget kind reads back in page order, each widget poi
   }
 })
 
+/**
+ * A CHANGE HERE CHANGES WHAT OUTSIDE READERS GET: decide whether `VERSION` moves.
+ *
+ * The page's own values, written out: every widget of the catalogue, the very
+ * values `shownOf` makes and the page draws.
+ */
+test("the read carries the page's own values, pinned for a reader we never rebuild", () => {
+  const worktop = {
+    id: "journal:worktop", label: "order the worktop", source: "Agenda", detail: "3 days ago",
+    href: "/house.olai#a1b2c3", tone: "alarm" as const, at: "2026-08-09",
+  }
+  const kitchen = {
+    id: "post:kitchen", label: "cabinets", source: "Post", detail: "a parcel to collect",
+    href: "/cabinets.md", tone: "notice" as const, at: "2026-08-12T09:02:00Z",
+  }
+  const quote = { id: "letters:quote", label: "the worktop quote", source: "Letters", at: "2026-08-12T08:40:00Z" }
+  const alcove = { id: "journal:alcove", label: "measure the alcove", source: "Agenda", at: "2026-08-12" }
+  expect(reading(WHOLE).widgets).toEqual([
+    {
+      kind: "headline", width: "full", placed: [],
+      view: { text: "The worktop quote came in this morning." },
+    },
+    {
+      kind: "focus", width: "full", placed: [{ id: "journal:worktop", why: "Three days late, and no longer blocked." }],
+      view: { item: worktop, why: "Three days late, and no longer blocked." },
+    },
+    {
+      kind: "list", width: "half", placed: [{ id: "post:kitchen", why: "Collect it today." }, { id: "letters:quote" }],
+      view: { title: "Kitchen", lines: [{ item: kitchen, why: "Collect it today." }, { item: quote }] },
+    },
+    {
+      kind: "timeline", width: "half", placed: [{ id: "journal:alcove" }],
+      view: { today: "2026-08-12", items: [alcove] },
+    },
+    {
+      kind: "tally", width: "full", placed: [],
+      view: {
+        tiles: [
+          { count: 2, caption: "Agenda" },
+          { count: 1, caption: "unread letters" },
+          { count: 1, caption: "late work", tone: "alarm" },
+        ],
+      },
+    },
+    {
+      kind: "day", width: "full", placed: [{ id: "journal:worktop" }, { id: "letters:quote" }],
+      view: {
+        today: "2026-08-12", from: 7, to: 21,
+        chips: [{ item: worktop, late: "3 days late" }],
+        pins: [{ item: quote, time: "08:40", at: 100 / 840, flip: false, lane: 0 }],
+        lanes: 1,
+      },
+    },
+  ])
+})
+
+test("the read's widgets are the page's own values", () => {
+  expect(reading(WHOLE).widgets).toEqual(frameOf(WHOLE, CATALOGUE, TODAY)!.shown)
+  expect(reading(WHOLE).widgets.map((one) => one.kind)).toEqual(["headline", "focus", "list", "timeline", "tally", "day"])
+})
+
+test("one line placed by two widgets keeps both reasons, and needsYou holds it once", () => {
+  const twins = nowOf({
+    agent: CLAUDE,
+    updated: {
+      ...UPDATED,
+      widgets: [
+        { kind: "focus", width: "full", data: { id: "journal:worktop", why: "Order it first." } },
+        { kind: "list", width: "full", data: { items: [{ id: "journal:worktop", why: "The fitters need it." }] } },
+      ],
+    },
+  })
+  const said = reading(twins)
+  expect(said.needsYou.map((line) => line.id)).toEqual(["journal:worktop"])
+  expect(said.needsYou[0]).not.toHaveProperty("why")
+  expect(said.widgets[0]!.placed).toEqual([{ id: "journal:worktop", why: "Order it first." }])
+  expect(said.widgets[1]!.placed).toEqual([{ id: "journal:worktop", why: "The fitters need it." }])
+})
+
+test("the line's state, and whether the page says nothing needs you", () => {
+  const stateWith = (fields: Partial<Now>) => reading({ ...nowOf({}, []), engines: ENGINES, ...fields }).state
+  expect(reading({ ...NONE, engines: [] }).state).toBe("no-agent")
+  expect(stateWith({})).toBe("pick")
+  expect(stateWith({ agent: CLAUDE, updating: RUNNING })).toBe("updating")
+  expect(stateWith({ agent: CLAUDE, failed: { at: "2026-08-12T09:18:00Z", said: "no widget" } })).toBe("failed")
+  expect(stateWith({ agent: CLAUDE, updated: { widgets: [], at: "2026-08-12T09:12:00Z", count: 0 } })).toBe("updated")
+  // Nothing needs you only with an agent picked, nothing shown, nothing counted, nothing running.
+  const picked = nowOf({ agent: CLAUDE, engines: ENGINES }, [])
+  expect(reading(picked).nothing).toBe(true)
+  expect(reading({ ...picked, updating: RUNNING }).nothing).toBe(false)
+  expect(reading({ ...picked, reading: "2026-08-12T09:00:00Z" }).nothing).toBe(false)
+  expect(reading(WHOLE).nothing).toBe(false)
+})
+
+test("a list's Also waiting entry is the page's own words, with the list's address where it has one", () => {
+  const withHref = nowOf({ agent: CLAUDE }, SOURCES.map((source) => source.said === "Agenda" ? { ...source, href: "/house.olai" } : source))
+  expect(reading(withHref).waiting).toEqual([
+    { key: "post", source: "Post", waiting: 0, new: 3, said: "3 new" },
+    { key: "journal", source: "Agenda", href: "/house.olai", waiting: 0, new: 2, said: "2 new" },
+    { key: "letters", source: "Letters", waiting: 0, new: 1, said: "1 new" },
+  ])
+})
+
 test("updating again keeps the dashboard it has, and says an update is running", () => {
   const said = reading({ ...WHOLE, updating: { at: "2026-08-12T09:20:00Z", count: 6 } })
-  expect(said.updating).toBe(true)
-  expect(said.updatedAt).toBe("2026-08-12T09:12:00Z")
-  expect(said.widgets).toHaveLength(5)
+  expect(said.state).toBe("updating")
+  expect(said.updating).toEqual({ at: "2026-08-12T09:20:00Z", count: 6 })
+  expect(said.updated).toEqual({ at: "2026-08-12T09:12:00Z", count: 6 })
+  expect(said.widgets).toHaveLength(6)
   expect(said.count).toBe(4)
 })
 
@@ -185,16 +295,17 @@ test("paused and failed are each said, and a failure keeps the dashboard", () =>
   expect(paused.count).toBe(4)
   const failed = reading({ ...WHOLE, failed: { at: "2026-08-12T09:18:00Z", said: "The agent finished without sending a widget olai could show." } })
   expect(failed.failed).toEqual({ at: "2026-08-12T09:18:00Z", said: "The agent finished without sending a widget olai could show." })
-  expect(failed.widgets).toHaveLength(5)
+  expect(failed.state).toBe("failed")
+  expect(failed.widgets).toHaveLength(6)
 })
 
 test("a widget with no line left is absent, and the lines after it move up", () => {
   const dealt = nowOf({ agent: CLAUDE, updated: UPDATED }, SOURCES.map((source) => ({ ...source, items: source.items.filter((line) => line.id !== "alcove") })))
   const said = reading(dealt)
-  expect(said.widgets.map((widget) => widget["kind"])).toEqual(["headline", "focus", "list", "tally"])
+  expect(said.widgets.map((widget) => widget["kind"])).toEqual(["headline", "focus", "list", "tally", "day"])
   expect(said.needsYou.map((line) => line.label)).toEqual(["order the worktop", "cabinets", "the worktop quote"])
   expect(said.count).toBe(3)
-  expect(said.widgets[3]).toEqual({ kind: "tally", width: "full", tiles: [{ title: "Agenda", count: 1 }, { title: "unread letters", count: 1 }] })
+  expect(said.widgets[3]).toMatchObject({ kind: "tally" })
 })
 
 test("revision moves on each change, and not otherwise", () => {
@@ -212,10 +323,10 @@ test("revision moves on each change, and not otherwise", () => {
   ]
   const moved = changes.map((one) => reading(one).revision)
   expect(new Set(moved).size).toBe(changes.length)
-  // A new reading time is a changed `asOf`, so it moves; the day a timeline is
-  // grouped from is not in the reading at all, so it does not.
+  // A new reading time is a changed `asOf`, so it moves; a new day is in the
+  // reading, so it moves too.
   expect(outsideOf(WHOLE, CATALOGUE, TODAY, "2026-08-12T09:15:00Z").revision).not.toBe(reading(WHOLE).revision)
-  expect(outsideOf(WHOLE, CATALOGUE, "2026-08-13", AS_OF)).toEqual(reading(WHOLE))
+  expect(outsideOf(WHOLE, CATALOGUE, "2026-08-13", AS_OF).revision).not.toBe(reading(WHOLE).revision)
 })
 
 const TIE: Tie = { engine: "claude", session: "s1" }
@@ -263,7 +374,7 @@ test("a hundred reads start no run, read no source and do not end a pause", asyn
   const reads = w.reads()
   const told = w.told.length
   const saved = w.saved()
-  const tool = readToolFor(() => outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF))
+  const tool = readToolFor(Effect.sync(() => outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF)))
   expect("mutates" in tool && tool.mutates).toBe(false)
   // The tool's answer is `unknown` to the ops layer, and this one is the value
   // this very test handed its getter.

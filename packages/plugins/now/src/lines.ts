@@ -20,44 +20,6 @@ const atOf = (at: string): string => {
   return Number.isNaN(taken.getTime()) ? at : stampOf(taken)
 }
 
-/** A line as the plugin read it: its words and, for the updating agent alone,
- *  the item's body. Only the agent's message reads `body` (`./message.ts`);
- *  the cell carries only the lines a widget places, with no body
- *  (`./frame.ts`'s `cellOf`). */
-export type ReadLine = Line & { readonly body?: string }
-/** One list as Now holds it: who owns it, its identity (the plugin's name, or
- *  `<plugin>.<list>`), its heading, where its whole list is, and its lines. */
-export interface ReadSource {
-  readonly plugin: string
-  readonly key: string
-  readonly said: string
-  readonly href?: string
-  readonly items: ReadonlyArray<ReadLine>
-}
-
-/** An item as it was read. */
-export const lineOf = (item: AttentionItem): ReadLine => ({
-  id: item.id,
-  label: item.label,
-  ...(item.detail === undefined ? {} : { detail: item.detail }),
-  ...(item.href === undefined ? {} : { href: item.href }),
-  ...(item.tone === undefined ? {} : { tone: item.tone }),
-  ...(item.at === undefined ? {} : { at: atOf(item.at) }),
-  ...(item.body === undefined ? {} : { body: item.body }),
-})
-
-/** One source's reading as it was read: its first fifty items. */
-export const sourceOf = (
-  entry: { readonly plugin: string; readonly key: string; readonly said: string; readonly href?: string },
-  reading: AttentionReading,
-): ReadSource => ({
-  plugin: entry.plugin,
-  key: entry.key,
-  said: entry.said,
-  ...(entry.href === undefined ? {} : { href: entry.href }),
-  items: reading.items.slice(0, READ_CAP).map(lineOf),
-})
-
 /**
  * HOW A LINE OPENS. An olai address (`/…`) opens inside olai like any link;
  * an `https://` address opens a new browser tab; anything else is text with no
@@ -74,3 +36,44 @@ export const openingOf = (href: string | undefined): Opening => {
   if (/^https:\/\/[^/\\]/.test(href)) return { kind: "outside", href }
   return null
 }
+
+/** A line as the plugin read it: its words and, for the updating agent alone,
+ *  the item's body. Only the agent's message reads `body` (`./message.ts`);
+ *  the cell carries only the lines a widget places, with no body
+ *  (`./frame.ts`'s `cellOf`). */
+export type ReadLine = Line & { readonly body?: string }
+/** One list as Now holds it: who owns it, its identity (the plugin's name, or
+ *  `<plugin>.<list>`), its heading, where its whole list is, and its lines. */
+export interface ReadSource {
+  readonly plugin: string
+  readonly key: string
+  readonly said: string
+  readonly href?: string
+  readonly items: ReadonlyArray<ReadLine>
+}
+
+/** An item as it was read. A link is kept only where the page would make
+ *  one: an address no line opens is text. */
+export const lineOf = (item: AttentionItem): ReadLine => ({
+  id: item.id,
+  label: item.label,
+  ...(item.detail === undefined ? {} : { detail: item.detail }),
+  ...(item.href === undefined || openingOf(item.href) === null ? {} : { href: item.href }),
+  ...(item.tone === undefined ? {} : { tone: item.tone }),
+  ...(item.at === undefined ? {} : { at: atOf(item.at) }),
+  ...(item.body === undefined ? {} : { body: item.body }),
+})
+
+/** One source's reading as it was read: its first fifty items, and its own
+ *  address only where the page would make a link of it. */
+export const sourceOf = (
+  entry: { readonly plugin: string; readonly key: string; readonly said: string; readonly href?: string },
+  reading: AttentionReading,
+): ReadSource => ({
+  plugin: entry.plugin,
+  key: entry.key,
+  said: entry.said,
+  ...(entry.href === undefined || openingOf(entry.href) === null ? {} : { href: entry.href }),
+  items: reading.items.slice(0, READ_CAP).map(lineOf),
+})
+

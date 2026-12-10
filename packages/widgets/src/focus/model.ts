@@ -29,5 +29,4 @@ export const focus = defineWidget<typeof Data.Type, typeof Data.Type, FocusView>
     const item = lookup.item(data.id)
     return item === undefined ? undefined : { item, why: data.why }
   },
-  report: (view, place) => ({ items: [place(view.item.id)] }),
 })

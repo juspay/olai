@@ -1,65 +1,78 @@
 /**
  * THE READING FOR OUTSIDE PROGRAMS — what the plugin holds, as one JSON value
- * a status bar can draw: what is waiting on you, the dashboard the agent
- * composed over it, and how the updating stands.
+ * a status bar can draw: the page as it is drawn, the lines it places, what
+ * else waits, and how its updates stand.
  *
  * One pure function over the server's own value (`./wire.ts`'s `Now`, which
  * the updater makes), the catalogue and the day. It starts no run, reads no
  * list and changes nothing: everything here is already in hand.
  *
- * EVERY WORD HERE IS A LINE'S OWN, as its list handed it in, beside the
- * agent's short reasons: a `Now` holds no other words, and of the lines only
- * those a widget places, so this value cannot carry anything else either.
+ * THE WIDGETS ARE THE PAGE'S OWN VALUES (`shownOf`), never a second, thinner
+ * description of them: a reader gets the day's hours, the timeline's days, a
+ * tile's tone and each widget's own reasons because the page draws exactly
+ * that. A test pins their shape, so a change a renderer cannot see is seen.
  *
- * `version` IS `4`. Within a version fields are only added, so a reader keeps
- * working; a widget kind it does not know it skips, which is why a new widget
- * is not a new version. Version 3 has no line waiting on your answer, so
- * `waiting` has no `answers`. Version 4 renamed `sorting` and `sortedAt` to
- * `updating` and `updatedAt`. With no agent picked `needsYou`, `widgets` and
- * `waiting` are empty and `asOf` is `null`: Now holds no list then.
+ * `version` IS `5`. A reader skips a widget kind it does not know, so a new
+ * widget is not a new version; a field removed or changed in meaning is.
+ * Version 5 sends the page's own widgets, moves `updating` and `updated` to
+ * objects, gives each `waiting` entry its `key`, `href`, `waiting`, `new` and
+ * `said`, gives `needsYou` bare items with no `why` (reasons sit with the
+ * widget that placed them), and adds `today`, `state`, `every` and `nothing`.
+ * With no agent picked `needsYou`, `widgets` and `waiting` are empty and
+ * `asOf` is `null`: Now holds no list then.
  */
-import { type Catalogue, placedOf, reportOf, sentenceOf, type Tone } from "@olai/widgets"
+import { type Catalogue, type Item, placedOf, sentenceOf, type Shown, type Tone } from "@olai/widgets"
 
-import { frameOf } from "./frame.ts"
+import { alsoSaid, frameOf } from "./frame.ts"
 import { cellLookupOf } from "./lookup.ts"
+import { type State, stateOf } from "./state.ts"
 import type { Now } from "./wire.ts"
 
-export const VERSION = 4
+export const VERSION = 5
 
-/** One line of {@link Outside.needsYou} — the host's words, and the agent's
- *  reason where it gave one. */
-export interface OutsideLine {
-  /** The list it came from, as a reader sees it (`Agenda`). */
+/** One line of **Also waiting**. */
+export interface OutsideCount {
+  readonly key: string
+  /** The list's heading. */
   readonly source: string
-  readonly label: string
-  readonly detail?: string
-  /** The agent's reason, where a widget placing this line gave one. */
-  readonly why?: string
   readonly href?: string
-  readonly tone?: Tone
-  readonly at?: string
+  /** Lines the last update knew that no widget shows. */
+  readonly waiting: number
+  /** Lines it did not know. */
+  readonly new: number
+  /** The page's own words: `17 waiting, 3 new`. */
+  readonly said: string
 }
 
 export interface Outside {
   readonly version: typeof VERSION
   /** Moves whenever any other field does, and only then. */
   readonly revision: number
+  /** The day the page is drawn for, `YYYY-MM-DD`. */
+  readonly today: string
   /** The oldest time a list Now holds was read, or `null` with none held. */
   readonly asOf: string | null
   /** The picked agent's name, or `null`. */
   readonly agent: string | null
-  readonly updating: boolean
-  readonly paused: boolean
-  /** `null` until an answer was accepted. */
-  readonly updatedAt: string | null
+  /** The line under the heading, as the page draws it. */
+  readonly state: State
+  /** The update running now, or `null`. */
+  readonly updating: { readonly at: string; readonly count: number } | null
+  /** The last accepted update, or `null`. */
+  readonly updated: { readonly at: string; readonly count: number } | null
   readonly failed: { readonly at: string; readonly said: string } | null
-  readonly count: number
+  /** The `every` setting as written. */
+  readonly every: string
+  readonly paused: boolean
   readonly headline: string | null
-  readonly needsYou: ReadonlyArray<OutsideLine>
-  readonly widgets: ReadonlyArray<Readonly<Record<string, unknown>>>
-  /** Per source, the lines not in `needsYou` (**Also waiting**): how many
-   *  there are, and how many arrived since the last update. */
-  readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number; readonly new: number }>
+  readonly count: number
+  /** Every line the widgets place, once, in page order: the list's own words only. */
+  readonly needsYou: ReadonlyArray<Item>
+  /** The page's widgets, the very values it draws (`shownOf`). */
+  readonly widgets: ReadonlyArray<Shown>
+  readonly waiting: ReadonlyArray<OutsideCount>
+  /** The page says `Nothing needs you right now.` */
+  readonly nothing: boolean
 }
 
 /** FNV-1a over the value's own JSON, as a 32-bit number.
@@ -84,47 +97,42 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
  * drawn for and the oldest time a held list was read.
  *
  * `needsYou` is the page's own order: the widgets' lines, widget by widget,
- * each line once, with the first reason given for it, and every other line is
- * counted in `waiting`. A line that is only coming up is in no count: it is
- * not waiting on you today.
+ * each line once, and every other line is counted in `waiting`. A line that is
+ * only coming up is in no count: it is not waiting on you today.
  */
 export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
   const items = new Map(now.items.map((item) => [item.id, item] as const))
   const frame = frameOf(now, catalogue, today)
-  const placed = frame === null ? [] : placedOf(frame.shown)
-  const order = placed.map((one) => one.id)
-  const why = new Map(placed.flatMap((one) => one.why === undefined ? [] : [[one.id, one.why] as const]))
-  const counts = frame?.counts ?? []
-  const needsYou = order.flatMap((id) => {
+  const shown = frame?.shown ?? []
+  const needsYou = placedOf(shown).flatMap((id) => {
     const item = items.get(id)
-    if (item === undefined) return []
-    const reason = why.get(id)
-    return [{
-      source: item.source,
-      label: item.label,
-      ...(item.detail === undefined ? {} : { detail: item.detail }),
-      ...(reason === undefined ? {} : { why: reason }),
-      ...(item.href === undefined ? {} : { href: item.href }),
-      ...(item.tone === undefined ? {} : { tone: item.tone }),
-      ...(item.at === undefined ? {} : { at: item.at }),
-    } satisfies OutsideLine]
+    return item === undefined ? [] : [item]
   })
-  const place = (id: string): number => order.indexOf(id)
-  const widgets = reportOf(catalogue, frame?.shown ?? [], place)
   const headline = frame === null || now.updated === null ? undefined : sentenceOf(catalogue, now.updated.widgets, cellLookupOf(now, today))
   const value = {
     version: VERSION as typeof VERSION,
+    today,
     asOf: now.agent === null ? null : asOf,
     agent: now.agent?.name ?? null,
-    updating: now.updating !== null,
-    paused: now.paused,
-    updatedAt: now.updated?.at ?? null,
+    state: stateOf(now),
+    updating: now.updating,
+    updated: now.updated === null ? null : { at: now.updated.at, count: now.updated.count },
     failed: now.failed,
-    count: needsYou.length,
+    every: now.every,
+    paused: now.paused,
     headline: headline ?? null,
+    count: needsYou.length,
     needsYou,
-    widgets,
-    waiting: counts.map((one) => ({ source: one.said, count: one.waiting + one.fresh, new: one.fresh })),
+    widgets: shown,
+    waiting: (frame?.counts ?? []).map((one) => ({
+      key: one.key,
+      source: one.said,
+      ...(one.href === undefined ? {} : { href: one.href }),
+      waiting: one.waiting,
+      new: one.fresh,
+      said: alsoSaid(one),
+    })),
+    nothing: frame?.nothing ?? false,
   }
   return { ...value, revision: revisionOf(value) }
 }

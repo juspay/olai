@@ -22,6 +22,7 @@ import { name, NOTE } from "../index.ts"
 import { openingOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
 import { clockOf, stampAt } from "../reading.ts"
+import { stateOf } from "../state.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
 import type { Now } from "../wire.ts"
@@ -72,7 +73,7 @@ function AgentLine(props: {
     // says so without waiting for a press, and the timer it would name is
     // doing nothing.
     <Show when={props.now.engines.length > 0} fallback={
-      <div class={LINE} data-testid={TESTID.nowAgentLine} data-state="no-agent">
+      <div class={LINE} data-testid={TESTID.nowAgentLine} data-state={stateOf(props.now)}>
         <span class="text-ink">No agent is set up</span>
         <Show when={panelDoor()}>{(door) =>
           <button type="button" class={BUTTON} data-testid={TESTID.nowOpenPlugins} onClick={() => door().open("chat")}>Open plugins</button>}
@@ -80,7 +81,7 @@ function AgentLine(props: {
       </div>
     }>
       <Show when={props.now.agent !== null} fallback={
-        <div class={LINE} data-testid={TESTID.nowAgentLine} data-state={reading() ? "reading" : "pick"}>
+        <div class={LINE} data-testid={TESTID.nowAgentLine} data-state={stateOf(props.now)}>
           <span class="text-ink">{reading() ? READING_SAID : "Pick an agent for this page"}</span>
           <select aria-label="Agent" class="bg-transparent text-caption text-muted" data-testid={TESTID.nowAgentPick}
             value={chosen()} onChange={(event) => setEngine(event.currentTarget.value)}>
@@ -93,7 +94,7 @@ function AgentLine(props: {
         </div>
       }>
         <div class={LINE} data-testid={TESTID.nowAgentLine}
-          data-state={props.now.updating !== null ? "updating" : reading() ? "reading" : props.now.failed !== null ? "failed" : "updated"}>
+          data-state={stateOf(props.now)}>
           <Show when={props.seat} fallback={<span class="text-ink" data-testid={TESTID.nowAgentName}>{props.now.agent?.name}</span>}>
             {(seat) => <Dynamic component={seat()} item={{ kind: "note", path: NOTE }} draws="agent" />}
           </Show>
@@ -215,7 +216,7 @@ export function NowPage(props: {
              order a person reads and the order Tab visits are one. */
           <div class="now-columns" data-chat={card() === undefined ? undefined : ""}>
             <div class="now-board">
-                <Show when={shown().shown.length === 0 && shown().counts.length === 0 && props.now().updating === null && props.now().reading === null}>
+                <Show when={shown().nothing}>
                   <Empty line="Nothing needs you right now." />
                 </Show>
               <WidgetGrid shown={shown().shown} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())}>

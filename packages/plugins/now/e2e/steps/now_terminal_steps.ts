@@ -20,12 +20,19 @@ import { NOW_PAGE } from "../selectors.ts";
 const run = promisify(execFile);
 
 /** The fields these steps read of the verb's answer. */
+interface ReadingWidget {
+  readonly kind: string;
+  readonly width: string;
+  readonly placed: ReadonlyArray<{ readonly id: string; readonly why?: string }>;
+  readonly view: Readonly<Record<string, unknown>>;
+}
 interface Reading {
+  readonly state: string;
   readonly headline: string | null;
   readonly asOf: string | null;
   readonly needsYou: ReadonlyArray<{ readonly source: string; readonly label: string }>;
-  readonly widgets: ReadonlyArray<unknown>;
-  readonly waiting: ReadonlyArray<{ readonly source: string }>;
+  readonly widgets: ReadonlyArray<ReadingWidget>;
+  readonly waiting: ReadonlyArray<{ readonly key: string; readonly source: string; readonly href?: string; readonly waiting: number; readonly new: number; readonly said: string }>;
 }
 
 /** What the last read answered, per scenario, parsed and as printed. A
@@ -142,11 +149,46 @@ Then("a terminal reads {int} waiting under {string}", async function (this: Olai
   await this.waitUntil(async () => {
     const stdout = await terminal(this, ["surface", "now", "read", "--url", this.baseUrl]);
     printed = stdout;
-    const said = JSON.parse(stdout) as { readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number }> };
-    return (said.waiting.find((one) => one.source === source)?.count ?? 0) === count;
+    const said = JSON.parse(stdout) as { readonly waiting: ReadonlyArray<{ readonly source: string; readonly waiting: number; readonly new: number }> };
+    const one = said.waiting.find((entry) => entry.source === source);
+    return (one === undefined ? 0 : one.waiting + one.new) === count;
   }, `a terminal to read ${count} waiting under ${source}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; it read ${printed}`);
   });
+});
+
+/** Each widget's own reasons, in the page's order: what its `[data-why]`
+ *  elements say is what the read gives for that widget's placed lines. */
+Then("the terminal was given each widget's own reasons", async function (this: OlaiWorld) {
+  const want = readingIn(this).widgets.map((widget) => widget.placed.flatMap((one) => one.why === undefined ? [] : [one.why]));
+  let seen: ReadonlyArray<ReadonlyArray<string>> = [];
+  await this.waitUntil(async () => {
+    seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`).evaluateAll((all) =>
+      all
+        .slice()
+        .sort((one, two) => Number(one.getAttribute("data-at")) - Number(two.getAttribute("data-at")))
+        .map((one) => [...one.querySelectorAll("[data-why]")].map((why) => (why.textContent ?? "").trim())));
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the page to draw the reasons ${JSON.stringify(want)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+  });
+});
+
+/** One number tile in the read, by its caption, and the tone it wears. */
+Then("the terminal's tile {string} is marked {string}", function (this: OlaiWorld, caption: string, tone: string) {
+  const widget = readingIn(this).widgets.find((one) => one.kind === "tally");
+  assert.ok(widget !== undefined, "the reading to hold a tally");
+  // The read is the server's own JSON, which these steps read as the page's value.
+  const tiles = widget.view["tiles"] as ReadonlyArray<{ readonly caption: string; readonly tone?: string }> | undefined;
+  assert.ok(tiles !== undefined, `the tally to hold tiles: ${JSON.stringify(widget.view)}`);
+  const tile = tiles.find((one) => one.caption === caption);
+  assert.ok(tile !== undefined, `the tally to hold the tile ${JSON.stringify(caption)}: ${JSON.stringify(tiles)}`);
+  assert.strictEqual(tile.tone ?? "", tone);
+});
+
+/** The line under the heading, as a program reads it. */
+Then("the terminal was given the state {string}", function (this: OlaiWorld, said: string) {
+  assert.strictEqual(readingIn(this).state, said);
 });
 
 Then("the terminal was given the page's headline", async function (this: OlaiWorld) {

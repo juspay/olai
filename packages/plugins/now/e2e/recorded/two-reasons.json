@@ -1,0 +1,4 @@
+[
+  { "widget": "focus", "args": { "label": "order the worktop", "why": "Order it first." } },
+  { "widget": "list", "args": { "items": [{ "label": "order the worktop", "why": "The fitters need it." }] } }
+]

@@ -139,5 +139,4 @@ export const day = defineWidget<typeof Data.Type, typeof Data.Type, DayView>({
       lanes: Math.max(1, ...pins.map((pin) => pin.lane + 1)),
     }
   },
-  report: (view, place) => ({ items: [...view.chips, ...view.pins].map((one) => place(one.item.id)) }),
 })
