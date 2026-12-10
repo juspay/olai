@@ -46,7 +46,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts an update that long after the last began. A failed `soon` update waits for a list to change. With `every` off, nothing starts on its own.
 
-[^beat]: How often olai reads every list: every `soon` while an update can start, else every `every` (chat off, the page paused). It is timed from when olai last read them all, whatever else happened since. A list that says it changed, such as Mail after an agent archives a mail, is read at once, alone.
+[^beat]: How often olai reads every list: every `soon` while an update can start, else every `every` (chat off, the page paused). It is timed from when olai last read them all, whatever else happened since. olai also reads every list when the server machine's day turns. A list that says it changed, such as Mail after an agent archives a mail, is read at once, alone.
 
 [^ended]: While the Now chat is in a turn, **Refresh** says so instead of sending into it. After a turn that was not an update's ends there, olai starts no update for two minutes; **Refresh** is not held by it. An update olai had already sent when your turn began runs as soon as that turn ends; the two minutes hold the one after it.
 
@@ -62,7 +62,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
 
-[^read]: The same answer an agent gets by calling the tool `now_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). It is version 5: a reader of version 4 must be updated. On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
+[^read]: The same answer an agent gets by calling the tool `now_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 
 [^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer. It calls the olai the home-manager module starts, at `http://127.0.0.1:7714`, unless that module's host or port was changed; any other olai is named with `--url` or `OLAI_SURFACE_URL` ([../connecting-agents.md](../connecting-agents.md)).
 

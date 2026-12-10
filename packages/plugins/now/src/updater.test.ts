@@ -4,6 +4,7 @@ import { CATALOGUE } from "@olai/widgets"
 import { Deferred, Effect, Exit, Fiber, Scope } from "effect"
 
 import { comingUp } from "./lookup.ts"
+import { untilNextDay } from "./reading.ts"
 import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, UPDATE_RULE, STANDING, TEACH } from "./message.ts"
 import { type Door, type Kept, makeUpdater, PAUSE_AFTER, QUIET_AFTER, SAID, type Updater, type Tie } from "./updater.ts"
 import { toolsFor } from "./tools.ts"
@@ -58,6 +59,8 @@ interface List {
   readonly reads: Count
   readonly answered: Count
   readonly cut: Count
+  /** The day each read was asked for, in order. */
+  readonly days: () => ReadonlyArray<string>
   readonly set: (next: ReadonlyArray<AttentionItem>) => void
   readonly change: () => void
   /** Reads started from now wait until {@link release}. */
@@ -71,9 +74,11 @@ const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>, 
   const reads = countOf()
   const answered = countOf()
   const cut = countOf()
+  const days: Array<string> = []
   const entry: AttentionEntry = {
     plugin: key, key, said, order: 20, moved: () => moved, ...(tools === undefined ? {} : { tools }),
-    read: () => Effect.suspend(() => {
+    read: (day) => Effect.suspend(() => {
+      days.push(day)
       const lines = items
       const wait = gate === null ? Effect.promise(() => Promise.resolve()) : Deferred.await(gate)
       reads.add()
@@ -91,6 +96,7 @@ const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>, 
     reads,
     answered,
     cut,
+    days: () => days,
     set: (next) => { items = next },
     change: () => { moved++ },
     hold: () => { gate = Deferred.makeUnsafe<void>() },
@@ -802,7 +808,7 @@ describe("the soon rule", () => {
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
     expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:worktop", "journal:alcove"])
   })
-  test("every off, a paused page, chat off and a working Now chat start none, and the timer is not woken for soon", async () => {
+  test("every off, a paused page, chat off and a working Now chat start none; with every off only the day's turn wakes the timer", async () => {
     const w = await updatedWorld({ reports: true })
     w.setItems([...known, fresh])
     w.journal.change()
@@ -810,7 +816,8 @@ describe("the soon rule", () => {
     w.updater.setEvery("off")
     await run(w.updater.tick)
     expect(w.updater.holdOf()).toBe("off")
-    expect(w.updater.nextWake()).toBeNull()
+    // With `every` off and an agent tied, the day's turn is the one wake left.
+    expect(w.updater.nextWake()).toBe(untilNextDay(w.at()))
     w.updater.setEvery("15m")
     await run(w.chat(false))
     await run(w.updater.tick)
@@ -1129,6 +1136,36 @@ describe("this machine's day", () => {
     expect(w.updater.today()).toBe("2026-08-13")
     await run(w.updater.opened("2026-08-11"))
     expect(w.updater.today()).toBe("2026-08-11")
+  })
+
+  test("the day turning reads every list again for the new day by the first step after midnight", async () => {
+    const w = world()
+    await run(w.tie(TIE))
+    // With every off, the beat never makes a list due again: the day's turn is
+    // the only thing that can.
+    w.updater.setEvery("off")
+    await run(w.updater.tick)
+    const before = w.journal.days().length
+    // 09:00 on the 12th, plus fifteen hours, is midnight on the 13th.
+    w.pass(15 * 60 * MINUTE)
+    await run(w.updater.tick)
+    expect(w.journal.days().slice(before)).toEqual(["2026-08-13"])
+  })
+
+  test("with every off and an agent tied, the next wake is the day's turn", async () => {
+    const w = world()
+    await run(w.tie(TIE))
+    w.updater.setEvery("off")
+    // 09:00 on the 12th to midnight is fifteen hours, and the turn is the only
+    // thing left to wake for.
+    expect(w.updater.nextWake()).toBe(15 * 60 * MINUTE)
+  })
+
+  test("with no agent the next wake is unchanged", async () => {
+    const w = world()
+    expect(w.updater.nextWake()).toBe(15 * MINUTE)
+    w.updater.setEvery("off")
+    expect(w.updater.nextWake()).toBeNull()
   })
 })
 
