@@ -1152,13 +1152,31 @@ describe("this machine's day", () => {
     expect(w.journal.days().slice(before)).toEqual(["2026-08-13"])
   })
 
-  test("with every off and an agent tied, the next wake is the day's turn", async () => {
-    const w = world()
-    await run(w.tie(TIE))
+  test("with every off and an agent tied, only the day's turn wakes the timer", async () => {
+    const w = await updatedWorld()
     w.updater.setEvery("off")
-    // 09:00 on the 12th to midnight is fifteen hours, and the turn is the only
-    // thing left to wake for.
-    expect(w.updater.nextWake()).toBe(15 * 60 * MINUTE)
+    // A `soon` longer than the quiet, so the quiet is over while the new line
+    // is still inside `soon`.
+    w.updater.setSoon("10m")
+    expect(w.updater.nextWake()).toBe(untilNextDay(w.at()))
+    w.pass(2 * MINUTE)
+    // The line is read now, and arrived thirty seconds before the next step:
+    // it is inside `soon`, and still only the day's turn wakes the timer.
+    w.setItems([...AGENDA, { id: "alarm", label: "the alarm goes off", at: "2026-08-12" }])
+    w.journal.change()
+    await run(w.updater.tick)
+    w.pass(30_000)
+    expect(w.updater.nextWake()).toBe(untilNextDay(w.at()))
+  })
+
+  test("with every on, the day's turn bounds the next wake before the beat does", async () => {
+    const w = await updatedWorld()
+    await run(w.updater.tick)
+    // 09:00 plus fourteen hours and fifty-nine minutes is 23:59.
+    w.pass(14 * 60 * MINUTE + 59 * MINUTE)
+    await run(w.updater.tick)
+    expect(w.updater.nextWake()).toBe(60_000)
+    expect(w.updater.nextWake()).not.toBe(2 * MINUTE)
   })
 
   test("with no agent the next wake is unchanged", async () => {

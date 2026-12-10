@@ -520,10 +520,13 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
       // THE DAY'S TURN IS AN EVENT OF ITS OWN: with an agent tied the step must
       // run once this machine's day changes, whatever `every` says.
       const untilTurn = Math.max(0, untilNextDay(deps.now()))
+      // WITH NO BEAT the day's turn is the only thing to wake for: the quiet
+      // and `soon` rules can start nothing with `every` off.
+      if (ms === null) return untilTurn
       // UNTIL THE BEAT IS DUE, not for a whole beat: a wake in between (a list
       // saying it changed, an update ending) does not put off the look at every
       // list. At 0 the beat has passed, so the next step reads every list.
-      const untilBeat = ms === null ? untilTurn : Math.max(0, lookedAll + ms - Date.parse(deps.now()))
+      const untilBeat = Math.max(0, lookedAll + ms - Date.parse(deps.now()))
       // THE QUIET ENDS BEFORE ANYTHING ELSE: a step then starts nothing, so
       // this is the only moment worth waking for until it has passed.
       const quiet = quietUntil - Date.parse(deps.now())
