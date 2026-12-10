@@ -70,14 +70,14 @@ One answer, shortened to one widget and one count:
 
 ### The line's state
 
-| State | What the page says |
+| State | The page's own words |
 | --- | --- |
-| `no-agent` | No agent is set up. |
-| `pick` | An agent can be picked. |
-| `reading` | A press is reading its lists. |
-| `updating` | An update is running. |
-| `failed` | The last update failed; `failed` holds its words. |
-| `updated` | The page holds an update. |
+| `no-agent` | `No agent is set up` |
+| `pick` | `Pick an agent for this page` |
+| `reading` | `Reading your lists…` |
+| `updating` | `Working… reading 11 items`, where 11 is `updating.count` |
+| `failed` | `Could not update at 09:18.` followed by `failed.said` |
+| `updated` | `Updated 3 min ago · 11 items`, from `updated`, or `Not updated yet` while `updated` is `null` |
 
 </details>
 
@@ -230,14 +230,14 @@ A field that is not there is absent, not `null`. On the page, a day's heading in
 
 `parts` holds one entry for each list that draws a part of its own on the page: its `key`, its `source`, its `href` where it has one, and its `view`. Such a list is not in `waiting`, as on the page. A list with nothing to say is absent.
 
-The Agenda's `view` holds `said`, the folded line's words, and `line`, a line of time as above. A row's `item` may carry `trail` and `data`, as a line's entry says. The page draws these rows under **Today**, and each day's heading is a link.
+The Agenda's `view` holds `said`, the folded line's words, and `line`, a line of time as above. A row's `item` may carry `trail` and `data`, as a line's entry says. Each day's heading on the page opens that day's page, and the days stand under **Earlier**, **Today** and **Later**, as the line's `band` says.
 
 </details>
 
 ## Reading it
 
 - A link opens only where the page would make one. An address starting `/` opens inside olai, so put the server's address before it, such as `http://127.0.0.1:7714/house.olai#a1b2c3`. An `https://` address opens a browser tab, and anything else is text.
-- Every time in the value is the server machine's local time. Place now on the day strip with that machine's clock, not the reader's.
+- A line's `at`, a pin's `time` and a row's `when` are the server machine's local time. Place now on the day strip with that machine's clock, not the reader's. `asOf` and the `at` of `updating`, `updated` and `failed` are instants written in UTC.
 - `revision` changes when any field does, a new day included. Reading the value starts no update and reads no list, so poll it on a timer and compare `revision`.
 
 ## Changed names
