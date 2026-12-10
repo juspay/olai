@@ -294,7 +294,7 @@ yield* (yield* Attention).register({
   read: (day) => Effect.succeed({ items: [{ id: "tomatoes", label: "Water the tomatoes" }] }),
   // lines kept from an earlier look add `from`: when they were read
   // its owner's own part on the page, for a reader outside: never a look
-  whole: (day) => Effect.succeed({ said: "2 overdue", line: lineFor(rows, day) }),
+  whole: () => Effect.succeed({ said: "2 overdue", line: { rungs: [] } }),
 })
 ```
 

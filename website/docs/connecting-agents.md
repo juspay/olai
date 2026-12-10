@@ -126,8 +126,8 @@ once.[^recipes]
     over the subcommands does not break on it.
 
 [^now]: The answer is version 5: the page's own widgets, where each stands,
-    what else waits, and the Agenda's part. A reader of version 4 must be
-    updated. Anyone who may call the server may read it, under the same rule
+    what else waits, and the Agenda's part. Anyone who may call the server may
+    read it, under the same rule
     as every other subcommand. A bar compares `revision`, which changes only
     when something else in the answer does. Reading it starts no update and
     counts as nobody opening the page. Every field is on its own page
