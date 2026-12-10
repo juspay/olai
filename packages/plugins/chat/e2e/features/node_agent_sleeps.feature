@@ -119,6 +119,10 @@ Feature: A node agent tidies its own memory when nobody is looking
     When the next sleep asks a question
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
+    # server has written `chat-agent-sleep`, and the rewrite below would race it
+    # — losing the mark and leaving the node never due.
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     Then the sleep's question is waiting
     And the sleep pass has had its chance
@@ -158,6 +162,10 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
+    # server has written `chat-agent-sleep`, and the rewrite below would race it
+    # — losing the mark and leaving the node never due.
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # WHICH HALF, if this ever fails: the marker is one shot, so a pass stopped
     # after it was read leaves the next one an ordinary turn and no refused call
@@ -192,6 +200,10 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
+    # server has written `chat-agent-sleep`, and the rewrite below would race it
+    # — losing the mark and leaving the node never due.
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     And the quiet window is given its full run
     # THE PASS IS MID-TURN, so the item says so rather than "due": a person looking
@@ -241,6 +253,10 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
+    # server has written `chat-agent-sleep`, and the rewrite below would race it
+    # — losing the mark and leaving the node never due.
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # THE PASS IS MID-TURN: the fake holds its turn open, so the permit is held
     # and this node's turn is marked as olai's own.
@@ -273,6 +289,10 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
+    # server has written `chat-agent-sleep`, and the rewrite below would race it
+    # — losing the mark and leaving the node never due.
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     Then the node agent "install" has been tidied
     # A PERSON STOPS IT, which is the one press the pass must not read as a
@@ -303,6 +323,10 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
+    # server has written `chat-agent-sleep`, and the rewrite below would race it
+    # — losing the mark and leaving the node never due.
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # BOTH REFUSED, in the fence's own words — and the pass still finishes: what
     # it was asked to do was inside the subtree.
