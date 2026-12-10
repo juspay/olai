@@ -1,5 +1,5 @@
 /**
- * READING NOW FROM A TERMINAL — `olai surface dashboard read`, run as a real
+ * READING NOW FROM A TERMINAL — `olai surface now read`, run as a real
  * process against the very server this scenario's browser is reading.
  *
  * The verb's own shape is pinned in `packages/server/src/surfaceCliNow.test.ts`
@@ -44,13 +44,38 @@ const binary = (): string => {
   return bin;
 };
 
+/**
+ * ONE READ of the binary, through the same environment every spawn gets: the
+ * dead address unless the step names this scenario's own server. A step that
+ * names no address must not fall through to the olai installed on this machine.
+ */
+const terminal = async (
+  world: OlaiWorld,
+  argv: ReadonlyArray<string>,
+  env: Readonly<Record<string, string | undefined>> = {},
+): Promise<string> => {
+  const { stdout } = await run(binary(), argv, {
+    env: { ...process.env, OLAI_SURFACE_URL: "http://127.0.0.1:1", ...env },
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return stdout;
+};
+
+const readNow = async (world: OlaiWorld, argv: ReadonlyArray<string>, env?: Readonly<Record<string, string | undefined>>): Promise<void> => {
+  const stdout = await terminal(world, argv, env);
+  lastReading.set(world, { said: JSON.parse(stdout) as Reading, printed: stdout });
+};
+
 When("I read Now from a terminal", async function (this: OlaiWorld) {
-  const { stdout } = await run(
-    binary(),
-    ["surface", "dashboard", "read", "--url", this.baseUrl],
-    { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 },
-  );
-  lastReading.set(this, { said: JSON.parse(stdout) as Reading, printed: stdout });
+  await readNow(this, ["surface", "now", "read", "--url", this.baseUrl]);
+});
+
+When("I read Now from a terminal with the address before the plugin's name", async function (this: OlaiWorld) {
+  await readNow(this, ["surface", "--url", this.baseUrl, "now", "read"]);
+});
+
+When("I read Now from a terminal with the address from the variable", async function (this: OlaiWorld) {
+  await readNow(this, ["surface", "now", "read"], { OLAI_SURFACE_URL: this.baseUrl });
 });
 
 const printedIn = (world: OlaiWorld): { readonly said: Reading; readonly printed: string } => {
@@ -115,7 +140,7 @@ Then("the terminal was given no line and no count", function (this: OlaiWorld) {
 Then("a terminal reads {int} waiting under {string}", async function (this: OlaiWorld, count: number, source: string) {
   let printed = "";
   await this.waitUntil(async () => {
-    const { stdout } = await run(binary(), ["surface", "dashboard", "read", "--url", this.baseUrl], { env: { ...process.env }, maxBuffer: 32 * 1024 * 1024 });
+    const stdout = await terminal(this, ["surface", "now", "read", "--url", this.baseUrl]);
     printed = stdout;
     const said = JSON.parse(stdout) as { readonly waiting: ReadonlyArray<{ readonly source: string; readonly count: number }> };
     return (said.waiting.find((one) => one.source === source)?.count ?? 0) === count;

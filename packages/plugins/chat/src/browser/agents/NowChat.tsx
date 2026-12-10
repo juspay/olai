@@ -1,6 +1,6 @@
 /**
  * THE NOW PAGE'S CHAT, IN THE PLACE THE PAGE KEEPS FOR IT — one card in the seat
- * `olai-plugin-dashboard/contract`'s `nowChat` declares, drawing the
+ * `olai-plugin-now/contract`'s `nowChat` declares, drawing the
  * conversation of `_olai/Now.md` with the parts every other fold draws it with
  * and no part of its own.
  *

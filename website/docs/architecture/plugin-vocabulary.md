@@ -281,7 +281,7 @@ A plugin's record file and directory are [in the plugin system](plugin-system.md
 
 ### `Attention`
 
-Hands in what is waiting on the person, for the Now page ([../plugins/dashboard.md](../plugins/dashboard.md)). Core always provides it.
+Hands in what is waiting on the person, for the Now page ([../plugins/now.md](../plugins/now.md)). Core always provides it.
 
 ```ts
 yield* (yield* Attention).register({

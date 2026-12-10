@@ -1,6 +1,6 @@
 /**
  * THE AGENT'S PART OF THE NOW PAGE'S LINE — what chat draws in the seat the
- * Now page keeps for it (`olai-plugin-dashboard/contract`'s `agentLine`):
+ * Now page keeps for it (`olai-plugin-now/contract`'s `agentLine`):
  * the agent's mark and name, how its chat stands, and — once pressed — the
  * model it runs on and how full its conversation is, at the head of the line;
  * the way into that chat at its end.

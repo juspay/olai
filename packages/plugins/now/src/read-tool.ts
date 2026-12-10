@@ -8,7 +8,7 @@
  * timer, as often as it likes, and the page behaves as if nobody had.
  *
  * `mutates: false` is what makes it a read everywhere it is published:
- * `dashboard_read` at `/mcp`, `olai surface dashboard read` from a terminal,
+ * `now_read` at `/mcp`, `olai surface now read` from a terminal,
  * admitted by that door's own rule.
  */
 import { UsageFailure } from "@olai/format"

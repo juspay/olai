@@ -79,6 +79,9 @@ interface Row {
   readonly section: string
   readonly label?: string
   readonly quiet?: boolean
+  /** The word this row had: a person's settings row and a chat's restriction
+   *  written under it are still read as this row's. Read, never written. */
+  readonly formerly?: string
 }
 
 /** The rows, from the one file. It is read here rather than imported from
@@ -89,7 +92,7 @@ function readRows(): ReadonlyArray<Row> {
   const file = resolve(HERE, "olai.yml")
   const parsed = load(readFileSync(file, "utf8"))
   if (!Array.isArray(parsed)) throw new Error(`bundle: ${file} is not a list of rows`)
-  return parsed.map((row: unknown, at: number) => {
+  const rows = parsed.map((row: unknown, at: number) => {
     const one = row as Partial<Row>
     if (typeof one?.id !== "string" || typeof one?.name !== "string") {
       throw new Error(`bundle: row ${at} of ${file} needs an \`id\` and a \`name\``)
@@ -100,6 +103,10 @@ function readRows(): ReadonlyArray<Row> {
     if (one.label !== undefined && (typeof one.label !== "string" || one.label.length === 0)) throw new Error(`bundle: ${one.id} label must be a name`)
     if (one.quiet !== undefined && one.quiet !== true) throw new Error(`bundle: ${one.id} quiet must be true when present`)
     if ("config" in one) throw new Error(`bundle: ${one.id} config belongs to its plugin schema, not olai.yml`)
+    if (
+      one.formerly !== undefined
+      && (typeof one.formerly !== "string" || one.formerly.length === 0)
+    ) throw new Error(`bundle: ${one.id} formerly must be the word the row had`)
     return {
       id: one.id,
       name: one.name,
@@ -109,8 +116,23 @@ function readRows(): ReadonlyArray<Row> {
       ...(one.profiles === undefined ? {} : { profiles: one.profiles }),
       ...(one.switchHint === undefined ? {} : { switchHint: one.switchHint }),
       ...(one.quiet === true ? { quiet: true } : {}),
+      ...(one.formerly === undefined ? {} : { formerly: one.formerly }),
     }
   })
+  const ids = new Set(rows.map((row) => row.id))
+  const was = new Map<string, string>()
+  for (const row of rows) {
+    if (row.formerly !== undefined && ids.has(row.formerly)) {
+      throw new Error(`bundle: ${row.id} was formerly \`${row.formerly}\`, which is another row's id`)
+    }
+    if (row.formerly === undefined) continue
+    const held = was.get(row.formerly)
+    if (held !== undefined) {
+      throw new Error(`bundle: ${held} and ${row.id} both say they were formerly \`${row.formerly}\``)
+    }
+    was.set(row.formerly, row.id)
+  }
+  return rows
 }
 
 /** THE PACKAGE a row's module lives in — the module specifier with its subpath
@@ -202,7 +224,7 @@ function rowsModule(rows: ReadonlyArray<Row>): string {
     .map((row) =>
       `  { id: ${quoted(row.id)}, name: ${quoted(row.name)}${hasDoor(row, "./server") ? "" : `, browserOnly: true${hasDoor(row, "./slots") ? `, slots: ${quoted(`${packageOf(row)}/slots`)}` : ""}`}${
         row.disabled === true ? ", disabled: true" : ""
-      }${row.profiles === undefined ? "" : `, profiles: [${row.profiles.map(quoted).join(", ")}]`}${row.switchHint === undefined ? "" : `, switchHint: ${prose(row.switchHint)}`}, section: ${prose(row.section)}${row.label === undefined ? "" : `, label: ${prose(row.label)}`}${row.quiet === true ? ", quiet: true" : ""} },`
+      }${row.profiles === undefined ? "" : `, profiles: [${row.profiles.map(quoted).join(", ")}]`}${row.switchHint === undefined ? "" : `, switchHint: ${prose(row.switchHint)}`}, section: ${prose(row.section)}${row.label === undefined ? "" : `, label: ${prose(row.label)}`}${row.quiet === true ? ", quiet: true" : ""}${row.formerly === undefined ? "" : `, formerly: ${quoted(row.formerly)}`} },`
     )
     .join("\n")
   const entries = rows

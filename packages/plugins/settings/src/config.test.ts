@@ -11,7 +11,8 @@ const Config = Schema.Struct({
 })
 const declarations: Declarations = new Map([["example", Config], ["another", Config]])
 const row = (custom: object = {}) => JSON.stringify({ id: "example", title: "example", ord: "a0", custom })
-const read = (files: Record<string, string>, warn = (_: string) => {}) => readConfiguration(readingOf(setOf(files)), declarations, 1, warn)
+const read = (files: Record<string, string>, warn = (_: string) => {}, formerly: ReadonlyMap<string, string> = new Map()) =>
+  readConfiguration(readingOf(setOf(files)), declarations, 1, warn, formerly)
 
 test("no file and no row use every schema default", () => {
   expect(read({}).rows.get("example")?.config).toEqual({ mode: "quiet", limit: 5, watch: { interval: "1m" } })
@@ -66,4 +67,31 @@ test("a refused file leaf publishes its raw text and problem beside the effectiv
   const value = at.rows.get("example")!.values.find(one => one.key === "mode")!
   expect(value).toMatchObject({ value: "quiet", setBy: "default", control: { kind: "choice", options: ["quiet", "loud"] }, problem: { raw: "louder" } })
   expect(value.problem!.why).toContain("quiet")
+})
+
+/** THE ROW A PERSON MAY HAVE FILED UNDER AN OLD WORD, with one setting on it. */
+const EveryConfig = Schema.Struct({
+  every: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("15m")), Schema.annotate({ description: "how often" })),
+})
+const nowDeclarations: Declarations = new Map([["now", EveryConfig]])
+const filed = (title: string, custom: object) => JSON.stringify({ id: `${title}-settings`, title, ord: "a0", custom })
+
+test("a row filed under the word the plugin had gives its values to the current name", () => {
+  const formerly = new Map([["now", "dashboard"]])
+  const at = readConfiguration(readingOf(setOf({ "_olai/Settings.olai": filed("dashboard", { on: "no", every: "2h" }) })),
+    nowDeclarations, 1, () => {}, formerly)
+  expect(at.rows.get("now")?.on).toBe(false)
+  expect(at.rows.get("now")?.config).toEqual({ every: "2h" })
+  // THE NODE IS WHAT THE PANEL'S SWITCH AND A SETTING CHANGE WRITE THROUGH: a
+  // reader that answered the old row's values but not its node would make the
+  // next press add a second row and lose `every`.
+  expect(at.rows.get("now")?.node).toEqual({ id: "dashboard-settings", file: "_olai/Settings.olai" })
+})
+
+test("with both titles the current one wins", () => {
+  const formerly = new Map([["now", "dashboard"]])
+  const file = [filed("dashboard", { on: "yes", every: "2h" }), filed("now", { on: "no", every: "30m" })].join("\n")
+  const at = readConfiguration(readingOf(setOf({ "_olai/Settings.olai": file })), nowDeclarations, 1, () => {}, formerly)
+  expect(at.rows.get("now")?.on).toBe(false)
+  expect(at.rows.get("now")?.config).toEqual({ every: "30m" })
 })

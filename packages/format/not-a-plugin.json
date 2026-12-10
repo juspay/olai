@@ -1,5 +1,5 @@
 {
-  "//files": "`memoryFiles` and the local `files` in derive.ts name the FILES a node's memory lives in, and the references table's `files` part is the part keyed by a PATH \u2014 a path, or a path and an element \u2014 beside its rows, names and tags: the set's own word, not the files row.",
+  "//files": "`memoryFiles` and the local `files` in derive.ts name the FILES a node's memory lives in, and the references table's `files` part is the part keyed by a PATH — a path, or a path and an element — beside its rows, names and tags: the set's own word, not the files row.",
   "//chat": "typing.ts's `chat-opens` is a word the FILE FORMAT once told vaults they could declare and now only keeps legal (`RETIRED_KINDS`): a promise of the format's, not a reading of the chat row.",
   "capture": {
     "src/inbox.ts": 10,
@@ -47,7 +47,7 @@
     "src/patch.ts": 4,
     "src/searching.ts": 1
   },
-  "//markdown": "The word names the GRAMMAR a file's body is written in \u2014 the `Markdown` document, `isMarkdown`, and the set readers `markdownIn`/`markdownAt` \u2014 not the markdown row.",
+  "//markdown": "The word names the GRAMMAR a file's body is written in — the `Markdown` document, `isMarkdown`, and the set readers `markdownIn`/`markdownAt` — not the markdown row.",
   "markdown": {
     "src/agents.ts": 2,
     "src/dates.ts": 1,
@@ -109,5 +109,21 @@
     "src/searching.ts": 1,
     "src/typing.ts": 17,
     "src/writing.ts": 1
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/agenda.ts": 6,
+    "src/changes.ts": 2,
+    "src/filter.ts": 34,
+    "src/incremental.ts": 4,
+    "src/kinds.ts": 3,
+    "src/links/names.ts": 4,
+    "src/narrowing.ts": 2,
+    "src/patch.ts": 2,
+    "src/references/pointing.ts": 11,
+    "src/tape.ts": 44,
+    "src/typing.ts": 4,
+    "src/validate.ts": 3,
+    "src/writing.ts": 6
   }
 }

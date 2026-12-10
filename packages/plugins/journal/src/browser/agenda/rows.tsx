@@ -59,7 +59,7 @@ import { Link } from "olai-plugin-navigation/routing"
 import { zoomNode } from "olai-plugin-navigation/routes"
 
 import { TESTID } from "../../testids.ts"
-import { nowPartRoute } from "olai-plugin-dashboard/route"
+import { nowPartRoute } from "olai-plugin-now/route"
 import { agendaRowsFolded, setAgendaRowsFolded } from "./fold.ts"
 import { ROW_DOT } from "./owed.ts"
 

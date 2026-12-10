@@ -7,7 +7,7 @@ import "../../../packages/widgets/src/all.css"
 import "../styles/widgets.css"
 
 /** A call as the agent makes it: the tool's name, then its arguments. */
-const callOf = (kind: string, call: unknown): string => `dashboard_${kind}(${JSON.stringify(call, null, 2)})`
+const callOf = (kind: string, call: unknown): string => `now_${kind}(${JSON.stringify(call, null, 2)})`
 ---
 
 <Base
@@ -58,7 +58,7 @@ const callOf = (kind: string, call: unknown): string => `dashboard_${kind}(${JSO
       <li>A number of its own. olai counts every tile.</li>
       <li>More than {preview.caps.widgets} widgets, or more than {preview.caps.placed} lines.</li>
     </ul>
-    <p class="widget-told">A line that is dealt with leaves its widget, and olai counts what the agent left out. Read <a href={hrefOf("plugins/dashboard")}>how the Now page works</a>.</p>
+    <p class="widget-told">A line that is dealt with leaves its widget, and olai counts what the agent left out. Read <a href={hrefOf("plugins/now")}>how the Now page works</a>.</p>
   </div>
 </section>
 

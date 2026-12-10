@@ -1,5 +1,5 @@
 import { defineAppRoute, type Route } from "olai-plugin-navigation/routes"
-import { nowPartRoute } from "olai-plugin-dashboard/route"
+import { nowPartRoute } from "olai-plugin-now/route"
 
 import { journalWire } from "./wire.ts"
 import type { AgendaPageRequest, DayPageRequest } from "../wire.ts"

@@ -609,7 +609,7 @@ export default definePlugin({
 
     /** THE VAULT'S HALF OF THE AGENTS ROSTER, held across revisions: which node
      *  and which note carries a tie, what it is called, how big its memory is. */
-    const nodeAgents = agentsRoster()
+    const nodeAgents = agentsRoster(bundle.current)
     // A RESTRICTION THIS ACTIVATION WROTE holds from the moment it is written,
     // not from the revision that brings it back: the chat it restricts starts
     // in the same breath, and its first seat and first ticket must already be
@@ -1500,7 +1500,7 @@ export default definePlugin({
             () => {
               const said = restrictionAt(node)
               if (said === null) return null
-              return { rule: restrictionIn(said), person: chat?.personTurnAt(node) === true }
+              return { rule: restrictionIn(said, bundle.current), person: chat?.personTurnAt(node) === true }
             },
           ),
         onState: () => {},

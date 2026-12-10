@@ -1,6 +1,6 @@
 import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
-import { agentLine, nowChat, nowRunning } from "olai-plugin-dashboard/contract"
+import { agentLine, nowChat, nowRunning } from "olai-plugin-now/contract"
 import { NowSeat } from "./browser/agents/NowSeat.tsx"
 import { NowChat } from "./browser/agents/NowChat.tsx"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
@@ -298,7 +298,7 @@ export const components = {
    *  (`./browser/agents/NowSeat.tsx`).
    *
    *  A component of its own, on the service Now stands behind for as long as
-   *  it runs (`olai-plugin-dashboard/contract`'s `nowRunning`), because the
+   *  it runs (`olai-plugin-now/contract`'s `nowRunning`), because the
    *  seat is that page's: with the Now row off there is no page and no
    *  `agentLine` to sit in, and a contribution made anyway waits in the
    *  renderer for a location nobody declares — which the tab reads as a part

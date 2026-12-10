@@ -57,7 +57,7 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 370 features and 2914 Gherkin `Scenario`/`Scenario Outline` entries, 70 of them outlines. It is 176 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 349 of the 370 and 161 of the 176, with 21 features and 15 step files left here as the app's own:
+This suite is 370 features and 2918 Gherkin `Scenario`/`Scenario Outline` entries, 70 of them outlines. It is 176 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 349 of the 370 and 161 of the 176, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
@@ -70,10 +70,10 @@ This suite is 370 features and 2914 Gherkin `Scenario`/`Scenario Outline` entrie
 | `vault-plugins` | 11 | 81 | | `theme` | 4 | 24 |
 | `tabs` | 12 | 76 | | `trash` | 3 | 21 |
 | `google` | 10 | 74 | | `settings` | 4 | 18 |
-| `dashboard` | 15 | 73 | | `sidebar` | 3 | 16 |
+| `now` | 15 | 76 | | `sidebar` | 3 | 16 |
 | `files` | 8 | 61 | | `browsing` | 2 | 16 |
 | `hypertext` | 1 | 50 | | `odu` | 1 | 11 |
-| `link-preview` | 2 | 45 | | `capture` | 3 | 11 |
+| `link-preview` | 2 | 45 | | `capture` | 3 | 12 |
 | `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
 | `git` | 9 | 41 | | `identity` | 2 | 9 |
 | `claude` | 5 | 38 | | `youtube` | 1 | 5 |

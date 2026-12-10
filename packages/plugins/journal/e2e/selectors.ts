@@ -21,7 +21,7 @@
 
 import { selector } from "@olai/web/testlib";
 
-import { TESTID as NOW_TESTID } from "olai-plugin-dashboard/testids";
+import { TESTID as NOW_TESTID } from "olai-plugin-now/testids";
 import { TESTID } from "../src/testids.ts";
 
 /** The rail's way to the agenda — the collapsed column's face of the **Now**

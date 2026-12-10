@@ -78,5 +78,22 @@
   "//chat": "Gmail's own system label id `CHAT`, which `isSystem` treats as Gmail's: Google's mailbox vocabulary, not the chat row.",
   "chat": {
     "src/mail/mailbox.ts": 1
+  },
+  "//now": "The time word (a variable or Date.now()), its own `now` setting (Mail and Calendar on the Now page), and the `now` attention sources Mail and Calendar hand in with their warnings about Now's list.",
+  "now": {
+    "src/account.ts": 15,
+    "src/appliance/testlib/fake-google.ts": 2,
+    "src/appliance/testlib/fake-mcp.ts": 1,
+    "src/browser/Readout.tsx": 2,
+    "src/browser/Row.tsx": 2,
+    "src/calendar/now.ts": 2,
+    "src/calendar/tools.ts": 1,
+    "src/calls.ts": 1,
+    "src/mail/alert.ts": 4,
+    "src/mail/now.ts": 5,
+    "src/mail/writes.ts": 1,
+    "src/now.ts": 14,
+    "src/server.ts": 10,
+    "src/settings.ts": 2
   }
 }

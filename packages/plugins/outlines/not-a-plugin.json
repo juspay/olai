@@ -74,5 +74,16 @@
   "vault": {
     "src/server.ts": 6,
     "src/tools.ts": 1
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/OutlinePage.tsx": 19,
+    "src/browser/PageView.tsx": 4,
+    "src/browser/filter/asking.ts": 5,
+    "src/browser/fold/memory.ts": 6,
+    "src/browser/fold/refiling.ts": 1,
+    "src/browser/live/duration/TookChip.tsx": 4,
+    "src/browser/menu/chunk.ts": 1,
+    "src/tools.ts": 7
   }
 }

@@ -99,7 +99,7 @@ export default definePlugin({
       door: chats.current,
       kept: yield* local.load,
       save: (kept) => Effect.catch(local.save(kept),
-        (refusal) => Effect.logWarning(`dashboard: what Now holds could not be saved: ${String(refusal)}`)),
+        (refusal) => Effect.logWarning(`now: what Now holds could not be saved: ${String(refusal)}`)),
       createNote: Effect.catch(gate.run({ op: "create-doc", file: NOTE, text: NOTE_TEXT }, "web"), () => Effect.void),
       keeps: name,
       catalogue: CATALOGUE,

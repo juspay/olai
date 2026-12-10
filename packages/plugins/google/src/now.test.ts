@@ -269,7 +269,7 @@ const behindTheDoor = (body: (parts: {
     opened.push(one)
     const plugins = yield* openPlugins({ vars: {}, now: () => "2026-08-12T09:00:00Z", served: "/tmp/x" })
     let reader: { readonly current: () => ReadonlyArray<AttentionEntry> } | undefined
-    yield* mountPlugin(plugins.host, definePlugin({ name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { reader = yield* Attention }) }))
+    yield* mountPlugin(plugins.host, definePlugin({ name: "now", needs: [Attention], apply: Effect.gen(function*() { reader = yield* Attention }) }))
     const google = yield* mountPlugin(plugins.host, definePlugin({
       name: "google", needs: [Attention], apply: Effect.gen(function*() {
         const held = makeHeld()

@@ -372,6 +372,14 @@ nix:
     out=$(sh scripts/nix-out.sh .#olai)
     echo >&2 "nix run .#olai -- --help"
     nix run .#olai --accept-flake-config -- --help > /dev/null
+    # The address a read calls when nothing names one is the address the
+    # home-manager module starts the service on (nix/runtime.nix).
+    installed="http://$(nix eval --raw .#lib.defaultHost --accept-flake-config):$(nix eval .#lib.defaultPort --accept-flake-config)"
+    page=$("$out/bin/olai" surface --help)
+    case "$page" in
+      *"$installed"*) echo "packaged default address: $installed" ;;
+      *) echo "olai surface --help does not name $installed, the address nix/runtime.nix starts the service on" >&2; exit 1 ;;
+    esac
     # EVERY DECLARED KNOB, asserted of the wrapper the build actually ships.
     # The fold's `knobsTable` (read as raw text through
     # `.#olai.passthru.knobsTable`) names each variable's kind (`file` or

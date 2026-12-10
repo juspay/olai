@@ -45,7 +45,7 @@
  */
 import { DocumentPath, NodeId, type Address } from "@olai/format"
 import { NodeHttpServer, NodeRuntime, NodeServices } from "@effect/platform-node"
-import { reportingRunEdge, surfaceCommands, surfaceHelp } from "@kolu/surface-cli"
+import { type EndpointRequest, reportingRunEdge, surfaceCommands, surfaceHelp } from "@kolu/surface-cli"
 import { addressOf, printAddress } from "@olai/format"
 import { CONFIGURATION_FILE } from "@olai/plugin-api/configuration"
 import { toStdout } from "@olai/log"
@@ -54,7 +54,7 @@ import { Argument, CliConfig, Command, Flag, GlobalFlag } from "effect/cli"
 
 import { allowedOrigins } from "./allowedOrigins.ts"
 import { clientDist } from "./clientDist.ts"
-import { dialOlai, endpointFlags } from "./dial.ts"
+import { dialOlai, surfaceRoot } from "./dial.ts"
 import { dieWithParent } from "./dieWithParent.ts"
 import { AGENT_SIBLINGS } from "@olai/bundle/agent-face"
 import type { Tool } from "@olai/ops"
@@ -170,7 +170,7 @@ const annotationsFor = (row: string, tools: ReadonlyArray<Tool>) =>
   Object.fromEntries(tools.map((tool) => [tool.name, {
     ...(POSITIONALS[`${row}_${tool.name}`] === undefined ? {} : { positional: POSITIONALS[`${row}_${tool.name}`] }),
     // `changes`, and not `kind === "read"`: a surface verb says so with its own
-    // `mutates`, and `dashboard read` is one — it would otherwise print a
+    // `mutates`, and `now read` is one — it would otherwise print a
     // write's one line over an answer that wrote nothing.
     ...(changes(tool) ? { render: wrote } : {}),
   }]).filter(([, one]) => Object.keys(one as object).length > 0))
@@ -204,7 +204,7 @@ const annotationsFor = (row: string, tools: ReadonlyArray<Tool>) =>
 const HELP = {
   command: "surface",
   purpose:
-    "Call any verb of a running olai from a terminal — the same verbs an agent has, against the vault --url names.",
+    "Call any verb of a running olai from a terminal — the same verbs an agent has, against the olai --url or $OLAI_SURFACE_URL names, or the one on this machine for a read.",
   groups: [
     // Capture first because it is the reason most people type this at all, and
     // it is the one row whose whole table is a single verb.
@@ -212,7 +212,7 @@ const HELP = {
     { title: "Outlines and documents", verbs: ["outlines", "markdown"] },
     { title: "Search", verbs: ["search"] },
     { title: "Files", verbs: ["files", "trash"] },
-    { title: "The Now page", verbs: ["dashboard"] },
+    { title: "The Now page", verbs: ["now"] },
     // What the vault IS, rather than what is in it: how it is recorded, what is
     // wrong with it, and the plugins it defines.
     { title: "The vault itself", verbs: ["vault", "git", "vault-plugins"] },
@@ -225,18 +225,13 @@ const HELP = {
     search: "search nodes --text 'is:todo prop:pr'",
     markdown: "markdown map",
   },
-  flags: [
-    {
-      spelling: "--url <server>",
-      description:
-        "the olai to call — the address a browser opens (required; there is no default, and no remembered vault)",
-    },
-  ],
   answer: [
-    "A write prints one line — where it landed, and a link to the row it made; --json prints the whole",
-    "record instead. Every other answer goes to stdout as JSON already. A refusal goes to stderr, also as",
-    "JSON, on exit 1.",
-    "Exit 2 is a command that was wrong and never left this process, 3 is nothing serving at --url, 130 is Ctrl-C.",
+    "A write prints one line: where it landed, and a link to the row it made. `list` prints a table.",
+    "--json prints the whole answer as JSON instead of either. Every other command prints JSON with or",
+    "without --json: indented on a terminal, on one line when another program reads it.",
+    "A command that changes something must name its olai with --url or $OLAI_SURFACE_URL.",
+    "A refusal goes to stderr as JSON, on exit 1.",
+    "Exit 2 is a command that was wrong and never left this process, 3 is nothing serving at the address, 130 is Ctrl-C.",
     "Locally the server admits loopback with no credential; through a reverse proxy the login it injects is the",
     "authentication, and is what a capture is recorded as. Off loopback and with no proxy, set $OLAI_TOKEN.",
   ].join("\n"),
@@ -358,8 +353,10 @@ const surfaceCli = {
     annotate: annotationsFor(key, row.tools as ReadonlyArray<Tool>),
   }])),
   endpoint: {
-    flags: endpointFlags,
-    resolve: dialOlai,
+    // The flags are the PARENT's shared ones (`./dial.ts`'s `surfaceRoot`), so
+    // there is nothing left in this value to read: the request is the only
+    // thing the resolution needs from the command about to run.
+    resolve: (_values: unknown, request: EndpointRequest) => dialOlai(request),
     // The door is `/mcp`, which answers one POST with one frame and pushes
     // nothing — so `watch` and `--follow` are not mounted at all rather than
     // offered and then always failing (`./dial.ts`).
@@ -369,7 +366,7 @@ const surfaceCli = {
   info: { name: "olai" },
 } as const
 
-const surfaceCmd = Command.make("surface").pipe(
+const surfaceCmd = surfaceRoot.pipe(
   Command.withDescription(surfaceHelp(surfaceCli)),
   Command.withSubcommands([...surfaceCommands(surfaceCli)]),
 )

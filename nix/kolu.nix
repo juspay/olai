@@ -155,6 +155,13 @@
 #     the roster is on an open wire; olai's `wire.ts` awaits it as before. No
 #     exported signature changed. https://github.com/juspay/kolu/pull/2478
 #
+#   * PR #2493 — `resolve` is told whether the command changes anything
+#     (`resolve(values, request)`, `request.mutates`), so a host may refuse a
+#     write that named no server as a usage error instead of dialling a default;
+#     `--json` is accepted by every command. A host endpoint flag named `json`
+#     is refused at build. `olai surface` rests on all three.
+#     https://github.com/juspay/kolu/pull/2493
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.

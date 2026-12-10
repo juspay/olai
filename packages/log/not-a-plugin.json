@@ -2,5 +2,10 @@
   "//search": "A URL's query (`searchParams`), not the search row.",
   "search": {
     "src/stamp.ts": 4
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/link.ts": 3,
+    "src/sparing.ts": 3
   }
 }

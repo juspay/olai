@@ -16,7 +16,7 @@ import { serviceTag } from "@olai/plugin-api/services"
 import type { AgentItem } from "@olai/format"
 import type { JSX } from "@solidjs/web"
 
-export const name = "dashboard"
+export const name = "now"
 
 /** The note the updating agent's chat belongs to. */
 export const NOTE = "_olai/Now.md"
@@ -115,4 +115,4 @@ export const nowPartHref = (word: string): `/now/${string}` => `/now/${word}`
  * as a part of the contributing row that never started.
  */
 export interface NowRunning {}
-export const nowRunning = serviceTag<NowRunning>("dashboard.running")
+export const nowRunning = serviceTag<NowRunning>("now.running")

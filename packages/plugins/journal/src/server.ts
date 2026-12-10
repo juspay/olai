@@ -30,7 +30,7 @@ import { agendaAttention, ATTENTION_CAP } from "./attention.ts"
 import { door as agendaDoor, WORD as AGENDA_WORD } from "./agenda.ts"
 import { coming, dated, owed } from "./readings.ts"
 import { faces, name, surface } from "./wire.ts"
-import { nowPartHref } from "olai-plugin-dashboard/contract"
+import { nowPartHref } from "olai-plugin-now/contract"
 
 export { faces, name, surface } from "./wire.ts"
 

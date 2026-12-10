@@ -1,5 +1,5 @@
 import { BundleModules, definePlugin, Offers, ConfigurationSource, Vault } from "@olai/plugin-api/services"
-import { CONFIGURATION_FILE, type Configuration } from "@olai/plugin-api/configuration"
+import { CONFIGURATION_FILE, formerlyOf, type Configuration } from "@olai/plugin-api/configuration"
 import type { Plugin } from "@olai/plugin-api"
 import { claimedOf, type Reading } from "@olai/format"
 import { Effect, Exit, Scope, Semaphore, SubscriptionRef } from "effect"
@@ -13,6 +13,7 @@ export default definePlugin({
   apply: Effect.gen(function*() {
     const vault = yield* Vault
     const modules = yield* (yield* BundleModules).read
+    const formerly = formerlyOf(modules)
     const offers = yield* Offers
     const declarations: Declarations = new Map(modules.map((one) => [one.name,
       (one.exports as { default: Plugin }).default.config]))
@@ -30,7 +31,7 @@ export default definePlugin({
     })
     yield* Effect.addFinalizer(() => withdraw)
     yield* vault.revision((revision: { value: Reading; rev: number }) => updates.withPermit(Effect.gen(function*() {
-      const next = readConfiguration(revision.value, declarations, revision.rev, warn)
+      const next = readConfiguration(revision.value, declarations, revision.rev, warn, formerly)
       if (next.file !== undefined) selected = next.file
       if (claimedOf(revision.value.claims, selected) === null) {
         // An unavailable storage reader is absence, not a defaults publication.

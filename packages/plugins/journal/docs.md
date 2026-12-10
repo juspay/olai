@@ -11,7 +11,7 @@ The journal plugin is on by default.[^owns]
 | `/today` | Your current local day. |
 | `/d/YYYY-MM-DD` | One named day, such as `/d/2026-08-12`. |
 
-The agenda itself is one part of your [Now page](dashboard.md), drawn as a line of time.[^part] The address `/agenda` opens it,[^agenda] as does **Go to Agenda** in the command palette.[^claims] The rows on all of these are the dated rows of your outlines.[^rows] A day with nothing on it offers to create that day's note.[^empty]
+The agenda itself is one part of your [Now page](now.md), drawn as a line of time.[^part] The address `/agenda` opens it,[^agenda] as does **Go to Agenda** in the command palette.[^claims] The rows on all of these are the dated rows of your outlines.[^rows] A day with nothing on it offers to create that day's note.[^empty]
 
 ## What the journal adds to the sidebar
 
@@ -35,7 +35,7 @@ Another plugin, including one [your own directory defines](../dynamic-plugins.md
 
 [^agenda]: `/agenda` opens Now with the agenda unfolded and in view, and an old `/agenda?q=is%3Atodo` link arrives narrowed by the same query.
 
-    With the Now plugin switched off there is no agenda, no badge and no **Go to Agenda**. `/agenda` then says the `dashboard` row is off, and a reminder's press opens the day it is about.
+    With the Now plugin switched off there is no agenda, no badge and no **Go to Agenda**. `/agenda` then says the `now` row is off, and a reminder's press opens the day it is about.
 
 [^part]: Every past day that still owes something, oldest first, then today, then the next seven days that hold anything. Today is on the line whether or not anything is due on it. A day says how far away it feels, such as `in 2 weeks`, a long wait is named, and the future is drawn fainter.
 

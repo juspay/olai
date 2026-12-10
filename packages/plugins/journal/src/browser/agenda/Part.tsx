@@ -6,7 +6,7 @@
  * past day that still owes something, oldest first; today; and the next days
  * that hold anything — the same reading, whole, from the same stream. What
  * changed is where it is drawn and who draws the line: the Now page offers a
- * seat per source (`olai-plugin-dashboard/contract`'s `nowPart`) and the
+ * seat per source (`olai-plugin-now/contract`'s `nowPart`) and the
  * widget kit owns the line of time (`@olai/widgets/solid`'s `Spine`), which
  * reads the days, the distances, the silences and the pills off each line's
  * own `at`. Nothing about what is owed moved; the drawing did.
@@ -57,7 +57,7 @@
 import { Spine } from "@olai/widgets/solid"
 import { feltOn, type Item } from "@olai/widgets"
 import type { DayEntry } from "@olai/format"
-import type { PartProps } from "olai-plugin-dashboard/contract"
+import type { PartProps } from "olai-plugin-now/contract"
 import type { Drawn } from "olai-plugin-outlines/page"
 import { filterBox } from "olai-plugin-outlines/filter-box"
 import { datedMenus, pageReadings, titles } from "olai-plugin-outlines/contract"

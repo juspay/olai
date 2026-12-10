@@ -36,7 +36,7 @@
     "olai-plugin-vault": "workspace:*",
     "olai-plugin-alerts": "workspace:*",
     "olai-plugin-preferences": "workspace:*",
-    "olai-plugin-dashboard": "workspace:*",
+    "olai-plugin-now": "workspace:*",
     "@olai/widgets": "workspace:*"
   },
   "devDependencies": {

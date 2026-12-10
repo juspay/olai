@@ -42,8 +42,8 @@
  */
 import { tools as capture } from "olai-plugin-capture/tools"
 import { surface as captureSurface } from "olai-plugin-capture/surface"
-import { tools as dashboard } from "olai-plugin-dashboard/read-tool"
-import { surface as dashboardSurface } from "olai-plugin-dashboard/wire"
+import { tools as now } from "olai-plugin-now/read-tool"
+import { surface as nowSurface } from "olai-plugin-now/wire"
 import { tools as files } from "olai-plugin-files/tools"
 import { surface as filesSurface } from "olai-plugin-files/surface"
 import { tools as git } from "olai-plugin-git/tools"
@@ -85,6 +85,6 @@ export const AGENT_SIBLINGS = {
   capture: { surface: captureSurface, expose: NO_RESOURCES, tools: capture },
   git: { surface: gitSurface, expose: NO_RESOURCES, tools: git },
   "vault-plugins": { surface: definitionsSurface, expose: NO_RESOURCES, tools: definitions },
-  dashboard: { surface: dashboardSurface, expose: NO_RESOURCES, tools: dashboard },
+  now: { surface: nowSurface, expose: NO_RESOURCES, tools: now },
   vault: { surface: vaultSurface, expose: vault, tools: [] },
 } as const

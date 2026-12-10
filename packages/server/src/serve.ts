@@ -14,7 +14,7 @@ import { CurrentWho, whoRoute } from "./who.ts";
 import { diaryRoute } from "./diary.ts";
 import { checkUpgradeHeaders } from "@kolu/surface-app/upgrade-headers";
 import { BUNDLE_NAMES, ROWS, configsOf, mountBundle, offersOf, provide, settled, offered, reportBundle, rowsNaming, setRow, } from "@olai/bundle/bundle";
-import { bundleRank } from "@olai/bundle";
+import { bundleCurrent, bundleRank } from "@olai/bundle";
 import { emitter, liveLevel } from "@olai/log";
 import { ConfigurationSource, Vault as ContentRevision, Identity, openPlugins, type ToolServer, } from "@olai/plugin-api/services";
 import { Deferred, Effect, Layer } from "effect";
@@ -163,6 +163,7 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
       advertisedFor: (server, tool) => readAdvertised?.(server, tool) ?? null,
       ticketFor: (...args) => issueTicket?.(...args) ?? null,
         rank: bundleRank,
+        current: bundleCurrent,
         localStateFor: (plugin) => localStateFor(plugin, served, (line) => say(Effect.logWarning(line))),
         changed: () => onChange.run(),
     });

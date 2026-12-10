@@ -12,5 +12,11 @@
   },
   "trash": {
     "src/endpoint.ts": 2
+  },
+  "//now": "The time word (a variable or Date.now()), and the Now page in the refusal sentences an agent is sent — `the lists on Now name`.",
+  "now": {
+    "src/endpoint.ts": 6,
+    "src/tickets.ts": 3,
+    "src/tools.ts": 3
   }
 }

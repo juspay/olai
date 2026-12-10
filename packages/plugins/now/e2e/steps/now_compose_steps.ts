@@ -24,9 +24,9 @@ const WIDGET = `${NOW_PAGE} [data-widget]`;
 const setting = (world: OlaiWorld, key: "every" | "soon", value: string): void => {
   const file = "_olai/Settings.olai";
   const nodes = existsSync(join(world.scratch(), file)) ? [...world.servedNodes(file)] : [];
-  const row = nodes.find((node) => node.title === "dashboard");
+  const row = nodes.find((node) => node.title === "now");
   if (row) row.custom = { ...(row.custom as object), [key]: value };
-  else nodes.push({ id: "dashboard-settings", ord: "a8", title: "dashboard", custom: { on: "yes", [key]: value } });
+  else nodes.push({ id: "now-settings", ord: "a8", title: "now", custom: { on: "yes", [key]: value } });
   world.writeServed(file, nodes.map((node) => JSON.stringify(node)).join("\n"));
 };
 Given("Now updates every {string}", function (this: OlaiWorld, value: string) {
@@ -34,6 +34,23 @@ Given("Now updates every {string}", function (this: OlaiWorld, value: string) {
 });
 Given("Now updates for new lines {string} after an update began", function (this: OlaiWorld, value: string) {
   setting(this, "soon", value);
+});
+
+/** A file whose whole policy is one row under a title a person may have typed
+ *  before this plugin was called `now`. */
+Given("the settings file holds a row {string} switched off", function (this: OlaiWorld, title: string) {
+  this.writeServed("_olai/Settings.olai", JSON.stringify({ id: `${title}-settings`, ord: "a8", title, custom: { on: "no" } }));
+});
+
+/** THE FILE AFTER A PRESS still holds that one row, under the old title, and
+ *  no row for the current one: the panel's switch writes through the node the
+ *  reader answered, not by minting a row titled `now`. */
+Then("the settings file still holds one row titled {string} switched on", function (this: OlaiWorld, title: string) {
+  const nodes = this.servedNodes("_olai/Settings.olai") as ReadonlyArray<{ readonly title?: string; readonly custom?: Readonly<Record<string, string>> }>;
+  assert.strictEqual(nodes.length, 1, `the settings file holds ${nodes.length} rows, not one`);
+  assert.strictEqual(nodes[0]?.title, title);
+  assert.strictEqual(nodes[0]?.custom?.["on"], "yes");
+  assert.ok(!nodes.some((one) => one.title === "now"), "a row titled `now` was added beside the old one");
 });
 
 /** The stand-in's next update stops once asked, until `the agent is released`. */
@@ -333,10 +350,10 @@ When("the note {string} is deleted outside olai", function (this: OlaiWorld, not
 });
 
 /** THE `every` SETTING AS A PERSON CHANGES IT: in **Preferences**, where the
- *  plugin's promoted row is (`plugin-dashboard-every`). */
+ *  plugin's promoted row is (`plugin-now-every`). */
 When("I set Now's every to {string} in the preferences", async function (this: OlaiWorld, value: string) {
   await showPreferences(this.page);
-  const input = this.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", "plugin-dashboard-every")} ${selector(PLUGIN_TESTID.pluginKnob)} input`);
+  const input = this.wholeWindow().locator(`${PREFS_ROW}${attr("data-pref", "plugin-now-every")} ${selector(PLUGIN_TESTID.pluginKnob)} input`);
   await input.fill(value, { timeout: POLL_TIMEOUT });
   await input.press("Enter");
 });

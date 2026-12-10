@@ -1,6 +1,6 @@
 @scratch:now
 Feature: A program on this machine reads what Now holds
-  `olai surface dashboard read` prints what the page holds as one JSON value.
+  `olai surface now read` prints what the page holds as one JSON value.
   It reads nothing new and starts no update, so what it hands a status bar is
   the page a person is looking at: the same lines, in the same order, with the
   agent's own sentence on top.
@@ -36,6 +36,20 @@ Feature: A program on this machine reads what Now holds
     And no line on Now says "waiting on your answer"
     When I read Now from a terminal
     Then the terminal was given no list named "Chats"
+    And there should be no page errors
+
+  Scenario: The server's address may come before the plugin's name
+    Given I open the app
+    Then the Now agent line reads "pick"
+    When I read Now from a terminal with the address before the plugin's name
+    Then the terminal was given no line and no count
+    And there should be no page errors
+
+  Scenario: The address may come from the variable
+    Given I open the app
+    Then the Now agent line reads "pick"
+    When I read Now from a terminal with the address from the variable
+    Then the terminal was given no line and no count
     And there should be no page errors
 
   Scenario: With no agent picked, the terminal is given no line and no count

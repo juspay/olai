@@ -30,5 +30,10 @@
   "vault": {
     "src/server.ts": 6,
     "src/tools.ts": 2
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/document/documents.tsx": 3,
+    "src/tools.ts": 3
   }
 }

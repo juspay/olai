@@ -1341,8 +1341,8 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
     "scripts/test-shard.sh": ["git", "odu", "files", "markdown"],
     "// shell.nix": "the dev shell carries OLAI_KOLU_HYDRATE / OLAI_KOLU_EXTERNALS — harness constants outside any plugin's `olai.knobs`; the vault's OSS_OLAI_VAULT workspace import does not match `OLAI_VAULT` and is not a knob spelling",
     "shell.nix": ["kolu"],
-    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`, `@google:`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; and a `@fetch:` scenario's server is pointed at the agent downloads row's own stand-in through that row's testlib door — this file spells no variable of its",
-    "packages/tests/support/hooks.ts": ["alerts", "git", "agent-distro", "kolu", "odu", "google", "files", "capture", "markdown"],
+    "// packages/tests/support/hooks.ts": "the e2e harness's per-tag setup spells the plugins its scenario tags drive (`@alerts`, `@markdown-paints`, `@google:`), the tool suites it exercises (git, files, capture), and the worker constants it seeds; and a `@fetch:` scenario's server is pointed at the agent downloads row's own stand-in through that row's testlib door — this file spells no variable of it. `now` is the time word it reads a fixture state into",
+    "packages/tests/support/hooks.ts": ["alerts", "git", "now", "agent-distro", "kolu", "odu", "google", "files", "capture", "markdown"],
     "// packages/tests/support/workers.ts": "the e2e harness's isolation loop reads the fold-derived KNOBS list and deletes every declared knob the wrapper could have baked; the google row's variable names travel beside it",
     "packages/tests/support/workers.ts": ["git", "odu", "google"],
   }

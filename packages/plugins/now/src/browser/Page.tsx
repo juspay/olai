@@ -18,7 +18,7 @@ import { Dynamic, type JSX } from "@solidjs/web"
 import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js"
 
 import type { AgentLineProps, NowChatProps, NowPart } from "../index.ts"
-import { NOTE } from "../index.ts"
+import { name, NOTE } from "../index.ts"
 import { openingOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
 import { clockOf, stampAt } from "../reading.ts"
@@ -115,7 +115,7 @@ function AgentLine(props: {
             </Show>
           </span>
           <Show when={panelDoor()} fallback={<span class="px-1.5" data-testid={TESTID.nowEvery}>{everySaid(props.now.every)}</span>}>
-            {(door) => <button type="button" class={BUTTON} data-testid={TESTID.nowEvery} onClick={() => door().open("dashboard")}>{everySaid(props.now.every)}</button>}
+            {(door) => <button type="button" class={BUTTON} data-testid={TESTID.nowEvery} onClick={() => door().open(name)}>{everySaid(props.now.every)}</button>}
           </Show>
           <button type="button" class={BUTTON} data-testid={TESTID.nowRefresh} disabled={props.asking || reading() || props.now.updating !== null}
             onClick={() => props.refresh()}>{props.now.failed !== null ? "Try again" : "Refresh"}</button>

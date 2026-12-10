@@ -28,7 +28,7 @@ test("an ordinary seat is handed whatever this host is running", async () => {
 })
 
 test("a read-only seat is handed none of them", async () => {
-  const handed = handedProbes(() => "dashboard", () => Effect.succeed(RUNNING))
+  const handed = handedProbes(() => "now", () => Effect.succeed(RUNNING))
   expect(await Effect.runPromise(handed())).toEqual([])
 })
 
@@ -36,6 +36,6 @@ test("the restriction is read when the session is opened, not when the seat is t
   let keeps: string | null = null
   const handed = handedProbes(() => keeps, () => Effect.succeed(RUNNING))
   expect(await Effect.runPromise(handed())).toEqual(RUNNING)
-  keeps = "dashboard"
+  keeps = "now"
   expect(await Effect.runPromise(handed())).toEqual([])
 })

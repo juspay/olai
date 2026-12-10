@@ -287,6 +287,7 @@ as `Set` or `Not set` and never shows the value.
 | `OLAI_HOSTNAME` | the machine name the page shows |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, other provider keys | secrets the agents olai starts inherit |
 | `OLAI_TOKEN` | the token the terminal client sends ([connecting-agents.md](connecting-agents.md)) |
+| `OLAI_SURFACE_URL` | the olai the terminal client calls when `--url` is left out ([connecting-agents.md](connecting-agents.md)) |
 
 A path you set is used as written, never guessed from how it is spelt. Where a
 row lists what it found in the environment, a path the packaging supplied

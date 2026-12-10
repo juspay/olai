@@ -42,6 +42,7 @@ import {
   vaultEvents,
   Wakes,
   Attention,
+  Bundle,
   Watching,
 } from "./services.ts"
 import type { AttentionItem } from "./services.ts"
@@ -1274,7 +1275,7 @@ test("an attention source is stamped, ordered, pulses, and leaves with its plugi
     const plugins = yield* runtime({ rank: (plugin) => RANK[plugin] ?? 99 })
     let attention: Attention | undefined
     yield* mountPlugin(plugins.host, definePlugin({
-      name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
+      name: "now", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
     }))
     const pulses = yield* Queue.unbounded<void>()
     yield* Effect.forkScoped(Stream.runForEach(attention!.changes, () => Queue.offer(pulses, undefined)))
@@ -1338,7 +1339,7 @@ const listOf = (list: string | undefined, said: string, order: number) => ({
 const readerOf = (plugins: { readonly host: Parameters<typeof mountPlugin>[0] }) => Effect.gen(function*() {
   let attention: Attention | undefined
   yield* mountPlugin(plugins.host, definePlugin({
-    name: "dashboard", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
+    name: "now", needs: [Attention], apply: Effect.gen(function*() { attention = yield* Attention }),
   }))
   return attention!
 })
@@ -1476,3 +1477,19 @@ test("a read that dies, or answers no list of items, is one notice line; a read 
     yield* home.dispose
     expect((yield* Fiber.join(reading)).items).toEqual([])
   }))))
+
+/**
+ * THE WORD A ROW HAD reaches the runtime as data, beside its rank: a root with
+ * no bundle answers every word as itself, and a root with one maps only the
+ * words its rows had.
+ */
+test("the bundle's current word is the identity by default and the config's function when given", async () => {
+  const read = (config: Partial<PluginsConfig>) => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime(config)
+    let bundle: Bundle | undefined
+    yield* mountPlugin(plugins.host, definePlugin({ name: "probe", needs: [Bundle], apply: Effect.gen(function*() { bundle = yield* Bundle }) }))
+    return [bundle!.current("dashboard"), bundle!.current("journal")]
+  })))
+  expect(await read({})).toEqual(["dashboard", "journal"])
+  expect(await read({ current: (word) => word === "dashboard" ? "now" : word })).toEqual(["now", "journal"])
+})

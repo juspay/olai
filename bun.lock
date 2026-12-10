@@ -70,7 +70,6 @@
         "olai-plugin-claude": "workspace:*",
         "olai-plugin-codex": "workspace:*",
         "olai-plugin-csv": "workspace:*",
-        "olai-plugin-dashboard": "workspace:*",
         "olai-plugin-files": "workspace:*",
         "olai-plugin-git": "workspace:*",
         "olai-plugin-google": "workspace:*",
@@ -85,6 +84,7 @@
         "olai-plugin-markdown": "workspace:*",
         "olai-plugin-mcp": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
+        "olai-plugin-now": "workspace:*",
         "olai-plugin-odu": "workspace:*",
         "olai-plugin-omp": "workspace:*",
         "olai-plugin-opencode": "workspace:*",
@@ -370,11 +370,11 @@
         "@solidjs/web": "^2.0.4",
         "effect": "4.1.5",
         "olai-plugin-alerts": "workspace:*",
-        "olai-plugin-dashboard": "workspace:*",
         "olai-plugin-files": "workspace:*",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-markdown": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
+        "olai-plugin-now": "workspace:*",
         "olai-plugin-outlines": "workspace:*",
         "olai-plugin-plugin-inspector": "workspace:*",
         "olai-plugin-search": "workspace:*",
@@ -440,30 +440,6 @@
       },
       "devDependencies": {
         "@olai/surface": "workspace:*",
-        "@olai/tests": "workspace:*",
-      },
-    },
-    "packages/plugins/dashboard": {
-      "name": "olai-plugin-dashboard",
-      "version": "0.1.0",
-      "dependencies": {
-        "@olai/format": "workspace:*",
-        "@olai/ops": "workspace:*",
-        "@olai/plugin-api": "workspace:*",
-        "@olai/ui-primitives": "workspace:*",
-        "@olai/web": "workspace:*",
-        "@olai/widgets": "workspace:*",
-        "@solidjs/web": "^2.0.4",
-        "effect": "4.1.5",
-        "olai-plugin-layout": "workspace:*",
-        "olai-plugin-navigation": "workspace:*",
-        "olai-plugin-plugin-inspector": "workspace:*",
-        "olai-plugin-sidebar": "workspace:*",
-        "olai-plugin-ui-renderer": "workspace:*",
-        "solid-js": "^2.0.4",
-      },
-      "devDependencies": {
-        "@olai/effect-cordis": "workspace:*",
         "@olai/tests": "workspace:*",
       },
     },
@@ -645,10 +621,10 @@
         "@solidjs/web": "^2.0.4",
         "effect": "4.1.5",
         "olai-plugin-alerts": "workspace:*",
-        "olai-plugin-dashboard": "workspace:*",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-markdown": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
+        "olai-plugin-now": "workspace:*",
         "olai-plugin-outlines": "workspace:*",
         "olai-plugin-preferences": "workspace:*",
         "olai-plugin-ui-renderer": "workspace:*",
@@ -806,6 +782,30 @@
         "solid-js": "^2.0.4",
       },
       "devDependencies": {
+        "@olai/tests": "workspace:*",
+      },
+    },
+    "packages/plugins/now": {
+      "name": "olai-plugin-now",
+      "version": "0.1.0",
+      "dependencies": {
+        "@olai/format": "workspace:*",
+        "@olai/ops": "workspace:*",
+        "@olai/plugin-api": "workspace:*",
+        "@olai/ui-primitives": "workspace:*",
+        "@olai/web": "workspace:*",
+        "@olai/widgets": "workspace:*",
+        "@solidjs/web": "^2.0.4",
+        "effect": "4.1.5",
+        "olai-plugin-layout": "workspace:*",
+        "olai-plugin-navigation": "workspace:*",
+        "olai-plugin-plugin-inspector": "workspace:*",
+        "olai-plugin-sidebar": "workspace:*",
+        "olai-plugin-ui-renderer": "workspace:*",
+        "solid-js": "^2.0.4",
+      },
+      "devDependencies": {
+        "@olai/effect-cordis": "workspace:*",
         "@olai/tests": "workspace:*",
       },
     },
@@ -2290,8 +2290,6 @@
 
     "olai-plugin-csv": ["olai-plugin-csv@workspace:packages/plugins/csv"],
 
-    "olai-plugin-dashboard": ["olai-plugin-dashboard@workspace:packages/plugins/dashboard"],
-
     "olai-plugin-files": ["olai-plugin-files@workspace:packages/plugins/files"],
 
     "olai-plugin-git": ["olai-plugin-git@workspace:packages/plugins/git"],
@@ -2319,6 +2317,8 @@
     "olai-plugin-mcp": ["olai-plugin-mcp@workspace:packages/plugins/mcp"],
 
     "olai-plugin-navigation": ["olai-plugin-navigation@workspace:packages/plugins/navigation"],
+
+    "olai-plugin-now": ["olai-plugin-now@workspace:packages/plugins/now"],
 
     "olai-plugin-odu": ["olai-plugin-odu@workspace:packages/plugins/odu"],
 

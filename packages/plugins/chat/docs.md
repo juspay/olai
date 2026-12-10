@@ -36,7 +36,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^readonly]: A plain one reads **This chat can read your notes and change nothing.** Only that plugin's own tools change anything, with no terminal, CI or browser handed over. A plugin opens one to report, not change. The engine's own tools still work; no agent removes the mark, and `chat-read-only` is on the item: it survives a restart.
 
-[^nowreadonly]: The Now page's chat reads **This chat changes your notes and mail only in a turn you start. An update changes neither.** [The Now page](dashboard.md) says what that turn may change.
+[^nowreadonly]: The Now page's chat reads **This chat changes your notes and mail only in a turn you start. An update changes neither.** [The Now page](now.md) says what that turn may change.
 
 [^none]: With no engine available the agent menu says `No agent is set up` and offers **Open plugins**. The palette offers no **New chat** row while nothing can start.
 

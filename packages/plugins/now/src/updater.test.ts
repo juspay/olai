@@ -137,7 +137,7 @@ const world = (options: {
   const delivered = (text: string) =>
     options.deliver === false
       ? Effect.void
-      : updater.seen({ kind: "delivered", id: `row-${++rows}`, from: "dashboard", agent: "claude", session: "s1", body: text })
+      : updater.seen({ kind: "delivered", id: `row-${++rows}`, from: "now", agent: "claude", session: "s1", body: text })
   const working = Effect.suspend(() => {
     if (options.reports !== true) return Effect.void
     reported++
@@ -158,7 +158,7 @@ const world = (options: {
     kept: options.kept,
     save: (kept) => Effect.sync(() => { saved = kept }),
     createNote: Effect.void,
-    keeps: "dashboard",
+    keeps: "now",
     catalogue: CATALOGUE,
     changed: () => {
       readings.push(updater.view().reading)
@@ -961,7 +961,7 @@ describe("a run", () => {
     const w = world()
     await run(w.tie(TIE))
     await run(w.updater.pick("claude", press()))
-    expect(w.told[0]!.readOnly).toEqual({ keeps: "dashboard", reads: "lists" })
+    expect(w.told[0]!.readOnly).toEqual({ keeps: "now", reads: "lists" })
   })
   test("every message names the read tools the lists name, as the agent calls them, under the lines, with when to use them", async () => {
     const w = world({ mail: true })
@@ -1128,7 +1128,7 @@ describe("a run's life", () => {
     expect(w.updater.view().updated).toBeNull()
     // ...and once the door names the update's message, its turn's end is the
     // verdict.
-    await run(w.updater.seen({ kind: "delivered", id: "row", from: "dashboard", agent: "claude", session: "s1", body: w.told.at(-1)!.text }))
+    await run(w.updater.seen({ kind: "delivered", id: "row", from: "now", agent: "claude", session: "s1", body: w.told.at(-1)!.text }))
     await run(w.turn("done"))
     expect(w.updater.view().updating).toBeNull()
     expect(w.updater.view().updated?.widgets).toHaveLength(1)
@@ -1142,7 +1142,7 @@ describe("a run's life", () => {
     await run(w.updater.seen({ kind: "delivered", id: "r", from: "kolu", agent: "claude", session: "s1", body }))
     await run(w.turn("done"))
     expect(w.updater.view().updating).not.toBeNull()
-    await run(w.updater.seen({ kind: "delivered", id: "r", from: "dashboard", agent: "claude", session: "s1", body }))
+    await run(w.updater.seen({ kind: "delivered", id: "r", from: "now", agent: "claude", session: "s1", body }))
     await run(w.turn("done"))
     expect(w.updater.view().updating).toBeNull()
   })
@@ -1150,7 +1150,7 @@ describe("a run's life", () => {
     const w = world({ deliver: false })
     expect(await run(w.updater.pick("claude", press()))).toBeNull()
     expect(w.updater.call("list", w.token(), { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
-    await run(w.updater.seen({ kind: "delivered", id: "row", from: "dashboard", agent: "claude", session: "s1", body: w.told.at(-1)!.text }))
+    await run(w.updater.seen({ kind: "delivered", id: "row", from: "now", agent: "claude", session: "s1", body: w.told.at(-1)!.text }))
     await run(w.turn("done"))
     expect(w.updater.view().updated?.widgets).toHaveLength(1)
     expect(w.updater.view().updating).toBeNull()

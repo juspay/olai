@@ -7,16 +7,24 @@
  * endpoint's NAME beside the thunk that opens it — the name is what a FAILED
  * dial has to report, which is exactly when there is no connection left to ask.
  *
- * ## `--url`, required, with nothing underneath it
+ * ## The address: the flag, then the variable, then the installed olai for a read
  *
- * There is no default, no environment fallback and no remembered URL. A caller
- * says which server every time, and that is a decision rather than an
- * omission: the previous design walked a ladder to a per-user socket path that
- * both ends agreed on because neither chose it, which is exactly how two servers
- * on one machine came to race for one path and how a capture meant for the
- * human's vault landed in a checkout's docs directory. A vault is not a thing to
- * be inferred. If a shell wants a short spelling, that is what a shell alias is
- * for — and it is then visibly the caller's own choice.
+ * `--url` names it, and goes anywhere after `surface`. Left out,
+ * `$OLAI_SURFACE_URL` names it. With neither, a command that only READS calls
+ * `http://127.0.0.1:7714` — where `nix/runtime.nix` starts the service by
+ * default — and a command that changes something is refused before a dial, as a
+ * usage error worded by the CLI library.
+ *
+ * A READ IS THE SAFE DEFAULT and a WRITE IS NOT: reading the wrong olai shows
+ * the wrong answer, and writing to one changes somebody's directory. So the
+ * refusal rests on what the library tells this seam about the command
+ * (`request.mutates`, the verb's own answer), never on a list kept here.
+ *
+ * There is no walk to a remembered socket and no remembered address. The
+ * previous design walked a ladder to a per-user path that both ends agreed on
+ * because neither chose it, which is how two servers on one machine came to race
+ * for one path and how a capture meant for the human's vault landed in a
+ * checkout's docs directory. A vault is not a thing to be inferred.
  *
  * ## It speaks MCP, to `/mcp`, and that is the whole authorization story
  *
@@ -36,34 +44,48 @@
  */
 
 import type { RootedSurfaceClients } from "@kolu/surface/client"
-import type { ResolvedEndpoint, SurfaceCliConnection } from "@kolu/surface-cli"
+import {
+  type EndpointRequest,
+  EndpointUsage,
+  type ResolvedEndpoint,
+  type SurfaceCliConnection,
+} from "@kolu/surface-cli"
 import { resolveExpose } from "@kolu/surface-mcp"
-import { Effect, Stream } from "effect"
+import { Effect, Option, Stream } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { AGENT_SIBLINGS } from "@olai/bundle/agent-face"
 import { type McpConnection, McpUnreachable, openMcp } from "./mcpClient.ts"
+
+/** Where an installed olai listens by default: the host and port `nix/runtime.nix` starts the service on unless the module's options change them. */
+export const INSTALLED_URL = "http://127.0.0.1:7714"
+/** The variable that names the olai when no flag does. Not `OLAI_URL`: the browser suite reads that. */
+export const URL_ENV = "OLAI_SURFACE_URL"
 
 /**
  * The endpoint flags, and the half of the seam that DECLARES them.
  *
  * Here rather than at the mount, beside the resolution that reads them, because
  * they are one decision: what a user may type about where to dial, and what
- * this file does with it. A shared root flag, position-independent, so
- * `olai surface --url … capture …` and `olai surface capture … --url …` are the
- * same command.
+ * this file does with it. Declared as SHARED flags on the `surface` parent
+ * ({@link surfaceRoot}), so the flag is accepted before or after any subcommand
+ * word and lands in the parent's context for {@link dialOlai} to read.
  *
- * REQUIRED, spelled as the absence of `Flag.optional`: the parser refuses a call
- * that names no server, before anything is dialled, and says so in the CLI
- * library's own words.
+ * OPTIONAL, spelled as `Flag.optional`: only an absent flag falls through to
+ * `$OLAI_SURFACE_URL` and the default. An empty `--url ""` is a value the
+ * transport refuses, never a fall-through.
  */
 export const endpointFlags = {
   url: Flag.String("url").pipe(
     Flag.withDescription(
-      "the olai server to call — the same address a browser opens (required; no default)",
+      `the olai to call: the address a browser opens. Left out, $${URL_ENV} names it; with neither, a command that only reads calls ${INSTALLED_URL} and one that changes something is refused`,
     ),
+    Flag.optional,
   ),
 }
+
+/** The `surface` command itself, carrying the endpoint flags as SHARED flags. */
+export const surfaceRoot = Command.make("surface").pipe(Command.withSharedFlags(endpointFlags))
 
 /** What a parse of {@link endpointFlags} hands the resolution — DERIVED from
  *  the flags rather than written out beside them, which is the whole safety
@@ -71,28 +93,50 @@ export const endpointFlags = {
  *  `undefined` the app dials as the string `"undefined"`. */
 type Dialled = Command.Command.Config.Infer<typeof endpointFlags>
 
-/**
- * The resolution: one flag, one endpoint.
- *
- * An EFFECT because that is the seam's shape, and because a `--url` that is not
- * a URL at all is worth refusing HERE — before a dial, with the endpoint named —
- * rather than at the first `fetch`. A throw out of this function would be a
- * defect the CLI's own edge catches and reports on exit 3, which is the right
- * arm; failing is the same arm said deliberately.
- */
-export const dialOlai = (values: Dialled): Effect.Effect<ResolvedEndpoint> =>
-  Effect.sync(() => ({
-    // What the USER typed, not the `/mcp` URL derived from it: this string is
-    // what a failed dial reports, and a caller acts on the thing they wrote.
-    where: values.url,
+/** `url` is dialled and is what a row's link is built on; `where` is what a failed dial shows;
+ *  `named` is whether a person chose it (flag or variable) rather than the default. */
+export interface Endpoint {
+  readonly url: string
+  readonly where: string
+  readonly named: boolean
+}
+
+export const endpointOf = (flags: Dialled, variable: string | undefined): Endpoint =>
+  Option.match(flags.url, {
+    onSome: (url) => ({ url, where: url, named: true }),
+    onNone: () =>
+      variable === undefined || variable === ""
+        ? { url: INSTALLED_URL, where: `${INSTALLED_URL} (the default; --url or $${URL_ENV} names another olai)`, named: false }
+        : { url: variable, where: `${variable} (from $${URL_ENV})`, named: true },
+  })
+
+/** Why this command may not be given `at`, or `null`. A command that changes something goes only
+ *  to an olai a person named. */
+export const refusalOf = (at: Endpoint, request: EndpointRequest): string | null =>
+  at.named || !request.mutates
+    ? null
+    : `this command changes something, so it must name the olai to change: pass --url <server>, or set $${URL_ENV}. Nothing was sent.`
+
+/** The whole decision over plain values: no environment, no context, nothing dialled. */
+export const resolveAt = (
+  flags: Dialled,
+  variable: string | undefined,
+  request: EndpointRequest,
+): Effect.Effect<ResolvedEndpoint, EndpointUsage> => {
+  const at = endpointOf(flags, variable)
+  const why = refusalOf(at, request)
+  if (why !== null) return Effect.fail(new EndpointUsage({ why }))
+  return Effect.succeed({
+    where: at.where,
     open: async (): Promise<SurfaceCliConnection> => {
-      const connection = await openMcp(values.url)
-      return {
-        client: clientOver(connection, values.url),
-        dispose: () => connection.dispose(),
-      }
+      const connection = await openMcp(at.url)
+      return { client: clientOver(connection, at.url), dispose: () => connection.dispose() }
     },
-  }))
+  })
+}
+
+export const dialOlai = (request: EndpointRequest) =>
+  Effect.flatMap(surfaceRoot, (flags) => resolveAt(flags, process.env[URL_ENV], request))
 
 /**
  * The `/mcp` connection, dressed as the ROOTED BUNDLE `@kolu/surface-cli`

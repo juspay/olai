@@ -5,7 +5,7 @@ import { Config as ProcessConfig } from "./process-policy.ts"
 import { ROWS } from "@olai/bundle"
 import { BUNDLE_NAMES, configsOf, offered, patchBundleRow, patchBundleRows, profilePatch, serviceChanges } from "@olai/bundle/bundle"
 import { BundleModules, ConfigurationSource, FileKinds, Env, Ops as WriteDoor } from "@olai/plugin-api/services"
-import { CONFIGURATION_FILE, configurationUnavailable, configurationBroken, configurationNode, policyEdit, decodePolicy, environmentReadings, switchText, type Configuration, type PolicyRow } from "@olai/plugin-api/configuration"
+import { CONFIGURATION_FILE, configurationUnavailable, configurationBroken, configurationNode, formerlyOf, policyEdit, decodePolicy, environmentReadings, switchText, type Configuration, type PolicyRow } from "@olai/plugin-api/configuration"
 import { UsageFailure, type OpFailure, type WriteRequest } from "@olai/format"
 import type { Plugin } from "@olai/plugin-api"
 import { Deferred, Effect, Fiber, Queue, Semaphore, Stream, SubscriptionRef } from "effect"
@@ -30,6 +30,7 @@ export const followConfiguration = (host: Parameters<typeof patchBundleRow>[0], 
   const modules = yield* offered(host, BundleModules)!.read
   const declarations = new Map(modules.map(one => [one.name, (one.exports as { default: Plugin }).default.config]))
   declarations.set("olai", ProcessConfig)
+  const formerly = formerlyOf(modules)
   const live = new Set(modules.filter(one =>
     (one.exports as { default: Plugin }).default.configUpdates === "live").map(one => one.name))
   const defaults = new Map<string, PolicyRow>(modules.map(one => {
@@ -124,7 +125,7 @@ export const followConfiguration = (host: Parameters<typeof patchBundleRow>[0], 
     const at = source.current()
     if (at.broken !== undefined) return yield* Effect.fail(new UsageFailure({ reason: configurationBroken(at.file) }))
     if (!declarations.has(id)) return yield* defined()
-    const request = yield* Effect.try({ try: () => policyEdit(declarations.get(id), at.nodes ?? [], configurationNode(at.nodes ?? [], id), at.file, id, key, value), catch: error => error as UsageFailure })
+    const request = yield* Effect.try({ try: () => policyEdit(declarations.get(id), at.nodes ?? [], configurationNode(at.nodes ?? [], id, formerly.get(id)), at.file, id, key, value), catch: error => error as UsageFailure })
     if (request === undefined) { yield* awaitRevision(source, at.revision); return true }
     const door = offered(host, WriteDoor)
     if (door === undefined) return yield* Effect.fail(new UsageFailure({ reason: "The directory's write door is unavailable." }))

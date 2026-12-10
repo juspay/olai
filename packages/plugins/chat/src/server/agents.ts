@@ -273,7 +273,7 @@ export interface Roster {
 
 /** The carrier and the two readings over it — one per served directory, built
  *  at the composition root. */
-export const roster = (): Roster => {
+export const roster = (current: (word: string) => string = (word) => word): Roster => {
   // The vault's half, replaced whole per revision. A `let` and not a
   // `SubscriptionRef`: both readers are synchronous and neither wants to be
   // woken — the cell's connector is already running on the revision that moved
@@ -390,7 +390,7 @@ export const roster = (): Roster => {
       const located = read?.derived.byId.get(row.id)
       const changed = located !== undefined && isRegular(located) ? located.node.changed : undefined
       const keeps = restricted(row.id)
-      const shortening = keeps === null ? null : restrictionIn(keeps)
+      const shortening = keeps === null ? null : restrictionIn(keeps, current)
       // ...AND WHETHER THIS ONE IS TIDIED ON ITS OWN CLOCK, joined here for
       // {@link Roster.sleeps}'s reason: the row is what a verb labels itself
       // off, and a browser cannot ask the vault's declarations.

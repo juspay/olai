@@ -32,5 +32,10 @@
     "src/http.ts": 4,
     "src/server.ts": 11,
     "src/setup.ts": 4
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/directory.ts": 6,
+    "src/browser/errors/Banner.tsx": 1
   }
 }

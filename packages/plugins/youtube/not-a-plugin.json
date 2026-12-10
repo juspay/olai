@@ -3,5 +3,9 @@
   "search": {
     "src/target.ts": 1,
     "src/testlib/yt-dlp.ts": 1
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/refusals.ts": 1
   }
 }
