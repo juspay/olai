@@ -7,14 +7,14 @@
  * that hold anything — the same reading, whole, from the same stream. What
  * changed is where it is drawn and who draws the line: the Now page offers a
  * seat per source (`olai-plugin-now/contract`'s `nowPart`) and the
- * widget kit owns the line of time (`@olai/widgets/solid`'s `Spine`), which
- * reads the days, the distances, the silences and the pills off each line's
- * own `at`. Nothing about what is owed moved; the drawing did.
+ * widget kit's `lineOfTime` works the days, the distances, the silences and
+ * the pills out of each line's own `at`, and `Spine` draws them. Nothing about
+ * what is owed moved; the drawing did.
  *
  * ## Folded, and why the fold is a line rather than a heading
  *
  * Folded it is ONE line — `Agenda`, and what is owed and coming said in the
- * words the sidebar's own row says them in (`./owed.ts`'s `phraseOf`). That
+ * words the sidebar's own row says them in (`../../agenda-part.ts`'s `phraseOf`). That
  * line IS this source's line in **Also waiting**, which is why a source with a
  * part has none there: two lines counting one list is the page disagreeing
  * with itself. Unfolded it is the filter box and the whole line of time.
@@ -56,7 +56,6 @@
  */
 import { Spine } from "@olai/widgets/solid"
 import { type Item } from "@olai/widgets"
-import type { DayEntry } from "@olai/format"
 import type { PartProps } from "olai-plugin-now/contract"
 import type { Drawn } from "olai-plugin-outlines/page"
 import { filterBox } from "olai-plugin-outlines/filter-box"

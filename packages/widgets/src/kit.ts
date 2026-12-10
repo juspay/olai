@@ -207,7 +207,7 @@ export const shownOf = (catalogue: Catalogue, widgets: Draft, lookup: Lookup): R
   const seats = drawn.map((one): Seat => lone && one.stands === "side" ? "main" : one.stands)
   const main = drawn.flatMap((_, at) => seats[at] === "main" ? [at] : [])
   const rowOf = new Map<number, number>()
-  rowsOf(main.map((at) => drawn[at]!.width)).forEach((row, index) => { for (const nth of row) rowOf.set(main[nth]!, index) })
+  rowsOf(main.map((at) => drawn[at]!.width)).forEach((row, index) => { for (const at of row) rowOf.set(main[at]!, index) })
   return drawn.map((one, at) => {
     const row = rowOf.get(at)
     return { kind: one.kind, width: one.width, seat: seats[at]!, ...(row === undefined ? {} : { row }), view: one.view, placed: one.placed }

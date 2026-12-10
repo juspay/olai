@@ -222,8 +222,8 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
   /** How many picks are under way: a pick reads before the tie exists. */
   let picking = 0
   /** The day a page last named, and this machine's own local day when it did:
-   *  believed only while the machine is still on that day, so a page left open
-   *  overnight does not hold yesterday. */
+   *  believed only while the machine is still on that day, so a page closed
+   *  before midnight does not hold yesterday after it. */
   let day: string | undefined
   let dayOn: string | undefined
   let every = DEFAULT_EVERY

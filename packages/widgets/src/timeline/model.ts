@@ -3,7 +3,7 @@
  *  twelve items, each with a time. */
 import { Schema } from "effect"
 
-import { type Item, defineWidget } from "../kit.ts"
+import { defineWidget } from "../kit.ts"
 import { countRefusal, idsRefusal } from "../ids.ts"
 import { LENGTHS, refusalOf } from "../sentence.ts"
 import { lineOfTime, type TimeLine } from "./spine.ts"

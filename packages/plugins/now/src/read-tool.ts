@@ -35,7 +35,7 @@ export const readToolFor = (reading?: Effect.Effect<Outside>): Tool =>
   calls(
     READ_TOOL,
     "Now",
-    "The page as it is drawn: its widgets, what else waits, and how its updates stand, as one JSON value. Takes nothing. It starts no update and reads no source, so a program may call it on a timer and compare revision.",
+    "The page as it is drawn: its widgets, what else waits, each list's own part, and how its updates stand, as one JSON value. Takes nothing. It starts no update and reads no source, so a program may call it on a timer and compare revision.",
     Schema.Struct({}),
     false,
     (_client: unknown, _args: Record<string, never>) =>

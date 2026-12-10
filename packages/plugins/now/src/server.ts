@@ -45,7 +45,6 @@ import { CATALOGUE } from "@olai/widgets"
 import { Effect, Queue, Stream } from "effect"
 
 import { NOTE } from "./index.ts"
-import { openingOf } from "./lines.ts"
 import { Config } from "./settings.ts"
 import { makeUpdater, type Updater } from "./updater.ts"
 import { outsideOf } from "./outside.ts"
@@ -149,7 +148,7 @@ export default definePlugin({
       attention.current().flatMap((entry) => entry.whole === undefined ? [] : [{ entry, whole: entry.whole }]),
       ({ entry, whole }) => Effect.map(whole(updater.today()), (view) => ({
         key: entry.key, source: entry.said,
-        ...(entry.href === undefined || openingOf(entry.href) === null ? {} : { href: entry.href }),
+        ...(entry.href === undefined ? {} : { href: entry.href }),
         view,
       })),
     ))

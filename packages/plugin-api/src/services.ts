@@ -959,9 +959,9 @@ export interface AttentionSource {
   readonly acts?: ReadonlyArray<string>
 }
 /** A registration as a reader sees it: stamped with its plugin's name, and its
- *  `read` gated on that registration, so a reading started after the plugin
- *  left answers nothing and one already running is cut before the plugin's
- *  resources close. A read that dies, or answers no list of items, answers one
+ *  `read` and `whole` gated on that registration, so a reading started after
+ *  the plugin left answers nothing and one already running is cut before the
+ *  plugin's resources close. A read that dies, or answers no list of items, answers one
  *  `notice` line saying the list could not be read: the door keeps the
  *  source's contract for a source that broke it. */
 export interface AttentionEntry extends AttentionSource {
@@ -2255,10 +2255,10 @@ export const openPlugins = (
 
     // WHAT IS WAITING ON THE PERSON ({@link Attention}) — keyed by the list
     // (the plugin's name, or `<plugin>.<list>`) and refused the same way a
-    // second wake is. Each registration's `read`
-    // goes through a gate of its own, so a reader holding an old copy of the
-    // table cannot call into a plugin that has left: nothing new starts, and a
-    // reading already running is cut before that plugin's resources close.
+    // second wake is. Each registration's `read` and `whole` go through a gate
+    // of its own, so a reader holding an old copy of the table cannot call into
+    // a plugin that has left: nothing new starts, and a reading already
+    // running is cut before that plugin's resources close.
     const attentionListeners = new Set<() => void>()
     const attentionPulse = () => { for (const notify of attentionListeners) notify() }
     const sources = registry<string, AttentionEntry>(attentionPulse)

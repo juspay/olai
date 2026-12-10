@@ -21,7 +21,7 @@
  * With no agent picked `needsYou`, `widgets` and `waiting` are empty and
  * `asOf` is `null`: Now holds no list then.
  */
-import { type Catalogue, type Item, placedOf, sentenceOf, type Shown, type Tone } from "@olai/widgets"
+import { type Catalogue, type Item, placedOf, sentenceOf, type Shown } from "@olai/widgets"
 
 import { alsoSaid, frameOf } from "./frame.ts"
 import { openingOf } from "./lines.ts"

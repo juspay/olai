@@ -7,7 +7,12 @@ import { idsRefusal } from "../ids.ts"
 import { LENGTHS, refusalOf } from "../sentence.ts"
 
 const Data = Schema.Struct({ id: Schema.String, why: Schema.String })
-export interface FocusView { readonly item: Item; readonly why: string; /** `First` or `Then`, from which of its kind this is. */ readonly cap: "First" | "Then" }
+export interface FocusView {
+  readonly item: Item
+  readonly why: string
+  /** `First` or `Then`, from which of its kind this is. */
+  readonly cap: "First" | "Then"
+}
 
 export const FOCUS_MOST = 2
 

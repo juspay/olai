@@ -109,7 +109,7 @@ const lineOf = (row: DayEntry, today: string): Item => {
   }
 }
 
-/** The Agenda part as a value: what the page's part draws, folded and unfolded. */
+/** What the page's part draws, folded and unfolded. */
 export type AgendaPart = { readonly said: string; readonly line: TimeLine }
 /** The rows as the kit's line of time. */
 export const lineFor = (rows: ReadonlyArray<DayEntry>, today: string): TimeLine =>
