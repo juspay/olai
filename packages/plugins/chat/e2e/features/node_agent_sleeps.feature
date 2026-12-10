@@ -31,6 +31,15 @@ Feature: A node agent tidies its own memory when nobody is looking
   (250 ms here) and take an ordinary turn before. Every scenario below therefore
   writes its marker first and moves the memory after it.
 
+  THE MARK AND THE NEWS ARE TWO WRITES TO ONE FILE, and the press that sets the
+  mark returns before the server's write. So a scenario that turns sleep on from
+  the row menu waits for the mark to land before it moves the memory (`the vault
+  node <node> has property "chat-agent-sleep" holding "on"`). Without that order
+  either write can land last: if the harness's rewrite lands last the mark is
+  lost and the item says `unmarked`; if the server's write lands last the moved
+  rows are lost, the mark stays, and the item says `unchanged` — the one that
+  failed in CI.
+
   AND NOTHING IS TIDIED UNTIL SOMEBODY ASKS. The pass is opt-in per chat, off by
   default, so a scenario that wants the LOOP to pick a node up turns that node's
   sleep on first — through the row-menu verb a person presses, never by writing
@@ -119,9 +128,6 @@ Feature: A node agent tidies its own memory when nobody is looking
     When the next sleep asks a question
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
-    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
-    # server has written `chat-agent-sleep`, and the rewrite below would race it
-    # — losing the mark and leaving the node never due.
     Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     Then the sleep's question is waiting
@@ -162,9 +168,6 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
-    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
-    # server has written `chat-agent-sleep`, and the rewrite below would race it
-    # — losing the mark and leaving the node never due.
     Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # WHICH HALF, if this ever fails: the marker is one shot, so a pass stopped
@@ -200,9 +203,6 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
-    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
-    # server has written `chat-agent-sleep`, and the rewrite below would race it
-    # — losing the mark and leaving the node never due.
     Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     And the quiet window is given its full run
@@ -253,9 +253,6 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
-    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
-    # server has written `chat-agent-sleep`, and the rewrite below would race it
-    # — losing the mark and leaving the node never due.
     Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # THE PASS IS MID-TURN: the fake holds its turn open, so the permit is held
@@ -289,9 +286,6 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
-    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
-    # server has written `chat-agent-sleep`, and the rewrite below would race it
-    # — losing the mark and leaving the node never due.
     Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     Then the node agent "install" has been tidied
@@ -323,9 +317,6 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
-    # THE MARK LANDS BEFORE THE FILE IS REWRITTEN: the press returns before the
-    # server has written `chat-agent-sleep`, and the rewrite below would race it
-    # — losing the mark and leaving the node never due.
     Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # BOTH REFUSED, in the fence's own words — and the pass still finishes: what
