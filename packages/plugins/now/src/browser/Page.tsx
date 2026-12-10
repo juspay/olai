@@ -63,8 +63,9 @@ function AgentLine(props: {
 }) {
   const [engine, setEngine] = createSignal<string | undefined>(undefined)
   const chosen = () => engine() ?? props.now.engines[0]?.id
-  /** A press is reading its lists, and no update runs yet. */
-  const reading = () => props.now.reading !== null && props.now.updating === null
+  /** A press is reading its lists, and no update runs yet: the one answer the
+   *  line and a reader outside share. */
+  const reading = () => stateOf(props.now) === "reading"
   const ticking = createNow()
   const LINE = "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-surface border border-rule bg-panel px-3 py-1 text-label text-muted"
   return (

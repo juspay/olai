@@ -160,6 +160,9 @@ function Drawn(props: {
   readonly Control: ControlComponent | undefined
   readonly dayHref: ((date: string) => string | undefined) | undefined
 }) {
+  // A `Show`, not an early return: the row is a reactive prop, and a read at
+  // the top of a component is outside any tracking scope (Solid's own
+  // strict-read check says so).
   return (
     <Show
       when={props.row.kind === "item" ? props.row : undefined}
@@ -179,11 +182,9 @@ function Drawn(props: {
         </div>
       }
     >
-      {(item) => (
+      {(row) => (
         <Row
-          item={item().item}
-          when={item().when}
-          pill={item().pill}
+          row={row()}
           rung={props.rung}
           first={props.first}
           Link={props.Link}
@@ -197,9 +198,7 @@ function Drawn(props: {
 }
 
 function Row(props: {
-  readonly item: Item
-  readonly when: string
-  readonly pill: string | undefined
+  readonly row: Extract<TimeRow, { readonly kind: "item" }>
   readonly rung: TimeRung
   readonly first: boolean
   readonly Link: LinkComponent
@@ -207,30 +206,30 @@ function Row(props: {
   readonly Control: ControlComponent | undefined
   readonly dayHref: ((date: string) => string | undefined) | undefined
 }) {
-  const [row, setRow] = createSignal<HTMLElement | undefined>(undefined)
+  const [element, setElement] = createSignal<HTMLElement | undefined>(undefined)
   const late = () => props.rung.felt.standing === "late"
 
   return (
     <div
-      ref={setRow}
+      ref={setElement}
       class="wk-item"
-      data-line-id={props.item.id}
-      data-source={props.item.source}
-      data-tone={props.item.tone}
-      {...marks(props.item)}
+      data-line-id={props.row.item.id}
+      data-source={props.row.item.source}
+      data-tone={props.row.item.tone}
+      {...marks(props.row.item)}
     >
       <Gutter
-        said={props.when}
+        said={props.row.when}
         rung={props.rung}
         first={props.first}
         Link={props.Link}
         dayHref={props.dayHref}
       />
-      <span class="wk-dot" data-tone={props.item.tone}><span /></span>
+      <span class="wk-dot" data-tone={props.row.item.tone}><span /></span>
       <div class="wk-body">
         <div class="wk-stack">
           {props.Link({
-            get href() { return props.item.href },
+            get href() { return props.row.item.href },
             class: "wk-line",
             get children() {
               return <>
@@ -238,25 +237,25 @@ function Row(props: {
                     seat's default is the label as the text it is, so the
                     component is read here rather than branched on and no row
                     draws its words two different ways. */}
-                <span class="wk-label"><Dynamic component={props.Label ?? Words} item={props.item} /></span>
-                <Show when={props.pill}>
+                <span class="wk-label"><Dynamic component={props.Label ?? Words} item={props.row.item} /></span>
+                <Show when={props.row.pill}>
                   {(said) => (
                     <span class="wk-pill" data-tone={late() ? "alarm" : undefined} data-late={late() ? "" : undefined}>
                       {said()}
                     </span>
                   )}
                 </Show>
-                <span class="wk-detail" data-tone={props.item.tone}>{props.item.detail ?? ""}</span>
-                <Show when={props.item.source}>{(source) => <span class="wk-source">{source()}</span>}</Show>
+                <span class="wk-detail" data-tone={props.row.item.tone}>{props.row.item.detail ?? ""}</span>
+                <Show when={props.row.item.source}>{(source) => <span class="wk-source">{source()}</span>}</Show>
               </>
             },
           })}
-          <Show when={props.item.trail}>{(trail) => <span class="wk-trail">{trail()}</span>}</Show>
+          <Show when={props.row.item.trail}>{(trail) => <span class="wk-trail">{trail()}</span>}</Show>
         </div>
         <Show when={props.Control}>
           {(Control) => (
             <span class="wk-control">
-              <Dynamic component={Control()} item={props.item} row={row} />
+              <Dynamic component={Control()} item={props.row.item} row={element} />
             </span>
           )}
         </Show>

@@ -2284,6 +2284,18 @@ export const openPlugins = (
         const shut = yield* gate(plugin, "an attention source")
         const whole = source.whole
         let moved = 0
+        /** ONE ANSWER OF A LIST'S, THROUGH THE GATE its registration holds: a
+         *  call that dies says so and answers `failed`; one never started, or
+         *  cut because its plugin is stopping, answers `leaving`. */
+        const answered = <A>(call: () => Effect.Effect<A>, failed: A, leaving: A, what: string): Effect.Effect<A> => shut.through(
+          Effect.catchCause(
+            Effect.suspend(call),
+            (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on ${what}`, cause), failed),
+          ),
+          (started) => started === undefined
+            ? Effect.succeed(leaving)
+            : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : leaving),
+        )
         const entry: AttentionEntry = {
           plugin,
           key,
@@ -2298,26 +2310,15 @@ export const openPlugins = (
           // list cannot say what waits, which is not "nothing waits". A read
           // never started, or cut because its plugin is stopping, answers
           // nothing: that list is leaving.
-          read: (day) => shut.through(
-            Effect.catchCause(
-              Effect.map(Effect.suspend(() => source.read(day)),
-                (reading) => Array.isArray((reading as AttentionReading | undefined)?.items) ? reading : unread(source.said)),
-              (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on an attention reading`, cause), unread(source.said)),
-            ),
-            (started) => started === undefined
-              ? Effect.succeed(NOTHING_WAITING)
-              : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : NOTHING_WAITING),
+          read: (day) => answered(
+            () => Effect.map(Effect.suspend(() => source.read(day)),
+              (reading) => Array.isArray((reading as AttentionReading | undefined)?.items) ? reading : unread(source.said)),
+            unread(source.said),
+            NOTHING_WAITING,
+            "an attention reading",
           ),
           ...(whole === undefined ? {} : {
-            whole: (day: string) => shut.through(
-              Effect.catchCause(
-                Effect.suspend(() => whole(day)),
-                (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on its whole attention list`, cause), undefined),
-              ),
-              (started) => started === undefined
-                ? Effect.succeed(undefined)
-                : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : undefined),
-            ),
+            whole: (day: string) => answered(() => whole(day), undefined, undefined, "its whole attention list"),
           }),
         }
         yield* sources.claim(key, entry, () => source.list === undefined

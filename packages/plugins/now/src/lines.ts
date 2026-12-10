@@ -52,13 +52,18 @@ export interface ReadSource {
   readonly items: ReadonlyArray<ReadLine>
 }
 
+/** A line's link, where the page would make one: an address no line opens is
+ *  text, and nothing is written for it. */
+export const linkOf = (href: string | undefined): { readonly href?: string } =>
+  href === undefined || openingOf(href) === null ? {} : { href }
+
 /** An item as it was read. A link is kept only where the page would make
  *  one: an address no line opens is text. */
 export const lineOf = (item: AttentionItem): ReadLine => ({
   id: item.id,
   label: item.label,
   ...(item.detail === undefined ? {} : { detail: item.detail }),
-  ...(item.href === undefined || openingOf(item.href) === null ? {} : { href: item.href }),
+  ...linkOf(item.href),
   ...(item.tone === undefined ? {} : { tone: item.tone }),
   ...(item.at === undefined ? {} : { at: atOf(item.at) }),
   ...(item.body === undefined ? {} : { body: item.body }),
@@ -73,7 +78,7 @@ export const sourceOf = (
   plugin: entry.plugin,
   key: entry.key,
   said: entry.said,
-  ...(entry.href === undefined || openingOf(entry.href) === null ? {} : { href: entry.href }),
+  ...linkOf(entry.href),
   items: reading.items.slice(0, READ_CAP).map(lineOf),
 })
 

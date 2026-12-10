@@ -24,7 +24,7 @@
 import { type Catalogue, type Item, placedOf, sentenceOf, type Shown } from "@olai/widgets"
 
 import { alsoSaid, frameOf } from "./frame.ts"
-import { openingOf } from "./lines.ts"
+import { linkOf } from "./lines.ts"
 import { cellLookupOf } from "./lookup.ts"
 import { type State, stateOf } from "./state.ts"
 import type { Now } from "./wire.ts"
@@ -45,11 +45,20 @@ export interface OutsideCount {
   readonly said: string
 }
 
-/** One list's own part, handed in by its owner as the page draws it. */
-export interface Whole {
+/** One list as the read names it. */
+export interface ListRef {
   readonly key: string
   readonly source: string
   readonly href?: string
+}
+
+/** One list's own part as the read hands it on. */
+export interface OutsidePart extends ListRef {
+  readonly view: Readonly<Record<string, unknown>>
+}
+
+/** One list's own part, handed in by its owner as the page draws it. */
+export interface Whole extends ListRef {
   readonly view: Readonly<Record<string, unknown>> | undefined
 }
 
@@ -82,7 +91,7 @@ export interface Outside {
   readonly waiting: ReadonlyArray<OutsideCount>
   /** The lists whose owners draw a part of their own on the page, as handed in,
    *  in their owners' order; a list appears here instead of in `waiting`. */
-  readonly parts: ReadonlyArray<{ readonly key: string; readonly source: string; readonly href?: string; readonly view: Readonly<Record<string, unknown>> }>
+  readonly parts: ReadonlyArray<OutsidePart>
   /** The page says `Nothing needs you right now.` */
   readonly nothing: boolean
 }
@@ -144,10 +153,10 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
       new: one.fresh,
       said: alsoSaid(one),
     })),
-    parts: parts.flatMap((one) => one.view === undefined ? [] : [{
+    parts: parts.flatMap((one): ReadonlyArray<OutsidePart> => one.view === undefined ? [] : [{
       key: one.key,
       source: one.source,
-      ...(one.href === undefined || openingOf(one.href) === null ? {} : { href: one.href }),
+      ...linkOf(one.href),
       view: one.view,
     }]),
     nothing: frame?.nothing ?? false,
