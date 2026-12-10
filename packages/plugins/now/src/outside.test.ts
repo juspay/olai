@@ -158,6 +158,8 @@ test("a dashboard of every widget kind reads back in page order, as the page dra
   expect(said.count).toBe(4)
   expect(said.headline).toBe("The worktop quote came in this morning.")
   expect(said.updated).toEqual({ at: "2026-08-12T09:12:00Z", count: 6 })
+  expect(said.today).toBe(TODAY)
+  expect(said.every).toBe("15m")
   expect(said.state).toBe("updated")
   expect(said.needsYou[0]).toEqual({
     id: "journal:worktop", source: "Agenda", label: "order the worktop", detail: "3 days ago",
@@ -354,7 +356,16 @@ test("a widget with no line left is absent, and the lines after it move up", () 
   expect(said.widgets.map((widget) => widget["kind"])).toEqual(["headline", "focus", "list", "tally", "day"])
   expect(said.needsYou.map((line) => line.label)).toEqual(["order the worktop", "cabinets", "the worktop quote"])
   expect(said.count).toBe(3)
-  expect(said.widgets[3]).toMatchObject({ kind: "tally" })
+  expect(said.widgets[3]).toEqual({
+    kind: "tally", width: "full", seat: "main", row: 3, placed: [],
+    view: {
+      tiles: [
+        { count: 1, caption: "Agenda" },
+        { count: 1, caption: "unread letters" },
+        { count: 1, caption: "late work", tone: "alarm" },
+      ],
+    },
+  })
 })
 
 test("revision moves on each change, and not otherwise", () => {

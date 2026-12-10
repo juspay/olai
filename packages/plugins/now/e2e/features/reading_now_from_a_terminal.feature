@@ -53,6 +53,18 @@ Feature: A program on this machine reads what Now holds
     Then the terminal was given the state "updated"
     And there should be no page errors
 
+  Scenario: A line no widget places is the Agenda's part, not a count under Also waiting
+    Given the agent answers Now with "worktop-only"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "list full"
+    And Now's frame has no "Also waiting"
+    When I read Now from a terminal
+    Then the terminal was given no count under "Agenda"
+    And the agenda part says "1 overdue, 1 due today"
+    And the terminal's part "journal" says "1 overdue, 1 due today"
+    And there should be no page errors
+
   Scenario: The terminal is given the board as the page draws it
     Given the agent answers Now with "the-board"
     And I open the app
@@ -105,5 +117,6 @@ Feature: A program on this machine reads what Now holds
     Then the Now agent line reads "pick"
     When I read Now from a terminal
     Then the terminal was given no line and no count
-    And the terminal's Agenda says what the page's part says
+    And the agenda part says "1 overdue, 1 due today"
+    And the terminal's part "journal" says "1 overdue, 1 due today"
     And there should be no page errors

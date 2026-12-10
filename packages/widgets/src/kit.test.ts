@@ -250,6 +250,11 @@ test("two halves share a row, and a half followed by a full one does not", () =>
     ["list", { items: [{ id: "c" }], width: "half" }],
   ), LOOKUP)
   expect(halves.map((one) => [one.width, one.row])).toEqual([["half", 0], ["half", 0], ["half", 1]])
+  const mixed = shownOf(CATALOGUE, draftOf(
+    ["list", { items: [{ id: "a" }], width: "half" }],
+    ["list", { items: [{ id: "b" }] }],
+  ), LOOKUP)
+  expect(mixed.map((one) => [one.width, one.row])).toEqual([["half", 0], ["full", 1]])
 })
 
 test("of two focus widgets the first is First and the second Then; with the first gone the one left is First", () => {

@@ -408,8 +408,9 @@ Feature: The agenda — what is owed, on one line of time
     Given I open the agenda
     Then the agenda part is unfolded
     When I read Now from a terminal
-    Then the terminal's Agenda says what the page's part says
-    And the terminal's Agenda is the page's Agenda
+    Then the agenda part says "3 overdue"
+    And the terminal's part "journal" says "3 overdue"
+    And the terminal's part "journal" is the page's part
     And the terminal was given no line and no count
     And there should be no page errors
 

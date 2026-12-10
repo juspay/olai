@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,852 entries in 353 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,853 entries in 353 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,852 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,853 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -138,7 +138,7 @@ One row per group of feature files.
 | The shell, on a desk and on a phone | 67 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
 | Staying live | 24 | Going offline and reconnecting, writes from outside, a half-open socket, drafts that survive an outage, and what the server's log says about each way a connection drops. |
 | Link previews | 45 | The hover card for a node, a document and a conversation link, a hover that wakes no sleeping chat, and the kinds that offer none. |
-| The Now page | 77 | The front page before an agent is picked, what its agent is handed, recorded widgets, the timer, a failed update, its chat that changes in your own turn, and a plugin with two lists. |
+| The Now page | 78 | The front page before an agent is picked, what its agent is handed, recorded widgets, the timer, a failed update, its chat that changes in your own turn, and a plugin with two lists. |
 
 </details>
 
