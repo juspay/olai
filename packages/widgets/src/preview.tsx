@@ -94,7 +94,7 @@ export const previewOf = (): Preview => ({
   lengths: LENGTHS,
   widgets: toolsOf(CATALOGUE).map((tool) => ({
     kind: tool.name, title: tool.title, description: tool.description,
-    seat: DRAWINGS.find((one) => one.kind === tool.name)?.seat ?? "main",
+    seat: CATALOGUE.find((one) => one.kind === tool.name)?.seat ?? "main",
     call: SAMPLE_CALLS[tool.name] ?? {}, html: drawn(taken([], tool.name)),
   })),
   page: drawn(CATALOGUE.reduce<Draft>((draft, widget) => taken(draft, widget.kind), [])),

@@ -50,6 +50,8 @@
 
 import type { Owed } from "@olai/format"
 
+import { phraseOf } from "../../agenda-part.ts"
+
 import { CHIP_ALARM, CHIP_QUIET } from "olai-plugin-layout/chip"
 
 /** Which of the three the entry is wearing. `quiet` is today's entry, unchanged
@@ -190,23 +192,3 @@ export const markOf = (counted: Owed | undefined): Mark => {
 export const unchanged = (before: Mark, after: Mark): boolean =>
   before.owed.overdue === after.owed.overdue && before.owed.today === after.owed.today
 
-/** The sentence, in the words the page's own sections are headed with — and
- *  never the word *due* for the today half, which is work on today rather than
- *  work that has slipped. Both numbers, whichever one the chip went on to
- *  print. */
-export const phraseOf = (owed: Owed): string => {
-  const late = owed.overdue > 0 ? [`${owed.overdue} overdue`] : []
-  const on = owed.today > 0 ? [`${owed.today} due today`] : []
-  return [...late, ...on].join(", ")
-}
-
-/** ...AND THE PART'S OWN ONE LINE, which says the same two numbers and one
- *  more: how much is COMING, which the row in the column has no room for and
- *  the part — being the whole agenda — does. `Nothing due` when the three are
- *  zero, said here rather than by the part so that the empty case and the
- *  full one are one sentence. */
-export const partPhrase = (owed: Owed, coming: number): string => {
-  const ahead = coming > 0 ? [`${coming} coming up`] : []
-  const said = [...(phraseOf(owed) === "" ? [] : [phraseOf(owed)]), ...ahead].join(", ")
-  return said === "" ? "Nothing due" : said
-}

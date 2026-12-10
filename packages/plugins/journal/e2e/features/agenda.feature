@@ -404,6 +404,17 @@ Feature: The agenda — what is owed, on one line of time
     And there should be no page errors
 
   @corpus:agenda
+  Scenario: A terminal reads the whole part the page draws
+    Given I open the agenda
+    Then the agenda part is unfolded
+    When I read Now from a terminal
+    Then the agenda part says "3 overdue"
+    And the terminal's part "journal" says "3 overdue"
+    And the terminal's part "journal" is the page's part
+    And the terminal was given no line and no count
+    And there should be no page errors
+
+  @corpus:agenda
   Scenario: The fold is remembered, and arriving through the address unfolds it
     Given I open the app
     # A fresh browser: folded, with its one line saying how much is owed.

@@ -38,7 +38,7 @@ import type { ReadSource } from "./lines.ts"
 import { makeLooks } from "./looks.ts"
 import { comingUp, handedOf, itemsOf, lookupOf } from "./lookup.ts"
 import { fingerprintOf, messageOf, TEACH } from "./message.ts"
-import { clockOf, localDay } from "./reading.ts"
+import { clockOf, localDay, untilNextDay } from "./reading.ts"
 import { DEFAULT_EVERY, DEFAULT_SOON, everyMillis } from "./settings.ts"
 import { type Now } from "./wire.ts"
 
@@ -151,7 +151,8 @@ export type Called = { readonly ok: true; readonly widgets: number } | { readonl
 export interface Updater {
   readonly view: () => Now
   readonly every: () => string
-  /** The day the lists are read for. */
+  /** The day the lists are read for: the day a page last named, while this
+   *  machine is still on that day, and otherwise this machine's own. */
   readonly today: () => string
   /** The oldest read time among the held lists, `null` with none. */
   readonly asOf: () => string | null
@@ -159,8 +160,10 @@ export interface Updater {
   readonly holdOf: () => string | null
   /** How long the timer may sleep before it looks again, unless woken: until
    *  a beat has passed since every list was last read ({@link tick}), or less
-   *  when lines the last update did not know wait for `soon` to run out; `null`
-   *  with `every` off. It answers 0 only when the next step reads every list. */
+   *  when lines the last update did not know wait for `soon` to run out, and
+   *  never later than this machine's next local day while an agent is tied;
+   *  `null` with `every` off and no agent tied. It answers 0 only when the next
+   *  step reads every list. */
   readonly nextWake: () => number | null
   /** THE TIMER'S STEP: read the due lists (every list when a beat has passed
    *  since every list was last read, whatever woke the step, and on the first
@@ -175,7 +178,7 @@ export interface Updater {
    *  `press` as for `pick`. */
   readonly refresh: (press: string) => Effect.Effect<string | null>
   /** A page is open, drawn for `day`; ends a pause, and the next step reads
-   *  every list. */
+   *  every list. The day is believed for the rest of this machine's own day. */
   readonly opened: (day: string) => Effect.Effect<void>
   /** The `every` setting; `true` when it moved. */
   readonly setEvery: (said: unknown) => boolean
@@ -215,12 +218,18 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
   let everyDue = true
   /** When every list was last read together (ms); never, at the start. */
   let lookedAll = Number.NEGATIVE_INFINITY
+  /** This machine's own local day at the last step, so a step sees it turn. */
+  let steppedOn: string | undefined
   /** How many presses wait on their reads, and since when the first did. */
   let pressesReading = 0
   let readingSince: string | null = null
   /** How many picks are under way: a pick reads before the tie exists. */
   let picking = 0
+  /** The day a page last named, and this machine's own local day when it did:
+   *  believed only while the machine is still on that day, so a page closed
+   *  before midnight does not hold yesterday after it. */
   let day: string | undefined
+  let dayOn: string | undefined
   let every = DEFAULT_EVERY
   let soon = DEFAULT_SOON
   /** The lists' fingerprint the soon rule last started an update over: it starts
@@ -252,7 +261,7 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
     deps.changed()
   }
 
-  const dayNow = () => day ?? localDay(deps.now())
+  const dayNow = () => { const own = localDay(deps.now()); return day !== undefined && dayOn === own ? day : own }
   const paused = () => Date.parse(deps.now()) - Date.parse(opened) > PAUSE_AFTER
 
   /** AN AGENT IS PICKED, or being picked: only then is anything held. */
@@ -506,9 +515,14 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
     holdOf,
     nextWake: () => {
       const ms = beat()
-      if (ms === null) return null
       // With no agent a step reads nothing, so nothing becomes due.
       if (tie === null) return ms
+      // THE DAY'S TURN IS AN EVENT OF ITS OWN: with an agent tied the step must
+      // run once this machine's day changes, whatever `every` says.
+      const untilTurn = Math.max(0, untilNextDay(deps.now()))
+      // WITH NO BEAT the day's turn is the only thing to wake for: the quiet
+      // and `soon` rules can start nothing with `every` off.
+      if (ms === null) return untilTurn
       // UNTIL THE BEAT IS DUE, not for a whole beat: a wake in between (a list
       // saying it changed, an update ending) does not put off the look at every
       // list. At 0 the beat has passed, so the next step reads every list.
@@ -516,12 +530,21 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
       // THE QUIET ENDS BEFORE ANYTHING ELSE: a step then starts nothing, so
       // this is the only moment worth waking for until it has passed.
       const quiet = quietUntil - Date.parse(deps.now())
-      if (quiet > 0) return Math.min(quiet, untilBeat)
+      if (quiet > 0) return Math.min(quiet, untilBeat, untilTurn)
       const left = run === null ? soonLeft() : null
-      return left !== null && left > 0 && left < untilBeat ? left : untilBeat
+      return Math.min(left !== null && left > 0 && left < untilBeat ? left : untilBeat, untilTurn)
     },
     tick: Effect.gen(function*() {
       lost()
+      // THE DAY TURNING IS THE TIMER'S EVENT, like a page opening: every list
+      // is due again, so the read is not drawn for a new day over yesterday's
+      // reading.
+      const own = localDay(deps.now())
+      if (steppedOn !== undefined && steppedOn !== own) {
+        everyDue = true
+        changed()
+      }
+      steppedOn = own
       if (tie === null) return
       const since = looks.started()
       const entries = deps.entries()
@@ -560,6 +583,7 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
     })),
     opened: (said) => Effect.gen(function*() {
       day = /^\d{4}-\d{2}-\d{2}$/.test(said) ? said : undefined
+      dayOn = localDay(deps.now())
       opened = deps.now()
       everyDue = true
       changed()

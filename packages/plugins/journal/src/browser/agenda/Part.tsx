@@ -7,14 +7,14 @@
  * that hold anything — the same reading, whole, from the same stream. What
  * changed is where it is drawn and who draws the line: the Now page offers a
  * seat per source (`olai-plugin-now/contract`'s `nowPart`) and the
- * widget kit owns the line of time (`@olai/widgets/solid`'s `Spine`), which
- * reads the days, the distances, the silences and the pills off each line's
- * own `at`. Nothing about what is owed moved; the drawing did.
+ * widget kit's `lineOfTime` works the days, the distances, the silences and
+ * the pills out of each line's own `at`, and `Spine` draws them. Nothing about
+ * what is owed moved; the drawing did.
  *
  * ## Folded, and why the fold is a line rather than a heading
  *
  * Folded it is ONE line — `Agenda`, and what is owed and coming said in the
- * words the sidebar's own row says them in (`./owed.ts`'s `phraseOf`). That
+ * words the sidebar's own row says them in (`../../agenda-part.ts`'s `phraseOf`). That
  * line IS this source's line in **Also waiting**, which is why a source with a
  * part has none there: two lines counting one list is the page disagreeing
  * with itself. Unfolded it is the filter box and the whole line of time.
@@ -55,8 +55,7 @@
  * one to the browser).
  */
 import { Spine } from "@olai/widgets/solid"
-import { feltOn, type Item } from "@olai/widgets"
-import type { DayEntry } from "@olai/format"
+import { type Item } from "@olai/widgets"
 import type { PartProps } from "olai-plugin-now/contract"
 import type { Drawn } from "olai-plugin-outlines/page"
 import { filterBox } from "olai-plugin-outlines/filter-box"
@@ -75,9 +74,8 @@ import { useToday } from "../clock.ts"
 import { readLocation } from "../locations.ts"
 import { dayRoute } from "../routes.ts"
 import { journalWire } from "../wire.ts"
-import { agendaRows, comingIn, owedIn } from "./items.ts"
+import { agendaSaid, agendaRows, lineFor } from "../../agenda-part.ts"
 import { agendaPartFolded, setAgendaPartFolded } from "./fold.ts"
-import { partPhrase } from "./owed.ts"
 
 /** Nothing to narrow — one value, because an unanswered part produces it on
  *  every frame and a fresh record would be a new value for the memo over it. */
@@ -109,7 +107,7 @@ export function AgendaPart(props: PartProps) {
   }
   const said = () => {
     const agenda = counted()
-    return agenda === undefined ? "" : partPhrase(owedIn(agenda), comingIn(agenda))
+    return agenda === undefined ? "" : agendaSaid(agenda)
   }
 
   // ARRIVING THROUGH THE ADDRESS unfolds it and brings it into view — once per
@@ -131,7 +129,7 @@ export function AgendaPart(props: PartProps) {
      *  kit's control seat is handed an item and the verbs are about the node
      *  behind it. */
     const entries = createMemo(() => new Map(rows().map((row) => [row.shows.node.id, row])))
-    const items = createMemo<ReadonlyArray<Item>>(() => rows().map((row) => lineOf(row, today())))
+    const line = createMemo(() => lineFor(rows(), today()))
     const control = () => readLocation(datedMenus)[0]?.value
     /**
      * WHAT THE KIT'S CONTROL SEAT HOLDS: the row's verbs, drawn by whoever
@@ -186,8 +184,7 @@ export function AgendaPart(props: PartProps) {
     )
     const Line = () => (
       <Spine
-        items={items()}
-        today={today()}
+        line={line()}
         // `Nothing due` IS A CLAIM ABOUT THE AGENDA, and a query that
         // selected none of it is a claim about the QUERY — which the box
         // makes in its own words (`No matches of 3`). A part saying both
@@ -278,48 +275,4 @@ export function AgendaPart(props: PartProps) {
       </div>
     </section>
   )
-}
-
-/**
- * One owed row as a line on the kit's line of time.
- *
- * `source` is empty on purpose: every other list on this page says which
- * source a line came from, because the page mixes them; these lines are all
- * one source's and the part's own heading has already said which. The kit
- * draws no source element at all for an empty one.
- *
- * AND NO `href`, which is the old page's own reading of what an owed row is:
- * the line is the thing to be done, and the way to where it lives is the
- * `•••`'s **Zoom in**, as it has always been. A line that were a link would
- * also be a link a finger is held on — and holding one is the phone's only
- * door to that menu (`olai-plugin-outlines`' `menu/door.ts` leaves a link to
- * the browser), so the row would lose its verbs to gain a second way to the
- * node.
- *
- * THE `data-` FACTS ARE THE ROW'S OWN, passed through the kit untouched, so
- * what a row says about itself here is what it says in an outline and on a
- * day's page: which node, which file, what mark it carries, and what is in its
- * way.
- */
-const lineOf = (row: DayEntry, today: string): Item => {
-  const node = row.shows.node
-  const trail = row.trail.map((one) => one.node.title).join(" › ")
-  const blocked = row.blocked.map((one) => one.at.node.id).join(" ")
-  return {
-    id: node.id,
-    label: node.title,
-    source: "",
-    at: row.date,
-    tone: feltOn(row.date, today).standing === "late" ? "alarm" : "quiet",
-    ...(trail === "" ? {} : { trail }),
-    data: {
-      // The suite finds a node by this pair wherever one is drawn, so the part
-      // is a page of nodes to it rather than a fourth thing to learn.
-      testid: "node",
-      "node-id": node.id,
-      file: row.shows.file,
-      ...(row.status === undefined ? {} : { status: row.status }),
-      ...(blocked === "" ? {} : { blocked }),
-    },
-  }
 }

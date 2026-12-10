@@ -293,12 +293,15 @@ yield* (yield* Attention).register({
   // answers no `items`, is shown as one notice line
   read: (day) => Effect.succeed({ items: [{ id: "tomatoes", label: "Water the tomatoes" }] }),
   // lines kept from an earlier look add `from`: when they were read
+  // its owner's own part on the page, for a reader outside: never a look
+  whole: () => Effect.succeed({ said: "2 overdue", line: { rungs: [] } }),
 })
 ```
 
 - One unnamed list per plugin, plus named ones (`list: "bins"`), keyed `<plugin>.<list>`. Each leaves with its own scope; a repeated or misspelled name is refused.
 - `read` never fails: it answers one `notice` item instead. Run `changed` when it moved.
 - `tools` are read tools any turn of the Now chat may call. `acts` are the tools a person's own turn may also call; an update calls none of them, and a withdrawn list takes both.
+- `whole` is the list's own part as its owner draws it on the page, for a reader outside: plain JSON of the owner's shape, answered from what it already holds. A list with one is given there and not under **Also waiting**, as on the page.
 
 ### offer
 

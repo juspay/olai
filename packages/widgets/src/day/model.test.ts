@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { CATALOGUE } from "../catalogue.ts"
-import { accept, type Draft, type Item, type Lookup, reportOf, shownOf } from "../kit.ts"
+import { accept, type Draft, type Item, type Lookup, shownOf } from "../kit.ts"
 import { alongOf, DAY_TAG, type DayPin, type DayView } from "./model.ts"
 
 const TODAY = "2026-08-12"
@@ -19,6 +19,7 @@ const ITEMS: ReadonlyArray<Item> = [
   { id: "midday", label: "lunch with the joiner", source: "Calendar", at: `${TODAY}T14:00` },
   { id: "afternoon", label: "fitting with the joiner", source: "Calendar", at: `${TODAY}T16:00` },
   { id: "evening", label: "put the bins out", source: "Agenda", at: `${TODAY}T19:30` },
+  { id: "dawn", label: "the early van", source: "Calendar", at: `${TODAY}T06:10` },
   { id: "early", label: "deliver the cabinets", source: "Calendar", at: `${TODAY}T05:30` },
   { id: "night", label: "the night bus", source: "Calendar", at: `${TODAY}T22:15` },
   { id: "bare", label: "choose the tiles", source: "Agenda", at: TODAY },
@@ -116,13 +117,15 @@ describe("the day", () => {
     expect(shownOf(CATALOGUE, draft, emptied)).toEqual([])
   })
 
-  test("the outside reading lists the day's items, chips first", () => {
-    const draft = taken(["morning", "late", "bare"])
-    const shown = shownOf(CATALOGUE, draft, LOOKUP)
-    const places: Readonly<Record<string, number>> = { late: 0, bare: 1, morning: 2 }
-    expect(reportOf(CATALOGUE, shown, (id) => places[id]!)).toEqual([
-      { kind: "day", width: "full", items: [0, 1, 2] },
-    ])
+  test("the strip says its heading, every second hour from its first, and how wide a tag is", () => {
+    const view = viewOf(["morning"])
+    expect(view.title).toBe("Today")
+    expect(view.hours.map((hour) => hour.label)).toEqual(["07", "09", "11", "13", "15", "17", "19", "21"])
+    expect(view.hours[0]!.at).toBe(0)
+    expect(view.hours.at(-1)!.at).toBe(1)
+    expect(view.tag).toBe(DAY_TAG)
+    // An item at 06:10 widens the strip, and the labels start there.
+    expect(viewOf(["dawn"]).hours.map((hour) => hour.label)).toEqual(["06", "08", "10", "12", "14", "16", "18", "20"])
   })
 
   test("where a clock stands on a strip", () => {

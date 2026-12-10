@@ -4,6 +4,7 @@ import { CATALOGUE } from "@olai/widgets"
 import { Deferred, Effect, Exit, Fiber, Scope } from "effect"
 
 import { comingUp } from "./lookup.ts"
+import { untilNextDay } from "./reading.ts"
 import { BODY_CAP, BODY_SAID, CUT, messageOf, NEW_MARK, UPDATE_RULE, STANDING, TEACH } from "./message.ts"
 import { type Door, type Kept, makeUpdater, PAUSE_AFTER, QUIET_AFTER, SAID, type Updater, type Tie } from "./updater.ts"
 import { toolsFor } from "./tools.ts"
@@ -58,6 +59,8 @@ interface List {
   readonly reads: Count
   readonly answered: Count
   readonly cut: Count
+  /** The day each read was asked for, in order. */
+  readonly days: () => ReadonlyArray<string>
   readonly set: (next: ReadonlyArray<AttentionItem>) => void
   readonly change: () => void
   /** Reads started from now wait until {@link release}. */
@@ -71,9 +74,11 @@ const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>, 
   const reads = countOf()
   const answered = countOf()
   const cut = countOf()
+  const days: Array<string> = []
   const entry: AttentionEntry = {
     plugin: key, key, said, order: 20, moved: () => moved, ...(tools === undefined ? {} : { tools }),
-    read: () => Effect.suspend(() => {
+    read: (day) => Effect.suspend(() => {
+      days.push(day)
       const lines = items
       const wait = gate === null ? Effect.promise(() => Promise.resolve()) : Deferred.await(gate)
       reads.add()
@@ -91,6 +96,7 @@ const listOf = (key: string, said: string, first: ReadonlyArray<AttentionItem>, 
     reads,
     answered,
     cut,
+    days: () => days,
     set: (next) => { items = next },
     change: () => { moved++ },
     hold: () => { gate = Deferred.makeUnsafe<void>() },
@@ -802,7 +808,7 @@ describe("the soon rule", () => {
     expect(w.told.map((one) => one.how)).toEqual(["open", "say"])
     expect(w.lastLines().map((line) => /id=(\S+)/.exec(line)![1])).toEqual(["journal:worktop", "journal:alcove"])
   })
-  test("every off, a paused page, chat off and a working Now chat start none, and the timer is not woken for soon", async () => {
+  test("every off, a paused page, chat off and a working Now chat start none; with every off only the day's turn wakes the timer", async () => {
     const w = await updatedWorld({ reports: true })
     w.setItems([...known, fresh])
     w.journal.change()
@@ -810,7 +816,8 @@ describe("the soon rule", () => {
     w.updater.setEvery("off")
     await run(w.updater.tick)
     expect(w.updater.holdOf()).toBe("off")
-    expect(w.updater.nextWake()).toBeNull()
+    // With `every` off and an agent tied, the day's turn is the one wake left.
+    expect(w.updater.nextWake()).toBe(untilNextDay(w.at()))
     w.updater.setEvery("15m")
     await run(w.chat(false))
     await run(w.updater.tick)
@@ -1087,6 +1094,96 @@ describe("in a zone west of UTC", () => {
     // The page's count agrees: of the two lines only the evening's is counted.
     const list = w.updater.view().lists[0]!
     expect([list.lines, list.waiting + list.fresh]).toEqual([2, 1])
+  })
+})
+
+/** THE SERVER'S DAY IS NOT YESTERDAY'S: a page names a day, and it is believed
+ *  only while this machine is still on that day. A bar is exactly the page
+ *  that never opens again, and it must not read yesterday for ever. */
+describe("this machine's day", () => {
+  let zone: string | undefined
+  beforeAll(() => {
+    zone = process.env["TZ"]
+    process.env["TZ"] = "UTC"
+  })
+  afterAll(() => {
+    if (zone === undefined) delete process.env["TZ"]
+    else process.env["TZ"] = zone
+  })
+  const DAY = 24 * 60 * MINUTE
+
+  test("a page's named day is believed while this machine is on it, and no longer after the day turns", async () => {
+    const w = world()
+    await run(w.updater.opened("2026-08-12"))
+    expect(w.updater.today()).toBe("2026-08-12")
+    // No page opens again: the day turns under the one that named it.
+    w.pass(DAY)
+    expect(w.updater.today()).toBe("2026-08-13")
+  })
+
+  test("a page a zone behind is believed for the rest of this machine's day", async () => {
+    const w = world()
+    await run(w.updater.opened("2026-08-11"))
+    expect(w.updater.today()).toBe("2026-08-11")
+    w.pass(60 * MINUTE)
+    expect(w.updater.today()).toBe("2026-08-11")
+  })
+
+  test("a page that names a day again after midnight is believed again", async () => {
+    const w = world()
+    await run(w.updater.opened("2026-08-11"))
+    w.pass(DAY)
+    expect(w.updater.today()).toBe("2026-08-13")
+    await run(w.updater.opened("2026-08-11"))
+    expect(w.updater.today()).toBe("2026-08-11")
+  })
+
+  test("the day turning reads every list again for the new day by the first step after midnight", async () => {
+    const w = world()
+    await run(w.tie(TIE))
+    // With every off, the beat never makes a list due again: the day's turn is
+    // the only thing that can.
+    w.updater.setEvery("off")
+    await run(w.updater.tick)
+    const before = w.journal.days().length
+    // 09:00 on the 12th, plus fifteen hours, is midnight on the 13th.
+    w.pass(15 * 60 * MINUTE)
+    await run(w.updater.tick)
+    expect(w.journal.days().slice(before)).toEqual(["2026-08-13"])
+  })
+
+  test("with every off and an agent tied, only the day's turn wakes the timer", async () => {
+    const w = await updatedWorld()
+    w.updater.setEvery("off")
+    // A `soon` longer than the quiet, so the quiet is over while the new line
+    // is still inside `soon`.
+    w.updater.setSoon("10m")
+    expect(w.updater.nextWake()).toBe(untilNextDay(w.at()))
+    w.pass(2 * MINUTE)
+    // The line is read now, and arrived thirty seconds before the next step:
+    // it is inside `soon`, and still only the day's turn wakes the timer.
+    w.setItems([...AGENDA, { id: "alarm", label: "the alarm goes off", at: "2026-08-12" }])
+    w.journal.change()
+    await run(w.updater.tick)
+    w.pass(30_000)
+    expect(w.updater.nextWake()).toBe(untilNextDay(w.at()))
+  })
+
+  test("with every on, the day's turn bounds the next wake before the beat does", async () => {
+    const w = await updatedWorld()
+    await run(w.updater.tick)
+    // 09:00 plus fourteen hours and fifty-nine minutes is 23:59.
+    w.pass(14 * 60 * MINUTE + 59 * MINUTE)
+    await run(w.updater.tick)
+    expect(w.updater.nextWake()).toBe(60_000)
+    expect(w.updater.nextWake()).not.toBe(2 * MINUTE)
+  })
+
+  test("with no agent the next wake is unchanged", async () => {
+    const w = world()
+    expect(w.updater.nextWake()).toBe(15 * MINUTE)
+    w.updater.setEvery("off")
+    expect(w.updater.nextWake()).toBeNull()
   })
 })
 

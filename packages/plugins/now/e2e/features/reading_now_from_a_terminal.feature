@@ -16,6 +16,65 @@ Feature: A program on this machine reads what Now holds
     When I read Now from a terminal
     Then the terminal was given the page's lines, in the page's order
     And the terminal was given the page's headline
+    And the terminal was given no count under "Agenda"
+    And the terminal was given the page's Also waiting
+    And there should be no page errors
+
+  Scenario: Each widget keeps its own reason
+    Given the agent answers Now with "two-reasons"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "focus full, list full"
+    And widget 1 on Now says "Order it first."
+    And widget 2 on Now says "The fitters need it."
+    When I read Now from a terminal
+    Then the terminal was given each widget's own reasons
+    And there should be no page errors
+
+  Scenario: A red tile is red to a terminal
+    Given the agent answers Now with "clearing-the-day"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "headline full, tally full, list half, list half"
+    And Now's tile "late" is marked "alarm"
+    When I read Now from a terminal
+    Then the terminal's tile "late" is marked "alarm"
+    And there should be no page errors
+
+  Scenario: The line under the heading reads the same to a terminal
+    Given the agent answers Now with "kitchen-week-half"
+    And I open the app
+    Then the Now agent line reads "pick"
+    When I read Now from a terminal
+    Then the terminal was given the state "pick"
+    When I pick "Claude Code" to update Now
+    Then Now's standing says "Updated"
+    When I read Now from a terminal
+    Then the terminal was given the state "updated"
+    And there should be no page errors
+
+  Scenario: A line no widget places is the Agenda's part, not a count under Also waiting
+    Given the agent answers Now with "worktop-only"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "list full"
+    And Now's frame has no "Also waiting"
+    When I read Now from a terminal
+    Then the terminal was given no count under "Agenda"
+    And the agenda part says "1 overdue, 1 due today"
+    And the terminal's part "journal" says "1 overdue, 1 due today"
+    And there should be no page errors
+
+  Scenario: The terminal is given the board as the page draws it
+    Given the agent answers Now with "the-board"
+    And I open the app
+    And the window is 1900 by 1000
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    When I read Now from a terminal
+    Then the terminal's widgets stand where the page's do
+    And the terminal's day is the page's day
+    And the terminal's timeline is the page's timeline
     And there should be no page errors
 
   Scenario: A chat waiting on your answer is not on Now, not in what the agent updates, and not in what the terminal reads
@@ -58,4 +117,6 @@ Feature: A program on this machine reads what Now holds
     Then the Now agent line reads "pick"
     When I read Now from a terminal
     Then the terminal was given no line and no count
+    And the agenda part says "1 overdue, 1 due today"
+    And the terminal's part "journal" says "1 overdue, 1 due today"
     And there should be no page errors

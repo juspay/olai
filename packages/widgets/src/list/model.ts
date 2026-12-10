@@ -36,8 +36,4 @@ export const list = defineWidget<typeof Data.Type, typeof Data.Type, ListView>({
     })
     return lines.length === 0 ? undefined : { ...(data.title === undefined ? {} : { title: data.title }), lines }
   },
-  report: (view, place) => ({
-    ...(view.title === undefined ? {} : { title: view.title }),
-    items: view.lines.map((line) => place(line.item.id)),
-  }),
 })

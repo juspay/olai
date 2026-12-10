@@ -35,6 +35,21 @@ test("a line keeps its body for the agent alone, as the plugin handed it", () =>
   expect(source.items[0]).toEqual({ id: "m1", label: "letter 1", detail: "Quote for the worktop", body: "The quote is attached." })
 })
 
+test("a line keeps a link only where the page would make one", () => {
+  const href = (one: string) => sourceOf(LETTERS, { items: [{ ...item(1), href: one }] }).items[0]!.href
+  expect(href("/cabinets.md")).toBe("/cabinets.md")
+  expect(href("https://olai.example.com/x")).toBe("https://olai.example.com/x")
+  for (const text of ["javascript:alert(1)", "//olai.example.com/x", "mailto:alice@olai.example.com", "house.olai"]) {
+    expect(href(text)).toBeUndefined()
+  }
+})
+
+test("a source whose address does not open is read with no address", () => {
+  const source = sourceOf({ ...LETTERS, href: "//olai.example.com/letters" }, { items: [] })
+  expect(source.href).toBeUndefined()
+  expect(sourceOf({ ...LETTERS, href: "/letters" }, { items: [] }).href).toBe("/letters")
+})
+
 test("a line opens inside olai, in a new browser tab, or not at all", () => {
   expect(openingOf("/house.olai#a1b2c3")).toEqual({ kind: "inside", href: "/house.olai#a1b2c3" })
   expect(openingOf("/#a1b2c3")).toEqual({ kind: "inside", href: "/#a1b2c3" })

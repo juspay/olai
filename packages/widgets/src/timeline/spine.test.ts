@@ -11,7 +11,7 @@
 import { expect, test } from "bun:test"
 
 import type { Item } from "../kit.ts"
-import { feltOn, inkOf, lineOf, pillOn, quietBetween, rungsOf, splitAt } from "./spine.ts"
+import { feltOn, inkOf, lineOf, lineOfTime, pillOn, quietBetween, rungsOf } from "./spine.ts"
 
 const TODAY = "2026-08-18"
 
@@ -76,13 +76,33 @@ test("a day and an instant on that day are one rung, read in time order", () => 
   expect(rung!.items.map((item) => item.id)).toEqual(["morning", "afternoon", "whenever"])
 })
 
-test("now stands among today's rows where the host holds the clock, and above them otherwise", () => {
-  const rows = [on(`${TODAY}T08:40`, "quote"), on(`${TODAY}T14:00`, "tiler"), on(TODAY, "whenever")]
-  const [gone, coming] = splitAt(rows, `${TODAY}T09:14`)
-  expect([gone.map((item) => item.id), coming.map((item) => item.id)]).toEqual([["quote"], ["tiler", "whenever"]])
-  // A host with no clock knows only the day, so the mark heads the day rather
-  // than claiming a place inside it.
-  expect(splitAt(rows, TODAY)[0]).toEqual([])
+test("the line as drawn opens each run of days once, and heads today with the mark for now", () => {
+  const line = lineOfTime([on("2026-08-17"), on("2026-08-24"), on("2026-09-06")], TODAY)
+  // Earlier, Today, Later: one band per run, never one per day.
+  expect(line.rungs.map((rung) => rung.band)).toEqual(["Earlier", "Today", "Later", undefined])
+  const today = line.rungs[1]!
+  expect(today.rows.map((row) => row.kind === "now" ? "now" : row.item.id)).toEqual(["now"])
+  expect(today.rows[0]).toEqual({ kind: "now", when: "now" })
+})
+
+test("a day with nothing due today still has a today rung holding only the mark for now", () => {
+  const line = lineOfTime([on("2026-08-17")], TODAY)
+  expect(line.rungs.map((rung) => rung.date)).toEqual(["2026-08-17", TODAY])
+  expect(line.rungs.at(-1)!.rows).toEqual([{ kind: "now", when: "now" }])
+})
+
+test("a late row says how late, a timed row says its clock, and an untimed row says how far away its day is", () => {
+  const line = lineOfTime([on("2026-08-17"), on(`${TODAY}T09:00`, "timed"), on(TODAY, "bare")], TODAY)
+  const [late, today] = line.rungs
+  expect(late!.rows).toEqual([{ kind: "item", item: on("2026-08-17"), when: "Yesterday", pill: "1 day late" }])
+  expect(today!.rows.slice(1)).toEqual([
+    { kind: "item", item: on(`${TODAY}T09:00`, "timed"), when: "09:00", pill: "09:00" },
+    { kind: "item", item: on(TODAY, "bare"), when: "Today" },
+  ])
+})
+
+test("nothing waiting at all is no line of time", () => {
+  expect(lineOfTime([], TODAY)).toEqual({ rungs: [] })
 })
 
 test("a day says how far away it feels, in the unit a person would use", () => {

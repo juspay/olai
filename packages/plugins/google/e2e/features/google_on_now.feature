@@ -113,6 +113,8 @@ Feature: Mail and Calendar from Google on the Now page
     Then Now's widgets are "day full"
     And widget 1 on Now holds "measure the kitchen, fitting with the joiner"
     And Now's day has 2 pins
+    When I read Now from a terminal
+    Then the terminal's day is the page's day
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors
@@ -426,6 +428,8 @@ Feature: Mail and Calendar from Google on the Now page
     And the agent was asked to update Now 1 time
     When I open the address "/"
     Then Now's frame counts "Mail: 2 waiting; Calendar: 1 waiting" under "Also waiting"
+    When I read Now from a terminal
+    Then the terminal was given the page's Also waiting
     And there should be no page errors
 
   @scratch:google @rows-on:google @google:granted @google-doors

@@ -32,13 +32,13 @@ The sidebar's first entry is **Now**, where **Go home** and a new tab land.[^ent
 olai surface now read
 ```
 
-This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
+This prints the page as JSON for a status bar or script.[^read][^ontimer][^told] Every field is on [now-read.md](../now-read.md).
 
 [^front]: The front page is the page at `/`. Its tab reads `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
 
 [^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text. A line has no buttons.
 
-[^noagent]: With no agent picked, olai reads no plugin's list for Now: it asks Google nothing for the page, and `now read` reports no line and no count. **Update this page** reads every list, reading `Reading your lists…` meanwhile, and then updates the page.
+[^noagent]: With no agent picked, olai reads no plugin's list for Now: it asks Google nothing for the page, and `now read` reports no widget line and no count, and still the Agenda's part. **Update this page** reads every list, reading `Reading your lists…` meanwhile, and then updates the page.
 
 [^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused. The site draws each widget: [olai.page/widgets](https://olai.page/widgets/).
 
@@ -46,7 +46,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts an update that long after the last began. A failed `soon` update waits for a list to change. With `every` off, nothing starts on its own.
 
-[^beat]: How often olai reads every list: every `soon` while an update can start, else every `every` (chat off, the page paused). It is timed from when olai last read them all, whatever else happened since. A list that says it changed, such as Mail after an agent archives a mail, is read at once, alone.
+[^beat]: How often olai reads every list: every `soon` while an update can start, else every `every` (chat off, the page paused). It is timed from when olai last read them all, whatever else happened since. olai also reads every list when the server machine's day turns. A list that says it changed, such as Mail after an agent archives a mail, is read at once, alone.
 
 [^ended]: While the Now chat is in a turn, **Refresh** says so instead of sending into it. After a turn that was not an update's ends there, olai starts no update for two minutes; **Refresh** is not held by it. An update olai had already sent when your turn began runs as soon as that turn ends; the two minutes hold the one after it.
 
@@ -74,7 +74,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^updates]: An update is one line, such as `Update the Now page: 11 items at 09:39.`, with `and 3 earlier` between your messages. Press it to read them.
 
-[^told]: The answer lists the lines that need you: with an agent picked, the lines its widgets place, and every other line counted. With none, no line and no count. For a mail from Google, a line is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `now_read`.
+[^told]: The answer holds the page: the lines its widgets place, every other line counted, and the Agenda's rows as the page draws them. With no agent, no line and no count, and still the Agenda's part. For a mail from Google, a line is its subject and sender, never its text. Any program on this machine reads it, and so does any agent you give the tool `now_read`.
 
 <details>
 <summary>What the agent is given, and what it cannot do</summary>
@@ -135,24 +135,3 @@ A page holds at most eight widgets and places at most 24 lines.
 
 </details>
 
-<details>
-<summary>Every field the command prints</summary>
-
-| Field | What it holds |
-| --- | --- |
-| `version` | `4`. Inside a version, fields are only added, and a widget kind your reader does not know it skips |
-| `revision` | a number that changes when any other field does, and only then |
-| `asOf` | the oldest time the lines of a list on the page were read (for lines kept from an earlier look, when that look was), or `null` with no agent picked |
-| `agent` | the name of the agent that updates the page, or `null` |
-| `updating`, `paused` | whether an update is running now; whether the timer is stopped because no page was open for a day |
-| `updatedAt` | when the page was last updated, or `null` if it never was |
-| `failed` | `null`, or the `at` and `said` of the last run that failed |
-| `count`, `headline` | how many lines `needsYou` holds; the headline the agent wrote, or `null` |
-| `needsYou` | the lines that need you, once, in the order you see them: `source`, `label`, `detail`, the agent's `why`, `href`, `tone` and `at`. With an agent picked, the lines its widgets place; with none, empty |
-| `widgets` | the page in order: `kind`, `width`, the agent's `title` or `text`, and `items`, which are positions in `needsYou` |
-| a tally's `tiles` | one `title` and olai's own `count` each, in place of `items`. A widget with no line left is absent, and with nothing updated there are no widgets at all |
-| `waiting` | per list, the lines not in `needsYou` (`count`) and those new since the last update (`new`). No entry for a list with none, and none at all with no agent picked. A later day's line is in no count |
-
-A line's own words are all this answer holds of it: the label and the quieter words beside it, as the plugin handed them in.
-
-</details>

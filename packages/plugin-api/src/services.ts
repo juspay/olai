@@ -932,6 +932,13 @@ export interface AttentionSource {
    *  that cannot look says so in one `notice` item, beside the lines it last
    *  read if it kept them. */
   readonly read: (day: string) => Effect.Effect<AttentionReading>
+  /** THE WHOLE LIST AS ITS OWNER DRAWS IT ON THE NOW PAGE, for a reader
+   *  outside the page: plain JSON of the owner's own shape, for `day`, or
+   *  `undefined` while it has nothing to say. Answered from what the plugin
+   *  already holds: never a look, so it is asked on every outside read. A
+   *  list that hands one in has a part of its own on the page, and an outside
+   *  reader is given it there and not under **Also waiting**. */
+  readonly whole?: (day: string) => Effect.Effect<Readonly<Record<string, unknown>> | undefined>
   /** This plugin's own read tools that go with the list, by the names the
    *  plugin registers them under (`mail_search`): a conversation that reads
    *  only the lists may call them while this list is registered. */
@@ -952,9 +959,9 @@ export interface AttentionSource {
   readonly acts?: ReadonlyArray<string>
 }
 /** A registration as a reader sees it: stamped with its plugin's name, and its
- *  `read` gated on that registration, so a reading started after the plugin
- *  left answers nothing and one already running is cut before the plugin's
- *  resources close. A read that dies, or answers no list of items, answers one
+ *  `read` and `whole` gated on that registration, so a reading started after
+ *  the plugin left answers nothing and one already running is cut before the
+ *  plugin's resources close. A read that dies, or answers no list of items, answers one
  *  `notice` line saying the list could not be read: the door keeps the
  *  source's contract for a source that broke it. */
 export interface AttentionEntry extends AttentionSource {
@@ -2248,10 +2255,10 @@ export const openPlugins = (
 
     // WHAT IS WAITING ON THE PERSON ({@link Attention}) — keyed by the list
     // (the plugin's name, or `<plugin>.<list>`) and refused the same way a
-    // second wake is. Each registration's `read`
-    // goes through a gate of its own, so a reader holding an old copy of the
-    // table cannot call into a plugin that has left: nothing new starts, and a
-    // reading already running is cut before that plugin's resources close.
+    // second wake is. Each registration's `read` and `whole` go through a gate
+    // of its own, so a reader holding an old copy of the table cannot call into
+    // a plugin that has left: nothing new starts, and a reading already
+    // running is cut before that plugin's resources close.
     const attentionListeners = new Set<() => void>()
     const attentionPulse = () => { for (const notify of attentionListeners) notify() }
     const sources = registry<string, AttentionEntry>(attentionPulse)
@@ -2275,7 +2282,20 @@ export const openPlugins = (
         }
         const key = source.list === undefined ? plugin : `${plugin}.${source.list}`
         const shut = yield* gate(plugin, "an attention source")
+        const whole = source.whole
         let moved = 0
+        /** ONE ANSWER OF A LIST'S, THROUGH THE GATE its registration holds: a
+         *  call that dies says so and answers `failed`; one never started, or
+         *  cut because its plugin is stopping, answers `leaving`. */
+        const answered = <A>(call: () => Effect.Effect<A>, failed: A, leaving: A, what: string): Effect.Effect<A> => shut.through(
+          Effect.catchCause(
+            Effect.suspend(call),
+            (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on ${what}`, cause), failed),
+          ),
+          (started) => started === undefined
+            ? Effect.succeed(leaving)
+            : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : leaving),
+        )
         const entry: AttentionEntry = {
           plugin,
           key,
@@ -2290,16 +2310,16 @@ export const openPlugins = (
           // list cannot say what waits, which is not "nothing waits". A read
           // never started, or cut because its plugin is stopping, answers
           // nothing: that list is leaving.
-          read: (day) => shut.through(
-            Effect.catchCause(
-              Effect.map(Effect.suspend(() => source.read(day)),
-                (reading) => Array.isArray((reading as AttentionReading | undefined)?.items) ? reading : unread(source.said)),
-              (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on an attention reading`, cause), unread(source.said)),
-            ),
-            (started) => started === undefined
-              ? Effect.succeed(NOTHING_WAITING)
-              : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : NOTHING_WAITING),
+          read: (day) => answered(
+            () => Effect.map(Effect.suspend(() => source.read(day)),
+              (reading) => Array.isArray((reading as AttentionReading | undefined)?.items) ? reading : unread(source.said)),
+            unread(source.said),
+            NOTHING_WAITING,
+            "an attention reading",
           ),
+          ...(whole === undefined ? {} : {
+            whole: (day: string) => answered(() => whole(day), undefined, undefined, "its whole attention list"),
+          }),
         }
         yield* sources.claim(key, entry, () => source.list === undefined
           ? `plugins: "${plugin}" registered a second attention source — a plugin hands in `

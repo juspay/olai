@@ -1,13 +1,12 @@
 /**
  * THE WIDGET KIT — what a widget is, and everything written once against that
  * interface: the tool definitions, acceptance by tool name, the caps across a
- * draft, the rows a sequence of widths makes, the view of stored widgets,
- * and the outside reading.
+ * draft, the rows a sequence of widths makes, and the view of stored widgets.
  *
  * A widget is a value (`Widget`) whose `kind` is also its tool's name. A
  * catalogue is a list of them, handed in by the host. Nothing here names a
  * kind or branches on one: a stored widget whose kind the catalogue does not
- * hold draws nothing, reports nothing and breaks nothing.
+ * hold draws nothing, places nothing and breaks nothing.
  *
  * THE HOST'S DATA arrives through one small contract, `Item` and `Lookup`. A
  * stored widget holds ids and the agent's own short sentences, never an item's
@@ -49,6 +48,9 @@ export interface Lookup {
 export const WIDTHS = ["full", "half"] as const
 export type Width = (typeof WIDTHS)[number]
 
+/** Where a widget stands on the board. */
+export type Seat = "top" | "main" | "side"
+
 /** One widget as stored and as it travels: its kind, its width, and its own
  *  data, which only that widget decodes. */
 export const Stored = Schema.Struct({
@@ -82,16 +84,17 @@ export interface Widget<Input, Data, View> {
   readonly input: Schema.Struct<Schema.Struct.Fields>
   /** Its stored data, decoded by this widget alone. */
   readonly data: Schema.Codec<Data, unknown>
+  /** Where it stands on the board: across the top, or down the side where the
+   *  board has one. Absent, it is in the main column, at the width it was sent. */
+  readonly seat?: "top" | "side"
   /** A call, the host's lookup and the draft so far, to its stored data or a
    *  refusal in a sentence an agent can act on. */
   accept(input: Input, lookup: Lookup, draft: Draft): Accepted<Data>
   /** The items it places on the page. */
   placed(data: Data): ReadonlyArray<Placed>
-  /** What to draw now, or nothing (a widget left with no line). */
-  view(data: Data, lookup: Lookup): View | undefined
-  /** Its entry in the outside reading, over what it draws now, given each
-   *  placed item's position there. */
-  report(view: View, place: (id: string) => number): Readonly<Record<string, unknown>> | undefined
+  /** What to draw now, or nothing (a widget left with no line). `nth` is which
+   *  of its kind this is among the widgets drawn, from 1. */
+  view(data: Data, lookup: Lookup, nth: number): View | undefined
   /** The page's one sentence, where this widget supplies it. A widget that
    *  never does leaves this out. */
   sentence?(data: Data, lookup: Lookup): string | undefined
@@ -168,41 +171,53 @@ export const accept = (
 export interface Shown<View = unknown> {
   readonly kind: string
   readonly width: Width
+  /** Where it stands on the board. */
+  readonly seat: Seat
+  /** Which row of the main column it is in, from 0; absent off the main column. */
+  readonly row?: number
   readonly view: View
   readonly placed: ReadonlyArray<Placed>
 }
 
 /**
  * WHAT A STORED DASHBOARD DRAWS NOW, over the lookup: widgets in their order,
- * each decoded by its own widget, each placed item that is still waiting. A
- * widget whose kind the catalogue does not hold, whose data its widget does
- * not read, or which has nothing left to draw is absent.
+ * each decoded by its own widget, each placed item that is still waiting, each
+ * where the board puts it: across the top, in the main column and in which of
+ * its rows, or down the side. A widget whose kind the catalogue does not hold,
+ * whose data its widget does not read, or which has nothing left to draw is
+ * absent.
  */
-export const shownOf = (catalogue: Catalogue, widgets: Draft, lookup: Lookup): ReadonlyArray<Shown> =>
-  widgets.flatMap((stored) => {
+export const shownOf = (catalogue: Catalogue, widgets: Draft, lookup: Lookup): ReadonlyArray<Shown> => {
+  const nths = new Map<string, number>()
+  const drawn = widgets.flatMap((stored) => {
     const widget = kindOf(catalogue, stored.kind)
     if (widget === undefined) return []
     const data = Schema.decodeUnknownOption(widget.data)(stored.data)
     if (Option.isNone(data)) return []
-    const view: unknown = widget.view(data.value, lookup)
+    const nth = (nths.get(stored.kind) ?? 0) + 1
+    const view: unknown = widget.view(data.value, lookup, nth)
     if (view === undefined) return []
+    nths.set(stored.kind, nth)
     const placed = widget.placed(data.value).filter((one) => lookup.item(one.id) !== undefined)
-    return [{ kind: stored.kind, width: stored.width, view, placed }]
+    const stands: Seat = widget.seat ?? "main"
+    return [{ kind: stored.kind, width: stored.width, stands, view, placed }]
   })
-
-/** Every item the shown widgets place, once, in the order it first appears,
- *  with the first reason given for it. */
-export const placedOf = (shown: ReadonlyArray<Shown>): ReadonlyArray<Placed> => {
-  const seen = new Map<string, Placed>()
-  for (const widget of shown) {
-    for (const one of widget.placed) {
-      const held = seen.get(one.id)
-      if (held === undefined) seen.set(one.id, one)
-      else if (held.why === undefined && one.why !== undefined) seen.set(one.id, one)
-    }
-  }
-  return [...seen.values()]
+  // With nothing in the main column there is no side: what would stand aside stands in the main column.
+  const lone = !drawn.some((one) => one.stands === "main")
+  const seats = drawn.map((one): Seat => lone && one.stands === "side" ? "main" : one.stands)
+  const main = drawn.flatMap((_, at) => seats[at] === "main" ? [at] : [])
+  const rowOf = new Map<number, number>()
+  rowsOf(main.map((at) => drawn[at]!.width)).forEach((row, index) => { for (const at of row) rowOf.set(main[at]!, index) })
+  return drawn.map((one, at) => {
+    const row = rowOf.get(at)
+    return { kind: one.kind, width: one.width, seat: seats[at]!, ...(row === undefined ? {} : { row }), view: one.view, placed: one.placed }
+  })
 }
+
+/** The id of every item the shown widgets place, once, in the order it first
+ *  appears. */
+export const placedOf = (shown: ReadonlyArray<Shown>): ReadonlyArray<string> =>
+  [...new Set(shown.flatMap((widget) => widget.placed.map((one) => one.id)))]
 
 /**
  * THE ROWS A SEQUENCE OF WIDTHS MAKES: a full widget has a row of its own;
@@ -226,22 +241,6 @@ export const rowsOf = (widths: ReadonlyArray<Width>): ReadonlyArray<ReadonlyArra
   })
   return rows
 }
-
-/**
- * THE OUTSIDE READING OF A DASHBOARD: each widget still drawn, in order, as its
- * kind, its width and its own entry. A reader skips a kind it does not know.
- */
-export const reportOf = (
-  catalogue: Catalogue,
-  shown: ReadonlyArray<Shown>,
-  place: (id: string) => number,
-): ReadonlyArray<Readonly<Record<string, unknown>>> =>
-  shown.flatMap((one) => {
-    const widget = kindOf(catalogue, one.kind)
-    if (widget === undefined) return []
-    const entry = widget.report(one.view, place)
-    return entry === undefined ? [] : [{ kind: one.kind, width: one.width, ...entry }]
-  })
 
 /**
  * THE PAGE'S ONE SENTENCE: the first widget that supplies one, as it is drawn
