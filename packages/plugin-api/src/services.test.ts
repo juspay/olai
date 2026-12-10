@@ -1436,6 +1436,47 @@ test("a list's count moves only when it says changed, every time, and a list reg
     expect([second.moved(), first.moved(), entry("home.bins").moved()]).toEqual([1, 0, 2])
   }))))
 
+/** A LIST'S OWN PART reaches its entry under the same gate as its reading: a
+ *  list without one has none, one that dies answers nothing, and a part asked
+ *  after its registration closed answers nothing. */
+test("a list's whole reaches its entry, and a list without one has none", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const attention = yield* readerOf(plugins)
+    yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      yield* door.register({ ...listOf("agenda", "Agenda", 10), whole: (day) => Effect.succeed({ said: `agenda ${day}` }) })
+      yield* door.register(listOf("bins", "Bins", 20))
+    })))
+    const entry = (key: string) => attention.current().find((one) => one.key === key)!
+    expect(entry("home.bins").whole).toBeUndefined()
+    const whole = entry("home.agenda").whole
+    expect(whole).toBeDefined()
+    if (whole === undefined) return
+    expect(yield* whole("2026-08-12")).toEqual({ said: "agenda 2026-08-12" })
+  }))))
+
+test("a whole that dies answers nothing, and a whole asked after its scope closed answers nothing", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    const attention = yield* readerOf(plugins)
+    let suite: Scope.Closeable | undefined
+    yield* mountPlugin(plugins.host, lists((door) => Effect.gen(function*() {
+      yield* door.register({ ...listOf("broken", "Broken", 10), whole: () => Effect.die(new Error("the whole list broke")) })
+      suite = yield* Scope.make()
+      yield* Scope.provide(suite)(door.register({ ...listOf("agenda", "Agenda", 20), whole: (day) => Effect.succeed({ said: day }) }))
+    })))
+    const entry = (key: string) => attention.current().find((one) => one.key === key)!
+    const broken = entry("home.broken").whole
+    const agenda = entry("home.agenda").whole
+    expect(broken).toBeDefined()
+    expect(agenda).toBeDefined()
+    if (broken === undefined || agenda === undefined) return
+    expect(yield* broken("2026-08-12")).toBeUndefined()
+    expect(yield* agenda("2026-08-12")).toEqual({ said: "2026-08-12" })
+    yield* Scope.close(suite!, Exit.void)
+    expect(yield* agenda("2026-08-12")).toBeUndefined()
+  }))))
+
 test("the read tools and the person's acts a list names reach its entry", () =>
   Effect.runPromise(Effect.scoped(Effect.gen(function*() {
     const plugins = yield* runtime()

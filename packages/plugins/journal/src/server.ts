@@ -11,6 +11,7 @@ import {
   Vault,
 } from "@olai/plugin-api/services"
 import {
+  agendaOf,
   dailyNotePathFor,
   isDay,
   markdownIn,
@@ -26,6 +27,7 @@ import {
 } from "@olai/format"
 import { Effect } from "effect"
 
+import { agendaPartOf, type AgendaPart } from "./agenda-part.ts"
 import { agendaAttention, ATTENTION_CAP } from "./attention.ts"
 import { door as agendaDoor, WORD as AGENDA_WORD } from "./agenda.ts"
 import { coming, dated, owed } from "./readings.ts"
@@ -57,9 +59,13 @@ export default definePlugin({
     // index with the set it describes; day and agenda pages go through core's
     // one standing page cache below.
     let current: Reading | undefined
+    /** Every replacement moves the reading on, which is what the part below is
+     *  worked out against. */
+    let turn = 0
     const revisions = inMemoryChannel<void>()
     const replace = (next: Reading | undefined): void => {
       current = next
+      turn++
       revisions.publish(undefined)
     }
     const install = (_input: unknown, onEvent: () => void): (() => void) =>
@@ -74,6 +80,8 @@ export default definePlugin({
      */
     let asked: string | undefined
     let told: OwedReading | undefined
+    /** The last part worked out, kept until the revision or the day moves. */
+    let wholeAt: { readonly turn: number; readonly day: string; readonly view: AgendaPart } | undefined
     const owedFor = (day: string): OwedReading | undefined =>
       current === undefined ? undefined : owedReading(current.derived, day, ATTENTION_CAP)
     const { changed } = yield* (yield* Attention).register({
@@ -87,6 +95,15 @@ export default definePlugin({
         told = owedFor(day)
         if (told === undefined || current === undefined) return { items: [] }
         return agendaAttention(told, day, coming(current.derived, day))
+      }),
+      // THE AGENDA PART, AS A VALUE, for a reader outside the page: worked out
+      // once per revision and day from the reading already held, never a look.
+      whole: (day) => Effect.sync(() => {
+        if (current === undefined) return undefined
+        if (wholeAt === undefined || wholeAt.turn !== turn || wholeAt.day !== day) {
+          wholeAt = { turn, day, view: agendaPartOf(agendaOf(current.derived, day), day) }
+        }
+        return wholeAt.view
       }),
     })
     const moved = Effect.suspend(() => {

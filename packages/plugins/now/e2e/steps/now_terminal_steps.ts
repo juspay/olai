@@ -12,10 +12,11 @@ import * as assert from "node:assert";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Then, When } from "@olai/tests/harness/runner.ts";
-import { oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { attr, oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_PAGE } from "../selectors.ts";
+import { NOW_ALSO, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE, NOW_PART } from "../selectors.ts";
+import { AGENDA_PART_LINE } from "../../../journal/e2e/selectors.ts";
 
 const run = promisify(execFile);
 
@@ -29,7 +30,7 @@ interface ReadingWidget {
   readonly view: Readonly<Record<string, unknown>>;
 }
 /** A widget's view, as the read's own JSON: these steps are about that value. */
-const viewOf = <T>(widget: ReadingWidget): T => widget.view as T;
+const viewOf = <T>(widget: { readonly view: Readonly<Record<string, unknown>> }): T => widget.view as T;
 interface DayView {
   readonly title: string;
   readonly hours: ReadonlyArray<{ readonly label: string }>;
@@ -44,7 +45,7 @@ interface TimelineView {
     readonly band?: string;
     readonly rows: ReadonlyArray<
       | { readonly kind: "now"; readonly when: string }
-      | { readonly kind: "item"; readonly item: { readonly label: string }; readonly when: string; readonly pill?: string }
+      | { readonly kind: "item"; readonly item: { readonly label: string; readonly trail?: string }; readonly when: string; readonly pill?: string }
     >;
   }> };
 }
@@ -55,6 +56,7 @@ interface Reading {
   readonly needsYou: ReadonlyArray<{ readonly source: string; readonly label: string }>;
   readonly widgets: ReadonlyArray<ReadingWidget>;
   readonly waiting: ReadonlyArray<{ readonly key: string; readonly source: string; readonly href?: string; readonly waiting: number; readonly new: number; readonly said: string }>;
+  readonly parts: ReadonlyArray<{ readonly key: string; readonly source: string; readonly href?: string; readonly view: Readonly<Record<string, unknown>> }>;
 }
 
 /** What the last read answered, per scenario, parsed and as printed. A
@@ -336,6 +338,97 @@ Then("the terminal's timeline is the page's timeline", async function (this: Ola
     });
     return JSON.stringify(seen) === JSON.stringify(want);
   }, `the page's timeline to be the read's timeline: ${JSON.stringify(want)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+  });
+});
+
+/** THE AGENDA PART, AS ITS OWNER DRAWS IT: the folded line's own words. */
+Then("the terminal's Agenda says what the page's part says", async function (this: OlaiWorld) {
+  const part = readingIn(this).parts.find((one) => one.key === "journal");
+  assert.ok(part !== undefined, `the read to carry the journal's part: ${JSON.stringify(readingIn(this).parts)}`);
+  const said = viewOf<{ readonly said: string }>(part).said;
+  const line = this.wholeWindow().locator(`${AGENDA_PART_LINE} span`);
+  let seen = "";
+  await this.waitUntil(async () => {
+    seen = oneLine(await line.innerText({ timeout: POLL_TIMEOUT }));
+    return seen === said;
+  }, `the page's part to say ${JSON.stringify(said)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it says ${JSON.stringify(seen)}`);
+  });
+});
+
+/** THE WHOLE AGENDA PART: the same days, bands, silences, rows, gutters and
+ *  pills as the timeline step, and each row's quiet second line. */
+Then("the terminal's Agenda is the page's Agenda", async function (this: OlaiWorld) {
+  const part = readingIn(this).parts.find((one) => one.key === "journal");
+  assert.ok(part !== undefined, `the read to carry the journal's part: ${JSON.stringify(readingIn(this).parts)}`);
+  const view = viewOf<TimelineView>(part);
+  const want = view.line.rungs.map((rung) => ({
+    date: rung.date,
+    when: rung.felt.standing,
+    band: rung.band ?? null,
+    quiet: rung.quiet.label ?? null,
+    calendar: rung.felt.calendar,
+    rows: rung.rows.map((row) => row.kind === "now"
+      ? { kind: row.kind, when: row.when }
+      : { kind: row.kind, label: row.item.label, when: row.when, pill: row.pill ?? null, trail: row.item.trail ?? null }),
+  }));
+  let seen: unknown;
+  const partOnPage = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_PART}${attr("data-key", "journal")}`);
+  await this.waitUntil(async () => {
+    seen = await partOnPage.evaluateAll((parts) => {
+      const root = parts[0];
+      if (root === undefined) return undefined;
+      return [...root.querySelectorAll(".wk-rung")].map((rung) => ({
+        date: rung.getAttribute("data-date"),
+        when: rung.getAttribute("data-when"),
+        band: rung.querySelector(".wk-band")?.textContent?.trim() ?? null,
+        quiet: rung.querySelector(".wk-quiet")?.textContent?.trim() ?? null,
+        calendar: rung.querySelector(".wk-date")?.textContent?.trim() ?? null,
+        rows: [...rung.querySelectorAll(".wk-now, .wk-item")].map((row) => row.classList.contains("wk-now")
+          ? { kind: "now", when: (row.querySelector(".wk-far")?.textContent ?? "").trim() }
+          : {
+            kind: "item",
+            label: (row.querySelector(".wk-label")?.textContent ?? "").trim(),
+            when: (row.querySelector(".wk-far")?.textContent ?? "").trim(),
+            pill: row.querySelector(".wk-pill")?.textContent?.trim() ?? null,
+            trail: row.querySelector(".wk-trail")?.textContent?.trim() ?? null,
+          }),
+      }));
+    });
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the page's Agenda to be the read's Agenda: ${JSON.stringify(want)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+  });
+});
+
+/** No count in the read belongs to a list of this heading. */
+Then("the terminal was given no count under {string}", function (this: OlaiWorld, source: string) {
+  const { said, printed } = printedIn(this);
+  assert.ok(!said.waiting.some((one) => one.source === source), `the reading counts ${source}: ${printed}`);
+});
+
+/** THE PAGE'S **Also waiting**, line by line, in order: the heading, the
+ *  count words, and the address where the entry has one. No section is no
+ *  entries. */
+Then("the terminal was given the page's Also waiting", async function (this: OlaiWorld) {
+  const want = readingIn(this).waiting.map((one) => ({ label: one.source, detail: one.said, href: one.href ?? null }));
+  const section = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_ALSO}`);
+  let seen: Array<{ readonly label: string; readonly detail: string; readonly href: string | null }> = [];
+  await this.waitUntil(async () => {
+    const lines = section.locator(`${NOW_LINE}`);
+    const count = await lines.count();
+    seen = [];
+    for (let index = 0; index < count; index++) {
+      const line = lines.nth(index);
+      seen.push({
+        label: oneLine(await line.locator("span").nth(1).innerText()),
+        detail: oneLine(await line.locator(`${NOW_LINE_DETAIL}`).innerText()),
+        href: await line.getAttribute("href"),
+      });
+    }
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the page's Also waiting to be the read's: ${JSON.stringify(want)}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
   });
 });

@@ -932,6 +932,13 @@ export interface AttentionSource {
    *  that cannot look says so in one `notice` item, beside the lines it last
    *  read if it kept them. */
   readonly read: (day: string) => Effect.Effect<AttentionReading>
+  /** THE WHOLE LIST AS ITS OWNER DRAWS IT ON THE NOW PAGE, for a reader
+   *  outside the page: plain JSON of the owner's own shape, for `day`, or
+   *  `undefined` while it has nothing to say. Answered from what the plugin
+   *  already holds: never a look, so it is asked on every outside read. A
+   *  list that hands one in has a part of its own on the page, and an outside
+   *  reader is given it there and not under **Also waiting**. */
+  readonly whole?: (day: string) => Effect.Effect<Readonly<Record<string, unknown>> | undefined>
   /** This plugin's own read tools that go with the list, by the names the
    *  plugin registers them under (`mail_search`): a conversation that reads
    *  only the lists may call them while this list is registered. */
@@ -2275,6 +2282,7 @@ export const openPlugins = (
         }
         const key = source.list === undefined ? plugin : `${plugin}.${source.list}`
         const shut = yield* gate(plugin, "an attention source")
+        const whole = source.whole
         let moved = 0
         const entry: AttentionEntry = {
           plugin,
@@ -2300,6 +2308,17 @@ export const openPlugins = (
               ? Effect.succeed(NOTHING_WAITING)
               : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : NOTHING_WAITING),
           ),
+          ...(whole === undefined ? {} : {
+            whole: (day: string) => shut.through(
+              Effect.catchCause(
+                Effect.suspend(() => whole(day)),
+                (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on its whole attention list`, cause), undefined),
+              ),
+              (started) => started === undefined
+                ? Effect.succeed(undefined)
+                : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : undefined),
+            ),
+          }),
         }
         yield* sources.claim(key, entry, () => source.list === undefined
           ? `plugins: "${plugin}" registered a second attention source — a plugin hands in `

@@ -143,7 +143,7 @@ test("a mark is a VALUE: the counts are copied, not held by reference", () => {
 })
 
 
-import { partPhrase, phraseOf } from "./owed.ts"
+import { partPhrase, phraseOf } from "../../agenda-part.ts"
 test("the entry and reminder share the exact count phrase", () => {
   for (const [owed, phrase] of [
     [{ overdue: 2, today: 0 }, "2 overdue"],

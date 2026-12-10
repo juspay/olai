@@ -45,6 +45,7 @@ import { CATALOGUE } from "@olai/widgets"
 import { Effect, Queue, Stream } from "effect"
 
 import { NOTE } from "./index.ts"
+import { openingOf } from "./lines.ts"
 import { Config } from "./settings.ts"
 import { makeUpdater, type Updater } from "./updater.ts"
 import { outsideOf } from "./outside.ts"
@@ -143,10 +144,20 @@ export default definePlugin({
     // value is the provider standing now, and every one after is a change.
     yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) => updater.conversationsChanged(door !== undefined)))
 
+    /** EVERY LIST'S OWN PART, asked of its owner as it stands. */
+    const wholes = Effect.suspend(() => Effect.forEach(
+      attention.current().flatMap((entry) => entry.whole === undefined ? [] : [{ entry, whole: entry.whole }]),
+      ({ entry, whole }) => Effect.map(whole(updater.today()), (view) => ({
+        key: entry.key, source: entry.said,
+        ...(entry.href === undefined || openingOf(entry.href) === null ? {} : { href: entry.href }),
+        view,
+      })),
+    ))
+
     yield* (yield* Surfaces).register({
       surface,
       faces,
-      tools: [...toolsFor(CATALOGUE, updater), readToolFor(Effect.sync(() => outsideOf(updater.view(), CATALOGUE, updater.today(), updater.asOf())))],
+      tools: [...toolsFor(CATALOGUE, updater), readToolFor(Effect.map(wholes, (parts) => outsideOf(updater.view(), CATALOGUE, updater.today(), updater.asOf(), parts)))],
       deps: {
         cells: { now: { store } },
         procedures: {

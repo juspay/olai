@@ -16,6 +16,8 @@ Feature: A program on this machine reads what Now holds
     When I read Now from a terminal
     Then the terminal was given the page's lines, in the page's order
     And the terminal was given the page's headline
+    And the terminal was given no count under "Agenda"
+    And the terminal was given the page's Also waiting
     And there should be no page errors
 
   Scenario: Each widget keeps its own reason
@@ -103,4 +105,5 @@ Feature: A program on this machine reads what Now holds
     Then the Now agent line reads "pick"
     When I read Now from a terminal
     Then the terminal was given no line and no count
+    And the terminal's Agenda says what the page's part says
     And there should be no page errors

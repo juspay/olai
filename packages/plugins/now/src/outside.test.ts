@@ -7,14 +7,14 @@ import { Effect } from "effect"
 
 import { cellOf, frameOf } from "./frame.ts"
 import type { ReadSource } from "./lines.ts"
-import { type Outside, outsideOf, VERSION } from "./outside.ts"
+import { type Outside, outsideOf, VERSION, type Whole } from "./outside.ts"
 import { NOT_SERVING, readToolFor, tools } from "./read-tool.ts"
 import { type Kept, makeUpdater, PAUSE_AFTER, type Tie } from "./updater.ts"
 import { NOTHING_READ, type Now } from "./wire.ts"
 
 const TODAY = "2026-08-12"
 const AS_OF = "2026-08-12T09:14:10Z"
-const reading = (now: Now) => outsideOf(now, CATALOGUE, TODAY, AS_OF)
+const reading = (now: Now, parts: ReadonlyArray<Whole> = []) => outsideOf(now, CATALOGUE, TODAY, AS_OF, parts)
 
 /** The verb's own answer, called the way a surface tool is called. */
 const answerOf = (tool: Tool) =>
@@ -108,7 +108,7 @@ test("a line that is only coming up is neither waiting on you nor counted", () =
   expect(said.needsYou).toEqual([])
   expect(said.waiting.map((one) => [one.source, one.waiting + one.new])).toEqual([["Post", 3], ["Agenda", 2], ["Letters", 1]])
   // On the day it falls on, the same line is waiting like any other.
-  expect(outsideOf(nowOf({ agent: CLAUDE }, LATER, "2026-08-20"), CATALOGUE, "2026-08-20", AS_OF).waiting.map((one) => [one.source, one.waiting + one.new]))
+  expect(outsideOf(nowOf({ agent: CLAUDE }, LATER, "2026-08-20"), CATALOGUE, "2026-08-20", AS_OF, []).waiting.map((one) => [one.source, one.waiting + one.new]))
     .toEqual([["Post", 3], ["Agenda", 3], ["Letters", 1]])
 })
 
@@ -304,6 +304,31 @@ test("a list's Also waiting entry is the page's own words, with the list's addre
   ])
 })
 
+test("a list's own part is handed on, and its list is not counted under Also waiting", () => {
+  const parts: ReadonlyArray<Whole> = [{ key: "journal", source: "Agenda", view: { said: "2 overdue" } }]
+  const said = reading(nowOf({ agent: CLAUDE }), parts)
+  expect(said.parts).toEqual([{ key: "journal", source: "Agenda", view: { said: "2 overdue" } }])
+  expect(said.waiting.map((one) => one.source)).toEqual(["Post", "Letters"])
+  // A part with nothing to say is not in the value, and its list is still
+  // the owner's, not counted here.
+  const quiet = reading(nowOf({ agent: CLAUDE }), [{ key: "journal", source: "Agenda", view: undefined }])
+  expect(quiet.parts).toEqual([])
+  expect(quiet.waiting.map((one) => one.source)).toEqual(["Post", "Letters"])
+})
+
+test("a part carries its address only where the page would make a link, and moves revision when it changes", () => {
+  const part = (href: string | undefined, said: string): Whole => ({ key: "journal", source: "Agenda", ...(href === undefined ? {} : { href }), view: { said } })
+  expect(reading(WHOLE, [part("/house.olai", "2 overdue")]).parts[0]!.href).toBe("/house.olai")
+  expect(reading(WHOLE, [part("javascript:alert(1)", "2 overdue")]).parts[0]).not.toHaveProperty("href")
+  expect(reading(WHOLE, [part(undefined, "2 overdue")]).revision).not.toBe(reading(WHOLE, [part(undefined, "3 overdue")]).revision)
+})
+
+test("a part is listed with no agent picked too, and the lists stay empty", () => {
+  const said = reading(NONE, [{ key: "journal", source: "Agenda", view: { said: "2 overdue" } }])
+  expect(said.parts).toHaveLength(1)
+  expect([said.needsYou, said.widgets, said.waiting, said.asOf]).toEqual([[], [], [], null])
+})
+
 test("updating again keeps the dashboard it has, and says an update is running", () => {
   const said = reading({ ...WHOLE, updating: { at: "2026-08-12T09:20:00Z", count: 6 } })
   expect(said.state).toBe("updating")
@@ -349,8 +374,8 @@ test("revision moves on each change, and not otherwise", () => {
   expect(new Set(moved).size).toBe(changes.length)
   // A new reading time is a changed `asOf`, so it moves; a new day is in the
   // reading, so it moves too.
-  expect(outsideOf(WHOLE, CATALOGUE, TODAY, "2026-08-12T09:15:00Z").revision).not.toBe(reading(WHOLE).revision)
-  expect(outsideOf(WHOLE, CATALOGUE, "2026-08-13", AS_OF).revision).not.toBe(reading(WHOLE).revision)
+  expect(outsideOf(WHOLE, CATALOGUE, TODAY, "2026-08-12T09:15:00Z", []).revision).not.toBe(reading(WHOLE).revision)
+  expect(outsideOf(WHOLE, CATALOGUE, "2026-08-13", AS_OF, []).revision).not.toBe(reading(WHOLE).revision)
 })
 
 const TIE: Tie = { engine: "claude", session: "s1" }
@@ -398,7 +423,7 @@ test("a hundred reads start no run, read no source and do not end a pause", asyn
   const reads = w.reads()
   const told = w.told.length
   const saved = w.saved()
-  const tool = readToolFor(Effect.sync(() => outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF)))
+  const tool = readToolFor(Effect.sync(() => outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF, [])))
   expect("mutates" in tool && tool.mutates).toBe(false)
   // The tool's answer is `unknown` to the ops layer, and this one is the value
   // this very test handed its getter.
@@ -420,7 +445,7 @@ test("a line's body reaches the agent and no program reading Now from outside", 
   expect(w.updater.call("list", "t1", { items: [{ id: "journal:worktop" }] })).toEqual({ ok: true, widgets: 1 })
   await Effect.runPromise(w.updater.seen({ kind: "turn", agent: "claude", session: "s1", status: "done" }))
   expect(w.told[0]).toContain("| body: The fitters need it by Friday.")
-  const said = JSON.stringify(outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF))
+  const said = JSON.stringify(outsideOf(w.updater.view(), CATALOGUE, TODAY, AS_OF, []))
   expect(said).toContain("order the worktop")
   expect(said).not.toContain("fitters")
 })

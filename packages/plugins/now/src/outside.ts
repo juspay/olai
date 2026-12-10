@@ -24,6 +24,7 @@
 import { type Catalogue, type Item, placedOf, sentenceOf, type Shown, type Tone } from "@olai/widgets"
 
 import { alsoSaid, frameOf } from "./frame.ts"
+import { openingOf } from "./lines.ts"
 import { cellLookupOf } from "./lookup.ts"
 import { type State, stateOf } from "./state.ts"
 import type { Now } from "./wire.ts"
@@ -42,6 +43,14 @@ export interface OutsideCount {
   readonly new: number
   /** The page's own words: `17 waiting, 3 new`. */
   readonly said: string
+}
+
+/** One list's own part, handed in by its owner as the page draws it. */
+export interface Whole {
+  readonly key: string
+  readonly source: string
+  readonly href?: string
+  readonly view: Readonly<Record<string, unknown>> | undefined
 }
 
 export interface Outside {
@@ -71,6 +80,9 @@ export interface Outside {
   /** The page's widgets, the very values it draws (`shownOf`). */
   readonly widgets: ReadonlyArray<Shown>
   readonly waiting: ReadonlyArray<OutsideCount>
+  /** The lists whose owners draw a part of their own on the page, as handed in,
+   *  in their owners' order; a list appears here instead of in `waiting`. */
+  readonly parts: ReadonlyArray<{ readonly key: string; readonly source: string; readonly href?: string; readonly view: Readonly<Record<string, unknown>> }>
   /** The page says `Nothing needs you right now.` */
   readonly nothing: boolean
 }
@@ -100,9 +112,9 @@ const revisionOf = (value: Omit<Outside, "revision">): number => {
  * each line once, and every other line is counted in `waiting`. A line that is
  * only coming up is in no count: it is not waiting on you today.
  */
-export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null): Outside => {
+export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: string | null, parts: ReadonlyArray<Whole>): Outside => {
   const items = new Map(now.items.map((item) => [item.id, item] as const))
-  const frame = frameOf(now, catalogue, today)
+  const frame = frameOf(now, catalogue, today, (key) => parts.some((one) => one.key === key))
   const shown = frame?.shown ?? []
   const needsYou = placedOf(shown).flatMap((id) => {
     const item = items.get(id)
@@ -132,6 +144,12 @@ export const outsideOf = (now: Now, catalogue: Catalogue, today: string, asOf: s
       new: one.fresh,
       said: alsoSaid(one),
     })),
+    parts: parts.flatMap((one) => one.view === undefined ? [] : [{
+      key: one.key,
+      source: one.source,
+      ...(one.href === undefined || openingOf(one.href) === null ? {} : { href: one.href }),
+      view: one.view,
+    }]),
     nothing: frame?.nothing ?? false,
   }
   return { ...value, revision: revisionOf(value) }
