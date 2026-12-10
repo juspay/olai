@@ -1090,6 +1090,48 @@ describe("in a zone west of UTC", () => {
   })
 })
 
+/** THE SERVER'S DAY IS NOT YESTERDAY'S: a page names a day, and it is believed
+ *  only while this machine is still on that day. A bar is exactly the page
+ *  that never opens again, and it must not read yesterday for ever. */
+describe("this machine's day", () => {
+  let zone: string | undefined
+  beforeAll(() => {
+    zone = process.env["TZ"]
+    process.env["TZ"] = "UTC"
+  })
+  afterAll(() => {
+    if (zone === undefined) delete process.env["TZ"]
+    else process.env["TZ"] = zone
+  })
+  const DAY = 24 * 60 * MINUTE
+
+  test("a page's named day is believed while this machine is on it, and no longer after the day turns", async () => {
+    const w = world()
+    await run(w.updater.opened("2026-08-12"))
+    expect(w.updater.today()).toBe("2026-08-12")
+    // No page opens again: the day turns under the one that named it.
+    w.pass(DAY)
+    expect(w.updater.today()).toBe("2026-08-13")
+  })
+
+  test("a page a zone behind is believed for the rest of this machine's day", async () => {
+    const w = world()
+    await run(w.updater.opened("2026-08-11"))
+    expect(w.updater.today()).toBe("2026-08-11")
+    w.pass(60 * MINUTE)
+    expect(w.updater.today()).toBe("2026-08-11")
+  })
+
+  test("a page that names a day again after midnight is believed again", async () => {
+    const w = world()
+    await run(w.updater.opened("2026-08-11"))
+    w.pass(DAY)
+    expect(w.updater.today()).toBe("2026-08-13")
+    await run(w.updater.opened("2026-08-11"))
+    expect(w.updater.today()).toBe("2026-08-11")
+  })
+})
+
 describe("a run's life", () => {
   test("a turn of another session leaves the run in flight, the tie known before the event", async () => {
     const w = world()

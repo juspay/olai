@@ -151,7 +151,8 @@ export type Called = { readonly ok: true; readonly widgets: number } | { readonl
 export interface Updater {
   readonly view: () => Now
   readonly every: () => string
-  /** The day the lists are read for. */
+  /** The day the lists are read for: the day a page last named, while this
+   *  machine is still on that day, and otherwise this machine's own. */
   readonly today: () => string
   /** The oldest read time among the held lists, `null` with none. */
   readonly asOf: () => string | null
@@ -175,7 +176,7 @@ export interface Updater {
    *  `press` as for `pick`. */
   readonly refresh: (press: string) => Effect.Effect<string | null>
   /** A page is open, drawn for `day`; ends a pause, and the next step reads
-   *  every list. */
+   *  every list. The day is believed for the rest of this machine's own day. */
   readonly opened: (day: string) => Effect.Effect<void>
   /** The `every` setting; `true` when it moved. */
   readonly setEvery: (said: unknown) => boolean
@@ -220,7 +221,11 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
   let readingSince: string | null = null
   /** How many picks are under way: a pick reads before the tie exists. */
   let picking = 0
+  /** The day a page last named, and this machine's own local day when it did:
+   *  believed only while the machine is still on that day, so a page left open
+   *  overnight does not hold yesterday. */
   let day: string | undefined
+  let dayOn: string | undefined
   let every = DEFAULT_EVERY
   let soon = DEFAULT_SOON
   /** The lists' fingerprint the soon rule last started an update over: it starts
@@ -252,7 +257,7 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
     deps.changed()
   }
 
-  const dayNow = () => day ?? localDay(deps.now())
+  const dayNow = () => { const own = localDay(deps.now()); return day !== undefined && dayOn === own ? day : own }
   const paused = () => Date.parse(deps.now()) - Date.parse(opened) > PAUSE_AFTER
 
   /** AN AGENT IS PICKED, or being picked: only then is anything held. */
@@ -560,6 +565,7 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
     })),
     opened: (said) => Effect.gen(function*() {
       day = /^\d{4}-\d{2}-\d{2}$/.test(said) ? said : undefined
+      dayOn = localDay(deps.now())
       opened = deps.now()
       everyDue = true
       changed()
