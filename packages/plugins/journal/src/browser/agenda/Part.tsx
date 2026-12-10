@@ -55,7 +55,7 @@
  * one to the browser).
  */
 import { Spine } from "@olai/widgets/solid"
-import { feltOn, type Item } from "@olai/widgets"
+import { feltOn, type Item, lineOfTime } from "@olai/widgets"
 import type { DayEntry } from "@olai/format"
 import type { PartProps } from "olai-plugin-now/contract"
 import type { Drawn } from "olai-plugin-outlines/page"
@@ -132,6 +132,7 @@ export function AgendaPart(props: PartProps) {
      *  behind it. */
     const entries = createMemo(() => new Map(rows().map((row) => [row.shows.node.id, row])))
     const items = createMemo<ReadonlyArray<Item>>(() => rows().map((row) => lineOf(row, today())))
+    const line = createMemo(() => lineOfTime(items(), today()))
     const control = () => readLocation(datedMenus)[0]?.value
     /**
      * WHAT THE KIT'S CONTROL SEAT HOLDS: the row's verbs, drawn by whoever
@@ -186,8 +187,7 @@ export function AgendaPart(props: PartProps) {
     )
     const Line = () => (
       <Spine
-        items={items()}
-        today={today()}
+        line={line()}
         // `Nothing due` IS A CLAIM ABOUT THE AGENDA, and a query that
         // selected none of it is a claim about the QUERY — which the box
         // makes in its own words (`No matches of 3`). A part saying both

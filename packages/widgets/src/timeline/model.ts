@@ -6,22 +6,22 @@ import { Schema } from "effect"
 import { type Item, defineWidget } from "../kit.ts"
 import { countRefusal, idsRefusal } from "../ids.ts"
 import { LENGTHS, refusalOf } from "../sentence.ts"
+import { lineOfTime, type TimeLine } from "./spine.ts"
 
 const Data = Schema.Struct({ title: Schema.optionalKey(Schema.String), ids: Schema.Array(Schema.String) })
 export interface TimelineView {
   readonly title?: string
   /** The day the line is read from. */
   readonly today: string
-  /** The items in time order. Which days they fall on, where now sits among
-   *  them and how far away each one feels are the line's own arithmetic
-   *  (./spine.ts), which the host's own list is drawn with too. */
-  readonly items: ReadonlyArray<Item>
+  /** The line as it is drawn: every day with its bands, silences, rows and pills. */
+  readonly line: TimeLine
 }
 
 export const TIMELINE_MOST = 12
 
 export const timeline = defineWidget<typeof Data.Type, typeof Data.Type, TimelineView>({
   kind: "timeline",
+  seat: "side",
   title: "Timeline",
   description: `Items laid out by when they are, on one line of time with now marked on it, under an optional title (at most ${LENGTHS.title} characters). One to ${TIMELINE_MOST} ids, each of an item that has a time.`,
   input: Data,
@@ -40,6 +40,6 @@ export const timeline = defineWidget<typeof Data.Type, typeof Data.Type, Timelin
       return item?.at === undefined ? [] : [item]
     }).sort((a, b) => (a.at! < b.at! ? -1 : a.at! > b.at! ? 1 : 0))
     if (items.length === 0) return undefined
-    return { ...(data.title === undefined ? {} : { title: data.title }), today: lookup.today, items }
+    return { ...(data.title === undefined ? {} : { title: data.title }), today: lookup.today, line: lineOfTime(items, lookup.today) }
   },
 })

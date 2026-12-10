@@ -1,9 +1,10 @@
 /**
  * THE WIDGETS, DRAWN — the widgets a host shows now (`shownOf`), on a board:
- * the drawings that run across the top, a main column of rows (`rowsOf`: a
- * full widget alone, two halves side by side), and a side column for the
- * drawings that stand aside. Each widget is drawn by the drawing of its kind;
- * a kind with no drawing draws nothing.
+ * the drawings that run across the top, a main column of rows (a full widget
+ * alone, two halves side by side), and a side column for the drawings that
+ * stand aside. Each widget is drawn by the drawing of its kind; a kind with no
+ * drawing draws nothing. Where a widget stands and which row of the main
+ * column it is in are the shown widget's own (`shownOf`), never decided here.
  *
  * The board measures itself, never the window: the width of the pane decides
  * where the side column goes and whether a row's halves stack (`../kit.css`
@@ -12,18 +13,15 @@
 import { Dynamic, type JSX } from "@solidjs/web"
 import { For, Show } from "solid-js"
 
-import { rowsOf, type Shown } from "../kit.ts"
+import type { Shown } from "../kit.ts"
 import type { Drawing } from "./drawn.ts"
 import type { LinkComponent } from "./Line.tsx"
 
-/** One shown widget, where the board puts it. */
-interface Seated {
+/** One shown widget, at its place in the agent's order. */
+interface At {
   readonly widget: Shown
   /** Its place in the agent's order, from 0. */
   readonly at: number
-  /** Which of its kind it is, from 1. */
-  readonly nth: number
-  readonly seat: "top" | "main" | "side"
 }
 
 export function WidgetGrid(props: {
@@ -36,24 +34,22 @@ export function WidgetGrid(props: {
   readonly children?: JSX.Element
 }) {
   const drawingOf = (kind: string) => props.drawings.find((one) => one.kind === kind)
-  const seatOf = (kind: string): Seated["seat"] => drawingOf(kind)?.seat ?? "main"
-  /** With nothing in the main column there is no side: what would stand aside stands in the main column. */
-  const lone = () => !props.shown.some((widget) => seatOf(widget.kind) === "main")
-  const seated = (): ReadonlyArray<Seated> => props.shown.map((widget, at) => ({
-    widget,
-    at,
-    nth: props.shown.slice(0, at).filter((one) => one.kind === widget.kind).length + 1,
-    seat: lone() && seatOf(widget.kind) === "side" ? "main" : seatOf(widget.kind),
-  }))
-  const seatedAt = (seat: Seated["seat"]) => seated().filter((one) => one.seat === seat)
+  const seatedAt = (seat: Shown["seat"]) => props.shown.flatMap((widget, at) => widget.seat === seat ? [{ widget, at }] : [])
+  /** The main column's rows, in page order: each row its own widgets. */
   const rows = () => {
-    const main = seatedAt("main")
-    return rowsOf(main.map((one) => one.widget.width)).map((row) => row.map((index) => main[index]!))
+    const rows = new Map<number, Array<At>>()
+    for (const one of seatedAt("main")) {
+      const row = one.widget.row ?? 0
+      const held = rows.get(row)
+      if (held === undefined) rows.set(row, [one])
+      else held.push(one)
+    }
+    return [...rows.values()]
   }
-  const Cell = (cell: { readonly one: Seated }) => (
+  const Cell = (cell: { readonly one: At }) => (
     <Show when={drawingOf(cell.one.widget.kind)}>{(drawing) =>
-      <div class="wk-cell" data-widget={cell.one.widget.kind} data-width={cell.one.widget.width} data-at={cell.one.at} data-seat={cell.one.seat}>
-        <Dynamic component={drawing().Component} view={cell.one.widget.view as never} Link={props.Link} now={props.now} nth={cell.one.nth} />
+      <div class="wk-cell" data-widget={cell.one.widget.kind} data-width={cell.one.widget.width} data-at={cell.one.at} data-seat={cell.one.widget.seat}>
+        <Dynamic component={drawing().Component} view={cell.one.widget.view as never} Link={props.Link} now={props.now} />
       </div>}
     </Show>
   )

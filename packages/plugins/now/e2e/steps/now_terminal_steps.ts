@@ -23,8 +23,30 @@ const run = promisify(execFile);
 interface ReadingWidget {
   readonly kind: string;
   readonly width: string;
+  readonly seat: string;
+  readonly row?: number;
   readonly placed: ReadonlyArray<{ readonly id: string; readonly why?: string }>;
   readonly view: Readonly<Record<string, unknown>>;
+}
+/** A widget's view, as the read's own JSON: these steps are about that value. */
+const viewOf = <T>(widget: ReadingWidget): T => widget.view as T;
+interface DayView {
+  readonly title: string;
+  readonly hours: ReadonlyArray<{ readonly label: string }>;
+  readonly chips: ReadonlyArray<{ readonly item: { readonly label: string }; readonly late?: string }>;
+  readonly pins: ReadonlyArray<{ readonly item: { readonly label: string }; readonly time: string; readonly at: number; readonly lane: number; readonly flip: boolean }>;
+}
+interface TimelineView {
+  readonly line: { readonly rungs: ReadonlyArray<{
+    readonly date: string;
+    readonly felt: { readonly standing: string; readonly calendar: string };
+    readonly quiet: { readonly label?: string };
+    readonly band?: string;
+    readonly rows: ReadonlyArray<
+      | { readonly kind: "now"; readonly when: string }
+      | { readonly kind: "item"; readonly item: { readonly label: string }; readonly when: string; readonly pill?: string }
+    >;
+  }> };
 }
 interface Reading {
   readonly state: string;
@@ -199,4 +221,121 @@ Then("the terminal was given the page's headline", async function (this: OlaiWor
     async () => oneLine(await headline.innerText({ timeout: POLL_TIMEOUT })) === said,
     `the page's headline to read ${JSON.stringify(said)}`,
   );
+});
+
+/** THE BOARD: every cell where the page puts it, and each row of the main
+ *  column holding exactly the widgets the read gives that row. */
+Then("the terminal's widgets stand where the page's do", async function (this: OlaiWorld) {
+  const want = readingIn(this).widgets.map((widget) => ({ kind: widget.kind, width: widget.width, seat: widget.seat }));
+  let seen: ReadonlyArray<{ readonly kind: string | null; readonly width: string | null; readonly seat: string | null }> = [];
+  await this.waitUntil(async () => {
+    seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`).evaluateAll((all) =>
+      all
+        .slice()
+        .sort((one, two) => Number(one.getAttribute("data-at")) - Number(two.getAttribute("data-at")))
+        .map((one) => ({ kind: one.getAttribute("data-widget"), width: one.getAttribute("data-width"), seat: one.getAttribute("data-seat") })));
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the page's cells to stand where the read says: ${JSON.stringify(want)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+  });
+  const drawnRows = await this.wholeWindow().locator(`${NOW_PAGE} .wk-row`).evaluateAll((all) =>
+    all.map((row) => [...row.querySelectorAll("[data-widget]")].map((one) => one.getAttribute("data-at"))));
+  const rows = new Map<number, string[]>();
+  for (const [at, widget] of readingIn(this).widgets.entries()) {
+    if (widget.seat !== "main") continue;
+    const row = widget.row ?? 0;
+    const held = rows.get(row);
+    if (held === undefined) rows.set(row, [String(at)]);
+    else held.push(String(at));
+  }
+  assert.deepStrictEqual(drawnRows, [...rows.values()]);
+});
+
+/** THE DAY: its heading, its chips, its hour labels and each pin's clock,
+ *  words, place, height and side. */
+Then("the terminal's day is the page's day", async function (this: OlaiWorld) {
+  const widget = readingIn(this).widgets.find((one) => one.kind === "day");
+  assert.ok(widget !== undefined, "the reading to hold a day");
+  const view = viewOf<DayView>(widget);
+  const want = {
+    title: view.title,
+    chips: view.chips.map((chip) => ({ label: chip.item.label, late: chip.late ?? null })),
+    hours: view.hours.map((hour) => hour.label),
+    pins: view.pins.map((pin) => ({
+      time: pin.time, label: pin.item.label,
+      at: `${Math.round(pin.at * 10000) / 100}%`, lane: String(pin.lane), flip: pin.flip,
+    })),
+  };
+  let seen: typeof want | undefined;
+  await this.waitUntil(async () => {
+    seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget="day"]`).evaluateAll((days) => {
+      const day = days[0];
+      if (day === undefined) return undefined;
+      return {
+        title: (day.querySelector(".wk-title")?.textContent ?? "").trim(),
+        chips: [...day.querySelectorAll(".wk-chip")].map((chip) => ({
+          label: (chip.querySelector(".wk-label")?.textContent ?? "").trim(),
+          late: chip.querySelector(".wk-chip-late")?.textContent?.trim() ?? null,
+        })),
+        hours: [...day.querySelectorAll(".wk-day-hour")].map((hour) => (hour.textContent ?? "").trim()),
+        pins: [...day.querySelectorAll(".wk-pin")].map((pin) => {
+          // A pin is the kit's own element, so its inline colours are readable.
+          const element = pin as HTMLElement;
+          return {
+            time: (pin.querySelector(".wk-pin-time")?.textContent ?? "").trim(),
+            label: (pin.querySelector(".wk-label")?.textContent ?? "").trim(),
+            at: element.style.getPropertyValue("--wk-at").trim(),
+            lane: element.style.getPropertyValue("--wk-lane").trim(),
+            flip: pin.hasAttribute("data-flip"),
+          };
+        }),
+      };
+    });
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the page's day to be the read's day: ${JSON.stringify(want)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+  });
+});
+
+/** THE LINE OF TIME: every day with its band, its silence and its date, and
+ *  every row of it with the words, the far gutter and the pill. */
+Then("the terminal's timeline is the page's timeline", async function (this: OlaiWorld) {
+  const widget = readingIn(this).widgets.find((one) => one.kind === "timeline");
+  assert.ok(widget !== undefined, "the reading to hold a timeline");
+  const view = viewOf<TimelineView>(widget);
+  const want = view.line.rungs.map((rung) => ({
+    date: rung.date,
+    when: rung.felt.standing,
+    band: rung.band ?? null,
+    quiet: rung.quiet.label ?? null,
+    calendar: rung.felt.calendar,
+    rows: rung.rows.map((row) => row.kind === "now"
+      ? { kind: row.kind, when: row.when }
+      : { kind: row.kind, label: row.item.label, when: row.when, pill: row.pill ?? null }),
+  }));
+  let seen: unknown;
+  await this.waitUntil(async () => {
+    seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget="timeline"]`).evaluateAll((widgets) => {
+      const timeline = widgets[0];
+      if (timeline === undefined) return undefined;
+      return [...timeline.querySelectorAll(".wk-rung")].map((rung) => ({
+        date: rung.getAttribute("data-date"),
+        when: rung.getAttribute("data-when"),
+        band: rung.querySelector(".wk-band")?.textContent?.trim() ?? null,
+        quiet: rung.querySelector(".wk-quiet")?.textContent?.trim() ?? null,
+        calendar: rung.querySelector(".wk-date")?.textContent?.trim() ?? null,
+        rows: [...rung.querySelectorAll(".wk-now, .wk-item")].map((row) => row.classList.contains("wk-now")
+          ? { kind: "now", when: (row.querySelector(".wk-far")?.textContent ?? "").trim() }
+          : {
+            kind: "item",
+            label: (row.querySelector(".wk-label")?.textContent ?? "").trim(),
+            when: (row.querySelector(".wk-far")?.textContent ?? "").trim(),
+            pill: row.querySelector(".wk-pill")?.textContent?.trim() ?? null,
+          }),
+      }));
+    });
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the page's timeline to be the read's timeline: ${JSON.stringify(want)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+  });
 });

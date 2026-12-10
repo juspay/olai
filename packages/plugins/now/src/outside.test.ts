@@ -196,23 +196,36 @@ test("the read carries the page's own values, pinned for a reader we never rebui
   const alcove = { id: "journal:alcove", label: "measure the alcove", source: "Agenda", at: "2026-08-12" }
   expect(reading(WHOLE).widgets).toEqual([
     {
-      kind: "headline", width: "full", placed: [],
+      kind: "headline", width: "full", seat: "main", row: 0, placed: [],
       view: { text: "The worktop quote came in this morning." },
     },
     {
-      kind: "focus", width: "full", placed: [{ id: "journal:worktop", why: "Three days late, and no longer blocked." }],
-      view: { item: worktop, why: "Three days late, and no longer blocked." },
+      kind: "focus", width: "full", seat: "main", row: 1, placed: [{ id: "journal:worktop", why: "Three days late, and no longer blocked." }],
+      view: { item: worktop, why: "Three days late, and no longer blocked.", cap: "First" },
     },
     {
-      kind: "list", width: "half", placed: [{ id: "post:kitchen", why: "Collect it today." }, { id: "letters:quote" }],
+      kind: "list", width: "half", seat: "main", row: 2, placed: [{ id: "post:kitchen", why: "Collect it today." }, { id: "letters:quote" }],
       view: { title: "Kitchen", lines: [{ item: kitchen, why: "Collect it today." }, { item: quote }] },
     },
     {
-      kind: "timeline", width: "half", placed: [{ id: "journal:alcove" }],
-      view: { today: "2026-08-12", items: [alcove] },
+      kind: "timeline", width: "half", seat: "side", placed: [{ id: "journal:alcove" }],
+      view: {
+        today: "2026-08-12",
+        line: { rungs: [{
+          date: "2026-08-12",
+          felt: { standing: "today", days: 0, calendar: "Wed, Aug 12", distance: "Today", fade: 1, shade: "accent" },
+          quiet: { days: 0, label: undefined, space: 1.75 },
+          from: undefined,
+          band: "Today",
+          rows: [
+            { kind: "now", when: "now" },
+            { kind: "item", item: alcove, when: "Today" },
+          ],
+        }] },
+      },
     },
     {
-      kind: "tally", width: "full", placed: [],
+      kind: "tally", width: "full", seat: "main", row: 3, placed: [],
       view: {
         tiles: [
           { count: 2, caption: "Agenda" },
@@ -222,9 +235,20 @@ test("the read carries the page's own values, pinned for a reader we never rebui
       },
     },
     {
-      kind: "day", width: "full", placed: [{ id: "journal:worktop" }, { id: "letters:quote" }],
+      kind: "day", width: "full", seat: "top", placed: [{ id: "journal:worktop" }, { id: "letters:quote" }],
       view: {
-        today: "2026-08-12", from: 7, to: 21,
+        today: "2026-08-12", title: "Today", from: 7, to: 21,
+        hours: [
+          { label: "07", at: 0 },
+          { label: "09", at: 2 / 14 },
+          { label: "11", at: 4 / 14 },
+          { label: "13", at: 6 / 14 },
+          { label: "15", at: 8 / 14 },
+          { label: "17", at: 10 / 14 },
+          { label: "19", at: 12 / 14 },
+          { label: "21", at: 1 },
+        ],
+        tag: 0.22,
         chips: [{ item: worktop, late: "3 days late" }],
         pins: [{ item: quote, time: "08:40", at: 100 / 840, flip: false, lane: 0 }],
         lanes: 1,

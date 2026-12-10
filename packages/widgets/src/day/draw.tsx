@@ -2,7 +2,7 @@ import { For, Show } from "solid-js"
 
 import { defineDrawing } from "../solid/drawn.ts"
 import { dayOf, timeOf } from "../timeline/spine.ts"
-import { alongOf, day, DAY_TAG, type DayPin, type DayView } from "./model.ts"
+import { alongOf, day, type DayPin, type DayView } from "./model.ts"
 
 /** A share of the strip as a CSS length: `14.29%`. */
 const share = (along: number): string => `${Math.round(along * 10000) / 100}%`
@@ -21,7 +21,6 @@ export const drawnDay = defineDrawing<DayView>(day.kind, (props) => {
     const along = clock === undefined ? undefined : alongOf(clock, props.view)
     return clock === undefined || along === undefined ? undefined : { clock, along }
   }
-  const hours = () => Array.from({ length: Math.floor((props.view.to - props.view.from) / 2) + 1 }, (_, index) => props.view.from + index * 2)
   const gone = () => props.view.pins.filter((pin) => now() !== undefined && pin.time <= now()!.clock)
   const coming = () => props.view.pins.filter((pin) => now() === undefined || pin.time > now()!.clock)
   const Pin = (pin: { readonly pin: DayPin }) => (
@@ -45,7 +44,7 @@ export const drawnDay = defineDrawing<DayView>(day.kind, (props) => {
   return (
     <div class="wk-box wk-day">
       <div class="wk-day-head">
-        <h2 class="wk-title">Today</h2>
+        <h2 class="wk-title">{props.view.title}</h2>
         <For each={props.view.chips} keyed={(chip) => chip.item.id}>{(chip) =>
           <span class="wk-chip" data-line-id={chip().item.id} data-source={chip().item.source} data-tone={chip().item.tone}>
             {props.Link({
@@ -61,11 +60,11 @@ export const drawnDay = defineDrawing<DayView>(day.kind, (props) => {
           </span>}
         </For>
       </div>
-      <div class="wk-day-track" style={{ "--wk-lanes": String(props.view.lanes), "--wk-tag": share(DAY_TAG) }}>
+      <div class="wk-day-track" style={{ "--wk-lanes": String(props.view.lanes), "--wk-tag": share(props.view.tag) }}>
         <Show when={now()}>{(at) => <span class="wk-day-gone" aria-hidden="true" style={{ width: share(at().along) }} />}</Show>
         <span class="wk-day-rail" aria-hidden="true" />
-        <For each={hours()}>{(hour) =>
-          <span class="wk-day-hour" aria-hidden="true" style={{ left: share((hour - props.view.from) / (props.view.to - props.view.from)) }}>{String(hour).padStart(2, "0")}</span>}
+        <For each={props.view.hours}>{(hour) =>
+          <span class="wk-day-hour" aria-hidden="true" style={{ left: share(hour.at) }}>{hour.label}</span>}
         </For>
         <For each={gone()} keyed={(pin) => pin.item.id}>{(pin) => <Pin pin={pin()} />}</For>
         <Show when={now()}>{(at) =>
@@ -75,4 +74,4 @@ export const drawnDay = defineDrawing<DayView>(day.kind, (props) => {
       </div>
     </div>
   )
-}, "top")
+})

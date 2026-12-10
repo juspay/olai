@@ -5,9 +5,9 @@
     "src/day/model.ts": 1,
     "src/preview.tsx": 3,
     "src/solid/Grid.tsx": 3,
-    "src/solid/Spine.tsx": 16,
+    "src/solid/Spine.tsx": 6,
     "src/solid/drawn.ts": 1,
     "src/timeline/model.ts": 1,
-    "src/timeline/spine.ts": 10
+    "src/timeline/spine.ts": 11
   }
 }

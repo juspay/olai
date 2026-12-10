@@ -64,6 +64,27 @@ export interface Rung {
   readonly items: ReadonlyArray<Item>
 }
 
+/** Which side of now a run of days is on, said once over the run. */
+const BAND: Record<Standing, string> = { late: "Earlier", today: "Today", ahead: "Later" }
+
+/** One thing a day draws against the line: a row, or the mark for now. */
+export type TimeRow =
+  | { readonly kind: "item"; readonly item: Item
+      /** What the row says about when it is: its own clock, else how far away its day feels, else nothing. */
+      readonly when: string
+      /** How late it is, or what time it names. */
+      readonly pill?: string }
+  | { readonly kind: "now"; readonly when: string }
+
+/** One day of the line as it is drawn. */
+export type TimeRung = Omit<Rung, "items"> & {
+  /** `Earlier`, `Today` or `Later`, on the day that opens a run of days on one side of now. */
+  readonly band?: string
+  /** What the day draws, in order; on today the mark for now stands at their head. */
+  readonly rows: ReadonlyArray<TimeRow>
+}
+export interface TimeLine { readonly rungs: ReadonlyArray<TimeRung> }
+
 /** How faint the far future gets — a floor, because a row a reader cannot read
  *  is a row the page may as well not have drawn. */
 const FURTHEST = 0.5
@@ -348,13 +369,30 @@ const byTime = (one: Item, two: Item): number => {
   return first < second ? -1 : first > second ? 1 : 0
 }
 
-/** The rows of a day that fall at or before an instant, and the rest — which
- *  is where the mark for NOW goes among them. */
-export const splitAt = (items: ReadonlyArray<Item>, now: string): readonly [ReadonlyArray<Item>, ReadonlyArray<Item>] => {
-  const clock = timeOf(now)
-  if (clock === undefined) return [[], items]
-  const gone = items.filter((item) => (timeOf(item.at ?? "") ?? "~") <= clock)
-  return [gone, items.slice(gone.length)]
+/**
+ * THE LINE AS IT IS DRAWN: the days in order, each with the run it opens
+ * (`Earlier`, `Today`, `Later`) and the rows it draws. Never a split of the
+ * host's items into three boxes: a row's own clock, or how far away its day
+ * feels, and how late it is are all settled here, so the drawing decides
+ * nothing.
+ */
+export const lineOfTime = (items: ReadonlyArray<Item>, today: string): TimeLine => {
+  const rungs = rungsOf(items, today)
+  return {
+    rungs: rungs.map((rung, index) => {
+      const { items: held, ...day } = rung
+      const rows = held.map((item): TimeRow => {
+        const pill = pillOn(item.at ?? "", rung.felt)
+        return { kind: "item", item, when: timeOf(item.at ?? "") ?? rung.felt.distance ?? "", ...(pill === undefined ? {} : { pill }) }
+      })
+      const band = index === 0 || rungs[index - 1]!.felt.standing !== rung.felt.standing ? BAND[rung.felt.standing] : undefined
+      return {
+        ...day,
+        ...(band === undefined ? {} : { band }),
+        rows: rung.felt.standing === "today" ? [{ kind: "now", when: "now" } satisfies TimeRow, ...rows] : rows,
+      }
+    }),
+  }
 }
 
 /** A shade as a value a style attribute can hold. Absent is the ink of nothing
@@ -384,7 +422,7 @@ export const NOW_RING = `0 0 0 3px var(--wk-paper, #faf9f5), ` +
  * that row. Below the wait it is flat, so a day whose work runs to twenty rows
  * is one colour from its dot to its last line.
  */
-export const lineOf = (rung: Rung): string =>
+export const lineOf = (rung: Pick<Rung, "from" | "felt" | "quiet">): string =>
   `linear-gradient(to bottom, ${inkOf(rung.from)} 0, ` +
   `${inkOf(rung.felt.shade)} ${rung.quiet.space}rem, ` +
   `${inkOf(rung.felt.shade)} 100%)`

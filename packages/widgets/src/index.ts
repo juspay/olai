@@ -3,4 +3,4 @@
 export * from "./kit.ts"
 export { LENGTHS, refusalOf } from "./sentence.ts"
 export { CATALOGUE } from "./catalogue.ts"
-export { feltOn, type Felt } from "./timeline/spine.ts"
+export { feltOn, type Felt, lineOfTime, type TimeLine, type TimeRow, type TimeRung } from "./timeline/spine.ts"

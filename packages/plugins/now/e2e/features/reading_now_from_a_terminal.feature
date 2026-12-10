@@ -51,6 +51,18 @@ Feature: A program on this machine reads what Now holds
     Then the terminal was given the state "updated"
     And there should be no page errors
 
+  Scenario: The terminal is given the board as the page draws it
+    Given the agent answers Now with "the-board"
+    And I open the app
+    And the window is 1900 by 1000
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    When I read Now from a terminal
+    Then the terminal's widgets stand where the page's do
+    And the terminal's day is the page's day
+    And the terminal's timeline is the page's timeline
+    And there should be no page errors
+
   Scenario: A chat waiting on your answer is not on Now, not in what the agent updates, and not in what the terminal reads
     # The node's chat and the Now chat are two conversations of one agent, so
     # each gets an identity of its own.

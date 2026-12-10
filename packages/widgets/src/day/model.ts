@@ -39,9 +39,15 @@ export interface DayChip {
 export interface DayView {
   /** The day drawn, `YYYY-MM-DD`. */
   readonly today: string
+  /** The heading over the strip. */
+  readonly title: string
   /** The first and the last hour of the strip. */
   readonly from: number
   readonly to: number
+  /** Every second hour from `from`, with how far along the strip it stands. */
+  readonly hours: ReadonlyArray<{ readonly label: string; readonly at: number }>
+  /** How much of the strip a pin's tag covers at most, as a share of its length. */
+  readonly tag: number
   /** The items with no clock time today: the late ones first, then the rest, each in the order sent. */
   readonly chips: ReadonlyArray<DayChip>
   /** The items with a clock time today, in time order. */
@@ -97,6 +103,7 @@ const seatedOf = (clocked: ReadonlyArray<{ readonly item: Item; readonly time: s
 
 export const day = defineWidget<typeof Data.Type, typeof Data.Type, DayView>({
   kind: "day",
+  seat: "top",
   title: "Day",
   description: `Today across the page as a strip of hours with now marked on it. Takes one to ${DAY_MOST} ids of items whose time is today or earlier: one with a clock time today is pinned at its hour, and one with only a day, or left from an earlier day, stands beside the strip. No item of a later day. At most one per page.`,
   input: Data,
@@ -133,7 +140,10 @@ export const day = defineWidget<typeof Data.Type, typeof Data.Type, DayView>({
       return late === undefined ? { item } : { item, late }
     })
     return {
-      today, from, to,
+      today, title: "Today", from, to,
+      hours: Array.from({ length: Math.floor((to - from) / 2) + 1 }, (_, index) => from + index * 2)
+        .map((hour) => ({ label: String(hour).padStart(2, "0"), at: (hour - from) / (to - from) })),
+      tag: DAY_TAG,
       chips: [...chips.filter((chip) => chip.late !== undefined), ...chips.filter((chip) => chip.late === undefined)],
       pins,
       lanes: Math.max(1, ...pins.map((pin) => pin.lane + 1)),
