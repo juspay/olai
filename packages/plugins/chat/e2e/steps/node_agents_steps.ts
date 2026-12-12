@@ -33,6 +33,7 @@ import { selector } from "@olai/web/testlib";
 // argues it where the import sits).
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 
+import { pressed } from "@olai/tests/harness/settling.ts";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { NOTE_REMINDER, REMINDER } from "../../src/teaching.ts";
 
@@ -759,6 +760,29 @@ When("I press the agent start pill on {string}", async function (this: OlaiWorld
 /** The same offer, taken with a thumb: no hover before it and no `force` on
  *  it, because a screen with no hover draws the pill rather than fading it in
  *  (`@olai/ui-primitives`'s `SHOWN_WITHOUT_HOVER`). */
+/** THE OFFER, TAKEN BY A KEYBOARD: focus the pill and press Enter. The menu
+ *  opens with the caret on its first entry, and Enter again starts that agent
+ *  — one key per step, which is what #762 asked for. */
+When("I press the agent start pill on {string} with the keyboard", async function (this: OlaiWorld, node: string) {
+  this.activeAgent = node;
+  const pill = startFor(this, node);
+  await pill.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await pill.focus();
+  await pressed(this, "Enter");
+  await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+Then("the agent menu's first entry has the caret", async function (this: OlaiWorld) {
+  const first = this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem").first();
+  await this.waitUntil(async () => first.evaluate((el) => el === document.activeElement), "the agent menu's first entry to have the caret");
+});
+/** A POINTER open leaves the caret on the panel, where the press put it. */
+Then("no entry of the agent menu has the caret", async function (this: OlaiWorld) {
+  const shown = this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu));
+  await this.waitUntil(async () => shown.evaluate((el) => el === document.activeElement), "the agent menu's panel to hold the caret");
+  const onEntry = await shown.getByRole("menuitem").evaluateAll((items) => items.some((one) => one === document.activeElement));
+  assert.equal(onEntry, false, "a pointer open leaves the caret on the panel, not on an entry");
+});
+
 When("I tap the agent start pill on {string}", async function (this: OlaiWorld, node: string) {
   this.activeAgent = node;
   await this.press(startFor(this, node), "tap");

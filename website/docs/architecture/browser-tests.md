@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,857 entries in 354 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,872 entries in 355 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,857 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,872 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -103,17 +103,17 @@ One row per group of feature files.
 | Workflow | Entries | What it proves |
 | --- | --- | --- |
 | Serving a directory | 35 | A directory of outlines, one with none, one whose first outline is broken, and a page read over plain HTTP from another machine. |
-| Making files, and capture | 62 | New outlines and documents from each entry point, name collisions, deletion, quick capture, and the names olai gives its own files. |
+| Making files, and capture | 64 | New outlines and documents from each entry point, name collisions, deletion, quick capture, and the names olai gives its own files. |
 | Typing an outline | 198 | Keys, parked rows, the caret and the selection, fast typing, paste, IME composition, and a save held back mid-edit. |
 | Moving rows about | 111 | Split and merge, indent, duplicate, move to another file, multi-selection, and drag between panes. |
 | Undo and redo | 32 | Text, structure and notes undone in turn, history across a plugin rebuild, and history cleared on navigation. |
 | Marks and the Trash | 34 | Marking work, refusing to complete a parent, trashing and restoring, and a confirmation that arrives late. |
 | Properties, references and backlinks | 67 | Adding and correcting properties, typed values, two writers at once, prerequisites, mirrors, and backlinks after a rename. |
 | Zoom, breadcrumbs and folds | 37 | Zooming into a node, folds remembered across a visit, and a permalink whose node is deleted or moved. |
-| The row menu | 42 | The `•••` groups and submenus by mouse, keyboard and touch, and the order in which overlays dismiss. |
+| The row menu | 45 | The `•••` groups and submenus by mouse, keyboard and touch, and the order in which overlays dismiss. |
 | Search and filtering | 68 | Queries through the real boxes, results that change while the query is open, and narrowing a page in place. |
 | The palette | 73 | Levels and crumbs, value levels, validation, a refused second submit, a step with no second way, modality, a refusal over a full list, and a write whose answer is late. |
-| Tabs | 78 | Opening, closing, reordering, sticky headers, per-tab history and scroll, phones, and panes retained across a switch. |
+| Tabs | 82 | Opening, closing, reordering, sticky headers, per-tab history and scroll, phones, and panes retained across a switch. |
 | Panes and the sidebar | 133 | A second pane with its own navigation, resizing, and where a press in the sidebar, the palette, a plugin's key or a notification lands. |
 | Addresses and links | 74 | What a click, a modifier click and the link menu do with every kind of link, missing targets, and plugin routes in history. |
 | Documents | 197 | Editing markdown, headings and fragments, wikilinks, drafts across a plugin rebuild, dead links, and a document that will not read. |
@@ -123,17 +123,17 @@ One row per group of feature files.
 | The ledger | 39 | A `.journal` page whose arithmetic adds up by hand, odd lines, a broken or empty file, and one rewritten under an open page. |
 | Google | 41 | Connecting an account, Google's questions on the Google line, the calendar, mail, Drive and Docs tools an agent calls, labels, drafts, free times, the service switches, and the alert on new mail. |
 | Git | 40 | The Commit readout, choosing files, committing automatically and pausing that, push policy, and the git plugin going away and coming back. |
-| Choosing an agent, and signing in | 195 | Where an agent is offered with none, one or several installed, the sign-in card, how each agent talks, downloading an agent, and a shutdown in the middle of a turn. |
+| Choosing an agent, and signing in | 197 | Where an agent is offered with none, one or several installed, the sign-in card, how each agent talks, downloading an agent, and a shutdown in the middle of a turn. |
 | A conversation | 221 | Sending, streaming, tool rows and diffs, a missing markdown renderer, refused writes, the newest rows drawn, the chat in the pane beside the page, and a restart with chats still live. |
 | Drafts, completions and context | 83 | Completion in the composer, node chips, rows, files and transcript lines dropped in, and context across a remount. |
 | Attachments | 24 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
 | Questions and attention | 30 | A question with choices or free text, drafts kept per node, unread conversations and the **Asleep** line's count of them, and what rings and what does not. |
-| Node agents | 313 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
+| Node agents | 315 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
 | Tool servers | 15 | Which servers a conversation names, one that fails to start, a chat that may read only the directory and the lists' read tools, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
 | Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
 | Plugins, settings and transports | 66 | Plugins switched off and on, settings files and their policy, transports, and failures. |
-| A plugin the directory defines | 81 | Asking for one and watching it built, its page in every state, turning it on, trusting and deleting it, its environment variables, the sidebar section and what rings. |
+| A plugin the directory defines | 83 | Asking for one and watching it built, its page in every state, turning it on, trusting and deleting it, its environment variables, the sidebar section and what rings. |
 | Preferences, theme and identity | 74 | The three headings, theme and font, promoted plugin settings, forced colours, and who the proxy says you are. |
 | The shell, on a desk and on a phone | 67 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
 | Staying live | 24 | Going offline and reconnecting, writes from outside, a half-open socket, drafts that survive an outage, and what the server's log says about each way a connection drops. |

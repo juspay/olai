@@ -21,6 +21,7 @@ import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import { createMemo, For, onCleanup } from "solid-js"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
+import { focusMenuAfterMount, type MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { useShown } from "olai-plugin-navigation/routing"
 import type { RowVerb } from "olai-plugin-outlines/slots"
@@ -30,6 +31,9 @@ export default function ChatRowPanel(props: {
   readonly anchor: HTMLElement
   /** The agent this menu hangs off, so a scenario names one row's panel. */
   readonly node: string
+  /** The press that opened it: the `•••` with a mouse, or with a key, which
+   *  wants the caret on the first entry (`@olai/web/client/menu-focus.ts`). */
+  readonly opening: MenuOpening
   readonly verbs: ReadonlyArray<RowVerb>
   readonly pick: (verb: RowVerb) => void
   readonly close: () => void
@@ -42,13 +46,14 @@ export default function ChatRowPanel(props: {
   document.body.append(portal)
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(shown)
+  const focusAfterMount = focusMenuAfterMount(shown)
   return <DropdownMenu open={shown()} modal={false} placement="bottom-end" gutter={2}
     getAnchorRect={() => anchor().getBoundingClientRect()}
     onOpenChange={open => { if (!open && topmost()) props.close() }}>
     <DropdownMenu.Portal mount={portal}>
       <DropdownMenu.Content class={`${MENU_PANEL} ${LAYER.over}`} aria-label="Chat actions"
         data-testid={TESTID.chatRowMenuPanel} data-agent={props.node}
-        ref={element => queueMicrotask(() => { if (shown() && element.isConnected) element.focus({ preventScroll: true }) })}
+        ref={element => focusAfterMount(element, props.opening)}
         onCloseAutoFocus={event => { event.preventDefault(); shown() && anchor().isConnected && anchor().focus({ preventScroll: true }) }}>
         {/* KEYED BY THE VERB'S OWN WORD, not by position, so what an item is
             is a fact about the item rather than about where it sat in the

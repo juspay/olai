@@ -28,6 +28,7 @@
 import { TESTID } from "olai-plugin-outlines/testids"
 import { MENU_CELL, MENU_REVEAL } from "@olai/ui-primitives/touch.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
+import { type MenuOpening, openingOfKey } from "@olai/web/client/menu-focus.ts"
 
 
 /**
@@ -52,15 +53,15 @@ export const DOTS =
  * The KEYS matter as much as the pointer here: this button is what a Tab lands
  * on, so the keys that open a menu have to arm it too, or a keyboard would
  * press an inert button. Enter, Space and the two arrows Kobalte's own trigger
- * opens on, and the caret lands in the panel from there (`./Dropdown.tsx`'s
- * content ref).
+ * opens on, and the caret lands on the entry the key asked for (`./Dropdown.tsx`
+ * hands it the same value).
  */
-export function Dots(props: { readonly onArm: () => void }) {
-  const arm = (event: Event): void => {
+export function Dots(props: { readonly onArm: (opening: MenuOpening) => void }) {
+  const arm = (event: Event, opening: MenuOpening): void => {
     // The same reason Kobalte's trigger stops these: opening a row's menu is
     // not also a press on the row it belongs to.
     event.stopPropagation()
-    props.onArm()
+    props.onArm(opening)
   }
 
   return (
@@ -74,15 +75,16 @@ export function Dots(props: { readonly onArm: () => void }) {
         aria-haspopup="true"
         aria-expanded="false"
         aria-label="More"
-        onPointerDown={arm}
+        onPointerDown={event => arm(event, "pointer")}
         onKeyDown={(event) => {
-          if (!["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return
+          const opening = openingOfKey(event.key)
+          if (opening === undefined) return
           // Prevented HERE, unlike the press above: Space would scroll the page
           // out from under the menu it just opened, and Enter on a button
           // synthesises a click that would arrive at whatever took this one's
           // place.
           event.preventDefault()
-          arm(event)
+          arm(event, opening)
         }}
         onClick={(event) => event.stopPropagation()}
       >

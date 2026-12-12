@@ -15,7 +15,8 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { pressed } from "@olai/tests/harness/settling.ts";
 import { HYDRATION_TIMEOUT, openDetails, POLL_TIMEOUT, ZOOM } from "@olai/tests/harness/world.ts";
-import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import type { OlaiWorld } from "@olai/tests/harness/world.ts"
+import type { Locator } from "@olai/tests/harness/playwright.ts";
 
 import { TABS_KEY } from "../../src/persist.ts";
 import { CLOSE, DOT, MENU, NEW, SHORTCUT, STRIP, TAB, TITLE } from "../selectors.ts";
@@ -315,6 +316,90 @@ const chooseFromMenu = async (world: OlaiWorld, entry: string): Promise<void> =>
   await world.wholeWindow().locator(MENU).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
   await settled(world);
 };
+
+/** The keyboard's own way into a menu at a point: focus the thing and press
+ *  the context-menu key, which Chromium turns into the same `contextmenu` the
+ *  mouse's right button sends — with `button` −1 rather than 2, which is the
+ *  fact the menu reads to put the caret on its first entry. */
+const openAtKeyboard = async (world: OlaiWorld, target: Locator): Promise<void> => {
+  await target.focus();
+  await pressed(world, "ContextMenu");
+  await world.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+};
+
+const caretOnMenuEntry = async (world: OlaiWorld, entry: string, where: string): Promise<void> => {
+  const item = world.wholeWindow().locator(MENU).getByRole("menuitem", { name: entry, exact: true });
+  await world.waitUntil(
+    async () => item.evaluate((el) => el === document.activeElement),
+    `${where} to have the caret on ${JSON.stringify(entry)}`,
+  );
+};
+
+/** A POINTER open leaves the caret on the panel, where the press put it. The
+ *  panel's focus lands after Kobalte's deferred list focus (`menu-focus.ts`),
+ *  so this waits for the panel to hold it before saying no entry does. */
+const noEntryHoldsCaret = async (world: OlaiWorld, where: string): Promise<void> => {
+  const menu = world.wholeWindow().locator(MENU);
+  await world.waitUntil(async () => menu.evaluate((el) => el === document.activeElement), `the ${where}'s panel to hold the caret`);
+  const onEntry = await menu.getByRole("menuitem").evaluateAll((items) => items.some((one) => one === document.activeElement));
+  assert.equal(onEntry, false, `a pointer open of the ${where} leaves the caret on the panel, not on an entry`);
+};
+
+When("I open the menu of tab {int} with the keyboard", async function (this: OlaiWorld, index: number) {
+  const tab = tabAt(this, index);
+  await tab.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await openAtKeyboard(this, tab);
+});
+
+When("I open the menu of tab {int}", async function (this: OlaiWorld, index: number) {
+  const tab = tabAt(this, index);
+  await tab.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await tab.click({ button: "right", position: { x: 12, y: 12 } });
+  await this.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+When("I open the menu of the outline link {string} with the keyboard", async function (this: OlaiWorld, file: string) {
+  await this.showSidebar();
+  const link = this.outlineLink(file);
+  await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await openAtKeyboard(this, link);
+});
+
+When("I open the menu of the outline link {string}", async function (this: OlaiWorld, file: string) {
+  await this.showSidebar();
+  const link = this.outlineLink(file);
+  await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await link.click({ button: "right" });
+  await this.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+Then("the tab menu's {string} has the caret", async function (this: OlaiWorld, entry: string) {
+  await caretOnMenuEntry(this, entry, "the tab menu");
+});
+
+Then("the link menu's {string} has the caret", async function (this: OlaiWorld, entry: string) {
+  await caretOnMenuEntry(this, entry, "the link menu");
+});
+
+Then("no entry of the tab menu has the caret", async function (this: OlaiWorld) {
+  await noEntryHoldsCaret(this, "tab menu");
+});
+
+Then("no entry of the link menu has the caret", async function (this: OlaiWorld) {
+  await noEntryHoldsCaret(this, "link menu");
+});
+
+const menuGone = async (world: OlaiWorld): Promise<void> => {
+  await world.wholeWindow().locator(MENU).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+};
+
+Then("the tab menu is shut", async function (this: OlaiWorld) {
+  await menuGone(this);
+});
+
+Then("the link menu is shut", async function (this: OlaiWorld) {
+  await menuGone(this);
+});
 
 When("I choose {string} from the menu of the outline link {string}", async function (this: OlaiWorld, entry: string, file: string) {
   await this.showSidebar();

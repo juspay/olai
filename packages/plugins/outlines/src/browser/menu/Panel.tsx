@@ -1,5 +1,6 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
-import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
+import { focusMenuAfterMount } from "@olai/web/client/menu-focus.ts"
+import { markPageSubject, RetainedContent } from "./RetainedContent.tsx"
 import { useShown } from "olai-plugin-navigation/routing"
 /**
  * What is INSIDE the open panel: the list, or the question one verb asks first
@@ -18,7 +19,7 @@ import { useShown } from "olai-plugin-navigation/routing"
  * behaves. That is the seam the primitive drew: the two used to be one file
  * and had no reason left to be.
  */
-import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
+import { MENU_ITEM, MENU_PANEL, menuEntry } from "@olai/ui-primitives/menu.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { nestedMenus, type NestedMenus } from "./nested.ts"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
@@ -128,18 +129,15 @@ export function Panel(props: {
             // panel is mounted (the effect above).
             setPanel(el)
             // Kobalte preventDefault's its own focus of the first row, and the
-            // list's deferred autofocus is a timer the next key can beat.
-            // Focusing the row runs its own onFocus, which is what makes the
-            // following arrow move off it. A caret already inside the submenu
-            // is left where the arrows put it.
-            const remembered = lastFocused
-            focusAfterMount(el, () => {
-              if (remembered?.isConnected) return remembered
-              const active = document.activeElement
-              if (active !== el && el.contains(active)) return undefined
-              const first = el.querySelector('[role="menuitem"]')
-              return first instanceof HTMLElement ? first : undefined
-            })
+            // list's deferred autofocus is a timer the next key can beat. A
+            // submenu opens with the caret on its first entry whether the
+            // gesture was a click or a key (that is what `docs.md` promises),
+            // so the opening is `"first"`; focusing the entry runs its own
+            // onFocus, which is what makes the following arrow move off it. A
+            // caret the retained panel kept is restored instead, and
+            // `menuEntry` skips an entry that cannot be focused, where the old
+            // query took the first one it saw.
+            focusAfterMount(el, "first", lastFocused)
           }}
           class={`${MENU_PANEL} ${LAYER.row} pointer-events-auto`}
           data-testid={TESTID.nodeMenuSub}

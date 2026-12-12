@@ -8,6 +8,7 @@
 import { LAYER } from "@olai/web/client/layer.ts"
 import { TESTID } from "../../testids.ts"
 import { createSignal, lazy, Loading, Show } from "solid-js"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { HEAD_ACTION } from "olai-plugin-layout/entry"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -26,7 +27,7 @@ export function NewChat() {
     const made = creation()
     return made === undefined ? undefined : made.pending() ? "true" : "false"
   }
-  const [menu, setMenu] = createSignal<HTMLElement | null>(null)
+  const [menu, setMenu] = createSignal<{ readonly at: HTMLElement; readonly opening: MenuOpening } | null>(null)
   // A press on the `+` while its menu is up is the menu's outside-press: it
   // has shut by the time the click lands, and must not open again.
   let shutting = false
@@ -42,7 +43,10 @@ export function NewChat() {
         // the page the drawer was covering. The engine menu is portalled and
         // anchored to this button's last box, so it stays.
         if (shutting) { shutting = false; setMenu(null); return }
-        if (agents.engines().length === 0) { setMenu(event.currentTarget); return }
+        if (agents.engines().length === 0) {
+          setMenu({ at: event.currentTarget, opening: openingOfPress(event) })
+          return
+        }
         const control = palette()
         const made = creation()
         if (control === undefined || made === undefined) { made?.say({ tone: "alarm", text: "Chat isn't available" }); return }
@@ -58,7 +62,7 @@ export function NewChat() {
         made the moment the press lands has never revealed, so it shows its
         fallback for the few milliseconds the chunk takes — a flicker under the
         pointer. Revealed once, it holds the change instead. */}
-    <Loading><Show when={menu()}>{anchor => <EngineMenu layer={LAYER.over} anchor={anchor()} engines={agents.standings()}
+    <Loading><Show when={menu()}>{anchor => <EngineMenu layer={LAYER.over} anchor={anchor().at} opening={anchor().opening} engines={agents.standings()}
       close={() => setMenu(null)} pick={() => setMenu(null)} />}</Show></Loading>
   </>
 }
