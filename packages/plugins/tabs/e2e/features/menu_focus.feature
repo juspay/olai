@@ -4,13 +4,18 @@ Feature: A menu at a point opens from the keyboard
   keyboard's context-menu key opens the same menu at the focused tab or link,
   and the first entry takes the caret.
 
+  The two keyboard cases press the context-menu key. Chromium on macOS sends
+  no `contextmenu` for that key — the Mac's own menu takes it — so those two
+  cannot pass on a Mac; the suite's Linux lane is where they run.
+
   Background:
     Given I open the outline "house.olai"
 
   Scenario: The tab menu opens from the keyboard, and Enter at once duplicates the tab
     # The context-menu key is the keyboard's right-click. Its `contextmenu`
-    # carries `button` 0, not the mouse's 2, and that is the only fact the menu
-    # needs to know the caret belongs on the first entry.
+    # is the one that carries no button (`button` −1, where the mouse's
+    # right-click says 2), and that is the only fact the menu needs to know
+    # the caret belongs on the first entry.
     When I open the menu of tab 0 with the keyboard
     Then the tab menu's "Duplicate tab" has the caret
     When I press "Enter"

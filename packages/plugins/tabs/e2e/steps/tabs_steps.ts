@@ -319,7 +319,7 @@ const chooseFromMenu = async (world: OlaiWorld, entry: string): Promise<void> =>
 
 /** The keyboard's own way into a menu at a point: focus the thing and press
  *  the context-menu key, which Chromium turns into the same `contextmenu` the
- *  mouse's right button sends — with `button` 0 rather than 2, which is the
+ *  mouse's right button sends — with `button` −1 rather than 2, which is the
  *  fact the menu reads to put the caret on its first entry. */
 const openAtKeyboard = async (world: OlaiWorld, target: Locator): Promise<void> => {
   await target.focus();

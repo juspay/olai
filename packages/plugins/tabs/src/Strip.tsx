@@ -25,6 +25,7 @@ import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { LAYER } from "@olai/web/client/layer.ts"
 import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { contextMenuKey } from "./menuKey.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import { lone } from "olai-plugin-navigation/workspace"
@@ -197,9 +198,11 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                   // is something to draw in it.
                   const at = {
                     id: tab().id, x: event.clientX, y: event.clientY,
-                    // A right button is the mouse's; the context-menu key sends
-                    // `button` 0 and wants the caret on the first entry.
-                    opening: event.button === 2 ? "pointer" as const : "first" as const,
+                    // The context-menu key (and Shift+F10) is the one
+                    // `contextmenu` with no button — `button` −1, where the
+                    // mouse's right-click says 2 (`./menuKey.ts` holds the
+                    // measurement). Only that one wants the first entry.
+                    opening: contextMenuKey(event) ? "first" as const : "pointer" as const,
                   }
                   void PointMenu.preload().then(() => setMenu(at))
                 }}

@@ -5,6 +5,7 @@ import { createSignal, Loading, onCleanup, Show } from "solid-js"
 
 import type { Navigation } from "olai-plugin-navigation/contract"
 import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { contextMenuKey } from "./menuKey.ts"
 import { targetOf } from "olai-plugin-navigation/routing"
 import { workspaceFor, type Workspace } from "olai-plugin-navigation/workspace"
 
@@ -38,9 +39,9 @@ export function LinkMenu(props: { readonly tabs: TabsState; readonly router: Nav
     // there is something to draw in it.
     const at = {
       x: event.clientX, y: event.clientY, anchor, workspace: workspaceFor(target.destination),
-      // A right button is the mouse's; the context-menu key sends `button` 0
-      // and wants the caret on the first entry (`menu-focus.ts`).
-      opening: event.button === 2 ? "pointer" as const : "first" as const,
+      // Only the context-menu key's `contextmenu` has no button (`button` −1;
+      // the mouse's right-click says 2) — `./menuKey.ts` holds the measurement.
+      opening: contextMenuKey(event) ? "first" as const : "pointer" as const,
     }
     void PointMenu.preload().then(() => setOpen(at))
   }
