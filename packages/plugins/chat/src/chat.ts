@@ -625,12 +625,12 @@ export interface Panel {
    * WHETHER THE TURN THE AGENT IS ON WAS OPENED BY THE PERSON'S OWN SEND — the
    * one fact a restricted conversation's door asks, per call.
    *
-   * By THE ROW of the turn in flight ({@link Harness.turn}), and by the opener
-   * recorded for that row, so a message of the person's that waited behind an
-   * update is answered in a turn of its own and changes what a person's turn may
-   * change. An agent may have more than one prompt out; a plugin's turn beside
-   * the person's holds the answer at `false`, because nothing may change while
-   * an update's turn is still open.
+   * By THE ROW of the turn in flight ({@link Harness.turn}), read in this
+   * panel's own transcript: a `user` row with no `rang`. A message of the
+   * person's that waited behind an update goes out as a turn of its own once
+   * that update has ended, and that turn is the person's; an update's own turn
+   * is a `rang` row and holds the answer at `false`, because nothing may change
+   * while it is open.
    */
   readonly personTurn: () => boolean
   readonly cancel: Effect.Effect<void, OpFailure>
@@ -1828,25 +1828,31 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      */
     let sleepTurn: string | null = null
 
+    /** THE ROW THE TURN IN FLIGHT IS — what the conversation's own turn names,
+     *  looked up in this panel's own transcript. `null` when no turn is in
+     *  flight, or when the row it names is one this panel has already taken
+     *  away. */
+    const turnRow = (): ChatEntry | null => {
+      const on = talking?.harness.turn() ?? null
+      return on === null ? null : rows.get(on) ?? null
+    }
     /**
-     * THE TURNS IN FLIGHT, each by the row it is the turn of, and who opened
-     * it. A turn is the person's only when a send from a browser opened it: a
-     * steered message never becomes a turn (it is acted on inside the one that
-     * is running), and a plugin's row {@link turnsOpen} as a plugin opened it.
-     */
-    const turnsOpen = new Map<string, "person" | "plugin">()
-    /**
-     * IS THE TURN THE AGENT IS ON THE PERSON'S, and no turn a plugin opened in
-     * flight beside it? The person may send while an update runs; the agent holds
-     * those words and runs them as their own turn after the update's, which is
-     * the turn the door may open. Two prompts out at once is the one shape a
-     * plugin's turn and the person's could share, and the plugin's wins.
+     * IS THE TURN THE AGENT IS ON THE PERSON'S — the one fact a restricted
+     * conversation's door asks, per call.
+     *
+     * BY THE ROW, and that is exact rather than convenient. A `user` row with
+     * no `rang` is one a browser typed ({@link send}); one with `rang` is a
+     * plugin's or a pass of olai's own. The conversation writes the row
+     * SYNCHRONOUSLY, before its prompt can leave, so there is no moment in
+     * which a turn is open and the row saying whose it is has not been written;
+     * and it never has a person's turn and a plugin's at the agent together, so
+     * a plugin's row in flight cannot hide the person's behind it. A turn whose
+     * end is being processed HERE has already left the conversation's turn, so
+     * the next turn of the other opener cannot be read through it.
      */
     const personTurn = (): boolean => {
-      const on = talking?.harness.turn() ?? null
-      if (on === null || turnsOpen.get(on) !== "person") return false
-      for (const who of turnsOpen.values()) if (who === "plugin") return false
-      return true
+      const row = turnRow()
+      return row !== null && row.kind === "user" && row.rang === undefined
     }
 
     /**
@@ -2048,10 +2054,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         ended(change)
         return
       }
-      // A ROW THE CONVERSATION TOOK AWAY IS NO TURN ANY MORE — a session clear
-      // or a load empties the transcript, and the opener recorded for a row
-      // nothing will end must not linger.
-      for (const id of change.removes) turnsOpen.delete(id)
       // THE PLAN COMES OUT FIRST, before anything is folded: it is a cell here
       // and a row there ({@link planAt}).
       const upserts: Array<ChatEntry> = []
@@ -2278,9 +2280,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         sleepTurn = null
         outcome = { ...outcome, sleep: false }
       }
-      // NO TURN IS IN FLIGHT ANY MORE, so the row that named its opener goes
-      // with it — whatever ended the turn, cancelled and failed included.
-      turnsOpen.delete(turn.row)
       move(outcome)
       alongside(saidHere())
       alongside(flushing)
@@ -2306,7 +2305,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       publish({ upserts: [], removes: [...rows.keys()], appends: [] })
       rows.clear()
       planAt = null
-      turnsOpen.clear()
       move({
         session: null,
         settings: [],
@@ -3338,26 +3336,19 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // doorbell holds are what wait for a boundary, and the one caller
             // here is a conversation being opened, which has no turn to join.
             if (rang !== undefined) {
-              return Effect.tap(
-                Effect.tryPromise({
-                  try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
-                  catch: (cause) => asFailure(cause),
-                }),
-                (started) => Effect.sync(() => { turnsOpen.set(started.rowId, "plugin") }),
-              )
+              return Effect.tryPromise({
+                try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
+                catch: (cause) => asFailure(cause),
+              })
             }
             // THE ROW IS THE PERSON'S, whether it starts a turn now or waits
             // for the agent behind one: the agent runs the held message as a
             // turn of its own, and `harness.turn()` names that row when it
-            // does. A steered row never becomes a turn, so its entry is never
-            // read.
-            return Effect.tap(
-              Effect.tryPromise({
-                try: () => at.harness.prompt(asked, steer),
-                catch: (cause) => asFailure(cause),
-              }),
-              (sent) => Effect.sync(() => { turnsOpen.set(sent.rowId, "person") }),
-            )
+            // does. A steered row never becomes a turn.
+            return Effect.tryPromise({
+              try: () => at.harness.prompt(asked, steer),
+              catch: (cause) => asFailure(cause),
+            })
           }))
           outgoing.set(sent.rowId, body)
           // ... AND THE CONTRACT IS SAID AND MARKED, both halves together and
@@ -3476,7 +3467,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             try: () => at.harness.hostTurn({ kind: "user", text: body, rang: from }, body),
             catch: (cause) => asFailure(cause),
           }))
-          if (started._tag === "Success") turnsOpen.set(started.success.rowId, "plugin")
           // A CONVERSATION THAT WOULD NOT TAKE IT IS ONE THAT IS HOLDING IT:
           // the body stays where it was and the next boundary tries again,
           // which is the same answer a running turn gives. There is nobody to
@@ -3738,10 +3728,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           outgoing.set(id, prompt)
           return yield* Effect.fail(went.failure)
         }
-        // THE SAME ROW, SENT AGAIN, with the opener its mark says: a plugin's
-        // row keeps its turn, and a person's starts theirs.
-        const again = rows.get(id)
-        turnsOpen.set(id, again?.kind === "user" && again.rang !== undefined ? "plugin" : "person")
       }))
 
     /**
