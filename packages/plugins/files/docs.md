@@ -40,7 +40,7 @@ Folders start collapsed. Opening a folder is remembered in this browser, and col
 
 [^paths]: The row draws the file's name, and the whole path is both the tooltip and the end of the name a screen reader reads out. A folder's fold button keeps its own name, `Expand <folder>` or `Collapse <folder>`, and carries the path on the folder glyph beside it. A file that could not be read wears a ⚠ whose sentence, `This file couldn't be read`, is drawn in the row as well as given as the tooltip.
 
-[^menu]: The menu holds **New outline**, **New document**, and one item for every other kind of file that can be made. Picking one opens a path box under the heading with the cursor in it; `Escape` closes the menu or the box and gives the cursor back to the `+`.
+[^menu]: The menu holds **New outline**, **New document**, and one item for every other kind of file that can be made. Opening the menu with the keyboard focuses its first item. Picking an item opens a path box under the heading with the cursor in it; `Escape` closes the menu or the box and gives the cursor back to the `+`.
 
 [^creating]: The box says `Creating…` while the write is in flight. It is a box for a name, and it tells a phone so: the return key says **Done**, and nothing is autocorrected, capitalised or spell-checked, so `garden.olai` typed on a phone is `garden.olai` on disk.
 

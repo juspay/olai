@@ -81,7 +81,8 @@ export interface MenuDoor {
   readonly open: Accessor<boolean>
   /** Ask for it: the `•••`, or a long press on the row. Arms the row on the
    *  way through, so the first ask is also the first mount. */
-  readonly show: () => void
+  readonly show: (focus?: "first" | "last") => void
+  readonly initialFocus: () => "first" | "last" | undefined
   /** What the primitive says about its own open state — its trigger toggling,
    *  Escape, a pointer outside, an entry chosen. */
   readonly setOpen: (open: boolean) => void
@@ -114,10 +115,12 @@ const onTheHandle = (event: PointerEvent): boolean =>
  *  disposed with the row that was being pressed. */
 export const createMenuDoor = (): MenuDoor => {
   const [door, setDoor] = createSignal<Door>("unasked")
-  const show = (): void => {
+  let initialFocus: "first" | "last" | undefined
+  const show = (focus?: "first" | "last"): void => {
+    initialFocus = focus
     setDoor("open")
   }
-  const press = longPressOn(show, swallowGhost)
+  const press = longPressOn(() => show(), swallowGhost)
   /** The row's own line. A SIGNAL, because its arrival is what starts the
    *  band's observer (see {@link MenuDoor.at}); the panel's placement reads it
    *  from a handler, where either shape answers the same. */
@@ -134,10 +137,14 @@ export const createMenuDoor = (): MenuDoor => {
     line: setLine,
     at: line,
     show,
+    initialFocus: () => initialFocus,
     armed: () => door() !== "unasked",
     open: () => door() === "open",
     // Shut, never back to unasked: what is mounted stays mounted, and the row
     // that has been asked once is the row that pays once.
-    setOpen: (next) => setDoor(next ? "open" : "shut"),
+    setOpen: (next) => {
+      initialFocus = undefined
+      setDoor(next ? "open" : "shut")
+    },
   }
 }
