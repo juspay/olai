@@ -210,7 +210,7 @@ Which server the suite drives is two decisions, not one — **who owns the proce
 | `OLAI_E2E_SOLID_FINDINGS` | A file every Solid finding of the run is appended to, one JSON line each with its scenario. Unset, nothing is written. |
 | `CUCUMBER_SHARD` | Cucumber's native one-based `<index>/<total>` scenario shard. The `e2e` leg (`scripts/e2e.sh`) derives it from Odu's zero-based `ODU_SHARD_INDEX` and actual `ODU_SHARD_TOTAL`; ordinary `just e2e` runs leave it unset. |
 
-Playwright's browsers come from the Nix store via `PLAYWRIGHT_BROWSERS_PATH`, which `.#e2e` sets. The npm `playwright` version is pinned to the Nix `playwright-driver`'s (1.61.1) because the driver refuses a browser build it was not compiled against; the two move together or not at all.
+Playwright's browsers come from the Nix store via `PLAYWRIGHT_BROWSERS_PATH`, which `.#e2e` sets. The npm `playwright` version is pinned to the Nix `playwright-driver`'s (1.64.1) because the driver refuses a browser build it was not compiled against; the two move together or not at all.
 
 ## Watching it happen
 
