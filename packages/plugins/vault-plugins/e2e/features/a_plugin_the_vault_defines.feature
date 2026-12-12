@@ -588,3 +588,4 @@ Feature: A plugin the vault defines
     And I open the plugin page's •••
     Then no entry of the plugin page's ••• menu has the caret
     When I press "Escape"
+    Then the plugin page's ••• menu is shut

@@ -64,6 +64,12 @@ export function focusMenuAfterMount(shown: () => boolean) {
           held.focus({ preventScroll: true })
           return
         }
+        // A caret already on an ENTRY is the reader's: Kobalte's own mount
+        // focus puts it there when the primitive opened the menu, and an arrow
+        // key can land before the second tick. Moving it back to the panel
+        // would leave that entry highlighted with `Enter` doing nothing.
+        const active = document.activeElement
+        if (active !== element && element.contains(active)) return
         if (opening === "pointer") {
           element.focus({ preventScroll: true })
           return

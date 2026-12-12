@@ -1,7 +1,7 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
 import { focusMenuAfterMount, openingOfKey } from "@olai/web/client/menu-focus.ts"
 import { markPageSubject, RetainedContent } from "./RetainedContent.tsx"
-import { createEffect, createSignal, omit } from "solid-js"
+import { createEffect, createSignal, omit, untrack } from "solid-js"
 import { useShown } from "olai-plugin-navigation/routing"
 import { MENU_PANEL, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
 /**
@@ -190,7 +190,7 @@ export function Dropdown(props: {
    *  different places, and only one of them wants it back (see `handBack`).
    *  It starts as the opening the door recorded, so the first open and the
    *  later ones read one rule. */
-  let lastGesture: "key" | "pointer" = props.door.opening() === "pointer" ? "pointer" : "key"
+  let lastGesture: "key" | "pointer" = untrack(() => props.door.opening()) === "pointer" ? "pointer" : "key"
 
   /** Is this menu the panel a dismissal is for — the last thing opened that is
    *  still up, across everything this client can put on screen

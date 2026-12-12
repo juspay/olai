@@ -156,9 +156,9 @@ export const createMenuDoor = (): MenuDoor => {
     },
     armed: () => door().at !== "unasked",
     open: () => door().at === "open",
+    noted: (opening) => setDoor(previous => previous.at === "unasked" ? previous : { at: previous.at, opening }),
     // Shut, never back to unasked: what is mounted stays mounted, and the row
     // that has been asked once is the row that pays once.
-    noted: (opening) => setDoor(previous => previous.at === "unasked" ? previous : { at: previous.at, opening }),
     setOpen: (open) => setDoor(previous => ({
       at: open ? "open" : "shut",
       opening: previous.at === "unasked" ? "pointer" : previous.opening,

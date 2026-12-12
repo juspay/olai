@@ -352,6 +352,10 @@ Then("the plugin page's ••• menu's {string} has the caret", async function
     `the ••• menu's ${JSON.stringify(label)} to have the caret`,
   )
 })
+Then("the plugin page's ••• menu is shut", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator('[role="menu"][aria-label="More for this plugin"]').waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+})
+
 Then("no entry of the plugin page's ••• menu has the caret", async function (this: OlaiWorld) {
   const shown = this.wholeWindow().locator('[role="menu"][aria-label="More for this plugin"]').first()
   await this.waitUntil(async () => shown.evaluate((el) => el === document.activeElement), "the ••• menu's panel to hold the caret")

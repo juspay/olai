@@ -140,7 +140,7 @@ The menu comes in groups. **Zoom in** and **Mark** come first, then **Set date�
 
 Under **More** sit **Copy link**, **Copy as text**, **Expand all**, **Collapse all**, **Add property…**, **Link to…**, **Wait for…**, **Remove from here**, **Clear date** and **Stop repeating**.
 
-The keyboard opens the menu with the caret on the first entry, or on the last with `ArrowUp`; a mouse leaves the caret on the menu itself. The arrow keys move through it, `→` or `Enter` opens a submenu, `←` goes back to the entry that opened it, and `Escape` closes it and puts the caret back on the `•••`.
+The `•••` opened by keyboard puts the caret on the first entry: `Enter`, `Space` or `↓` on the button, and `↑` for the last entry. A mouse leaves the caret on the menu itself. The arrow keys move through it, `→` or `Enter` opens a submenu, `←` goes back to the entry that opened it, and `Escape` closes it and puts the caret back on the `•••`.
 
 A link inside a row has its own menu, with **Open in new tab** in it. A row on the agenda or on a day's page has the same menu, without the entries that need the rows around it.
 
