@@ -112,7 +112,7 @@ With the chat plugin switched off, the button, the palette row and the key go wi
 | outlines | search, read a row with everything under it, create an outline, add a row, mark it, retitle it, write its note, schedule it, move it, trash it, mirror it, and set what a row waits on |
 | `outlines_update`, `outlines_apply` | several fields of one row as one write; a list of operations over many rows |
 | documents | `markdown_index` and `markdown_read` find one document and read it, whole or just its version; `markdown_create`, `markdown_write` and `markdown_edit` make one, replace its text, or replace one exact passage |
-| the Trash | `trash_empty` empties the whole of `_olai/Trash.olai`, and is refused while a row still in use points into it |
+| the Trash | `trash_empty` empties `_olai/Trash.olai`, refused while a row still in use points in; `force: true` drops those pointers |
 
 No document tool names an offset or a range of lines: `markdown_edit` quotes the exact text it replaces.
 

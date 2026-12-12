@@ -200,6 +200,28 @@ Feature: The trash can be seen into, taken out of, and emptied
     And "_olai/Trash.olai" holds the node "order"
     And there should be no page errors
 
+  Scenario: A refused emptying can be forced, and the outside pointers go with it
+    # The answer to the refusal above: the row that was put away still goes,
+    # the outside rows stay, and the edges that named the deleted one are
+    # dropped. `install` loses its only edge; `hinges` keeps the one naming a
+    # row that is still there, which is what makes this a drop rather than a
+    # clear.
+    When I open the node menu of "order"
+    And I choose "Move to Trash" from the node menu
+    And I choose "Move to Trash" from the node menu
+    Then "_olai/Trash.olai" holds the node "order"
+    When I open the Trash
+    And I press Empty trash
+    And I confirm emptying the Trash
+    And I empty the Trash anyway
+    Then "_olai/Trash.olai" holds nothing
+    And the Trash is empty
+    And "house.olai" holds the node "install"
+    And "house.olai" holds the node "hinges"
+    And "house.olai" holds the node "install" after nothing
+    And "house.olai" holds the node "hinges" after "handles"
+    And there should be no page errors
+
   Scenario: Two piles are one emptying, and an edge BETWEEN them is not a holder
     # Grok's objection on #250, driven from the button. `catch-up` lives in
     # `Daily/2026-08.olai` and `knobs` in `house.olai` — two piles in the ONE

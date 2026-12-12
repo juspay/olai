@@ -708,9 +708,10 @@ export const Edit = Schema.Union([
    * by hand (`outlines_index`, then the call). What the browser is spared is the
    * READING, not an op — quick capture's sentence, a page over.
    *
-   * WHAT IT DOES CARRY is the number the confirm showed, and only that
-   * ({@link was} below): a count nobody is asked to compute, checked where
-   * every other condition is checked.
+   * WHAT IT DOES CARRY is the count the confirm showed ({@link was} below), and
+   * — after the refusal — the `force` that answers it ({@link force} below): a
+   * count nobody is asked to compute, and a decision nobody is asked to make
+   * twice, both checked where every other condition is checked.
    *
    * **THIS IS THE DELETE, AND IT IS NOT THE DELETE THE DEFERRAL IS ABOUT.**
    * The header above has said since #124 that no key erases a branch, and that
@@ -757,6 +758,18 @@ export const Edit = Schema.Union([
      * caller in this client sends it.
      */
     was: Schema.optionalKey(Schema.Int),
+    /**
+     * The question's way past its one proactive refusal.
+     *
+     * `emptyTrash` is refused while a record outside the Trash still names
+     * something in it, and the sentence names each holder. This is the person
+     * saying they know, and that the links may go with the rows: the write
+     * removes those references in the same plan, leaving every other field of
+     * every outside record alone. Optional because almost every emptying has
+     * nothing to force, and because the unforced call is the one the page
+     * offers first.
+     */
+    force: Schema.optionalKey(Schema.Boolean),
   }),
 
   // ── the palette's one ────────────────────────────────────────────────
