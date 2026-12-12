@@ -255,27 +255,34 @@ export const UserEntry = Schema.Struct({
    *  deliberately in tmp. */
   attachments: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
-   * THE AGENT HAS NOT STARTED ON THIS YET — it went out while a turn was still
-   * running, and it is waiting its turn at the agent.
+   * THE AGENT HAS NOT STARTED ON THIS YET — it is next in line, and not being
+   * worked on.
    *
    * The one row in this collection that says where a message stands rather than
    * what became of it, and it is on the ROW because that is where a person is
    * looking: they pressed send, the words appeared, and the question in their
    * head is whether anything is happening about them. *queued* answers it
-   * without the panel holding anything — the message really is at the agent,
-   * really is next, and this end is only saying so.
+   * without the panel holding anything.
    *
-   * OLAI'S OWN FACT, and honest for any agent: this end sent a prompt while a
-   * turn of its own was still in flight, and no turn has started on it since.
-   * It is not read off a capability — an agent's `queues` advertisement
+   * TWO PLACES A MESSAGE CAN WAIT, and this mark says the same thing about
+   * both: at the AGENT, when a turn of the same opener is running there and the
+   * agent holds it; or in the conversation itself, unsent, when the turn ahead
+   * is OLAI'S OWN — a person's message behind an update, a wake or a sleep goes
+   * out only once that turn has ended and its end has been processed
+   * (`@kolu/acp-harness`'s turns).
+   *
+   * OLAI'S OWN FACT, and honest for any agent: a message was sent while a turn
+   * ahead of it was still in flight, and no turn has started on it since. It is
+   * not read off a capability — an agent's `queues` advertisement
    * ({@link Talking}) is what lets the COMPOSER promise, in advance, that a
    * message sent now will be got to.
    *
-   * Absent once the agent takes it up, which is when the turns before it have
-   * ended, and absent on every message sent to an idle agent — those are
-   * started on at once, and a hint that appeared on every message would be a
-   * hint nobody reads. Absent rather than `false` for {@link AgentEntry}'s
-   * `streaming` reason: the writer only ever writes `true`.
+   * Absent once the agent takes it up — or, for a turn that waited here, the
+   * moment it goes out, which is the moment nothing is ahead of it any more.
+   * Absent on every message sent to an idle agent: those are started on at
+   * once, and a hint that appeared on every message would be a hint nobody
+   * reads. Absent rather than `false` for {@link AgentEntry}'s `streaming`
+   * reason: the writer only ever writes `true`.
    */
   queued: Schema.optionalKey(Schema.Literal(true)),
   /**
