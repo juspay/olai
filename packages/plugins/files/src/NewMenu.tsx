@@ -14,12 +14,16 @@ import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import { For, onCleanup } from "solid-js"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
+import { focusMenuAfterMount, type MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { TESTID } from "olai-plugin-files/testids"
 import type { Making } from "olai-plugin-files/making"
 
 export default function NewMenu(props: {
   readonly anchor: HTMLElement
+  /** How the `+` was pressed: the mouse, or a key that opens at the first
+   *  entry. The caret follows it (`@olai/web/client/menu-focus.ts`). */
+  readonly opening: MenuOpening
   readonly items: ReadonlyArray<Making>
   readonly pick: (making: Making) => void
   readonly close: () => void
@@ -34,6 +38,9 @@ export default function NewMenu(props: {
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(() => true)
   let picked = false
+  // This menu is drawn only while it is open (`Files.tsx`'s `<Show>`), so the
+  // shown test is the component's own life.
+  const focusAfterMount = focusMenuAfterMount(() => true)
   /** WHERE THE CARET GOES WHEN THIS SHUTS: back on the `+`, unless a pick has
    *  already put it in the path box that pick opened. Said HERE, where the
    *  dismissal is answered, as well as in `onCloseAutoFocus` below — this menu
@@ -50,7 +57,7 @@ export default function NewMenu(props: {
     <DropdownMenu.Portal mount={portal}>
       <DropdownMenu.Content class={`${MENU_PANEL} ${LAYER.over}`} aria-label="New file"
         data-testid={TESTID.newFileMenu}
-        ref={element => queueMicrotask(() => { if (element.isConnected) element.focus({ preventScroll: true }) })}
+        ref={(element: HTMLElement) => focusAfterMount(element, props.opening)}
         onCloseAutoFocus={event => {
           event.preventDefault()
           handBack()

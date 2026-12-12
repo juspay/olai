@@ -36,6 +36,7 @@ import { Given, Then, When } from "@olai/tests/harness/runner.ts"
 import { PLUGIN_CHUNK_PREFIX } from "@olai/surface"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
 import { selector } from "@olai/web/testlib"
+import { pressed } from "@olai/tests/harness/settling.ts"
 import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import type { Locator, Route } from "@olai/tests/harness/playwright.ts"
@@ -60,6 +61,7 @@ import {
   PAGE_MISSING,
   PAGE_MOVED,
   PAGE_MOVED_READ,
+  PAGE_MORE,
   PAGE_README,
   PAGE_STATE,
   PAGE_ASK_SAID,
@@ -327,6 +329,40 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
 /** ...and the second of the three, under `•••`: a plugin somebody is
  *  iterating on with an agent, where re-approving every edit is a gesture that
  *  stops being read after the third time. */
+/** THE MOUSE'S `•••`, and no decision taken from it — the step the pointer
+ *  scenarios use to ask where the caret went. */
+When("I open the plugin page's •••", async function (this: OlaiWorld) {
+  await openedMore(this)
+})
+
+/** THE KEYBOARD'S `•••`: focus the button and press Enter, which is a click
+ *  with no pointer behind it (`detail` 0). The menu puts the caret on its
+ *  first entry for that, and on the panel for a press. */
+When("I open the plugin page's ••• with the keyboard", async function (this: OlaiWorld) {
+  const more = this.frontLane().locator(`${PAGE} ${PAGE_MORE}:visible`).first()
+  await more.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await more.focus()
+  await pressed(this, "Enter")
+  await this.wholeWindow().locator(PAGE_DELETE).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+})
+Then("the plugin page's ••• menu's {string} has the caret", async function (this: OlaiWorld, label: string) {
+  const entry = this.wholeWindow().getByRole("menuitem", { name: label, exact: true }).first()
+  await this.waitUntil(
+    async () => entry.evaluate((el) => el === document.activeElement),
+    `the ••• menu's ${JSON.stringify(label)} to have the caret`,
+  )
+})
+Then("the plugin page's ••• menu is shut", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator('[role="menu"][aria-label="More for this plugin"]').waitFor({ state: "detached", timeout: POLL_TIMEOUT })
+})
+
+Then("no entry of the plugin page's ••• menu has the caret", async function (this: OlaiWorld) {
+  const shown = this.wholeWindow().locator('[role="menu"][aria-label="More for this plugin"]').first()
+  await this.waitUntil(async () => shown.evaluate((el) => el === document.activeElement), "the ••• menu's panel to hold the caret")
+  const onEntry = await shown.getByRole("menuitem").evaluateAll((items) => items.some((one) => one === document.activeElement))
+  assert.equal(onEntry, false, "a pointer open leaves the caret on the panel, not on an entry")
+})
+
 When("I always trust changes to the plugin {string}", async function (this: OlaiWorld, word: string) {
   await shownPage(this, word)
   await openedMore(this)

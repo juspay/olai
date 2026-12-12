@@ -240,6 +240,19 @@ When(
   },
 );
 
+/** The same trigger, opened by any of the keys that open it: `Enter` and
+ *  `Space` and `ArrowDown` ask for the first entry, `ArrowUp` for the last.
+ *  A scenario outline uses this where the key is the point of the case. */
+When(
+  "I open the node menu of {string} with the {word} key",
+  async function (this: OlaiWorld, id: string, key: string) {
+    this.menuNode = id;
+    await this.focusWithin(id, NODE_MENU);
+    await pressed(this, key);
+    await panelOf(this);
+  },
+);
+
 /**
  * The menu opened the way a PHONE opens it: there is no `•••` drawn below
  * 48rem, so a finger is HELD on the row itself (`client/longPress.ts`).
@@ -405,14 +418,32 @@ const caretOn = async (
 Then(
   "the node menu's {string} has the caret",
   async function (this: OlaiWorld, label: string) {
-    const caret = await caretOn(this);
-    assert.deepStrictEqual(
-      caret === null ? null : { testid: caret.testid, text: labelOf(caret.text) },
-      { testid: TESTID.nodeMenuItem, text: label },
-      `the caret is on ${JSON.stringify(caret)}, expected the node menu's ${JSON.stringify(label)}`,
-    );
+    // THE CARET LANDS TWO TIMER TICKS after the panel mounts (`menu-focus.ts`
+    // says why), so a single read straight after the open can lose the race on
+    // a slow machine and report the caret still on the trigger. Wait for the
+    // entry, then say where it was if it never came.
+    let caret = await caretOn(this);
+    await this.waitUntil(async () => {
+      caret = await caretOn(this);
+      return caret !== null && caret.testid === TESTID.nodeMenuItem && labelOf(caret.text) === label;
+    }, `the node menu's ${JSON.stringify(label)} to have the caret`).catch((cause: unknown) => {
+      throw new Error(
+        `the caret is on ${JSON.stringify(caret)}, expected the node menu's ${JSON.stringify(label)}: ${String(cause)}`,
+      );
+    });
   },
 );
+
+/** The caret a POINTER open leaves behind: on the panel, where the press put
+ *  it, and on no entry. The panel's own focus lands after the same two ticks,
+ *  so this waits for it first — a read that raced the timers would pass on a
+ *  client that did put the caret on an entry later. */
+Then("the node menu has no entry with the caret", async function (this: OlaiWorld) {
+  const panel = await panelOf(this);
+  await this.waitUntil(async () => panel.evaluate((el) => el === document.activeElement), "the node menu's panel to hold the caret");
+  const onEntry = await panel.locator(NODE_MENU_ITEM).evaluateAll((items) => items.some((one) => one === document.activeElement));
+  assert.equal(onEntry, false, "a pointer open leaves the caret on the panel, not on an entry");
+});
 
 /**
  * The caret back on the `•••` a menu was opened from.

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
+import { pressed } from "@olai/tests/harness/settling.ts";
 import { attr, CHAT_PANEL, HYDRATION_TIMEOUT, PALETTE_ITEM, POLL_TIMEOUT, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { CHATS_ROSTER as recent, CHATS_ROW as row, revealChat, seatedChat } from "../chats_rows.ts";
@@ -111,6 +112,38 @@ Then("the Chats ••• of {string} is drawn without a hover", async function 
     "1",
     `the ••• on the Chats row for "${id}" is drawn transparent on a screen with no hover`,
   );
+});
+
+/** THE SAME DOTS, PRESSED BY A KEYBOARD: focus the `•••`, then Enter. A real
+ *  button's keyboard activation is a click with no pointer behind it
+ *  (`detail` 0), which is the fact the menu reads to put the caret on its
+ *  first entry — the same entry a pointer open leaves the caret OFF. */
+When("I open the Chats menu of {string} with the keyboard", async function (this: OlaiWorld, id: string) {
+  await revealChat(this, this.nodeId(id));
+  const dots = this.wholeWindow().locator(`${menu}${attr("data-agent", this.nodeId(id))}`);
+  await dots.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await dots.focus();
+  await pressed(this, "Enter");
+  await this.wholeWindow().locator(`${panel}${attr("data-agent", this.nodeId(id))}`)
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+Then("the Chats menu's {string} has the caret", async function (this: OlaiWorld, label: string) {
+  const entry = this.wholeWindow().locator(panel).locator(item).filter({ hasText: label }).first();
+  await this.waitUntil(
+    async () => entry.evaluate((el) => el === document.activeElement),
+    `the Chats menu's ${JSON.stringify(label)} to have the caret`,
+  );
+});
+
+/** A POINTER open leaves the caret on the panel, where the press put it. The
+ *  panel's focus lands after Kobalte's deferred list focus
+ *  (`web/src/client/menu-focus.ts`), so this waits for it first. */
+Then("no entry of the Chats menu has the caret", async function (this: OlaiWorld) {
+  const shown = this.wholeWindow().locator(panel);
+  await this.waitUntil(async () => shown.evaluate((el) => el === document.activeElement), "the Chats menu's panel to hold the caret");
+  const onEntry = await shown.locator(item).evaluateAll((items) => items.some((one) => one === document.activeElement));
+  assert.equal(onEntry, false, "a pointer open leaves the caret on the panel, not on an entry");
 });
 
 When("I tap the Chats ••• of {string}", async function (this: OlaiWorld, id: string) {

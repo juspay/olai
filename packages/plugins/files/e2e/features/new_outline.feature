@@ -126,13 +126,35 @@ Feature: Starting a new outline from the sidebar
 
   Scenario: New outline from the + menu, by keyboard, opens its path box with the caret in it
     When I open the Files + menu from the keyboard
-    And I choose "New outline" from the Files + menu with the keyboard
+    Then the Files + menu item "New outline" has focus
+    When I press "Enter"
     Then the new outline box has the caret
     When I type "plans/keyed"
     And I press "Enter"
     Then the address is "/plans/keyed.olai"
     And the outline list links to "plans/keyed.olai"
     And there should be no page errors
+
+  Scenario Outline: Every key that presses the + opens the menu on its first item
+    # `Space` is the other key a real button answers, and the one whose click a
+    # browser synthesises only after the key is released — the fact the menu
+    # reads to tell a keyboard open from a pointer's.
+    When I open the Files + menu with the <key> key
+    Then the Files + menu item "New outline" has focus
+    When I press "Enter"
+    Then the new outline box has the caret
+    When I press "Escape"
+    And there should be no page errors
+
+    Examples:
+      | key   |
+      | Space |
+
+  Scenario: Opened with the mouse, the + menu leaves the caret on the panel
+    When I open the Files + menu
+    Then the Files + menu has no item with focus
+    When I press "Escape"
+    Then the Files + menu is shut and the + has focus
 
   Scenario: New document from the + menu opens the document's path box
     When I open the Files + menu

@@ -1,4 +1,5 @@
 import { createSignal, lazy, Loading, Show } from "solid-js"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { OFFER_REVEAL } from "@olai/ui-primitives/touch.ts"
 import { QUIET_PILL } from "@olai/web/client/pill.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -19,7 +20,7 @@ const EngineMenu = lazy(() => import("./EngineMenu.tsx"))
 export function Standing(props: { readonly node: string; readonly record?: string }) {
   const roster = useAgents()
   const [starting, setStarting] = createSignal(false)
-  const [menu, setMenu] = createSignal<HTMLElement | null>(null)
+  const [menu, setMenu] = createSignal<{ readonly at: HTMLElement; readonly opening: MenuOpening } | null>(null)
   const start = async (agent: string) => {
     if (starting()) return
     setMenu(null)
@@ -65,7 +66,7 @@ export function Standing(props: { readonly node: string; readonly record?: strin
             // shipped: one engine starts at once, several ask which.
             const only = roster.only()
             if (only !== null) void start(only.id)
-            else setMenu(event.currentTarget)
+            else setMenu({ at: event.currentTarget, opening: openingOfPress(event) })
           }}><AgentMark id={roster.engines()[0]?.id ?? ""} />Start an agent</button>
       </Show>
     }>{agent => <AgentStanding row={agent()} fold={props.record ?? props.node} />}</Show>
@@ -73,7 +74,7 @@ export function Standing(props: { readonly node: string; readonly record?: strin
         moment a press lands has never revealed, so it shows its fallback for
         the few milliseconds the chunk takes — a flicker under the pointer.
         Revealed once, it holds the change instead. */}
-    <Loading><Show when={menu()}>{anchor => <EngineMenu anchor={anchor()} engines={roster.standings()}
+    <Loading><Show when={menu()}>{anchor => <EngineMenu anchor={anchor().at} opening={anchor().opening} engines={roster.standings()}
       close={() => setMenu(null)} pick={agent => void start(agent)} />}</Show></Loading>
     <Show when={waiting()}>{wait =>
       <FetchingLine name={wait().name} fetching={wait().fetching} agent={props.node} />}</Show>

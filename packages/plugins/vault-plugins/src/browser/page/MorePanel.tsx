@@ -19,6 +19,7 @@ import { DropdownMenu } from "@kobalte/core/dropdown-menu"
 import { createMemo, For, onCleanup } from "solid-js"
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
+import { focusMenuAfterMount, type MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { useShown } from "olai-plugin-navigation/routing"
 
@@ -33,6 +34,9 @@ export interface MoreVerb {
 
 export default function MorePanel(props: {
   readonly anchor: HTMLElement
+  /** The press that opened it: the `•••` with a mouse, or with a key, which
+   *  wants the caret on the first entry (`@olai/web/client/menu-focus.ts`). */
+  readonly opening: MenuOpening
   readonly plugin: string
   readonly verbs: ReadonlyArray<MoreVerb>
   readonly close: () => void
@@ -45,6 +49,7 @@ export default function MorePanel(props: {
   document.body.append(portal)
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(shown)
+  const focusAfterMount = focusMenuAfterMount(shown)
   return (
     <DropdownMenu
       open={shown()}
@@ -59,7 +64,7 @@ export default function MorePanel(props: {
           class={`${MENU_PANEL} ${LAYER.over}`}
           aria-label="More for this plugin"
           data-plugin={props.plugin}
-          ref={(element) => queueMicrotask(() => { if (shown() && element.isConnected) element.focus({ preventScroll: true }) })}
+          ref={(element) => focusAfterMount(element, props.opening)}
           onCloseAutoFocus={(event) => { event.preventDefault(); shown() && anchor().isConnected && anchor().focus({ preventScroll: true }) }}
         >
           {/* Keyed by the verb's own word rather than by position: a menu left
