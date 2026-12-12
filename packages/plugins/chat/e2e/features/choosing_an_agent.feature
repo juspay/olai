@@ -1243,6 +1243,9 @@ Feature: Choosing a node agent's engine
     Then the agent menu's first entry has the caret
     When I press "Enter" without waiting
     Then the agent menu is shut
+    # Passive: the app opens this fold when the start answers, and the ready
+    # step that follows would otherwise press the row's toggle.
+    And the fold on node agent "kitchen" appears
     And the node agent's fold is ready
     And the header names the agent "claude"
     And there should be no page errors
