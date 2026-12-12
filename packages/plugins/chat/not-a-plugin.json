@@ -100,7 +100,7 @@
     "src/browser/chat/outline.ts": 4,
     "src/server.ts": 10
   },
-  "//now": "The time word (a variable or Date.now()), and the Now plugin's declared seats: its `nowRunning` service, the `agentLine` and `nowChat` contributions (one is chat's own component keyed `now`), and the words `the Now page` in its teaching.",
+  "//now": "The time word (a variable or Date.now()), and the Now plugin's declared seats: its `nowRunning` service, the `agentLine` and `nowChat` contributions (one is chat's own component keyed `now`), and the words `the Now page` in its teaching. In `src/scoped.ts` the word is one local budget instant (`const now`) and the arithmetic reading it; the clock read itself is named `currentMillis` so a scheduler file does not add spellings of this row.",
   "now": {
     "src/browser.tsx": 12,
     "src/browser/agents/AgentPalette.ts": 5,
@@ -134,7 +134,7 @@
     "src/browser/verbs.tsx": 1,
     "src/chat.ts": 40,
     "src/listings.ts": 6,
-    "src/scoped.ts": 10,
+    "src/scoped.ts": 2,
     "src/scopes.ts": 2,
     "src/server.ts": 2,
     "src/server/binding.ts": 15,
