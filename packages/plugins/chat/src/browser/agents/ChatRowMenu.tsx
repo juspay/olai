@@ -26,7 +26,7 @@
  */
 
 import { createSignal, lazy, Loading, Show } from "solid-js"
-import { type MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
@@ -95,10 +95,8 @@ export function ChatRowMenu(props: { readonly row: Row }) {
         event.stopPropagation()
         event.preventDefault()
         const button = event.currentTarget
-        // `detail` 0 is an activation no pointer made, which is the keyboard's:
-        // it wants the caret on the first entry.
         setAnchor(before => before === null
-          ? { at: button, opening: event.detail === 0 ? "first" : "pointer" }
+          ? { at: button, opening: openingOfPress(event) }
           : null)
       }}>•••</button>
     </Tip>

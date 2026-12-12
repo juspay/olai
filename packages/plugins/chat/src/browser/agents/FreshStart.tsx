@@ -1,5 +1,5 @@
 import { createSignal, lazy, Loading, Show } from "solid-js"
-import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { memoryOf } from "@olai/format"
 import { ALARM_PILL, QUIET_PILL } from "@olai/web/client/pill.ts"
 import { LINE_VERB } from "./verb.ts"
@@ -108,12 +108,7 @@ export function FreshStart(props: {
       ask(props.agent.engine)
       return
     }
-    // `detail` 0 is an activation no pointer made, which is the keyboard's:
-    // it wants the caret on the first entry.
-    setMenu({
-      at: event.currentTarget as HTMLElement,
-      opening: event.detail === 0 ? "first" : "pointer",
-    })
+    setMenu({ at: event.currentTarget as HTMLElement, opening: openingOfPress(event) })
   }
 
   /** Current engine first; all other standings retain bundle order. Opening

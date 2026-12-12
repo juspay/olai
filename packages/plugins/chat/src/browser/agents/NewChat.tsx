@@ -8,7 +8,7 @@
 import { LAYER } from "@olai/web/client/layer.ts"
 import { TESTID } from "../../testids.ts"
 import { createSignal, lazy, Loading, Show } from "solid-js"
-import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { HEAD_ACTION } from "olai-plugin-layout/entry"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -43,10 +43,8 @@ export function NewChat() {
         // the page the drawer was covering. The engine menu is portalled and
         // anchored to this button's last box, so it stays.
         if (shutting) { shutting = false; setMenu(null); return }
-        // `detail` 0 is an activation no pointer made, which is the
-        // keyboard's: it wants the caret on the first entry.
         if (agents.engines().length === 0) {
-          setMenu({ at: event.currentTarget, opening: event.detail === 0 ? "first" : "pointer" })
+          setMenu({ at: event.currentTarget, opening: openingOfPress(event) })
           return
         }
         const control = palette()

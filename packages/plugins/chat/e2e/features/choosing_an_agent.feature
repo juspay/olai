@@ -1234,11 +1234,17 @@ Feature: Choosing a node agent's engine
 
   @opencode @scratch:chat
   Scenario: The start pill opens the agent menu from the keyboard, and Enter at once starts the first agent
+    # `without waiting` is the suite's word for a key whose effects it does not
+    # hold: this Enter starts a whole agent, and the ordinary key wait would
+    # hold it under a fifteen-second limit nothing else puts a start under
+    # (`the node agent's fold is ready` gives it thirty). The header then says
+    # WHICH agent ran, which "is unfolded" could not.
     When I press the agent start pill on "kitchen" with the keyboard
     Then the agent menu's first entry has the caret
-    When I press "Enter"
+    When I press "Enter" without waiting
     Then the agent menu is shut
-    And node agent "kitchen" is unfolded
+    And the node agent's fold is ready
+    And the header names the agent "claude"
     And there should be no page errors
 
   @opencode @scratch:chat

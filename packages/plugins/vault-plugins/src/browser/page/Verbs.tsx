@@ -35,7 +35,7 @@
  */
 
 import { createSignal, lazy, Loading, Show } from "solid-js"
-import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { TESTID } from "../../testids.ts"
@@ -254,9 +254,7 @@ function More(props: { readonly plugin: Defined; readonly stage: Stage; readonly
           // nobody can act on. The wait is the same; nothing is drawn over it.
           if (anchor() !== null) { setAnchor(null); return }
           const button = event.currentTarget
-          // `detail` 0 is an activation no pointer made, which is the
-          // keyboard's: it wants the caret on the first entry.
-          const at = { at: button, opening: event.detail === 0 ? "first" as const : "pointer" as const }
+          const at = { at: button, opening: openingOfPress(event) }
           void MorePanel.preload().then(() => setAnchor(at), () => setAnchor(at))
         }}
       >•••</button>

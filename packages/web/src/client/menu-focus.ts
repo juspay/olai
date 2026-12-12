@@ -52,6 +52,14 @@ export const openingOfKey = (key: string): MenuOpening | undefined =>
     : key === "ArrowDown" || key === "Enter" || key === " " ? "first"
     : undefined
 
+/** The opening a PRESS asks for: a click no pointer made (`detail` 0 — an
+ *  assistive activation, or a button pressed from the keyboard) is the
+ *  keyboard's and wants the first entry; anything a pointer made leaves the
+ *  caret on the panel where the press put it. Six buttons in three plugins
+ *  were spelling this one fact; it lives here. */
+export const openingOfPress = (event: MouseEvent): MenuOpening =>
+  event.detail === 0 ? "first" : "pointer"
+
 export function focusMenuAfterMount(shown: () => boolean) {
   let timer: ReturnType<typeof setTimeout> | undefined
   onCleanup(() => clearTimeout(timer))

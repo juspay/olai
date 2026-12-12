@@ -1,5 +1,5 @@
 import { createSignal, lazy, Loading, Show } from "solid-js"
-import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { OFFER_REVEAL } from "@olai/ui-primitives/touch.ts"
 import { QUIET_PILL } from "@olai/web/client/pill.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -66,9 +66,7 @@ export function Standing(props: { readonly node: string; readonly record?: strin
             // shipped: one engine starts at once, several ask which.
             const only = roster.only()
             if (only !== null) void start(only.id)
-            // `detail` 0 is an activation no pointer made, which is the
-            // keyboard's: it wants the caret on the first entry.
-            else setMenu({ at: event.currentTarget, opening: event.detail === 0 ? "first" : "pointer" })
+            else setMenu({ at: event.currentTarget, opening: openingOfPress(event) })
           }}><AgentMark id={roster.engines()[0]?.id ?? ""} />Start an agent</button>
       </Show>
     }>{agent => <AgentStanding row={agent()} fold={props.record ?? props.node} />}</Show>

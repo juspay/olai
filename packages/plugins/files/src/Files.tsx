@@ -1,5 +1,5 @@
 import { createCarry } from "@olai/web/client/carry.ts"
-import { type MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { landings } from "./landings.ts"
 import type { CarriedPath } from "./carry.ts"
@@ -246,9 +246,7 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
           event.stopPropagation()
           if (shutting) { shutting = false; setMenu(null); return }
           if (menu() !== null) { setMenu(null); return }
-          // A click that no pointer made is the keyboard's (`detail` is 0), and
-          // that is the one that wants the caret on an entry.
-          openMenu(event.currentTarget, event.detail === 0 ? "first" : "pointer")
+          openMenu(event.currentTarget, openingOfPress(event))
         }}>
         <PlusGlyph />
       </button>

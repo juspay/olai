@@ -327,10 +327,6 @@ const openAtKeyboard = async (world: OlaiWorld, target: Locator): Promise<void> 
   await world.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 };
 
-const waitForMenu = async (world: OlaiWorld): Promise<void> => {
-  await world.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-};
-
 const caretOnMenuEntry = async (world: OlaiWorld, entry: string, where: string): Promise<void> => {
   const item = world.wholeWindow().locator(MENU).getByRole("menuitem", { name: entry, exact: true });
   await world.waitUntil(
@@ -359,7 +355,7 @@ When("I open the menu of tab {int}", async function (this: OlaiWorld, index: num
   const tab = tabAt(this, index);
   await tab.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await tab.click({ button: "right", position: { x: 12, y: 12 } });
-  await waitForMenu(this);
+  await this.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 When("I open the menu of the outline link {string} with the keyboard", async function (this: OlaiWorld, file: string) {
@@ -374,7 +370,7 @@ When("I open the menu of the outline link {string}", async function (this: OlaiW
   const link = this.outlineLink(file);
   await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await link.click({ button: "right" });
-  await waitForMenu(this);
+  await this.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the tab menu's {string} has the caret", async function (this: OlaiWorld, entry: string) {
