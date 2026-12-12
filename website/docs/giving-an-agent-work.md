@@ -83,7 +83,7 @@ While the box is aimed, the chat's name stands in front of what you type, in the
 
 On a desktop the box stops at 490 pixels at the default text size, or the window if shorter; longer turns scroll inside it.
 
-The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says whether your message waits or goes into it. While an update, a wake or a sleep runs, it always waits ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
+The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says whether your message waits or goes into the running turn. While an update, wake or sleep runs, it always waits ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
 
 An agent that ends its turn for your message, or that has not said what it does, is drawn with a warning glyph and in a heavier weight, not by colour alone.
 

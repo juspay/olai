@@ -55,10 +55,11 @@ const FIXTURE = join(import.meta.dirname, "fixtures", "doorbell-agent.ts")
  * The latch this pick is mostly about is only readable through
  * `Talking.steers`, which is `advertises.steers && !queuedHere`, and `false`
  * while the turn in flight is olai's own — so an agent that offers no
- * interruption makes the assertion vacuous whichever way the latch goes. Nothing here ever steers (`send`'s flag is `false` and a doorbell
- * has no gesture behind it), so the method below is never called: what the leg
- * supplies is the ADVERTISEMENT, which is the input the panel draws its control
- * from.
+ * interruption makes the assertion vacuous whichever way the latch goes.
+ * Nothing here ever steers (`send`'s flag is `false` and a doorbell has no
+ * gesture behind it), so the method below is never called: what the leg
+ * supplies is the ADVERTISEMENT, which is the input the panel draws its
+ * control from.
  */
 const STEERS: Leg = {
   ...QUEUES,
@@ -604,7 +605,7 @@ describe("the interruption a person has not spent", () => {
       await until("the handshake", () => talking(chat)?.steers === true)
 
       await run(chat.send("wait:1200", [], []))
-      await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:300"))
+      await run(chat.doorFor(KOLU).deliver(open(chat), () => RANG))
 
       // BOTH HALVES, and they are one fact seen twice. The words are not in the
       // conversation — so they did not go out alongside the running turn — and
@@ -616,8 +617,8 @@ describe("the interruption a person has not spent", () => {
       await until("the turn boundary", () => rung(chat).length === 1)
       // THE DOORBELL'S OWN TURN RUNS NEXT, and while it does the pair is olai's
       // rather than the agent's — so this reads `steers` only after that turn
-      // has ended, which is the fact the assertion is about.
-      await until("the doorbell's turn", () => chat.state().status === "thinking")
+      // has ended, which is the fact the assertion is about. The row and the
+      // working frame arrive together, so "not working" is already the end.
       await until("the doorbell's turn to end", () => chat.state().status !== "thinking")
       expect(talking(chat)?.steers).toBe(true)
       expect(rung(chat)[0]?.queued).toBeUndefined()
@@ -635,13 +636,13 @@ describe("the interruption a person has not spent", () => {
       await run(chat.send("wait:600000", [], []))
       await until("the person's message to be waiting", () => waiting(chat, "wait:600000"))
       await run(chat.cancel)
-      await until("the person's turn", () => chat.personTurn(), 12_000)
+      await until("the person's turn", () => chat.personTurn())
       // STILL ON OFFER, during the person's turn: the words waited here rather
       // than going alongside a running turn, so the agent never held one and
       // the session is not the one the adapter defect poisons.
       expect(talking(chat)?.steers).toBe(true)
     })
-  }, 30_000)
+  }, 25_000)
 })
 
 /**
