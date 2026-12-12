@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,853 entries in 353 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,857 entries in 354 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,853 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,857 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -103,7 +103,7 @@ One row per group of feature files.
 | Workflow | Entries | What it proves |
 | --- | --- | --- |
 | Serving a directory | 35 | A directory of outlines, one with none, one whose first outline is broken, and a page read over plain HTTP from another machine. |
-| Making files, and capture | 58 | New outlines and documents from each entry point, name collisions, deletion, quick capture, and the names olai gives its own files. |
+| Making files, and capture | 62 | New outlines and documents from each entry point, name collisions, deletion, quick capture, and the names olai gives its own files. |
 | Typing an outline | 198 | Keys, parked rows, the caret and the selection, fast typing, paste, IME composition, and a save held back mid-edit. |
 | Moving rows about | 111 | Split and merge, indent, duplicate, move to another file, multi-selection, and drag between panes. |
 | Undo and redo | 32 | Text, structure and notes undone in turn, history across a plugin rebuild, and history cleared on navigation. |

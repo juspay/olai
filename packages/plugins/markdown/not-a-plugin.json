@@ -14,7 +14,7 @@
     "src/tools.ts": 1
   },
   "navigation": {
-    "src/browser.tsx": 9,
+    "src/browser.tsx": 11,
     "src/browser/BodyPage.tsx": 6,
     "src/browser/PageView.tsx": 4
   },

@@ -8,10 +8,17 @@ export const name = "files"
  *  kind's own row (outlines, markdown). `making` is the item it puts in the
  *  Files heading's `+` menu — `undefined` while the kind cannot mint (no
  *  outline row configured), and then there is no item. `Create` is its path
- *  box, drawn under the heading and empty until the item opens it. */
+ *  box, drawn under the heading and empty until the item opens it.
+ *
+ *  `make` is the WRITE alone, callable where no component is: the path box
+ *  hands it the file it completed, and the palette's row
+ *  (`./file/palette.ts`) hands it the same. It answers the refusal to draw,
+ *  verbatim, or `null` when the write landed and the kind opened its page.
+ *  One function per kind, so the two doors cannot mint differently. */
 export interface FileType {
  readonly making: () => import("./file/making.ts").Making | undefined
  readonly Create: () => JSX.Element
+ readonly make: (file: string) => Promise<string | null>
 }
 export const fileTypes = location<FileType>("files.types")
 export const fileState = serviceTag<FileControls>("files.state")

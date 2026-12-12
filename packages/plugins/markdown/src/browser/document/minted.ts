@@ -87,4 +87,12 @@ export const mintAndOpen = async (
  *  the document's route (a day note lands in its own pane), and the editor
  *  takes the hand-off when the page draws. */
 export const openCreated = (file: string, land: (route: Route) => void): void => { mintedDocument(file); land(atFile(file)) }
+
+/** MINT A DOCUMENT AT `file` AND OPEN ITS EDITOR — the write behind both
+ *  doors that name one (`./NewDocument.tsx`'s path box and the palette's row),
+ *  so they cannot mint differently. */
+export const makeDocument = (file: string, history: Undo, router: Router): Promise<string | null> =>
+  mintAndOpen({ verb: "docNew", file }, history.record, router)
+
 export const clearMinted = (): void => { minted = null }
+
