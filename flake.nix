@@ -70,13 +70,23 @@
           # olai.page, built and link-checked (website/default.nix).
           website = import ./website { inherit pkgs b2n; };
           bundle = olai.bundle;
+          # The Now page in Noctalia's bar (noctalia/), reading the address
+          # the home-manager service listens on. Noctalia is a Wayland shell,
+          # so Linux only.
+          noctalia = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            olai-noctalia = import ./noctalia {
+              inherit pkgs;
+              olai = olai.olai;
+              url = "http://${self.lib.defaultHost}:${toString self.lib.defaultPort}";
+            };
+          };
           # `consumer.nix` builds the source copies rather than handing back a
           # list for an overlay to build. `bundle` is the fold the default.nix
           # above already composed; flake outputs read it once so two plugins
           # (or a plugin and a root output) cannot collide.
           overlap = builtins.attrNames
             (builtins.intersectAttrs bundle.packages
-              { inherit (olai) olai olai-client olai-fonts base olai-deps; inherit website; });
+              ({ inherit (olai) olai olai-client olai-fonts base olai-deps; inherit website; } // noctalia));
           clash = if overlap != [ ] then throw "flake packages: a plugin declares an output the root already names: ${builtins.concatStringsSep ", " overlap}" else null;
         in
         builtins.seq clash (bundle.packages // {
@@ -94,7 +104,7 @@
           # over every declared knob; `serve`, `run` and `dev-bin` source it
           # rather than hand-copying a plugin's lines.
           plugin-env = bundle.devEnv;
-        }));
+        } // noctalia));
 
       # TEST ARTIFACTS, outside `packages` so nothing that installs or ships
       # olai can pick one up: the same binary serving its client on Solid's
@@ -126,9 +136,11 @@
         });
 
       # home-manager module (nix/home/module.nix) for running `olai web` as a
-      # user service. The flake fills in package; the user fills in dataDir.
+      # user service, and `services.olai.noctalia` (noctalia/module.nix) for
+      # the Now page in Noctalia's bar. The flake fills in package; the user
+      # fills in dataDir.
       homeManagerModules.default = { pkgs, lib, ... }: {
-        imports = [ ./nix/home/module.nix ];
+        imports = [ ./nix/home/module.nix ./noctalia/module.nix ];
         config.services.olai.package =
           lib.mkDefault self.packages.${pkgs.stdenv.hostPlatform.system}.olai;
       };
@@ -160,6 +172,11 @@
           # diagnostics hand-over), and `legacyPackages` alone is built by
           # nothing — Actions builds `packages` and `checks`, on Linux and on a Mac.
           olai-solid-dev = olai.olai-solid-dev;
-        } // bundle.checks { tree = olai.base; });
+        } // bundle.checks { tree = olai.base; }
+        # The Noctalia plugin and `services.olai.noctalia`, checked by the
+        # pinned Noctalia's own lint and validator (`just noctalia`).
+        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          noctalia = import ./noctalia/check.nix { inherit pkgs; };
+        });
     };
 }

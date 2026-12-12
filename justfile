@@ -48,7 +48,7 @@ default:
 [parallel]
 [metadata("ci")]
 [doc("Run all checks in the CI pipeline")]
-check: typecheck test e2e e2e-shipped kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold website
+check: typecheck test e2e e2e-shipped kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold noctalia website
 
 # Install deps (bun) and hydrate the @kolu/* sources from the npins kolu pin.
 # Each plugin's `npmTrees` leg is its own — the pi engine's MCP bridge tests
@@ -481,6 +481,20 @@ hm-module:
 [doc("Check the launch command without a supervisor")]
 runtime:
     nix build .#checks.$(nix eval --impure --raw --expr builtins.currentSystem).runtime --no-link --accept-flake-config
+
+# The Noctalia plugin for the Now page and `services.olai.noctalia`, checked by
+# the pinned Noctalia's own plugin lint and config validator, with the module
+# evaluated under stubbed home-manager options. See noctalia/check.nix.
+# Noctalia is a Wayland shell, so the check exists on Linux only.
+[doc("Check the Noctalia plugin and its home-manager option")]
+noctalia:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    system=$(nix eval --impure --raw --expr builtins.currentSystem)
+    case "$system" in
+      *-linux) nix build ".#checks.$system.noctalia" --no-link --accept-flake-config ;;
+      *) echo "no Noctalia check on $system: Noctalia runs on Linux only" ;;
+    esac
 
 # olai.page, built the way it is published: Astro over website/ (the docs are
 # website/docs/), then every internal link and #anchor in the built pages
