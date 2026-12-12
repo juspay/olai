@@ -249,6 +249,6 @@ A search reaches both kinds of thing the directory holds, rows and files, ranked
 - An outline's own name and path match too: `Home` finds `Home.olai`, and `Enter` opens the outline. Operators select no outlines, and files under `_olai/` never appear as outline results.
 - A match in the body of a markdown document carries its line. Opening it from the palette sets `?q=<query>#L<line>`, scrolls to the rendered block holding that source line and lights the query's words there; the address can be shared, and Back returns to the page you searched from.
 - A blank line or an opening fence marker lands on the block before it, and a line past the end of the file opens at the top without an error.
-- The palette makes no file: **New document** and **New outline** are in the sidebar ([getting-around.md](getting-around.md)).
+- The palette makes files too: **New outline** and **New document** ask for a path in the palette's own box and open what they make ([getting-around.md](getting-around.md)).
 
 </details>

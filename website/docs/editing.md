@@ -187,7 +187,7 @@ A row's own page also draws **blocked by**, which is separate from `after`: that
 
 ## Start a new outline
 
-1. Click the `+` on the sidebar's **Files** heading and choose **New outline**.
+1. Choose **New outline** in the palette, or click the `+` on the sidebar's **Files** heading and pick it there.
 2. Type a path, relative to the directory olai serves. `Enter` creates the file and `Escape` closes the box.
 3. Write the first line on the page it opens.
 
@@ -215,6 +215,6 @@ Nothing saves on a timer, and leaving the page throws the draft away, including 
 
 > Edit the same document in vim while the editor is open and olai says so the moment the file on disk changes. A **Save** after that is refused, with your text kept where you typed it, and **Overwrite anyway** appears beside **Cancel**.
 
-Two controls create a document: **New document** under the sidebar's `+`, and **+ day note** on a day's page, which files that day's note in the folder the newest existing daily note sits in. Both open the new document's editor. A `.html`, `.csv`, picture or `.pdf` file has a page and no **Edit** control.
+Two controls create a document. **New document**, in the sidebar's `+` menu or in the palette, and **+ day note** on a day's page both open the new document's editor. **+ day note** files that day's note in the folder the newest existing daily note sits in. A `.html`, `.csv`, picture or `.pdf` file has a page and no **Edit** control.
 
 </details>
