@@ -33,14 +33,30 @@
  *
  * `--hold-load` makes it never answer, so a test can see that `chat.start` does
  * not wait for a boot's reopen and that a stop interrupts one.
+ *
+ * WHAT IT READ, IN THE ORDER IT READ IT — `events.log` in its working
+ * directory, one line per `session/prompt` as it arrives, per prompt answered
+ * (a cancel's `cancelled` included), and per `session/cancel`. A test can ask
+ * which of two messages reached the agent first, which no row and no state
+ * frame on the other end can say: an answer's ordering is this process's own.
  */
 
+import { appendFileSync } from "node:fs"
+
 import { listen, respond, unknownMethod, write } from "./jsonrpc.testlib.ts"
+
+/** One line of what this agent read or answered, appended as it happens. */
+const record = (line: string): void => {
+  appendFileSync("events.log", `${line}\n`)
+}
 
 let minted = 0
 /** The prompts this agent has been asked and not yet answered, with the timer
  *  that would answer them — a cancel takes both. */
 const running = new Map<unknown, ReturnType<typeof setTimeout> | null>()
+/** What each prompt SAID, by the id it was asked under, so an answer can be
+ *  recorded against the words it answers rather than an id nobody sees. */
+const said = new Map<unknown, string>()
 /** The `fail-once:` prompts that have already failed, so a resend succeeds. */
 const failedOnce = new Set<string>()
 /** `--queue`: the prompts waiting their turn, and whether one is running. */
@@ -64,9 +80,17 @@ const finished = (id: unknown): void => {
   drain()
 }
 
+/** THE PROMPT IS ANSWERED — recorded first, so the line is written before
+ *  anything the answer causes can write another. */
+const answered = (id: unknown, stopReason: string): void => {
+  record(`answered ${said.get(id) ?? ""}`)
+  respond(id, { stopReason })
+}
+
 /** ONE PROMPT, answered by the command it carries. */
 const ask = (id: unknown, text: string): void => {
   if (text === "fail") {
+    record(`answered ${text}`)
     write({ jsonrpc: "2.0", id, error: { code: -32603, message: "failed on purpose" } })
     finished(id)
     return
@@ -74,6 +98,7 @@ const ask = (id: unknown, text: string): void => {
   const failsOnce = /^fail-once:wait:(\d+)$/.exec(text)
   if (failsOnce !== null && !failedOnce.has(text)) {
     failedOnce.add(text)
+    record(`answered ${text}`)
     write({ jsonrpc: "2.0", id, error: { code: -32603, message: "failed once on purpose" } })
     finished(id)
     return
@@ -83,13 +108,13 @@ const ask = (id: unknown, text: string): void => {
     running.set(
       id,
       setTimeout(() => {
-        respond(id, { stopReason: "end_turn" })
+        answered(id, "end_turn")
         finished(id)
       }, Number(held[1])),
     )
     return
   }
-  respond(id, { stopReason: "end_turn" })
+  answered(id, "end_turn")
   finished(id)
 }
 
@@ -127,18 +152,23 @@ listen<{
       respond(message.id, { sessionId: message.params?.sessionId })
       return
     case "session/cancel": {
+      record("cancel")
       for (const [id, timer] of running) {
         if (timer !== null) clearTimeout(timer)
-        respond(id, { stopReason: "cancelled" })
+        answered(id, "cancelled")
       }
       running.clear()
-      for (const one of queued.splice(0)) respond(one.id, { stopReason: "cancelled" })
+      for (const one of queued.splice(0)) answered(one.id, "cancelled")
       active = false
       drain()
       return
     }
     case "session/prompt": {
       const text = message.params?.prompt?.[0]?.text ?? ""
+      // AS IT IS READ — before the queue, because a prompt this agent holds
+      // behind another has still reached it.
+      record(`prompt ${text}`)
+      said.set(message.id, text)
       if (process.argv.includes("--queue") && active) {
         queued.push({ id: message.id, text })
         return

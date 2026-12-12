@@ -22,9 +22,9 @@
  * the answer rather than the question.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import type { UserEntry } from "olai-plugin-chat/wire"
+import type { ChatState, UserEntry } from "olai-plugin-chat/wire"
 import { Effect } from "effect"
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -95,13 +95,16 @@ const until = async (what: string, ready: () => boolean, ms = 8_000): Promise<vo
   throw new Error(`waited ${ms}ms for ${what} and it never happened`)
 }
 
-const panel = async (installed: Installed = KEEPS): Promise<Panel> => {
+const panel = async (
+  installed: Installed = KEEPS,
+  onState: (state: ChatState) => void = () => {},
+): Promise<Panel> => {
   const chat = await run(makeChat({
     roster: () => [seated(installed)],
     cwd,
     tools: () => null,
     memory: volatile(),
-    onState: () => {},
+    onState,
     onTranscript: () => {},
   }))
   await run(chat.start)
@@ -120,6 +123,15 @@ const closing = async (chat: Panel, body: () => Promise<void>): Promise<void> =>
   }
 }
 
+/** WHAT THE AGENT READ AND ANSWERED, in the order it did — the fixture's own
+ *  account (`./fixtures/doorbell-agent.ts`), which is the one place the order
+ *  of two messages at the agent can be read. */
+const recorded = (): ReadonlyArray<string> => {
+  const at = join(cwd, "events.log")
+  if (!existsSync(at)) return []
+  return readFileSync(at, "utf8").trim().split("\n").filter((line) => line !== "")
+}
+
 /** The machine-marked rows, in the transcript's order. */
 const rung = (chat: Panel): ReadonlyArray<UserEntry> =>
   [...chat.entries().values()].flatMap((entry) =>
@@ -127,6 +139,51 @@ const rung = (chat: Panel): ReadonlyArray<UserEntry> =>
   )
 
 describe("who opened the turn", () => {
+  test("a message sent behind a plugin's turn reaches the agent after that turn ends", async () => {
+    const chat = await panel(KEEPS)
+    await closing(chat, async () => {
+      // A TURN THAT DOES NOT END BY ITSELF: the cancel is what ends it, and
+      // the wait is longer than any test waits out.
+      await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:600000"))
+      await until("the plugin's turn", () => chat.state().status === "thinking")
+      await run(chat.send("wait:200", [], []))
+      await run(chat.cancel)
+      // THE PERSON'S TURN IS THE ONE THE MESSAGE OPENS, and it is answered in
+      // its own turn — after the update's end has reached this panel.
+      await until(
+        "the person's turn to end",
+        () => chat.state().status !== "thinking" && recorded().length >= 5,
+        20_000,
+      )
+      expect(recorded()).toEqual([
+        "prompt wait:600000",
+        "cancel",
+        "answered wait:600000",
+        "prompt wait:200",
+        "answered wait:200",
+      ])
+    })
+  }, 30_000)
+
+  test("a send's turn is the person's from the first frame that says it is thinking", async () => {
+    let chat: Panel | null = null
+    let sending = false
+    let sampled: boolean | null = null
+    chat = await panel(KEEPS, (state) => {
+      // THE FIRST FRAME OF THAT SEND, sampled where it is published rather
+      // than after the send's promise comes back.
+      if (!sending || sampled !== null || state.status !== "thinking") return
+      sampled = chat?.personTurn() ?? null
+    })
+    await closing(chat, async () => {
+      sending = true
+      await run(chat!.send("wait:900", [], []))
+      await until("the frame the send's turn opens in", () => sampled !== null)
+      expect(sampled).toBe(true)
+      await run(chat!.cancel)
+    })
+  }, 20_000)
+
   test("a person's own send opens the person's turn, and its end clears it", async () => {
     const chat = await panel()
     await closing(chat, async () => {
