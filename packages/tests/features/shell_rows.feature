@@ -98,7 +98,7 @@ Feature: The renderer and layout are browser rows
     And the page has not reloaded
     And there should be no page errors
 
-  Scenario: A cached dependency failure offers an honest reload without disturbing surviving content
+  Scenario: A dependency failure that survives a retry offers an honest reload without disturbing surviving content
     Given a static dependency of the browser module for "sidebar" cannot be fetched
     When I open the address "/house.olai"
     Then the node "handles" is shown
@@ -106,28 +106,53 @@ Feature: The renderer and layout are browser rows
     And I mark every element of the row "handles"
     And I open the plugins panel
     Then the plugins panel says "sidebar" is "Module load failed"
-    When the static dependency can be fetched again
-    And I retry the failed browser activation
-    Then browser recovery offers a reload for the cached dependency failure
+    When I retry the failed browser activation
+    Then browser recovery offers a reload after the retry still fails
     And the page has not reloaded
     And the row "handles" kept every element it had
-    When I reload using browser recovery
+    When the static dependency can be fetched again
+    And I reload using browser recovery
     And I open the plugins panel
     Then the plugins panel says nothing more about "sidebar"
     And there should be no page errors
 
-  Scenario: A cached renderer dependency can recover through the startup reload action
+  Scenario: A retry that reaches the dependency again recovers the plugin without a reload
+    Given a static dependency of the browser module for "sidebar" cannot be fetched
+    When I open the address "/house.olai"
+    Then the node "handles" is shown
+    When I open the plugins panel
+    Then the plugins panel says "sidebar" is "Module load failed"
+    When I mark the page
+    And the static dependency can be fetched again
+    And I retry the failed browser activation
+    Then the browser activation has recovered
+    And the sidebar plugin has a rendered column
+    And the page has not reloaded
+    And there should be no page errors
+
+  Scenario: A renderer dependency failure that survives a retry offers the startup reload
+    Given a static dependency of the browser module for "ui-renderer" cannot be fetched
+    When I open the browser before an application can mount
+    Then browser startup reports its failure
+    When I mark the page
+    And I retry browser startup
+    Then browser recovery offers a reload after the retry still fails
+    And the page has not reloaded
+    When the static dependency can be fetched again
+    And I reload using browser recovery
+    And I open the plugins panel
+    Then the plugins panel says nothing more about "ui-renderer"
+    And there should be no page errors
+
+  Scenario: A renderer retry that reaches the dependency again starts the app without a reload
     Given a static dependency of the browser module for "ui-renderer" cannot be fetched
     When I open the browser before an application can mount
     Then browser startup reports its failure
     When I mark the page
     And the static dependency can be fetched again
     And I retry browser startup
-    Then browser recovery offers a reload for the cached dependency failure
+    Then browser startup has recovered
     And the page has not reloaded
-    When I reload using browser recovery
-    And I open the plugins panel
-    Then the plugins panel says nothing more about "ui-renderer"
     And there should be no page errors
 
   Scenario: Alerts owns its controls and remembers their values when restored
