@@ -4,17 +4,18 @@
  * (`./say.tsx`).
  *
  * Seven meanings, decided here as a pure function of how the chat stands and
- * what this conversation's agent said about itself, so the table is a bun
- * test rather than a face's guess. The chat is named in every one of them;
- * the agent where what happens depends on it.
+ * what the server publishes about a busy send, so the table is a bun test
+ * rather than a face's guess. The chat is named in every one of them; the
+ * agent where what happens depends on it.
  *
- * WHAT THE RUNNING AGENT SAID AT ITS HANDSHAKE DECIDES, read into plain facts
- * in one place (`../chat/mid-turn.ts`): it keeps a message only where it
- * advertised a queue, and a message goes into the running turn where it
- * advertised steering and no queue (`@kolu/acp-harness`'s busy send; the box
- * sends no files, which are never steered). The plugin's declared word
- * (`midTurn`) decides only what a handshake cannot say, today that the turn
- * ends. Anything else is "has not said", drawn loud.
+ * THE PAIR IS THE SERVER'S, read into plain facts in one place
+ * (`../chat/mid-turn.ts`): a message is kept where the server says it is, and
+ * goes into the running turn where that is what it says (`@kolu/acp-harness`'s
+ * busy send; the box sends no files, which are never steered). While the turn
+ * in flight is olai's own, the server says it is kept, for every agent
+ * (`chat.ts`'s `bound`). The plugin's declared word (`midTurn`) decides only
+ * what neither can say, today that the turn ends. Anything else is "has not
+ * said", drawn loud.
  *
  * TWO ARE DRAWN SO THEY CANNOT BE MISSED: an agent that ends the turn it is
  * running, and one that has not said what it does. Both are a send whose

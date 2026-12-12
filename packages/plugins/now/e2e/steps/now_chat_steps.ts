@@ -74,7 +74,7 @@ const mineInCard = (world: OlaiWorld, text: string) =>
 Then("the Now chat shows my message {string} as waiting", async function (this: OlaiWorld, text: string) {
   await this.waitUntil(async () =>
     (await mineInCard(this, text).locator(selector(PLUGIN_TESTID.chatQueued)).count()) > 0,
-  `"${text}" in the Now chat to be marked as waiting its turn`, HYDRATION_TIMEOUT);
+  `"${text}" in the Now chat to be marked as waiting its turn`);
 });
 
 /** THE PROMISE UNDER THE BOX, while olai's own turn is the one running: the

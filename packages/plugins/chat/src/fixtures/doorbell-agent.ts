@@ -34,19 +34,22 @@
  * `--hold-load` makes it never answer, so a test can see that `chat.start` does
  * not wait for a boot's reopen and that a stop interrupts one.
  *
- * WHAT IT READ, IN THE ORDER IT READ IT — `events.log` in its working
- * directory, one line per `session/prompt` as it arrives, per prompt answered
- * (a cancel's `cancelled` included), and per `session/cancel`. A test can ask
- * which of two messages reached the agent first, which no row and no state
- * frame on the other end can say: an answer's ordering is this process's own.
+ * `--record` keeps WHAT IT READ, IN THE ORDER IT READ IT — `events.log` in its
+ * working directory, one line per `session/prompt` as it arrives, per prompt
+ * answered (a cancel's `cancelled` included), and per `session/cancel`. A test
+ * can ask which of two messages reached the agent first, which no row and no
+ * state frame on the other end can say: an answer's ordering is this process's
+ * own. Off by default, so a test that does not read the record writes nothing.
  */
 
 import { appendFileSync } from "node:fs"
 
 import { listen, respond, unknownMethod, write } from "./jsonrpc.testlib.ts"
 
-/** One line of what this agent read or answered, appended as it happens. */
+/** One line of what this agent read or answered, appended as it happens —
+ *  only when `--record` asked for it. */
 const record = (line: string): void => {
+  if (!process.argv.includes("--record")) return
   appendFileSync("events.log", `${line}\n`)
 }
 

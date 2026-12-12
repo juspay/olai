@@ -313,8 +313,9 @@ describe("a message that queues behind a running turn", () => {
    */
   test("... and the interruption goes with it, which is what a doorbell must not do", async () => {
     // The leg matters and nothing else about it does: `Talking.steers` is
-    // `advertises.steers && !queuedHere`, so an agent that offers no
-    // interruption cannot show one being withdrawn. Nothing here ever steers.
+    // `advertises.steers && !queuedHere` while a person's turn is in flight,
+    // so an agent that offers no interruption cannot show one being withdrawn.
+    // Nothing here ever steers.
     const leg: Leg = {
       ...QUEUES,
       steering: {

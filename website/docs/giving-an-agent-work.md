@@ -68,7 +68,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^camera]: On a phone, **Take a photo** and **Record a video** open the camera. Each capture joins the strip above the box, and one send carries them all.
 
-[^kinds]: Pictures and documents stop at 50 MB, videos at 200 MB. The agent is given the file's path and nothing else, so a video is not converted or given a thumbnail on the way through. An SVG is taken neither as a picture nor as a document. A transport stream is taken as `.m2ts` only, because a `.ts` file is TypeScript. Every extension olai takes is in the closed block at the foot of this page.
+[^kinds]: Pictures and documents stop at 50 MB, videos at 200 MB. The agent is given the file's path and nothing else, so a video is not converted or given a thumbnail on the way through. An SVG is taken neither as a picture nor as a document. A transport stream is taken as `.m2ts` only, because a `.ts` file is TypeScript. Every extension olai takes is listed below.
 
 [^progress]: The **attaching…** message carries the share of the bytes the server has acknowledged. A picture shows itself in the strip above the box; any other file shows its name and size. Several files in one drop attach in the order you dropped them, and a file olai will not take is named where you dropped it while the rest of the drop goes on attaching.
 
@@ -83,7 +83,7 @@ While the box is aimed, the chat's name stands in front of what you type, in the
 
 On a desktop the box stops at 490 pixels at the default text size, or the window if shorter; longer turns scroll inside it.
 
-The line above `Enter` says what sending now does: for a chat that is working, whether your message waits, goes into the running turn, or waits while an update, a wake or a sleep runs ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
+The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says whether your message waits or goes into it. While an update, a wake or a sleep runs, it always waits ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
 
 An agent that ends its turn for your message, or that has not said what it does, is drawn with a warning glyph and in a heavier weight, not by colour alone.
 

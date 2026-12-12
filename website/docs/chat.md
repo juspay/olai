@@ -31,13 +31,13 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Oh My Pi | replaces the turn: the running turn ends *cancelled* and your new message is answered | no control is drawn | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
-What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
+What a message sent mid-turn does follows what the running agent said about itself: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
 
-An update, a wake or a sleep is a turn olai starts: every agent waits, **Interrupt** is hidden, and your message gets its own turn.
+An update, a [wake](attention.md) or a [sleep](node-agents.md) is a turn olai starts: your message waits, marked *queued*, until that turn ends, and **Interrupt** is hidden.
 
-While a turn runs, **Messages wait their turn** is drawn under the box when your message waits: on an agent that says so, and while a turn olai starts runs. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+While a turn runs, **Messages wait their turn** is drawn under the box when your message will be kept. It is drawn for an agent that keeps one, and for every agent while a turn olai started runs. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
 
-Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
+Each agent's own page says what else it supports, and [giving an agent work](giving-an-agent-work.md) covers the work of an agent it sent out.
 
 </details>
 
@@ -130,9 +130,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^grow]: The box grows as the message gets longer, up to just under half the height of the window, then scrolls. Sending the message takes it back to two lines.
 
-[^cancel]: Pressing **Cancel** stops the turn and nothing else. A message waiting behind it is answered next, whether it had reached the agent or not.
+[^cancel]: Pressing **Cancel** stops the turn and nothing else. A message waiting behind it is answered next.
 
-[^interrupt]: An interruption reaches the turn that is running, so whatever the agent was in the middle of is thrown away to make room for your message. Once a conversation has queued a message, it stops offering the control for the rest of its life, and `Alt` + `Enter` then sends an ordinary message. A new conversation offers the control again.
+[^interrupt]: An interruption reaches the running turn, throwing away whatever the agent was in the middle of. Once a conversation has queued a message, it stops offering the control for the rest of its life, and `Alt` + `Enter` then sends an ordinary message. A new conversation offers the control again. A message that waited for a turn olai started is marked *Queued* too, and costs nothing.
 
 [^plan]: An agent that sends a plan draws **Execution plan**, listing the steps it has not started, the one it is on and the ones it has finished. Each update from the agent replaces the whole plan, an empty plan removes it, and starting another conversation clears it.
 

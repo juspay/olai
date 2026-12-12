@@ -1148,7 +1148,7 @@ export const Talking = Schema.Union([
      * gesture beside it. False and there is one way to send, which is the way
      * that always worked.
      *
-     * ONE BIT OVER TWO FACTS, decided on the server so that no client
+     * ONE BIT OVER THREE FACTS, decided on the server so that no client
      * re-derives it:
      *
      *   - **the agent said so**, at the handshake, and false until it has —
@@ -1166,6 +1166,12 @@ export const Talking = Schema.Union([
      *     conversation has no interruption left — and it lifts when the pinned
      *     adapter does, since `+ new` and opening a stored conversation both
      *     start a session the defect has not touched.
+     *   - **and the turn in flight is not OLAI'S OWN.** While an update, a wake
+     *     or a sleep is the turn at the agent, a person's words wait for a turn
+     *     of their own and no interruption is offered, whatever the agent
+     *     advertised (`olai-plugin-chat`'s `chat.ts`, `bound` and `olaisTurn`).
+     *     A message that waited there does not spend the fact above, because it
+     *     never reached the agent while a turn ran.
      *
      * ON THE AGENT because the first half is a fact about one, and because
      * this is the member a composer already asks who it is talking to. Beside
@@ -1189,6 +1195,12 @@ export const Talking = Schema.Union([
      * changes: every send still goes at once, and the message's own row still
      * says it is waiting ({@link UserEntry}'s `queued`), because that much is
      * olai's fact about its own turns.
+     *
+     * WHILE THE TURN IN FLIGHT IS OLAI'S OWN this is TRUE for every agent: the
+     * words a person sends wait in the conversation until that update, wake or
+     * sleep has ended (`olai-plugin-chat`'s `chat.ts`, `bound` and `olaisTurn`),
+     * so the promise is a fact about this turn rather than what any handshake
+     * said.
      */
     queues: Schema.Boolean,
     /**

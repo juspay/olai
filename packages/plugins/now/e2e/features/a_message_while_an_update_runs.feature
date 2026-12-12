@@ -41,7 +41,7 @@ Feature: A message sent while an update runs changes things in the turn it opens
     # ends, and the words go as a turn of their own — so the strip that says a
     # turn is running goes from the update's straight into theirs.
     When I press "Cancel" in the Now chat
-    And the Now chat's answer mentions "done: order the worktop"
+    Then the Now chat's answer mentions "done: order the worktop"
     And there should be no page errors
 
   @codex
@@ -52,6 +52,10 @@ Feature: A message sent while an update runs changes things in the turn it opens
     Then the Now chat is on the page
     When I ask the Now chat "olai outlines_done {\"id\":\"worktop\"}"
     Then the Now chat shows my message "olai outlines_done {\"id\":\"worktop\"}" as waiting
+    # CODEX DREW INTERRUPT AND NO PROMISE BEFORE THIS: the pair below is the
+    # one `bound` changes, and both are false without it.
+    And the Now chat says a message would wait
+    And the Now chat offers no interruption
     When the agent is released
     Then the Now chat's answer mentions "done: order the worktop"
     And there should be no page errors

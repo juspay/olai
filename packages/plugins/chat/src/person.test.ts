@@ -52,10 +52,13 @@ const STEERS: Leg = {
   },
 }
 
-const row = (leg: Leg, midTurn?: "ends", queue = false): Installed => ({
+const row = (leg: Leg, midTurn?: "ends", queue = false, record = false): Installed => ({
   id: "opencode",
   name: "opencode",
-  adapter: { command: process.execPath, args: queue ? [FIXTURE, "--queue"] : [FIXTURE] },
+  adapter: {
+    command: process.execPath,
+    args: [FIXTURE, ...(queue ? ["--queue"] : []), ...(record ? ["--record"] : [])],
+  },
   leg,
   prompt: { kind: "first-turn" },
   ...(midTurn === undefined ? {} : { midTurn }),
@@ -63,6 +66,9 @@ const row = (leg: Leg, midTurn?: "ends", queue = false): Installed => ({
 
 /** The three arms of a message sent while an agent works. */
 const KEEPS = row(QUEUES, undefined, true)
+/** ... and `KEEPS` with the fixture's record on: what the tests that ask in
+ *  what ORDER a message reached the agent run on (`--record`). */
+const KEEPS_RECORDED = row(QUEUES, undefined, true, true)
 const TAKES = row(STEERS)
 const ENDS = row({ ...QUEUES, steering: null }, "ends")
 
@@ -146,7 +152,7 @@ const mineOf = (chat: Panel, text: string): UserEntry | undefined =>
 
 describe("who opened the turn", () => {
   test("a message sent behind a plugin's turn reaches the agent after that turn ends", async () => {
-    const chat = await panel(KEEPS)
+    const chat = await panel(KEEPS_RECORDED)
     await closing(chat, async () => {
       // A TURN THAT DOES NOT END BY ITSELF: the cancel is what ends it, and
       // the wait is longer than any test waits out.
@@ -159,7 +165,6 @@ describe("who opened the turn", () => {
       await until(
         "the person's turn to end",
         () => chat.state().status !== "thinking" && recorded().length >= 5,
-        20_000,
       )
       expect(recorded()).toEqual([
         "prompt wait:600000",
@@ -233,6 +238,12 @@ describe("who opened the turn", () => {
           .toEqual({ queues: true, steers: false })
         await run(chat.cancel)
         await until("the person's turn", () => chat.personTurn(), 12_000)
+        // ... AND THE PAIR IS THE AGENT'S OWN AGAIN, on the frame that turn
+        // opens in: it is the person's turn, so what the agent advertised is
+        // what is projected — steering included, because waiting spent nothing.
+        const again = chat.state().talking
+        expect(again?.kind === "agent" ? { queues: again.queues, steers: again.steers } : null)
+          .toEqual({ queues: true, steers: flavour === "takes" })
         await until("its end", () => !chat.personTurn() && chat.state().status !== "thinking")
       })
     }, 30_000)
@@ -255,7 +266,7 @@ describe("who opened the turn", () => {
   }, 30_000)
 
   test("two messages sent during a plugin's turn are answered in the order they were sent", async () => {
-    const chat = await panel(KEEPS)
+    const chat = await panel(KEEPS_RECORDED)
     await closing(chat, async () => {
       await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:600000"))
       await until("the plugin's turn", () => chat.state().status === "thinking")
@@ -265,7 +276,7 @@ describe("who opened the turn", () => {
       expect(mineOf(chat, "wait:200")?.queued).toBe(true)
       expect(mineOf(chat, "wait:250")?.queued).toBe(true)
       await run(chat.cancel)
-      await until("both to be answered", () => recorded().length >= 7, 20_000)
+      await until("both to be answered", () => recorded().length >= 7)
       expect(recorded()).toEqual([
         "prompt wait:600000",
         "cancel",
@@ -276,10 +287,10 @@ describe("who opened the turn", () => {
         "answered wait:250",
       ])
     })
-  }, 40_000)
+  }, 35_000)
 
   test("a plugin's body delivered while a person's message waits runs after it", async () => {
-    const chat = await panel(KEEPS)
+    const chat = await panel(KEEPS_RECORDED)
     await closing(chat, async () => {
       await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:600000"))
       await until("the plugin's turn", () => chat.state().status === "thinking")
@@ -289,7 +300,7 @@ describe("who opened the turn", () => {
       // the boundary gives it comes after theirs.
       await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:80"))
       await run(chat.cancel)
-      await until("all three to be answered", () => recorded().length >= 7, 20_000)
+      await until("all three to be answered", () => recorded().length >= 7)
       expect(recorded()).toEqual([
         "prompt wait:600000",
         "cancel",
@@ -300,7 +311,7 @@ describe("who opened the turn", () => {
         "answered wait:80",
       ])
     })
-  }, 40_000)
+  }, 35_000)
 
   test("a second message of yours behind your first is the person's through both turns", async () => {
     const chat = await panel(KEEPS)
