@@ -106,6 +106,11 @@ pkgs.runCommand "olai-noctalia-check"
   case "$current" in [0-9]*) ;; *) current=$(value "$current") ;; esac
   oldest=$(value kOldestSupportedPluginApiVersion)
   wants=${toString plugin.passthru.manifest.plugin_api}
+  # A header that changed shape reads as no number, which `[ -lt ]` would
+  # treat as a failed comparison and pass.
+  for n in "$oldest" "$current"; do
+    case "$n" in "" | *[!0-9]*) echo "cannot read the plugin API range from $api" >&2; exit 1 ;; esac
+  done
   echo "plugin API: the plugin declares $wants; Noctalia loads $oldest-$current"
   if [ "$wants" -lt "$oldest" ] || [ "$wants" -gt "$current" ]; then
     echo "Noctalia would refuse to load this plugin" >&2
