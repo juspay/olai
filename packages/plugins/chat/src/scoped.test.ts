@@ -10,7 +10,8 @@
 import { type NodeAgent, type OpFailure, UsageFailure } from "@olai/format"
 import { collector } from "@olai/log/testlib"
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { Deferred, Duration, Effect, Exit, Fiber, References, Scope } from "effect"
+import { Clock, Deferred, Duration, Effect, Exit, Fiber, References, Scope } from "effect"
+import { TestClock } from "effect/testing"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -237,6 +238,7 @@ const restartable = async (options: {
   nodes: () => ReadonlyArray<NodeAgent>
   roster: () => ReadonlyArray<Installed>
   idle?: Duration.Input
+  clock?: Clock.Clock
   capacity?: number
   released?: Array<string>
   /** Counts the seam's forks, so a hot loop is visible as a burst rather than
@@ -248,7 +250,7 @@ const restartable = async (options: {
     if (options.forks !== undefined) options.forks.count++
     return fork(work)
   }
-  const chat = await run(make({
+  const scheduler = make({
     fork: counted,
     live: options.record ?? liveIn(options.local),
     roster: () => options.roster().map(seated),
@@ -266,7 +268,8 @@ const restartable = async (options: {
     ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
     onState: () => {},
     onTranscript: () => {},
-  }))
+  })
+  const chat = await run(options.clock === undefined ? scheduler : scheduler.pipe(Effect.provideService(Clock.Clock, options.clock)))
   return { chat, run, fork, said }
 }
 
@@ -495,25 +498,40 @@ test("a held reader does not spin the idle timer, and gets its budget back when 
 test("a reopened conversation closes on its remaining budget, not a fresh one", async () => {
   const local = ephemeralLocalState()
   const record = liveIn(local)
-  // 600 of 800 ms already spent: 200 ms are what a boot may spend.
-  await run(record.write([{ node: "one", touched: Date.now() - 600 }]))
-  const it = await restartable({
-    local,
-    record,
-    nodes: () => [NODE_ONE],
-    roster: () => [installed("alpha")],
-    idle: "800 millis",
-  })
+  const scope = Scope.makeUnsafe()
+  const clock = await run(TestClock.make().pipe(Effect.provideService(Scope.Scope, scope)))
   try {
-    await it.run(it.chat.start)
-    await until("the reopened conversation", () => it.chat.live().has("one"))
-    const openedAt = Date.now()
-    // A FRESH idle window would keep it for 800 ms. The recorded instant is
-    // what a late idle frame must not overwrite.
-    await until("the remaining budget to expire", () => !it.chat.live().has("one"), 2000)
-    expect(Date.now() - openedAt).toBeLessThan(500)
+    const bootAt = 1_800_000_000_000
+    await run(clock.setTime(bootAt))
+    // 600 of 800 ms already spent: 200 ms are what a boot may spend.
+    await run(record.write([{ node: "one", touched: bootAt - 600 }]))
+    const released: Array<string> = []
+    const it = await restartable({
+      local,
+      record,
+      nodes: () => [NODE_ONE],
+      roster: () => [installed("alpha")],
+      idle: "800 millis",
+      released,
+      clock,
+    })
+    try {
+      await it.run(it.chat.start)
+      // Join the shared reopen pass before advancing time. The real ACP
+      // subprocess still handshakes on live time, not on the idle clock.
+      await it.run(it.chat.enginesMoved)
+      expect(it.chat.live().has("one")).toBe(true)
+      await run(clock.adjust("199 millis"))
+      expect(it.chat.live().has("one")).toBe(true)
+      await run(clock.adjust("1 millis"))
+      expect(it.chat.live().has("one")).toBe(false)
+      await until("the evicted conversation to release its ticket", () => released.length > 0)
+      expect(released).toEqual(["one"])
+    } finally {
+      await it.run(it.chat.stop)
+    }
   } finally {
-    await it.run(it.chat.stop)
+    await run(Scope.close(scope, Exit.void))
   }
 })
 
