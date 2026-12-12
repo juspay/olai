@@ -780,6 +780,14 @@ export const UntrashRequest = Schema.Struct({
  * References BETWEEN records in the same emptying are not dependents: they go
  * when they go.
  *
+ * **{@link EmptyRequest.force} IS THE OTHER WAY THROUGH**, and it is the one
+ * that costs something rather than asking for it. A forced call deletes the
+ * pile anyway and retires what named it in the same write: a placement showing
+ * a deleted record is removed whole, and a surviving row loses the ids from the
+ * fields that named one. The rows themselves stay, with every other field and
+ * every unrelated reference, so what lands is still a set the validator
+ * accepts. It is off by default, and the refusal above is otherwise unchanged.
+ *
  * **AND {@link EmptyRequest.was} IS THE OTHER HALF OF THAT HONESTY.** A write
  * is re-planned against a newer snapshot when the store moves under it, and a
  * re-plan of this one silently widens: a record put away in between is a record
@@ -801,12 +809,18 @@ export const EmptyRequest = Schema.Struct({
   op: Schema.Literal("empty"),
   file: Schema.String.annotate({
     description:
-      "The trash this write empties — `_olai/Trash.olai`, root-relative, exactly as `outlines_index` spells it. Every record in it goes, the source-file signposts and ancestor-title scaffold included, and the file stays behind empty. A leftover `Archive.olai` is not the trash and is refused. Refused for an outline that is not the trash, for one the set does not hold, for a trash that holds nothing, and while anything outside it still points into it — naming what to re-point first.",
+      "The trash this write empties — `_olai/Trash.olai`, root-relative, exactly as `outlines_index` spells it. Every record in it goes, the source-file signposts and ancestor-title scaffold included, and the file stays behind empty. A leftover `Archive.olai` is not the trash and is refused. Refused for an outline that is not the trash, for one the set does not hold, for a trash that holds nothing, and while anything outside it still points into it — naming what to re-point first, unless `force` is set.",
   }),
   was: Schema.optionalKey(
     Schema.Int.annotate({
       description:
         "How many records the named trash is expected to hold RIGHT NOW. Absent empties whatever is there, which is what a sweep means. Supply it when a number was shown to somebody — the web's confirm names one — and the write is refused, naming both counts, if a record arrived in the meantime: the alternative is deleting something nobody agreed to and reporting the count they read.",
+    }),
+  ),
+  force: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "Empty the trash even while records outside it still point in. Those pointers are retired in the same write: a mirror showing a deleted record is removed, and a `see`, `after`, `blocks` or declared `ref`/`node` value naming one is dropped from the record that holds it. Everything else on those records is left alone. Absent (or false), the write is refused naming what points in.",
     }),
   ),
 })

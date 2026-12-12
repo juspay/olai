@@ -668,6 +668,17 @@ test("the count the confirm showed travels, and is never re-derived here", () =>
     .toEqual({ op: "empty", file: "_olai/Trash.olai", was: 9 })
 })
 
+test("a forced emptying is the same op with `force` carried through", () => {
+  // The flag is the ops layer's to INTERPRET and this layer's to carry: what
+  // the browser asked for is the same `empty` with one more field, so the
+  // planner is the only place that decides what forcing means.
+  const at = reading(setOf({ "house.olai": HOUSE, "_olai/Trash.olai": ARCHIVED }))
+  expect(asked({ verb: "emptyTrash", was: 9, force: true }, at))
+    .toEqual({ op: "empty", file: "_olai/Trash.olai", was: 9, force: true })
+  expect(asked({ verb: "emptyTrash", force: false }, at))
+    .toEqual({ op: "empty", file: "_olai/Trash.olai" })
+})
+
 test("an empty trash is refused HERE, in terms of the trash", () => {
   // The button is not drawn over an empty trash, so what reaches this is a
   // stale tab — and a stale tab deserves the true sentence rather than

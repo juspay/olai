@@ -226,6 +226,8 @@ olai asks that question of the directory the write would produce, against the di
 
 Every tool that writes a property is covered, because the check sits where a write is planned and checked: `outlines_prop`, the `props` of `outlines_add` including those on children, `outlines_apply`, `outlines_update` and `capture_add`. An `outlines_duplicate` of an ordinary set of rows needs no check of its own, since a copy of rows olai already approved is just as valid. A value written by hand that does not fit makes the file broken, naming the key, as `bad-prop` ([validation.md](validation.md)).
 
-A `ref` or a `node` value points at a row, and deleting is checked against those pointers. `trash_empty` and `outlines_unmirror` refuse to delete a row that a live row still names through a declared key, naming both the row and the key. Delete a row from a list of choices while other rows still name it and the validator says so, with a did-you-mean, exactly as it treats an `after` target that went away.
+A `ref` or a `node` value points at a row, and deleting is checked against those pointers. `trash_empty` and `outlines_unmirror` refuse to delete a row that a live row still names through a declared key, naming both the row and the key. `trash_empty` with `force: true` deletes anyway and drops that value in the same write.
+
+Delete a row from a list of choices while other rows still name it and the validator says so, with a did-you-mean, exactly as it treats an `after` target that went away.
 
 </details>
