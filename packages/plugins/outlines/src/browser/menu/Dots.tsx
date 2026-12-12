@@ -84,11 +84,7 @@ export function Dots(props: { readonly onArm: (focus?: "first" | "last") => void
           event.preventDefault()
           arm(event, event.key === "ArrowUp" ? "last" : "first")
         }}
-        onClick={(event) => {
-          // Assistive activation can send only a click, with no key or pointer down.
-          if (event.detail === 0) arm(event, "first")
-          else event.stopPropagation()
-        }}
+        onClick={(event) => event.stopPropagation()}
       >
         •••
       </button>
