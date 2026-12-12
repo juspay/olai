@@ -35,7 +35,7 @@
     "src/tools.ts": 2
   },
   "navigation": {
-    "src/browser.tsx": 3,
+    "src/browser.tsx": 5,
     "src/browser/OutlinePage.tsx": 1,
     "src/browser/PageView.tsx": 6,
     "src/browser/edit/Editable.tsx": 2,

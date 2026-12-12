@@ -32,5 +32,9 @@
   "vault": {
     "src/Files.tsx": 7,
     "src/testids.ts": 4
+  },
+  "//search": "The palette's own `search` field (`PaletteItem.search`): the words a person types to find a row, not the search plugin.",
+  "search": {
+    "src/file/palette.ts": 1
   }
 }

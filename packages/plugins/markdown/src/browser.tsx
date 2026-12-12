@@ -38,7 +38,7 @@ import { holdShell } from "./browser/shell.ts"
 import { EmbeddedDocument } from "./browser/EmbeddedDocument.tsx"
 import { createReferrerMemory } from "@olai/ui-primitives/referrer-memory.ts"
 import { referrersMemory } from "./browser/memory.ts"
-import { openCreated, clearMinted } from "./browser/document/minted.ts"
+import { openCreated, clearMinted, makeDocument } from "./browser/document/minted.ts"
 import { documentFile } from "./browser/document-route.ts"
 import { MarkdownPageView } from "./browser/PageView.tsx"
 import { atFile } from "olai-plugin-navigation/routes"
@@ -178,8 +178,10 @@ export const components = {
     })
     yield* slots.contribute(documentBodies, EmbeddedDocument)
   }) }),
-  files: definePlugin({ name: "files", needs: [browserState, rendererSlots], apply: Effect.gen(function*() {
-    yield* (yield* rendererSlots).contribute(fileTypes, { making: documentMaking, Create: NewDocument })
+  files: definePlugin({ name: "files", needs: [browserState, rendererSlots, navigation], apply: Effect.gen(function*() {
+    const { history } = yield* browserState
+    const nav = yield* navigation
+    yield* (yield* rendererSlots).contribute(fileTypes, { making: documentMaking, Create: NewDocument, make: (file) => makeDocument(file, history, nav) })
   }) }),
   /** A press on a tag in a document opens the palette searching for it
    *  (`./browser/tags.ts`) — a component of its own, so a serve with no
