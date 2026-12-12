@@ -150,6 +150,12 @@ const mineOf = (chat: Panel, text: string): UserEntry | undefined =>
   [...chat.entries().values()].find((entry): entry is UserEntry =>
     entry.kind === "user" && entry.text === text)
 
+/** THE PAIR THE PAGE DRAWS ITS PROMISE FROM, as the panel publishes it. */
+const pairOf = (chat: Panel): { readonly queues: boolean; readonly steers: boolean } | null => {
+  const who = chat.state().talking
+  return who?.kind === "agent" ? { queues: who.queues, steers: who.steers } : null
+}
+
 describe("who opened the turn", () => {
   test("a message sent behind a plugin's turn reaches the agent after that turn ends", async () => {
     const chat = await panel(KEEPS_RECORDED)
@@ -233,17 +239,13 @@ describe("who opened the turn", () => {
         expect(chat.personTurn()).toBe(false)
         // ... AND THE COMPOSER'S PROMISE IS OLAI'S, whatever the agent said:
         // the queue is this conversation's rather than the agent's.
-        const talking = chat.state().talking
-        expect(talking?.kind === "agent" ? { queues: talking.queues, steers: talking.steers } : null)
-          .toEqual({ queues: true, steers: false })
+        expect(pairOf(chat)).toEqual({ queues: true, steers: false })
         await run(chat.cancel)
         await until("the person's turn", () => chat.personTurn(), 12_000)
         // ... AND THE PAIR IS THE AGENT'S OWN AGAIN, on the frame that turn
         // opens in: it is the person's turn, so what the agent advertised is
         // what is projected — steering included, because waiting spent nothing.
-        const again = chat.state().talking
-        expect(again?.kind === "agent" ? { queues: again.queues, steers: again.steers } : null)
-          .toEqual({ queues: true, steers: flavour === "takes" })
+        expect(pairOf(chat)).toEqual({ queues: true, steers: flavour === "takes" })
         await until("its end", () => !chat.personTurn() && chat.state().status !== "thinking")
       })
     }, 30_000)

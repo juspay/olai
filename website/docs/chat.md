@@ -31,11 +31,11 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Oh My Pi | replaces the turn: the running turn ends *cancelled* and your new message is answered | no control is drawn | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
-What a message sent mid-turn does follows what the running agent said about itself: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
+What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
 
 An update, a [wake](attention.md) or a [sleep](node-agents.md) is a turn olai starts: your message waits, marked *Queued*, until that turn ends, and **Interrupt** is hidden.
 
-While a turn runs, **Messages wait their turn** is drawn under the box when your message will be kept. It is drawn for an agent that keeps one, and for every agent while a turn olai started runs. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+While a turn runs, **Messages wait their turn** is drawn under the box when your message will be kept: for an agent that keeps one, and for every agent while a turn olai started runs. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
 
 Each agent's page says what else it supports, and [giving an agent work](giving-an-agent-work.md) covers the work of an agent a conversation sent out.
 

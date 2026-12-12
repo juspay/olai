@@ -142,11 +142,6 @@ const talking = (chat: Panel) => {
   return who !== null && who.kind === "agent" ? who : null
 }
 
-/** Whether a message of the person's says it is next in line. */
-const waiting = (chat: Panel, text: string): boolean =>
-  [...chat.entries().values()].some((entry) =>
-    entry.kind === "user" && entry.text === text && entry.queued === true)
-
 /** Open a panel over the fixture. `start: false` leaves it with no conversation
  *  at all, which is the third arm's whole premise. */
 const panel = async (
@@ -634,7 +629,9 @@ describe("the interruption a person has not spent", () => {
       await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:600000"))
       await until("the plugin's turn", () => chat.state().status === "thinking")
       await run(chat.send("wait:600000", [], []))
-      await until("the person's message to be waiting", () => waiting(chat, "wait:600000"))
+      await until("the person's message to be waiting", () =>
+        [...chat.entries().values()].some((entry) =>
+          entry.kind === "user" && entry.text === "wait:600000" && entry.queued === true))
       await run(chat.cancel)
       await until("the person's turn", () => chat.personTurn())
       // STILL ON OFFER, during the person's turn: the words waited here rather
