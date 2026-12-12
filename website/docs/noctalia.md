@@ -22,6 +22,8 @@ On a Linux desktop running Noctalia, olai's Now page can sit in the bar: a count
    end = ["olai_now", "tray", "clock"]
    ```
 
+   If the plugin stays off, run `noctalia msg plugins enable olai/now`.[^state]
+
 ## Install it without home-manager
 
 Build the plugin and link it into Noctalia's plugin directory, then do step 2 above.[^plain]
@@ -63,7 +65,9 @@ The bar shows `!` when it could not read the page. Hover over it for the reason,
 
 [^url]: The widget's olai address is `services.olai.noctalia.url`, which defaults to `http://` followed by `services.olai.host` and `services.olai.port`. Set it to read another olai, such as `https://olai.example.com`. `services.olai.noctalia.package` is the Noctalia whose command line reloads the plugin after a switch changed it, so set it to the Noctalia your desktop runs.
 
-[^lists]: Noctalia reads every file in its config directory, and a list in one file replaces the same list in another. So the module never writes `plugins.enabled` or a bar's widgets: they stay in your own config. A bar's list replaces Noctalia's default for that part of the bar, so name every widget you want there. `noctalia msg plugins enable olai/now` also switches the plugin on.
+[^lists]: Noctalia reads every file in its config directory, and a list in one file replaces the same list in another. So the module never writes `plugins.enabled` or a bar's widgets: they stay in your own config. A bar's list replaces Noctalia's default for that part of the bar, so name every widget you want there.
+
+[^state]: Noctalia reads its own settings file, `~/.local/state/noctalia/settings.toml`, after the config directory. Once Noctalia has saved a `plugins.enabled` list there, that list replaces the one in `config.toml`, so the config edit alone leaves the plugin off. `noctalia msg plugins enable olai/now` adds the plugin to the saved list, and switches it on.
 
 [^plain]: Built this way, the widget reads `http://127.0.0.1:7714`, and the widget table `olai_now` is yours to add to the config file: `[widget.olai_now]` with `type = "olai/now:count"`. Noctalia does not see a new build behind the link until you switch the plugin off and on, or restart Noctalia.
 
