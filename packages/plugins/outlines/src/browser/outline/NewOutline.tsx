@@ -29,10 +29,10 @@ import { Show } from "solid-js"
 import { servedDirectory } from "../vault.ts"
 import { Result } from "effect"
 
-import { useUndo } from "../edit/undoing.ts"
+import { useUndo, type Undo } from "../edit/undoing.ts"
 import { MAKING_OUTLINE } from "olai-plugin-files/making"
 import { NewFile } from "../files.tsx"
-import { useRouter } from "olai-plugin-navigation/routing"
+import { useRouter, type Router } from "olai-plugin-navigation/routing"
 import { applied } from "../writes.ts"
 import { atFile } from "olai-plugin-navigation/routes"
 import { screenStill } from "olai-plugin-navigation/places"
@@ -42,6 +42,22 @@ import { screenStill } from "olai-plugin-navigation/places"
 export const outlineMaking = () => {
   const row = servedDirectory()?.outlineRow()
   return row ? MAKING_OUTLINE(row) : undefined
+}
+
+/** MINT AN OUTLINE AT `file` AND OPEN ITS PAGE — the write behind both doors
+ *  that name one (`../files.tsx`'s path box and the palette's row), so they
+ *  cannot mint differently. Answers the refusal to draw, verbatim, or `null`
+ *  when the write landed. */
+export const makeOutline = async (file: string, undo: Undo, router: Router): Promise<string | null> => {
+  const still = screenStill(router)
+  const outcome = await applied({ verb: "outlineNew", file }, undo.record)
+  if (Result.isFailure(outcome)) return outcome.failure.message
+  // WHERE it landed is the ANSWER's, not the box's: the ops layer says
+  // which file the write produced, and reading it back off what was typed
+  // would be a second spelling of a path (`../document/minted.ts`'s rule).
+  // It opens as a place: a tab of its own (`olai-plugin-navigation/places`).
+  if (still()) router.goTo({ page: atFile(outcome.success.file) })
+  return null
 }
 
 export function NewOutline() {
@@ -57,20 +73,7 @@ export function NewOutline() {
     <Show when={servedDirectory()?.outlineRow()} keyed>
       {row => {
         const making = MAKING_OUTLINE(row)
-        return <NewFile
-          making={making}
-          create={async (file) => {
-            const still = screenStill(router)
-            const outcome = await applied({ verb: "outlineNew", file }, undo.record)
-            if (Result.isFailure(outcome)) return outcome.failure.message
-            // WHERE it landed is the ANSWER's, not the box's: the ops layer says
-            // which file the write produced, and reading it back off what was typed
-            // would be a second spelling of a path (`../document/minted.ts`'s rule).
-            // It opens as a place: a tab of its own (`olai-plugin-navigation/places`).
-            if (still()) router.goTo({ page: atFile(outcome.success.file) })
-            return null
-          }}
-        />
+        return <NewFile making={making} create={(file) => makeOutline(file, undo, router)} />
       }}
     </Show>
   )
