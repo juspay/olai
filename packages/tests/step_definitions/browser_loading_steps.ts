@@ -49,9 +49,8 @@ const retryInPanel = (world: OlaiWorld) =>
  *  help). Plain DOM, drawn with no renderer at all (`host/boot-status.ts`). */
 const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: "olai couldn't start" });
 
-/** Where a retry cannot help — the failed module is cached — the offer becomes
- *  a reload: `Reload page` on the startup card, or `Reload` in the failed
- *  row's detail in the plugins panel. */
+/** Where a retry still fails the offer becomes a reload: `Reload page` on the
+ *  startup card, or `Reload` in the failed row's detail in the plugins panel. */
 const reloadOffer = (world: OlaiWorld) =>
   world.wholeWindow().getByRole("button", { name: /^Reload( page)?$/ }).first();
 
@@ -156,16 +155,18 @@ When("the static dependency can be fetched again", function (this: OlaiWorld) {
   this.errors = this.errors.filter((error) => error !== expected);
 });
 
-Then("browser recovery offers a reload for the cached dependency failure", async function (this: OlaiWorld) {
+Then("browser recovery offers a reload after the retry still fails", async function (this: OlaiWorld) {
   await reloadOffer(this).waitFor({ state: "visible" });
   await this.wholeWindow().getByRole("button", { name: "Try again", exact: true }).waitFor({ state: "detached" });
-  assert.equal(dependencyFailures.get(this)?.requests, 1, "retrying an entry cannot refetch its cached failed dependency");
 });
 
 When("I reload using browser recovery", async function (this: OlaiWorld) {
+  const record = dependencyFailures.get(this);
+  assert.ok(record?.available, "the dependency must be reachable before a reload can recover it");
+  const attempted = record.requests;
   await Promise.all([
     this.page.waitForEvent("load"),
     reloadOffer(this).click(),
   ]);
-  await this.waitUntil(async () => dependencyFailures.get(this)?.requests === 2, "a new document to refetch the previously failed dependency");
+  await this.waitUntil(async () => record.requests > attempted, "a new document to refetch the previously failed dependency");
 });

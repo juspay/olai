@@ -34,7 +34,7 @@
     "olai-plugin-layout": "workspace:*",
     "olai-plugin-outlines": "workspace:*",
     "@olai/tests": "workspace:*",
-    "playwright": "1.61.1",
+    "playwright": "1.64.1",
     "@tailwindcss/cli": "^4.3.3",
     "@babel/core": "^7.25.0",
     "@babel/preset-typescript": "^7.25.0",

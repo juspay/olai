@@ -5030,23 +5030,6 @@
       hasInstallScript = false;
     };
   };
-  "fsevents@2.3.2" = fetchurl
-    {
-      url = "https://registry.npmjs.org/fsevents/-/fsevents-2.3.2.tgz";
-      hash = "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA==";
-    } // {
-    manifest = {
-      tarballUrl = "https://registry.npmjs.org/fsevents/-/fsevents-2.3.2.tgz";
-      dependencies = { };
-      peerDependencies = { };
-      optionalDependencies = { };
-      optionalPeers = [ ];
-      bin = { };
-      os = [ "darwin" ];
-      cpu = [ ];
-      hasInstallScript = false;
-    };
-  };
   "function-bind@1.1.2" = fetchurl
     {
       url = "https://registry.npmjs.org/function-bind/-/function-bind-1.1.2.tgz";
@@ -8016,13 +7999,13 @@
       hasInstallScript = false;
     };
   };
-  "playwright-core@1.61.1" = fetchurl
+  "playwright-core@1.64.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.1.tgz";
-      hash = "sha512-h7Qlt6m4REp25qvIdvbDtVmD4LqVXfpRxhORv9L0jzETM05p4fuPJ3dKyuSXQxDSbXnmS79HAgi9589lGSpLkg==";
+      url = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.64.1.tgz";
+      hash = "sha512-BC4s8y6SEVA6Q1rSxZTto8hI1KUI3xXlHGZgvGqP4IqPdI/a6FX9H29IDNz7vKo9l21b6LfYosScPL6M3xxyDQ==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.1.tgz";
+      tarballUrl = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.64.1.tgz";
       dependencies = { };
       peerDependencies = { };
       optionalDependencies = { };
@@ -8035,20 +8018,18 @@
       hasInstallScript = false;
     };
   };
-  "playwright@1.61.1" = fetchurl
+  "playwright@1.64.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/playwright/-/playwright-1.61.1.tgz";
-      hash = "sha512-DWnY5o3YbLWK4GovuAVwpqL+1VwGNdUGrRr++8j8PtQQzvAVZUIMjKQ90fY689sEJZJBbZVw1rXaOKSTitkzPQ==";
+      url = "https://registry.npmjs.org/playwright/-/playwright-1.64.1.tgz";
+      hash = "sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/playwright/-/playwright-1.61.1.tgz";
+      tarballUrl = "https://registry.npmjs.org/playwright/-/playwright-1.64.1.tgz";
       dependencies = {
-        "playwright-core" = "1.61.1";
+        "playwright-core" = "1.64.1";
       };
       peerDependencies = { };
-      optionalDependencies = {
-        "fsevents" = "2.3.2";
-      };
+      optionalDependencies = { };
       optionalPeers = [ ];
       bin = {
         "playwright" = "cli.js";
