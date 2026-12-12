@@ -625,12 +625,12 @@ export interface Panel {
    * WHETHER THE TURN THE AGENT IS ON WAS OPENED BY THE PERSON'S OWN SEND — the
    * one fact a restricted conversation's door asks, per call.
    *
-   * By THE ROW of the turn in flight ({@link Harness.turn}), and by the opener
-   * recorded for that row, so a message of the person's that waited behind an
-   * update is answered in a turn of its own and changes what a person's turn may
-   * change. An agent may have more than one prompt out; a plugin's turn beside
-   * the person's holds the answer at `false`, because nothing may change while
-   * an update's turn is still open.
+   * By THE ROW of the turn in flight ({@link Harness.turn}), read in this
+   * panel's own transcript: a `user` row with no `rang`. A message of the
+   * person's that waited behind an update goes out as a turn of its own once
+   * that update has ended, and that turn is the person's; an update's own turn
+   * is a `rang` row and holds the answer at `false`, because nothing may change
+   * while it is open.
    */
   readonly personTurn: () => boolean
   readonly cancel: Effect.Effect<void, OpFailure>
@@ -1141,24 +1141,35 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *  once queued a prompt never settles a steered turn again, and `+ new` or
      *  a stored conversation opened is how the control comes back. A panel
      *  deriving that bit from two fields would be a second copy of a rule the
-     *  conversation already keeps. */
-    const bound = (row: Pickable, version: string | null = null): Talking => ({
-      kind: "agent",
-      id: row.id,
-      name: row.name,
-      ...(version === null ? {} : { version }),
-      queues: conversation?.queues ?? false,
-      steers: conversation?.steers ?? false,
-      // ... AND WHAT THE ENGINE PLUGIN DECLARED A MESSAGE MID-TURN DOES, where
-      // the handshake above cannot say it (today only that the turn `ends`),
-      // carried as is. Absent stays absent: "not declared".
-      ...(row.midTurn === undefined ? {} : { midTurn: row.midTurn }),
-      // ... AND WHAT IT CAN BE SIGNED IN WITH, which is the third thing this
-      // member answers for and the only one a person PRESSES rather than reads:
-      // an agent that offered no way in shows no `/login` at all, exactly as an
-      // agent that offered no commands shows no command list.
-      methods: conversation?.methods ?? [],
-    })
+     *  conversation already keeps.
+     *
+     *  WHILE THE TURN IN FLIGHT IS OLAI'S OWN, BOTH ARE DECIDED HERE: the words
+     *  a person sends wait for a turn of their own (`send` withdraws the steer),
+     *  so `queues` holds and `steers` does not, whatever the agent advertised.
+     *  That hides **Interrupt** and draws **Messages wait their turn** for every
+     *  agent, which is what will happen. No wire member is added: this is the
+     *  same pair with the turn's own fact folded in, on every state frame from
+     *  the one that turn opens in to the one that ends it. */
+    const bound = (row: Pickable, version: string | null = null): Talking => {
+      const ours = olaisTurn()
+      return {
+        kind: "agent",
+        id: row.id,
+        name: row.name,
+        ...(version === null ? {} : { version }),
+        queues: ours || (conversation?.queues ?? false),
+        steers: !ours && (conversation?.steers ?? false),
+        // ... AND WHAT THE ENGINE PLUGIN DECLARED A MESSAGE MID-TURN DOES, where
+        // the handshake above cannot say it (today only that the turn `ends`),
+        // carried as is. Absent stays absent: "not declared".
+        ...(row.midTurn === undefined ? {} : { midTurn: row.midTurn }),
+        // ... AND WHAT IT CAN BE SIGNED IN WITH, which is the third thing this
+        // member answers for and the only one a person PRESSES rather than reads:
+        // an agent that offered no way in shows no `/login` at all, exactly as an
+        // agent that offered no commands shows no command list.
+        methods: conversation?.methods ?? [],
+      }
+    }
 
     // The cell's own default, with the two fields that differ: an agent is
     // being started, and the roster is this machine's. Restating the others
@@ -1828,25 +1839,37 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      */
     let sleepTurn: string | null = null
 
+    /** THE ROW THE TURN IN FLIGHT IS — what the conversation's own turn names,
+     *  looked up in this panel's own transcript. `null` when no turn is in
+     *  flight, or when the row it names is one this panel has already taken
+     *  away. */
+    const turnRow = (): ChatEntry | null => {
+      const on = talking?.harness.turn() ?? null
+      return on === null ? null : rows.get(on) ?? null
+    }
     /**
-     * THE TURNS IN FLIGHT, each by the row it is the turn of, and who opened
-     * it. A turn is the person's only when a send from a browser opened it: a
-     * steered message never becomes a turn (it is acted on inside the one that
-     * is running), and a plugin's row {@link turnsOpen} as a plugin opened it.
-     */
-    const turnsOpen = new Map<string, "person" | "plugin">()
-    /**
-     * IS THE TURN THE AGENT IS ON THE PERSON'S, and no turn a plugin opened in
-     * flight beside it? The person may send while an update runs; the agent holds
-     * those words and runs them as their own turn after the update's, which is
-     * the turn the door may open. Two prompts out at once is the one shape a
-     * plugin's turn and the person's could share, and the plugin's wins.
+     * IS THE TURN THE AGENT IS ON THE PERSON'S — the one fact a restricted
+     * conversation's door asks, per call.
+     *
+     * BY THE ROW, and that is exact rather than convenient. A `user` row with
+     * no `rang` is one a browser typed ({@link send}); one with `rang` is a
+     * plugin's or a pass of olai's own. The conversation writes the row
+     * SYNCHRONOUSLY, before its prompt can leave, so there is no moment in
+     * which a turn is open and the row saying whose it is has not been written;
+     * and it never has a person's turn and a plugin's at the agent together, so
+     * a plugin's row in flight cannot hide the person's behind it. A turn whose
+     * end is being processed HERE has already left the conversation's turn, so
+     * the next turn of the other opener cannot be read through it.
      */
     const personTurn = (): boolean => {
-      const on = talking?.harness.turn() ?? null
-      if (on === null || turnsOpen.get(on) !== "person") return false
-      for (const who of turnsOpen.values()) if (who === "plugin") return false
-      return true
+      const row = turnRow()
+      return row !== null && row.kind === "user" && row.rang === undefined
+    }
+    /** ... AND IS IT OLAI'S OWN — a `user` row that carries `rang`: a plugin's
+     *  doorbell body, or a pass this panel started with `sleep`. */
+    const olaisTurn = (): boolean => {
+      const row = turnRow()
+      return row !== null && row.kind === "user" && row.rang !== undefined
     }
 
     /**
@@ -2048,10 +2071,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         ended(change)
         return
       }
-      // A ROW THE CONVERSATION TOOK AWAY IS NO TURN ANY MORE — a session clear
-      // or a load empties the transcript, and the opener recorded for a row
-      // nothing will end must not linger.
-      for (const id of change.removes) turnsOpen.delete(id)
       // THE PLAN COMES OUT FIRST, before anything is folded: it is a cell here
       // and a row there ({@link planAt}).
       const upserts: Array<ChatEntry> = []
@@ -2278,9 +2297,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         sleepTurn = null
         outcome = { ...outcome, sleep: false }
       }
-      // NO TURN IS IN FLIGHT ANY MORE, so the row that named its opener goes
-      // with it — whatever ended the turn, cancelled and failed included.
-      turnsOpen.delete(turn.row)
       move(outcome)
       alongside(saidHere())
       alongside(flushing)
@@ -2306,7 +2322,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       publish({ upserts: [], removes: [...rows.keys()], appends: [] })
       rows.clear()
       planAt = null
-      turnsOpen.clear()
       move({
         session: null,
         settings: [],
@@ -3230,19 +3245,26 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * message made them hold it in their head and come back; queueing it HERE
      * made the panel hold it for them, out of sight, until the turn it should
      * have changed was over — and then a cancel threw it away. Both were the
-     * same mistake, and neither is what happens now: the words go out as a
-     * plain prompt and the AGENT holds them behind the turn it is working on,
-     * which is why nothing here has to know what that turn is.
+     * same mistake, and neither is what happens now: the words are a plain
+     * prompt, and WHERE they wait is the conversation's own
+     * (`@kolu/acp-harness`'s turns). Behind a turn of the person's they wait at
+     * the agent, which is the agent's queue. Behind a turn OLAI started — an
+     * update, a wake, a sleep — they wait in the harness, unsent, until that
+     * turn has ended and this panel has processed its end; then they go as a
+     * turn of their own. Neither is a queue this file keeps.
      *
-     * WHICH LANE THEY TAKE IS THE CONVERSATION'S, not this file's. A steer is
-     * the asked-for exception; an agent that advertises steering without a
-     * queue takes a busy send that way whether it was asked or not; a message
-     * with files is never steered; a steer aimed at a turn somebody CANCELLED
-     * under it is refused rather than quietly started afresh; and a message
-     * sent behind a running turn is marked `queued` until the agent picks it
-     * up. All of that moved with the turns (`@kolu/acp-harness`), and so did
-     * every mark a row takes when a delivery does not land. What is left here
-     * is olai's half: what the words are ABOUT, and what rides under them.
+     * WHICH LANE THEY TAKE IS THE CONVERSATION'S, with ONE ask withdrawn here:
+     * a steer is the asked-for exception, and it is not honoured while the turn
+     * in flight is olai's own ({@link olaisTurn}) — an update is not a turn a
+     * person may pre-empt, so their words wait for a turn of their own instead.
+     * What remains is the conversation's: an agent that advertises steering
+     * without a queue takes a busy send that way whether it was asked or not; a
+     * message with files is never steered; a steer aimed at a turn somebody
+     * CANCELLED under it is refused rather than quietly started afresh; and a
+     * message that waits is marked `queued` until it goes. All of that moved
+     * with the turns (`@kolu/acp-harness`), and so did every mark a row takes
+     * when a delivery does not land. What is left here is olai's half: what the
+     * words are ABOUT, and what rides under them.
      */
     const send = (
       text: string,
@@ -3338,26 +3360,24 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // doorbell holds are what wait for a boundary, and the one caller
             // here is a conversation being opened, which has no turn to join.
             if (rang !== undefined) {
-              return Effect.tap(
-                Effect.tryPromise({
-                  try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
-                  catch: (cause) => asFailure(cause),
-                }),
-                (started) => Effect.sync(() => { turnsOpen.set(started.rowId, "plugin") }),
-              )
+              return Effect.tryPromise({
+                try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
+                catch: (cause) => asFailure(cause),
+              })
             }
             // THE ROW IS THE PERSON'S, whether it starts a turn now or waits
             // for the agent behind one: the agent runs the held message as a
             // turn of its own, and `harness.turn()` names that row when it
-            // does. A steered row never becomes a turn, so its entry is never
-            // read.
-            return Effect.tap(
-              Effect.tryPromise({
-                try: () => at.harness.prompt(asked, steer),
-                catch: (cause) => asFailure(cause),
-              }),
-              (sent) => Effect.sync(() => { turnsOpen.set(sent.rowId, "person") }),
-            )
+            // does. A steered row never becomes a turn.
+            //
+            // ... AND NOBODY STEERS INTO OLAI'S OWN TURN, whatever the caller
+            // asked: an update, a wake or a sleep is olai working, and a person
+            // typing mid-pass gets a turn of their own after it rather than
+            // pre-empting it.
+            return Effect.tryPromise({
+              try: () => at.harness.prompt(asked, steer && !olaisTurn()),
+              catch: (cause) => asFailure(cause),
+            })
           }))
           outgoing.set(sent.rowId, body)
           // ... AND THE CONTRACT IS SAID AND MARKED, both halves together and
@@ -3383,11 +3403,17 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * design
      *
      * {@link begin} sets {@link queuedHere} the first time a prompt goes out
-     * ALONGSIDE a running turn, and what that costs is stated where it is set:
-     * after one message queued, this conversation has no interruption for the
-     * rest of its life. It is a human control, spent by a human gesture. A
-     * doorbell body that landed mid-turn would spend it with nobody having typed
-     * anything, invisibly and permanently.
+     * ALONGSIDE a running turn AT THE AGENT, and what that costs is stated where
+     * it is set: after one message queued, this conversation has no interruption
+     * for the rest of its life. It is a human control, spent by a human gesture.
+     * A doorbell body that landed mid-turn would spend it with nobody having
+     * typed anything, invisibly and permanently.
+     *
+     * ... AND A MESSAGE THAT WAITED FOR A TURN OF OLAI'S OWN DOES NOT SPEND IT
+     * EITHER: waiting happens in the harness, before anything reaches the agent,
+     * so the agent never held it and the session is not the one the adapter
+     * defect poisons (`@kolu/acp-harness`'s `queuedHere`). A person who typed
+     * during an update therefore keeps the **Interrupt** they may need later.
      *
      * So this is not a check that is CAREFUL, it is a check that cannot be
      * raced: `turns.open` is only ever called from inside `sending`
@@ -3476,7 +3502,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             try: () => at.harness.hostTurn({ kind: "user", text: body, rang: from }, body),
             catch: (cause) => asFailure(cause),
           }))
-          if (started._tag === "Success") turnsOpen.set(started.success.rowId, "plugin")
           // A CONVERSATION THAT WOULD NOT TAKE IT IS ONE THAT IS HOLDING IT:
           // the body stays where it was and the next boundary tries again,
           // which is the same answer a running turn gives. There is nobody to
@@ -3738,10 +3763,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           outgoing.set(id, prompt)
           return yield* Effect.fail(went.failure)
         }
-        // THE SAME ROW, SENT AGAIN, with the opener its mark says: a plugin's
-        // row keeps its turn, and a person's starts theirs.
-        const again = rows.get(id)
-        turnsOpen.set(id, again?.kind === "user" && again.rang !== undefined ? "plugin" : "person")
       }))
 
     /**

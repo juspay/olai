@@ -443,6 +443,29 @@ Feature: Saying something to a chat without opening it
     When the agent is released
     Then the agent's answer mentions "after all that"
 
+  # OLAI'S OWN TURN IN AN ORDINARY CHAT, which is the case `bound` decides for
+  # every agent: the sleep pass holds its turn open, and Codex — which steers a
+  # busy send and promises nothing — is still promised the wait.
+  @codex @sleep-fast @git:repo
+  Scenario: While olai tidies a chat's memory, the line says the message is kept, and the message waits
+    When the next sleep holds its turn open
+    And I open the "Codex" agent on node "install"
+    And the node agent's fold is ready
+    And I open the node menu of "install"
+    And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
+    And the memory under "install" has moved
+    Then the sleep item says "running"
+    When I press Say on the Chats row "install"
+    Then the line above Enter means "kept"
+    And the line above Enter reads "install the cabinets is working. Codex keeps your message and answers it when this turn is over."
+    When I type "after the tidy" into the palette
+    And I press "Enter"
+    Then the chat shows my message "after the tidy" as waiting
+    When the agent is released
+    Then the agent's answer mentions "after the tidy"
+    And there should be no page errors
+
   @node-idle-fast
   Scenario: A chat that falls asleep under the box is said to be asleep, and Enter wakes it and sends
     Given I mark the page

@@ -33,9 +33,11 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 
 What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
 
-While a turn runs, an agent that keeps your message draws **Messages wait their turn** under the box. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+An update, a [wake](attention.md) or a [sleep](node-agents.md) is a turn olai starts: your message waits, marked *Queued*, until that turn ends, and **Interrupt** is hidden.
 
-Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
+While a turn runs, **Messages wait their turn** is drawn under the box when your message will be kept: for an agent that keeps one, and for every agent while a turn olai started runs. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+
+Each agent's page says what else it supports, and [giving an agent work](giving-an-agent-work.md) covers the work of an agent a conversation sent out.
 
 </details>
 
@@ -128,9 +130,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^grow]: The box grows as the message gets longer, up to just under half the height of the window, then scrolls. Sending the message takes it back to two lines.
 
-[^cancel]: Pressing **Cancel** stops the turn and nothing else. Messages waiting behind it are already at the agent, so they survive and are answered next.
+[^cancel]: Pressing **Cancel** stops the turn and nothing else. A message waiting behind it is answered next.
 
-[^interrupt]: An interruption reaches the turn that is running, so whatever the agent was in the middle of is thrown away to make room for your message. Once a conversation has queued a message, it stops offering the control for the rest of its life, and `Alt` + `Enter` then sends an ordinary message. A new conversation offers the control again.
+[^interrupt]: An interruption reaches the running turn, throwing away whatever the agent was in the middle of. Once a conversation has queued a message, it stops offering the control for the rest of its life, and `Alt` + `Enter` then sends an ordinary message. A new conversation offers the control again. A message that waited for a turn olai started is marked *Queued* too, and leaves the control offered.
 
 [^plan]: An agent that sends a plan draws **Execution plan**, listing the steps it has not started, the one it is on and the ones it has finished. Each update from the agent replaces the whole plan, an empty plan removes it, and starting another conversation clears it.
 

@@ -86,7 +86,7 @@ function AgentLine(props: {
           <span class="text-ink">{reading() ? READING_SAID : "Pick an agent for this page"}</span>
           <select aria-label="Agent" class="bg-transparent text-caption text-muted" data-testid={TESTID.nowAgentPick}
             value={chosen()} onChange={(event) => setEngine(event.currentTarget.value)}>
-            <For each={props.now.engines}>{(one) => <option value={one.id}>{one.name}</option>}</For>
+            <For each={props.now.engines} keyed={one => one.id}>{(one) => <option value={one().id}>{one().name}</option>}</For>
           </select>
           <button type="button" disabled={props.asking || reading() || chosen() === undefined} data-testid={TESTID.nowUpdate}
             class="flex h-8 shrink-0 items-center justify-center rounded-control border border-transparent bg-accent px-3 text-label font-semibold text-paper hover:opacity-90"

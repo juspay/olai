@@ -1169,6 +1169,14 @@ export function Composer(props: {
               something else entirely with a busy send, which is why neither of
               them draws it.
 
+              ... AND WHILE THE TURN IN FLIGHT IS OLAI'S OWN IT IS DRAWN FOR
+              EVERY AGENT, because the queue is then olai's rather than the
+              agent's: a person's message waits in the conversation until that
+              update, wake or sleep has ended, and goes as a turn of its own
+              (`chat.ts`'s `bound`). **Interrupt** is withdrawn at the same
+              time, for the same reason — there is no turn of the person's to
+              steer, and pre-empting an update is not something they asked for.
+
               Only while a turn RUNS, because that is the only time it says
               anything: an idle agent starts on what you type at once, and that
               is also the moment somebody is deciding whether to say it now or

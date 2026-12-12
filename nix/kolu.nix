@@ -162,6 +162,18 @@
 #     is refused at build. `olai surface` rests on all three.
 #     https://github.com/juspay/kolu/pull/2493
 #
+#   * PR #2495 — a message of the OTHER opener waits in the harness, unsent,
+#     until every turn ahead of it has ended and that ending has been reported
+#     through `onChange({kind: "turn"})`: a person's message behind a turn
+#     olai started goes out after olai has processed that turn's end, and a
+#     turn olai starts behind a person's does the same in reverse. The row is
+#     marked `queued` while it waits, `cancel` reaches only the turns at the
+#     agent, and a waiting turn whose conversation ends is marked `refused`.
+#     `packages/plugins/chat/src/chat.ts`'s `personTurn` reads the turn in
+#     flight from that row, and `send` lets the words wait rather than steer
+#     them into olai's own turn. No new option, verb or exported signature.
+#     https://github.com/juspay/kolu/pull/2495
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.

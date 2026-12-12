@@ -64,6 +64,34 @@ Then("the Now chat has no tool call", async function (this: OlaiWorld) {
   await this.waitUntil(async () => (await inCard(this, selector(PLUGIN_TESTID.chatTool)).count()) === 0, "the Now chat to have no tool call");
 });
 
+/** ONE MESSAGE OF THE PERSON'S, by what it says, as chat's own row — read
+ *  through the entry rather than the bubble so the mark beside it is the
+ *  message's own ({@link PLUGIN_TESTID.chatQueued}). */
+const mineInCard = (world: OlaiWorld, text: string) =>
+  inCard(world, selector(PLUGIN_TESTID.chatEntry))
+    .filter({ has: world.wholeWindow().locator(selector(PLUGIN_TESTID.chatMine), { hasText: text }) });
+
+Then("the Now chat shows my message {string} as waiting", async function (this: OlaiWorld, text: string) {
+  await this.waitUntil(async () =>
+    (await mineInCard(this, text).locator(selector(PLUGIN_TESTID.chatQueued)).count()) > 0,
+  `"${text}" in the Now chat to be marked as waiting its turn`);
+});
+
+/** THE PROMISE UNDER THE BOX, while olai's own turn is the one running: the
+ *  words wait here, so it is drawn for every agent. */
+Then("the Now chat says a message would wait", async function (this: OlaiWorld) {
+  const line = inCard(this, selector(PLUGIN_TESTID.chatQueues));
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(oneLine(await line.innerText()), "Messages wait their turn");
+});
+
+/** ... AND THE OTHER CONTROL IS GONE: there is no turn of the person's to
+ *  pre-empt while an update runs. */
+Then("the Now chat offers no interruption", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await inCard(this, selector(PLUGIN_TESTID.chatInterrupt)).count()) === 0,
+    "the Now chat to offer no interruption", POLL_TIMEOUT);
+});
+
 Then("the Now chat's last tool call {string}", async function (this: OlaiWorld, status: string) {
   const last = inCard(this, selector(PLUGIN_TESTID.chatTool)).last();
   await this.waitUntil(async () => (await last.getAttribute("data-tool-status")) === status, `the Now chat's last tool call to be ${status}`);
