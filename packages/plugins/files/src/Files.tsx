@@ -213,7 +213,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
  *  Space press it) that opens the new-file menu (`./NewMenu.tsx`) under
  *  itself. Picking an item opens that kind's path box under the heading. */
 function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
-  const [menu, setMenu] = createSignal<HTMLElement | null>(null)
+  const [menu, setMenu] = createSignal<{ anchor: HTMLElement; keyboard: boolean } | null>(null)
   // A press on the `+` while its menu is up is the menu's outside-press: it
   // has already shut by the time the click lands, and the click must not open
   // it again.
@@ -224,8 +224,9 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
    *  nothing a reader can act on. So the press waits for the module and opens
    *  the menu once it is here: the same wait, with nothing drawn over it, and
    *  the boundary below is left for the load that FAILS. */
-  const openMenu = (anchor: HTMLElement): void => {
-    void NewMenu.preload().then(() => { if (anchor.isConnected) setMenu(anchor) }, () => setMenu(anchor))
+  const openMenu = (anchor: HTMLElement, keyboard: boolean): void => {
+    const show = () => { if (anchor.isConnected) setMenu({ anchor, keyboard }) }
+    void NewMenu.preload().then(show, show)
   }
   return <>
     {/* What the `+` makes, which its name ("New file") does not say — so the
@@ -244,12 +245,12 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
           event.stopPropagation()
           if (shutting) { shutting = false; setMenu(null); return }
           if (menu() !== null) { setMenu(null); return }
-          openMenu(event.currentTarget)
+          openMenu(event.currentTarget, event.detail === 0)
         }}>
         <PlusGlyph />
       </button>
     </Tip>
-    <Show when={menu()}>{anchor => <Loading><NewMenu anchor={anchor()} items={props.items}
+    <Show when={menu()}>{open => <Loading><NewMenu anchor={open().anchor} keyboard={open().keyboard} items={props.items}
       close={() => setMenu(null)} pick={(making) => { setMenu(null); openNewFile(making.of) }} /></Loading>}</Show>
   </>
 }

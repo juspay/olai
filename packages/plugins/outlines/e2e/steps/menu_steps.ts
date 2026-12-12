@@ -240,6 +240,16 @@ When(
   },
 );
 
+When(
+  "I activate the node menu of {string} without a pointer or key",
+  async function (this: OlaiWorld, id: string) {
+    this.menuNode = id;
+    await this.focusWithin(id, NODE_MENU);
+    await this.within(id, NODE_MENU).evaluate((el) => (el as HTMLElement).click());
+    await panelOf(this);
+  },
+);
+
 /**
  * The menu opened the way a PHONE opens it: there is no `•••` drawn below
  * 48rem, so a finger is HELD on the row itself (`client/longPress.ts`).

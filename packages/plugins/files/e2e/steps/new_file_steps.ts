@@ -84,6 +84,11 @@ Then("the Files + menu offers {string}", async function (this: OlaiWorld, labels
   );
 });
 
+Then("the Files + menu item {string} has focus", async function (this: OlaiWorld, label: string) {
+  const item = this.wholeWindow().locator(MENU).getByRole("menuitem", { name: label, exact: true });
+  await this.waitUntil(async () => item.evaluate(el => el === document.activeElement), `focus on ${label}`);
+});
+
 When("I choose {string} from the Files + menu with the keyboard", async function (this: OlaiWorld, label: string) {
   const item = this.wholeWindow().locator(MENU).getByRole("menuitem", { name: label, exact: true });
   await item.waitFor({ state: "visible", timeout: POLL_TIMEOUT });

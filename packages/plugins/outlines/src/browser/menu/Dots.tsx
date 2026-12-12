@@ -55,12 +55,12 @@ export const DOTS =
  * opens on, and the caret lands in the panel from there (`./Dropdown.tsx`'s
  * content ref).
  */
-export function Dots(props: { readonly onArm: () => void }) {
-  const arm = (event: Event): void => {
+export function Dots(props: { readonly onArm: (focus?: "first" | "last") => void }) {
+  const arm = (event: Event, focus?: "first" | "last"): void => {
     // The same reason Kobalte's trigger stops these: opening a row's menu is
     // not also a press on the row it belongs to.
     event.stopPropagation()
-    props.onArm()
+    props.onArm(focus)
   }
 
   return (
@@ -74,7 +74,7 @@ export function Dots(props: { readonly onArm: () => void }) {
         aria-haspopup="true"
         aria-expanded="false"
         aria-label="More"
-        onPointerDown={arm}
+        onPointerDown={event => arm(event)}
         onKeyDown={(event) => {
           if (!["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return
           // Prevented HERE, unlike the press above: Space would scroll the page
@@ -82,9 +82,13 @@ export function Dots(props: { readonly onArm: () => void }) {
           // synthesises a click that would arrive at whatever took this one's
           // place.
           event.preventDefault()
-          arm(event)
+          arm(event, event.key === "ArrowUp" ? "last" : "first")
         }}
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          // Assistive activation can send only a click, with no key or pointer down.
+          if (event.detail === 0) arm(event, "first")
+          else event.stopPropagation()
+        }}
       >
         •••
       </button>

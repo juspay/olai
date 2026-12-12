@@ -126,7 +126,8 @@ Feature: Starting a new outline from the sidebar
 
   Scenario: New outline from the + menu, by keyboard, opens its path box with the caret in it
     When I open the Files + menu from the keyboard
-    And I choose "New outline" from the Files + menu with the keyboard
+    Then the Files + menu item "New outline" has focus
+    When I press "Enter"
     Then the new outline box has the caret
     When I type "plans/keyed"
     And I press "Enter"
