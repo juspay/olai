@@ -3,6 +3,7 @@ import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./Retaine
 import { createEffect, createSignal, omit } from "solid-js"
 import { useShown } from "olai-plugin-navigation/routing"
 import { MENU_PANEL, menuEntry, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
+import { listen } from "@olai/ui-primitives/listen.ts"
 /**
  * The PRIMITIVE and its wiring — everything about the `•••` menu that is
  * Kobalte's, and the whole of what a first paint does not download.
@@ -187,6 +188,16 @@ export function Dropdown(props: {
    *  different places, and only one of them wants it back (see `handBack`). */
   let lastGesture: "key" | "pointer" = props.door.initialFocus() === undefined ? "pointer" : "key"
 
+  // A click-only activation uses keyboard focus on an already armed row too.
+  // Handle it before Kobalte, whose click handling uses the last pointer type.
+  const listenForVirtualActivation = listen("click", (event) => {
+    if (event.detail !== 0) return
+    event.stopImmediatePropagation()
+    if (!shown() || props.door.open()) return
+    lastGesture = "key"
+    props.door.show("first")
+  }, { capture: true })
+
   /** Is this menu the panel a dismissal is for — the last thing opened that is
    *  still up, across everything this client can put on screen
    *  (`../topmost.ts`)? Kobalte's own stack does not include every kind of panel. */
@@ -269,7 +280,10 @@ export function Dropdown(props: {
           Kobalte's trigger is still the box `getAnchorRect` measures. */}
       <Tip text="More">
         <DropdownMenu.Trigger
-          ref={trigger}
+          ref={(element: HTMLElement) => {
+            trigger = element
+            listenForVirtualActivation(element)
+          }}
           class={DOTS}
           data-testid={TESTID.nodeMenu}
           aria-label="More"

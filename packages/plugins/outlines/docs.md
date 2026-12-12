@@ -50,7 +50,7 @@ Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one ro
 
     The page follows your Show finished preference until you click the box. From then on the page keeps its own answer, and a **Reset** link beside it, named `Use my default`, hands the choice back to the preference. `Cmd` + `O` sets the same answer, and the box follows it. A day page and the Agenda have no box, because the choice is not about them.
 
-[^groups]: Opening the menu with `Enter` focuses **Zoom in**. The groups, in order: **Zoom in**, **Mark ›** and any plugin command that only reads. Then **Set date…** or **Change date…**, and **Set repeat…** on a row with a date.
+[^groups]: Opening the menu with `Enter` or activating it with a screen reader focuses **Zoom in**. The groups, in order: **Zoom in**, **Mark ›** and any plugin command that only reads. Then **Set date…** or **Change date…**, and **Set repeat…** on a row with a date.
 
     Then **Move to…** and **Duplicate**, then plugin commands that write, in the order their plugins loaded, then **More ›**, whose entries are in the closed block below. **Move to Trash** comes last and on its own, and asks before it moves anything.
 

@@ -53,6 +53,18 @@ Feature: The ••• menu opens and shuts
     And the page has not reloaded
     And there should be no page errors
 
+  Scenario: Click-only activation works before and after the menu is mounted
+    When I activate the node menu of "kitchen" without a pointer or key
+    Then the node menu's "Zoom in" has the caret
+    When I press "Escape"
+    Then the node menu is closed
+    And the node menu of "kitchen" has the caret
+    When I activate the node menu of "kitchen" without a pointer or key
+    Then the node menu's "Zoom in" has the caret
+    When I press "Enter"
+    Then the zoomed node is "kitchen"
+    And there should be no page errors
+
   Scenario: The question takes the caret, and Cancel hands it back
     # The panel swaps its content for the question one verb asks first, and a
     # swap that left the caret where the list was leaves the keyboard on
