@@ -48,9 +48,9 @@
       },
       "branch": "nixpkgs-unstable",
       "submodules": false,
-      "revision": "afb4584a80bbf779ce0f691509ff902d188c2b3d",
-      "url": "https://github.com/nixos/nixpkgs/archive/afb4584a80bbf779ce0f691509ff902d188c2b3d.tar.gz",
-      "hash": "sha256-shi1tjDhCGGd0kIgVPNY03V8NBWSTzhMSFDb7IqSoec="
+      "revision": "5845f98838c97f955775009bea141c8e442b692c",
+      "url": "https://github.com/nixos/nixpkgs/archive/5845f98838c97f955775009bea141c8e442b692c.tar.gz",
+      "hash": "sha256-9VCZAHS3oQT7vzDKhjNkBHUmtvBx/83xRaDsR0+qYyc="
     },
     "odu": {
       "type": "Git",
