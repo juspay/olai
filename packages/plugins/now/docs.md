@@ -66,7 +66,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^ontimer]: Reading the page this way starts no update and reads nothing new, so run it on a timer. It calls the olai the home-manager module starts, at `http://127.0.0.1:7714`, unless that module's host or port was changed; any other olai is named with `--url` or `OLAI_SURFACE_URL` ([../connecting-agents.md](../connecting-agents.md)).
 
-[^chat]: It is the conversation of the note `_olai/Now.md`. A message you send while an update runs goes to the agent as in any chat. An agent that keeps it answers in a turn of its own, where a change you ask for is made; one that takes it into the update's turn refuses the change, and you ask again.
+[^chat]: It is the conversation of the note `_olai/Now.md`. A message you send while an update runs waits until that update's turn ends, then is answered in a turn of its own, where a change you ask for is made. **Messages wait their turn** is drawn under the box while it waits, and **Cancel** stops the update and not your message.
 
 [^chatlife]: Every update is a turn in this one conversation, which only lengthens; **Fresh start** begins another. One agent and one model do both jobs, and while the agent waits on your answer the page is not updated.
 

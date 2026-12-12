@@ -33,7 +33,9 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 
 What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
 
-While a turn runs, an agent that keeps your message draws **Messages wait their turn** under the box. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+An update, a wake or a sleep is a turn olai starts: every agent waits, **Interrupt** is hidden, and your message gets its own turn.
+
+While a turn runs, **Messages wait their turn** is drawn under the box when your message waits: on an agent that says so, and while a turn olai starts runs. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
 
 Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
 
@@ -128,7 +130,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^grow]: The box grows as the message gets longer, up to just under half the height of the window, then scrolls. Sending the message takes it back to two lines.
 
-[^cancel]: Pressing **Cancel** stops the turn and nothing else. Messages waiting behind it are already at the agent, so they survive and are answered next.
+[^cancel]: Pressing **Cancel** stops the turn and nothing else. A message waiting behind it is answered next, whether it had reached the agent or not.
 
 [^interrupt]: An interruption reaches the turn that is running, so whatever the agent was in the middle of is thrown away to make room for your message. Once a conversation has queued a message, it stops offering the control for the rest of its life, and `Alt` + `Enter` then sends an ordinary message. A new conversation offers the control again.
 

@@ -229,7 +229,7 @@ describe("who opened the turn", () => {
         // ... AND THE COMPOSER'S PROMISE IS OLAI'S, whatever the agent said:
         // the queue is this conversation's rather than the agent's.
         const talking = chat.state().talking
-        expect(talking.kind === "agent" ? { queues: talking.queues, steers: talking.steers } : null)
+        expect(talking?.kind === "agent" ? { queues: talking.queues, steers: talking.steers } : null)
           .toEqual({ queues: true, steers: false })
         await run(chat.cancel)
         await until("the person's turn", () => chat.personTurn(), 12_000)

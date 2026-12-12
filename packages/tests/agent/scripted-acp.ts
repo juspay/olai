@@ -1813,10 +1813,14 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // message whole (`.olai-now-said`), so a scenario can read what it was handed.
     writeFileSync(`${cwd}/.olai-now-said`, text)
     appendFileSync(`${cwd}/.olai-now-runs`, `${token}\n`)
-    // A HELD UPDATE stops here, asked and counted, until the scenario says when.
+    // A HELD UPDATE stops here, asked and counted, until the scenario says when
+    // — or until the question it is in is stopped, which is how a real agent's
+    // turn ends: a held turn a Cancel could not reach would be one no person
+    // could stop from the chat.
     if (existsSync(`${cwd}/${MARKER.holdNow}`)) {
       rmSync(`${cwd}/${MARKER.holdNow}`, { force: true })
-      await released()
+      await released(() => void 0, () => cancelled)
+      if (endedCancelled(id)) return
     }
     const played: unknown = existsSync(recorded) ? JSON.parse(readFileSync(recorded, "utf8")) : null
     // A recording that is the word `error` is the stand-in's failing turn.
