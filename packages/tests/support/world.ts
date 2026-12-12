@@ -1538,9 +1538,9 @@ export class OlaiWorld extends World {
    *  server the first boot had. */
   storedSessions = false;
   fastNodeIdle = false;
-  /** Whether this scenario's server runs the sleep pass on test-sized spans
-   *  (`@sleep-fast`) — carried on the world so a restart mid-scenario spawns
-   *  the same shape of server the first boot had. */
+  /** Whether this scenario's server runs the sleep pass on test-sized spans and
+   *  with the pass turned on (`@sleep-fast`) — carried on the world so a restart
+   *  mid-scenario spawns the same shape of server the first boot had. */
   fastSleep = false;
   /** Whether this scenario's server runs the pass at all (`@sleep-off`),
    *  carried for the same restart reason. */
