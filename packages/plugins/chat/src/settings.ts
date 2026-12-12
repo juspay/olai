@@ -107,9 +107,10 @@ export const Config = Schema.Struct({
     Schema.annotate({ description: "How long an idle chat keeps its agent running, in milliseconds" }),
   ),
   sleep: Schema.Literals(["on", "off"]).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed("on")),
+    Schema.withDecodingDefaultKey(Effect.succeed("off")),
     Schema.annotate({
-      description: "Whether olai may tidy a chat's memory on its own clock at all — each chat still has to ask",
+      description:
+        "Whether olai may tidy a chat's memory on its own clock at all — off unless you turn it on, and each chat still has to ask",
     }),
   ),
   "sleep-after": span("sleep-after"),

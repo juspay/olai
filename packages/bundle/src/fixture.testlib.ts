@@ -14,9 +14,10 @@ export interface FixturePolicy {
   readonly without?: string
   readonly identity?: Readonly<Record<string, string | undefined>>
   readonly idle?: number
-  /** The chat row's own spans for the sleep pass, when a scenario cannot wait
-   *  six hours for one (`@sleep-fast`). The same three words a person writes in
-   *  `_olai/Settings.olai`, because that is the only door they have. */
+  /** The chat row's own spans for the sleep pass, and the pass turned on, when a
+   *  scenario cannot wait six hours for one (`@sleep-fast`). The same words a
+   *  person writes in `_olai/Settings.olai`, because that is the only door they
+   *  have. */
   readonly sleep?: {
     readonly after: string
     readonly tick: string
@@ -77,7 +78,7 @@ export const writeFixturePolicy = (root: string, policy: FixturePolicy): void =>
     put("chat", "sleep-floor", policy.sleep.floor)
     put("chat", "sleep-latest", policy.sleep.latest)
   }
-  put("chat", "sleep", policy.sleepOff === true ? "off" : undefined)
+  put("chat", "sleep", policy.sleepOff === true ? "off" : policy.sleep === undefined ? undefined : "on", true)
   put("chat", "remind-every", policy.remindEvery === undefined ? undefined : String(policy.remindEvery))
   if (changed) {
     fs.mkdirSync(path.dirname(file), { recursive: true })

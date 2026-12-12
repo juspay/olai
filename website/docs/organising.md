@@ -164,6 +164,8 @@ What survives is whatever git has already recorded, through the same commit ever
 
 The button is refused while anything outside the Trash still points into it, and it names each row and the field it points with: re-point them, remove those links, or **Put back** what they name, and press again. An empty Trash is not offered the button at all, and the page says *Trash is empty*.
 
+That refusal also offers **Empty anyway**. It deletes the rows, drops the links, properties and ordering edges that named them, and removes any mirror of a deleted row. The rows holding those stay, with everything else they say.
+
 </details>
 
 <details>

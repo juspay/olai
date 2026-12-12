@@ -181,7 +181,7 @@ Changing a setting other than `on` restarts chat. A chat open under a row closes
 | --- | --- | --- |
 | `on` | `yes` | Whether this plugin runs at all. |
 | `idle-ms` | `172800000` | How long an idle chat keeps its agent running, in milliseconds. |
-| `sleep` | `on` | Whether olai may shorten a chat's memory on a schedule. Each chat still has to ask. |
+| `sleep` | `off` | Whether olai may shorten a chat's memory on a schedule. Each chat still has to ask. |
 | `sleep-after` | `6h` | How long a node agent is left alone before olai shortens its memory. |
 | `sleep-floor` | `5` | How many rows must have changed since the last pass before olai shortens. |
 | `sleep-latest` | `7d` | How long a changed row may wait before olai shortens anyway. |

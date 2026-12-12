@@ -10,10 +10,10 @@ test("idle-ms decodes property strings within the Node timer range", () => {
   for (const value of ["0", "-1", "2147483648", "1.5", "NaN", "forever", ""]) expect(() => decode({ "idle-ms": value })).toThrow()
 })
 
-test("the pass is on, left alone for six hours, and needs five moved rows", () => {
+test("with no sleep setting the pass is off, and its spans are still the product's", () => {
   const decode = Schema.decodeUnknownSync(Config)
   const config = decode({})
-  expect(config.sleep).toBe("on")
+  expect(config.sleep).toBe("off")
   expect(config["sleep-after"]).toBe("6h")
   expect(config["sleep-floor"]).toBe(5)
   expect(config["sleep-latest"]).toBe("7d")
@@ -48,8 +48,9 @@ test("the floor is a whole number of rows, and zero or a fraction is refused", (
   }
 })
 
-test("`off` is a word, and a span is a duration or it is refused", () => {
+test("a person may turn the pass on, and a span is a duration or it is refused", () => {
   const decode = Schema.decodeUnknownSync(Config)
+  expect(decode({ sleep: "on" }).sleep).toBe("on")
   expect(decode({ sleep: "off" }).sleep).toBe("off")
   for (const value of ["0", "-1", "6", "6 hours", "6h30m", "", "forever"]) {
     expect(() => decode({ "sleep-after": value })).toThrow()

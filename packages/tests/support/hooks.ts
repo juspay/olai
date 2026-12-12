@@ -849,9 +849,9 @@ interface Spawn {
   readonly port?: number;
   readonly stored?: boolean;
   readonly fastNodeIdle?: boolean;
-  /** Whether this scenario's server runs the sleep pass on test-sized spans
-   *  (`@sleep-fast`). Carried for `fastNodeIdle`'s reason: a restart has to
-   *  reproduce the first boot. */
+  /** Whether this scenario's server runs the sleep pass on test-sized spans and
+   *  with the pass turned on (`@sleep-fast`). Carried for `fastNodeIdle`'s
+   *  reason: a restart has to reproduce the first boot. */
   readonly fastSleep?: boolean;
   /** ...and whether it runs one at all (`@sleep-off`), written into the settings
    *  file before the server boots. */
@@ -1653,7 +1653,7 @@ Before(
     this.fastSleep = scenario.pickle.tags.some((tag) => tag.name === "@sleep-fast");
     if (this.fastSleep && asked.mode !== "own") {
       throw new Error(
-        "@sleep-fast shortens the server's sleep spans and requires a private " +
+        "@sleep-fast shortens the server's sleep spans, turns the pass on, and requires a private " +
           "@scratch:<corpus>; use @own-scratch when the feature shares its scratch.",
       );
     }

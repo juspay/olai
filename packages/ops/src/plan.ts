@@ -50,6 +50,7 @@ import {
   countedChildren,
   type Custom,
   type Declared,
+  declaredFor,
   declarationsOf,
   declaringOf,
   type KindVocabulary,
@@ -62,6 +63,7 @@ import {
   fileKind,
   isMirror,
   isNamed,
+  isReference,
   isTrashed,
   type Located,
   type LocatedRegular,
@@ -96,6 +98,7 @@ import {
   targetsOf,
   TRASH_FILE,
   type Typed,
+  UNDER_KEY,
   unfitHeld,
   unfinished,
   unfinishedWithin,
@@ -4289,6 +4292,88 @@ const bareScaffold = (node: Node): boolean => {
   return Object.keys(rest).length === 0
 }
 
+/**
+ * WHAT A FORCED EMPTYING RETIRES BESIDE THE PILE — every record that would be
+ * left pointing at nothing, in the two shapes that can go without deleting a
+ * row somebody still wants.
+ *
+ * The first is the PLACEMENT. A mirror holds `{id, parent, ord, mirror}` and
+ * nothing else, so one showing a record this write deletes has nothing left to
+ * show and is removed. The answer closes over CHAINS: a mirror of a mirror
+ * resolves to the node at the end, so a chain whose last link is in the trash
+ * goes whole. Ids are unique, so one pass per round reaches the fixed point.
+ *
+ * The second is a REFERENCE FIELD on a row that stays: the id is dropped from
+ * `after`, `blocks`, `see`, and from a declared `ref`/`node` value. Those are
+ * exactly the ways {@link heldBy} found, so what this removes is what the
+ * unforced refusal named and nothing more. The row itself stays, with
+ * everything else it says.
+ */
+const retiredBy = (scope: Scope, going: ReadonlySet<string>): ReadonlySet<string> => {
+  const gone = new Set(going)
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const { node } of scope.derived.byId.values()) {
+      if (!isMirror(node) || gone.has(node.id)) continue
+      if (!gone.has(node.mirror)) continue
+      gone.add(node.id)
+      grew = true
+    }
+  }
+  return gone
+}
+
+/** One surviving row, with its references to {@link retiredBy}'s records taken
+ *  out. The fields are {@link targetsOf}'s answer rather than a list spelled
+ *  here, so a relation the format grows later is retired by the same write —
+ *  the rule {@link repointed} keeps from the other direction.
+ *
+ *  `unrooted` is the one pointer that lives outside a record's own fields: a
+ *  `ref` DECLARATION says where its variants live with `under`, and the format
+ *  reads that as a node id in the set. It is not a declared property key (the
+ *  vault cannot declare one), which is why the references table does not file
+ *  it and {@link heldBy} never names it — but a declaration is a record, and a
+ *  trash it points into would leave the set invalid without this. The key is
+ *  REMOVED rather than re-aimed: a `ref` with no `under` takes its variants
+ *  from the declaration's own children, and every value that named a variant
+ *  of the trashed row is one this same write has just dropped. */
+const detached = (
+  scope: Scope,
+  node: RegularNode,
+  going: ReadonlySet<string>,
+  unrooted: ReadonlySet<string>,
+): RegularNode => {
+  let next: Draft<RegularNode> | undefined
+  for (const [field, id] of targetsOf(node)) {
+    if (field === "mirror" || !going.has(id)) continue
+    next ??= { ...node }
+    const kept = (node[field] ?? []).filter((one) => !going.has(one))
+    if (kept.length === 0) delete next[field]
+    else next[field] = kept
+  }
+  let custom = node.custom
+  for (const [key, value] of Object.entries(node.custom ?? {})) {
+    const declared = declaredFor(scope.typed.declarations, key)
+    // `doc` names a FILE, and a file this write leaves standing. The two row
+    // kinds are the values that would be left naming nothing.
+    if (declared === undefined || !isReference(declared) || declared.type.kind === "doc") continue
+    const values = typeof value === "string" ? [value] : value
+    const kept = values.filter((one) => !going.has(one))
+    if (kept.length === values.length) continue
+    custom = withCustom(
+      custom,
+      key,
+      kept.length === 0 ? undefined : typeof value === "string" ? kept[0] : kept,
+    )
+  }
+  if (unrooted.has(node.id)) custom = withCustom(custom, UNDER_KEY, undefined)
+  if (custom !== node.custom) next ??= { ...node }
+  if (next === undefined) return node
+  if (custom === undefined || Object.keys(custom).length === 0) delete next.custom
+  else next.custom = custom
+  return touched(scope, next)
+}
 
 // ── empty the trash ────────────────────────────────────────────────────
 
@@ -4335,6 +4420,16 @@ const bareScaffold = (node: Node): boolean => {
  * the thing somebody actually has to do, naming what still points in. What
  * points in from INSIDE the same emptying is not a dependent: those records go
  * when they go.
+ *
+ * A FORCED CALL ANSWERS THAT FOURTH REFUSAL INSTEAD OF MAKING IT. `force` is
+ * the caller saying the outside pointers are known and may go, and the same
+ * write then retires them ({@link retiredBy}, {@link detached}): a placement
+ * showing a deleted record is removed, and a surviving row loses the ids from
+ * the fields that named one. What lands is therefore a set the validator
+ * accepts, rather than one carrying `unknown-target` rows. The pile's own
+ * records still go whole and the outside rows themselves stay; what the force
+ * buys is exactly the pointers a person agreed to lose. Nothing else is
+ * refused less — the file, the empty pile, `was` and the gate are unchanged.
  */
 const planEmpty = (
   scope: Scope,
@@ -4390,8 +4485,9 @@ const planEmpty = (
   // Every record STAYING that names one that is going — {@link heldBy}, the
   // one question `outlines_unmirror` asks about a single placement, asked here
   // about the whole emptying.
-  const held = heldBy(scope, new Set(going.map((record) => record.id)))
-  if (held.length > 0) {
+  const goingIds = new Set(going.map((record) => record.id))
+  const held = heldBy(scope, goingIds)
+  if (held.length > 0 && request.force !== true) {
     // The agreement, spelled out once each above the sentence rather than five
     // times inside it. This is the refusal somebody actually has to act on, and
     // a template carrying five ternaries is a template nobody reads back to
@@ -4411,8 +4507,47 @@ const planEmpty = (
     )
   }
 
+  // THE FILES THIS WRITE LEAVES — the pile itself, and then whatever a forced
+  // emptying had to detach. `held` is empty for every ordinary landing, which
+  // is what makes the walk below pay for itself only on the call that asked
+  // for it. A `ref` declaration's `under` is the one pointer `heldBy` cannot
+  // name, so it is asked here: when it points into the pile, the declaration
+  // is a record this write must edit even if nothing else points in.
+  const files: Array<FilePlan> = [{ file, nodes: [] }]
+  const unrooted = new Set<string>()
+  if (request.force === true) {
+    for (const declared of scope.typed.declarations.values()) {
+      if (
+        declared.type.kind === "ref" &&
+        declared.type.under !== undefined &&
+        goingIds.has(declared.type.under)
+      ) {
+        unrooted.add(declared.at)
+      }
+    }
+  }
+  if (held.length > 0 || unrooted.size > 0) {
+    const retired = retiredBy(scope, goingIds)
+    for (const other of scope.asked.outlines) {
+      if (other === file) continue
+      const before = recordsOf(scope, other)
+      const kept: Array<Node> = []
+      let changed = false
+      for (const record of before) {
+        if (retired.has(record.id)) {
+          changed = true
+          continue
+        }
+        const next = isMirror(record) ? record : detached(scope, record, retired, unrooted)
+        if (next !== record) changed = true
+        kept.push(next)
+      }
+      if (changed) files.push({ file: other, nodes: kept })
+    }
+  }
+
   return Result.succeed({
-    files: [{ file, nodes: [] }],
+    files,
     // A file op answers with its PATH where a node op answers with an id and a
     // title, which is `files_create`'s own shape and for its reason: there is
     // no node here for either field to be about, and inventing one would be a

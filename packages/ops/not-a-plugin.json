@@ -8,7 +8,7 @@
     "src/door.ts": 8,
     "src/following.ts": 1,
     "src/ops.ts": 6,
-    "src/plan.ts": 31,
+    "src/plan.ts": 33,
     "src/query.ts": 1,
     "src/sorted.ts": 4
   },
@@ -26,7 +26,7 @@
     "src/asked.ts": 4,
     "src/live.ts": 3,
     "src/ops.ts": 3,
-    "src/plan.ts": 18,
+    "src/plan.ts": 19,
     "src/query.ts": 1,
     "src/refusals.ts": 6,
     "src/tools.ts": 4

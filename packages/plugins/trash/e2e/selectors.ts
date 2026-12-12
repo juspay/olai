@@ -39,6 +39,9 @@ export const TRASH_EMPTY = selector(TESTID.trashEmpty);
  *  trash holds something, and never taken away by a filter. One id for its
  *  three states, so a step reaches the control rather than a state of it. */
 export const TRASH_EMPTY_VERB = selector(TESTID.trashEmptyVerb);
+/** The way past the refusal about outside rows, offered only after the
+ *  unforced attempt has said why nothing was written. */
+export const TRASH_EMPTY_FORCE = selector(TESTID.trashEmptyForce);
 /** The question that replaces it before anything is written. */
 export const TRASH_EMPTY_CONFIRM = selector(TESTID.trashEmptyConfirm);
 /** The way out of that question, which writes nothing. */

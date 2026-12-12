@@ -96,7 +96,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^remind]: The reminder is one line, carried by every twentieth message a person sends. A document's chat is reminded to answer from the document only as it stands now: check its version, and read it again if that changed or the text has dropped out of the conversation. The number is `remind-every` on the chat row in `_olai/Settings.olai`, where `0` never reminds.
 
-[^tidy]: The rows under an agent grow and nothing shortens them. Tidying is one turn olai starts itself: when the chat has been quiet long enough and enough rows have moved, the agent is asked to shorten its own rows and file them away. Nothing is tidied until you ask for it, chat by chat.
+[^tidy]: An agent's rows grow and nothing shortens them. Tidying is one turn olai starts: when a chat is quiet and enough rows have moved, the agent shortens its own rows and files them away. The pass is off until you set `sleep` to `on`, and each chat stays unmarked until you switch it on.
 
     Press **On** on the **Sleep** item in the **Tools** strip above the conversation, which writes `chat-agent-sleep: on` onto the row, or use **Sleep when idle** in the menus. What a pass does, what the item can say and the settings behind it are on [the chat plugin's page](plugins/chat.md).
 
