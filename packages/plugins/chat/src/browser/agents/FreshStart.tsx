@@ -1,4 +1,5 @@
 import { createSignal, lazy, Loading, Show } from "solid-js"
+import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { memoryOf } from "@olai/format"
 import { ALARM_PILL, QUIET_PILL } from "@olai/web/client/pill.ts"
 import { LINE_VERB } from "./verb.ts"
@@ -50,7 +51,7 @@ export function FreshStart(props: {
   readonly page?: boolean
 }) {
   const saying = createSaying()
-  const [menu, setMenu] = createSignal<HTMLElement | null>(null)
+  const [menu, setMenu] = createSignal<{ readonly at: HTMLElement; readonly opening: MenuOpening } | null>(null)
   const agents = useAgents()
   const confirm = createConfirming(() => JSON.stringify([props.agent.id, props.agent.engine, props.agent.session]))
   /** WHICH ENGINES THIS NODE HAS A START IN FLIGHT FOR — a list, because a
@@ -107,7 +108,12 @@ export function FreshStart(props: {
       ask(props.agent.engine)
       return
     }
-    setMenu(event.currentTarget as HTMLElement)
+    // `detail` 0 is an activation no pointer made, which is the keyboard's:
+    // it wants the caret on the first entry.
+    setMenu({
+      at: event.currentTarget as HTMLElement,
+      opening: event.detail === 0 ? "first" : "pointer",
+    })
   }
 
   /** Current engine first; all other standings retain bundle order. Opening
@@ -160,7 +166,7 @@ export function FreshStart(props: {
         the few milliseconds the chunk takes — a flicker under the pointer.
         Revealed once, it holds the change instead. */}
     <Loading><Show when={menu()}>
-      {(anchor) => <EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor()}
+      {(anchor) => <EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor().at} opening={anchor().opening}
         engines={ordered()} pick={engine => { setMenu(null); ask(engine) }} close={() => setMenu(null)} />}
     </Show></Loading>
   </span>

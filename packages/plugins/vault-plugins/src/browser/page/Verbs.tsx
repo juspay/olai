@@ -35,6 +35,7 @@
  */
 
 import { createSignal, lazy, Loading, Show } from "solid-js"
+import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
 
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { TESTID } from "../../testids.ts"
@@ -232,7 +233,7 @@ const moreVerbs = (stage: Stage, acts: Acts): ReadonlyArray<MoreVerb> => [
 ]
 
 function More(props: { readonly plugin: Defined; readonly stage: Stage; readonly acts: Acts }) {
-  const [anchor, setAnchor] = createSignal<HTMLElement | null>(null)
+  const [anchor, setAnchor] = createSignal<{ readonly at: HTMLElement; readonly opening: MenuOpening } | null>(null)
   const verbs = () => moreVerbs(props.stage, props.acts)
   return (
     <Show when={verbs().length > 0}>
@@ -253,13 +254,17 @@ function More(props: { readonly plugin: Defined; readonly stage: Stage; readonly
           // nobody can act on. The wait is the same; nothing is drawn over it.
           if (anchor() !== null) { setAnchor(null); return }
           const button = event.currentTarget
-          void MorePanel.preload().then(() => setAnchor(button), () => setAnchor(button))
+          // `detail` 0 is an activation no pointer made, which is the
+          // keyboard's: it wants the caret on the first entry.
+          const at = { at: button, opening: event.detail === 0 ? "first" as const : "pointer" as const }
+          void MorePanel.preload().then(() => setAnchor(at), () => setAnchor(at))
         }}
       >•••</button>
       <Show when={anchor()}>
         {(at) => (
           <Loading><MorePanel
-            anchor={at()}
+            anchor={at().at}
+            opening={at().opening}
             plugin={props.plugin.name}
             verbs={verbs().map((verb) => ({ ...verb, run: () => { setAnchor(null); verb.run() } }))}
             close={() => setAnchor(null)}

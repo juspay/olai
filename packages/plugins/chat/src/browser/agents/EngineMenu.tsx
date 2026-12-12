@@ -16,6 +16,7 @@ import type { PolymorphicProps } from "@kobalte/core/polymorphic"
 import { createEffect, createMemo, For, onCleanup, Show } from "solid-js"
 import { MENU_ITEM, MENU_PANEL, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
+import { focusMenuAfterMount, type MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import type { AgentChoice } from "../../wire.ts"
 import { TESTID } from "../../testids.ts"
@@ -26,6 +27,9 @@ export default function EngineMenu(props: {
   /** A sidebar menu must clear its chrome; row menus keep their row layer. */
   readonly layer?: typeof LAYER.row | typeof LAYER.over
   readonly anchor: HTMLElement
+  /** The press that opened it: the button with a mouse, or with a key, which
+   *  wants the caret on the first entry (`@olai/web/client/menu-focus.ts`). */
+  readonly opening: MenuOpening
   /** The standing table, in the caller's order. `here` and `to-fetch` rows
    *  are drawn; the first `not-here` one is the row the plugins door opens
    *  on. Fresh start puts the node's current engine first; other callers keep
@@ -43,6 +47,7 @@ export default function EngineMenu(props: {
   document.body.append(portal)
   onCleanup(() => portal.remove())
   const topmost = topmostWhileOpen(shown)
+  const focusAfterMount = focusMenuAfterMount(shown)
   /** What can be picked: here now, or downloaded on first use. */
   const choices = () => props.engines.filter(pickable)
   /** Which row of the plugins panel explains the absence: the first engine
@@ -54,7 +59,7 @@ export default function EngineMenu(props: {
     <DropdownMenu.Portal mount={portal}>
       <MenuContent class={`${MENU_PANEL} ${layer()}`} aria-label="Choose an agent"
         data-testid={TESTID.agentEngineMenu}
-        ref={element => queueMicrotask(() => { if (shown() && element.isConnected) element.focus({ preventScroll: true }) })}
+        ref={element => focusAfterMount(element, props.opening)}
         onCloseAutoFocus={event => { event.preventDefault(); shown() && anchor().isConnected && anchor().focus({ preventScroll: true }) }}>
         <Show when={choices().length > 0} fallback={<>
           <p class="m-0 px-3 py-1.5 text-muted" data-testid={TESTID.agentEngineNone}>No agent is set up</p>

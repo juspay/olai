@@ -26,6 +26,7 @@
  */
 
 import { createSignal, lazy, Loading, Show } from "solid-js"
+import { type MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
@@ -60,7 +61,7 @@ const ChatRowPanel = lazy(() => import("./ChatRowPanel.tsx"))
 export function ChatRowMenu(props: { readonly row: Row }) {
   const saying = createSaying()
   const agents = useAgents()
-  const [anchor, setAnchor] = createSignal<HTMLElement | null>(null)
+  const [anchor, setAnchor] = createSignal<{ readonly at: HTMLElement; readonly opening: MenuOpening } | null>(null)
   /** Which verbs a row offers depends on how its agent STANDS, so this tracks
    *  the roster rather than freezing at the press: an agent that goes to sleep
    *  under an open menu loses *Put to sleep* from it, which is the same answer
@@ -94,7 +95,11 @@ export function ChatRowMenu(props: { readonly row: Row }) {
         event.stopPropagation()
         event.preventDefault()
         const button = event.currentTarget
-        setAnchor(before => before === null ? button : null)
+        // `detail` 0 is an activation no pointer made, which is the keyboard's:
+        // it wants the caret on the first entry.
+        setAnchor(before => before === null
+          ? { at: button, opening: event.detail === 0 ? "first" : "pointer" }
+          : null)
       }}>•••</button>
     </Tip>
     {/* `<Loading>`: the panel's chunk arrives on its own, and nothing else in
@@ -103,7 +108,7 @@ export function ChatRowMenu(props: { readonly row: Row }) {
         so it shows its fallback for the few milliseconds the chunk takes — a
         flicker under the pointer. Revealed once, it holds the change. */}
     <Loading><Show when={anchor()}>{at =>
-      <ChatRowPanel anchor={at()} node={props.row.id} verbs={verbs()}
+      <ChatRowPanel anchor={at().at} opening={at().opening} node={props.row.id} verbs={verbs()}
         pick={verb => void run(verb)} close={() => setAnchor(null)} />
     }</Show></Loading>
     <Show when={saying.said()}>{said =>

@@ -1,4 +1,5 @@
 import { createCarry } from "@olai/web/client/carry.ts"
+import { type MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { landings } from "./landings.ts"
 import type { CarriedPath } from "./carry.ts"
@@ -213,7 +214,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
  *  Space press it) that opens the new-file menu (`./NewMenu.tsx`) under
  *  itself. Picking an item opens that kind's path box under the heading. */
 function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
-  const [menu, setMenu] = createSignal<{ anchor: HTMLElement; keyboard: boolean } | null>(null)
+  const [menu, setMenu] = createSignal<{ anchor: HTMLElement; opening: MenuOpening } | null>(null)
   // A press on the `+` while its menu is up is the menu's outside-press: it
   // has already shut by the time the click lands, and the click must not open
   // it again.
@@ -224,8 +225,8 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
    *  nothing a reader can act on. So the press waits for the module and opens
    *  the menu once it is here: the same wait, with nothing drawn over it, and
    *  the boundary below is left for the load that FAILS. */
-  const openMenu = (anchor: HTMLElement, keyboard: boolean): void => {
-    const show = () => { if (anchor.isConnected) setMenu({ anchor, keyboard }) }
+  const openMenu = (anchor: HTMLElement, opening: MenuOpening): void => {
+    const show = () => { if (anchor.isConnected) setMenu({ anchor, opening }) }
     void NewMenu.preload().then(show, show)
   }
   return <>
@@ -245,12 +246,14 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
           event.stopPropagation()
           if (shutting) { shutting = false; setMenu(null); return }
           if (menu() !== null) { setMenu(null); return }
-          openMenu(event.currentTarget, event.detail === 0)
+          // A click that no pointer made is the keyboard's (`detail` is 0), and
+          // that is the one that wants the caret on an entry.
+          openMenu(event.currentTarget, event.detail === 0 ? "first" : "pointer")
         }}>
         <PlusGlyph />
       </button>
     </Tip>
-    <Show when={menu()}>{open => <Loading><NewMenu anchor={open().anchor} keyboard={open().keyboard} items={props.items}
+    <Show when={menu()}>{open => <Loading><NewMenu anchor={open().anchor} opening={open().opening} items={props.items}
       close={() => setMenu(null)} pick={(making) => { setMenu(null); openNewFile(making.of) }} /></Loading>}</Show>
   </>
 }

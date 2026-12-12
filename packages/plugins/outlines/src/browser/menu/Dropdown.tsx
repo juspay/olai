@@ -1,8 +1,9 @@
 import { createAfterGesture } from "@olai/web/client/after-gesture.ts"
-import { focusMenuAfterMount, markPageSubject, RetainedContent } from "./RetainedContent.tsx"
+import { focusMenuAfterMount, openingOfKey } from "@olai/web/client/menu-focus.ts"
+import { markPageSubject, RetainedContent } from "./RetainedContent.tsx"
 import { createEffect, createSignal, omit } from "solid-js"
 import { useShown } from "olai-plugin-navigation/routing"
-import { MENU_PANEL, menuEntry, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
+import { MENU_PANEL, menuMaxHeight } from "@olai/ui-primitives/menu.ts"
 /**
  * The PRIMITIVE and its wiring — everything about the `•••` menu that is
  * Kobalte's, and the whole of what a first paint does not download.
@@ -35,9 +36,11 @@ import { MENU_PANEL, menuEntry, menuMaxHeight } from "@olai/ui-primitives/menu.t
  * `onCloseAutoFocus`). Close-focus is refused here and replaced by
  * {@link handBack}, because the primitive restores the trigger on every close
  * and a pointer that landed somewhere else must not be pulled back. Open-focus
- * is the content's `ref`. `packages/plugins/outlines/e2e/features/menu_panel.feature` holds both ends so a
- * Kobalte bump that changes them shows up as a passing suite rather than as a
- * surprise.
+ * is `@olai/web/client/menu-focus.ts`'s, from the content's `ref`, and what it
+ * is handed is the opening this row's door recorded.
+ * `packages/plugins/outlines/e2e/features/menu_panel.feature` holds both ends
+ * so a Kobalte bump that changes them shows up as a passing suite rather than
+ * as a surprise.
  *
  * Three decisions keep it drawn exactly where the hand-rolled panel was:
  *
@@ -184,8 +187,10 @@ export function Dropdown(props: {
   /** The `•••` once this row is armed — where the caret goes back to. */
   let trigger: HTMLElement | undefined
   /** What last touched this menu: the two gestures leave the caret in
-   *  different places, and only one of them wants it back (see `handBack`). */
-  let lastGesture: "key" | "pointer" = props.door.initialFocus() === undefined ? "pointer" : "key"
+   *  different places, and only one of them wants it back (see `handBack`).
+   *  It starts as the opening the door recorded, so the first open and the
+   *  later ones read one rule. */
+  let lastGesture: "key" | "pointer" = props.door.opening() === "pointer" ? "pointer" : "key"
 
   /** Is this menu the panel a dismissal is for — the last thing opened that is
    *  still up, across everything this client can put on screen
@@ -277,10 +282,22 @@ export function Dropdown(props: {
           // pointer), so both are stopped here: opening a row's menu is not
           // also a press on the row it belongs to. It is also a gesture the
           // caret's way home has to know about (`handBack`): pressing the
-          // `•••` to shut a menu the KEYBOARD opened is still a press.
+          // `•••` to shut a menu the KEYBOARD opened is still a press. The
+          // door NOTES it before Kobalte toggles, so the open it causes reads
+          // the same way the first one did.
           onPointerDown={(event: PointerEvent) => {
             lastGesture = "pointer"
+            props.door.noted("pointer")
             event.stopPropagation()
+          }}
+          // ...and the keys Kobalte opens on are noted the same way, so a
+          // second open through its own trigger puts the caret where the key
+          // says rather than wherever the primitive last decided.
+          onKeyDown={(event: KeyboardEvent) => {
+            const opening = openingOfKey(event.key)
+            if (opening === undefined) return
+            lastGesture = "key"
+            props.door.noted(opening)
           }}
           onClick={(event: MouseEvent) => event.stopPropagation()}
         >
@@ -292,33 +309,21 @@ export function Dropdown(props: {
         nested={nested}
         ref={(el: HTMLElement) => {
           setPanel(el)
-          // AND THE CARET GOES IN. Kobalte's own mount focus
-          // (`onOpenAutoFocus`) is the same job, and a portal makes it
-          // fire on every open — the content unmounts when the menu shuts.
-          // The first-ask still creates this component WHILE already open
-          // (`./door.ts` arms and opens in one verb), and that one mount
-          // is the case a binding-not-a-signal can miss. The ref covers
-          // every open the same way. From the panel, `Home`/`End` and the
-          // arrows reach the entries.
+          // AND THE CARET GOES IN, by the one rule every menu shares
+          // (`@olai/web/client/menu-focus.ts`): a POINTER leaves it on this
+          // box, where the press put it, and a key puts it on the entry it
+          // asked for. The first ask creates this component WHILE already
+          // open (`./door.ts` arms and opens in one verb), and the ref covers
+          // that mount and every later one. From an entry, `Home`/`End` and
+          // the arrows walk the list in order; from the box they do the same,
+          // because Kobalte's list answers them either way.
           //
-          // A menu opened with a POINTER still ends up with the caret on
-          // the button that was pressed, exactly as the panel this replaces
-          // did: the press focuses the trigger back immediately afterwards.
-          // `preventScroll`: a portal mounts the panel before floating-ui
-          // has placed it, and a focus that scrolled to that first box
-          // jumped the page out from under the row the menu belongs to.
+          // `preventScroll` lives in the shared function: a portal mounts the
+          // panel before floating-ui has placed it, and a focus that scrolled
+          // to that first box jumped the page out from under the row the menu
+          // belongs to.
           const remembered = lastFocused
-          focusAfterMount(el, () => {
-            if (remembered?.isConnected) return remembered
-            // Reopening with the keyboard lets Kobalte focus its first item.
-            // Moving back to the panel would leave that item selected in its
-            // focus manager, so Home could not focus it again and Enter did
-            // nothing. Keep a caret that has already reached an entry.
-            const active = document.activeElement
-            if (active !== el && el.contains(active)) return undefined
-            const direction = props.door.initialFocus()
-            return (direction === undefined ? undefined : menuEntry(el, direction)) ?? el
-          })
+          focusAfterMount(el, props.door.opening(), remembered)
         }}
         data-testid={TESTID.nodeMenuPanel}
         // NAMED here rather than by the trigger Kobalte would point at
@@ -335,14 +340,14 @@ export function Dropdown(props: {
         // and it is true because the portal above took the panel out of
         // the outline. Everything else here is the panel the hand-rolled
         // one drew, class for class.
-        // `focus:outline-none` because the caret lands on this BOX when the
-        // menu opens (see the ref above) and a box is not what anybody is
-        // aiming at. It reaches only the plain `:focus` the UA draws for a
-        // mouse open — Chromium rings the whole panel without it. The app's
-        // own ring is `:focus-visible` and unlayered, so it is NOT stood down
-        // here and must not be: a keyboard that genuinely lands on this box
-        // is owed a mark saying so. Once the walk starts, the entry the
-        // keyboard is standing on carries the band and the ring both
+        // `focus:outline-none` because a POINTER open leaves the caret on this
+        // BOX (see the ref above) and a box is not what anybody is aiming at.
+        // It reaches only the plain `:focus` the UA draws for a mouse open —
+        // Chromium rings the whole panel without it. The app's own ring is
+        // `:focus-visible` and unlayered, so it is NOT stood down here and
+        // must not be: a keyboard that genuinely lands on this box is owed a
+        // mark saying so. Once the walk starts, the entry the keyboard is
+        // standing on carries the band and the ring both
         // (`data-[highlighted]` in `./Panel.tsx`).
         // A PANEL TALLER THAN THE WINDOW STILL REACHES ITS LAST ENTRY, and the
         // height limit and scroll use the popper's own answer rather than a

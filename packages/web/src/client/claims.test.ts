@@ -468,6 +468,31 @@ test("only the chunked menu names @kobalte/core's dropdown-menu", () => {
   ])
 })
 
+// WHERE THE CARET GOES WHEN A MENU OPENS, ONE DOOR. Every menu used to put it
+// on its own content by hand, in the content's `ref`, and each spelling
+// carried the same knowledge of when Kobalte runs its own deferred focus — so
+// the knowledge lived in as many files as there were menus, and the four that
+// forgot it opened with a keyboard and left `Enter` doing nothing. The files
+// below are the ones that draw a Kobalte menu content; all of them take the
+// caret from `web/src/client/menu-focus.ts`, and none reaches for `.focus` in
+// an element's `ref` itself. A seventh menu written the old way is red here
+// rather than silently the one menu a keyboard cannot use.
+const MENU_CONTENT = /DropdownMenu\.(?:Sub)?Content\b/
+test("a menu's open focus comes from one door", () => {
+  const menus = SOURCES.filter(one => /@kobalte\/core\/dropdown-menu/.test(one.code) && MENU_CONTENT.test(one.code))
+  expect(menus.map(one => one.file)).toEqual([
+    "plugins/chat/src/browser/agents/ChatRowPanel.tsx",
+    "plugins/chat/src/browser/agents/EngineMenu.tsx",
+    "plugins/files/src/NewMenu.tsx",
+    "plugins/outlines/src/browser/menu/Dropdown.tsx",
+    "plugins/outlines/src/browser/menu/Panel.tsx",
+    "plugins/tabs/src/Menu.tsx",
+    "plugins/vault-plugins/src/browser/page/MorePanel.tsx",
+  ])
+  expect(menus.filter(one => !one.code.includes("@olai/web/client/menu-focus.ts")).map(one => one.file)).toEqual([])
+  expect(menus.filter(one => /ref=\{[^}]*\.focus\s*\(/.test(one.code)).map(one => one.file)).toEqual([])
+})
+
 // And the other edge, which is the way the first one would be undone without
 // naming Kobalte at all: the chunk is THREE files, and a static import of any
 // of them from a file the entry reaches drags the whole graph back into
