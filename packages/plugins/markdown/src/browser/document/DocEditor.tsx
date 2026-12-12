@@ -94,6 +94,17 @@ export function DocEditor(props: {
   }
 
   let editor: HTMLTextAreaElement | undefined
+  /** A paste is the one edit whose redo the browser may mislay. Chromium 156
+   *  redoes a select-all paste in a textarea whose value ends with a newline as
+   *  an empty field; 149 redoes the pasted text. The editor is the only one that
+   *  knows what its paste replaced and what it produced, so a redo of that paste
+   *  puts the pasted text back, whatever the browser's history held. A browser
+   *  that redoes it correctly is left alone, and nothing is ever claimed for an
+   *  edit that was not a paste. */
+  let paste: { readonly before: string; readonly after: string } | undefined
+  /** What the last `beforeinput` announced: what the browser means to do, and —
+   *  for a paste — the text it is about to replace, read before it does. */
+  let announced: { readonly intent: string; readonly before: string | undefined } | undefined
   onSettled(() => {
     // The body arrives independently of navigation. By then the user may
     // already be typing the next filename (or another field); mounting this
@@ -122,8 +133,41 @@ export function DocEditor(props: {
         aria-label={`Edit ${props.file}`}
         spellcheck="false"
         value={props.draft.text()}
+        onBeforeInput={(event) => {
+          // What the browser means to do, before it does it: a redo is only
+          // recognisable here, and this is the last moment the field holds the
+          // text a paste is about to replace.
+          announced = {
+            intent: event.inputType,
+            before: event.inputType === "insertFromPaste" ? event.currentTarget.value : undefined,
+          }
+        }}
         onInput={(event) => {
-          props.draft.setText(event.currentTarget.value)
+          const field = event.currentTarget
+          const intent = announced?.intent ?? event.inputType
+          const replaced = announced?.before
+          announced = undefined
+          const redone = intent === "historyRedo" ? paste : undefined
+          // A redo that restored something the paste never produced — Chromium
+          // 156's empty field for a select-all paste into a value ending in a
+          // newline — gets the pasted text put back, caret after it.
+          const restored = redone !== undefined && field.value !== redone.after ? redone.after : undefined
+          if (restored !== undefined) {
+            field.value = restored
+            field.setSelectionRange(restored.length, restored.length)
+          }
+          const text = restored ?? field.value
+          if (intent === "insertFromPaste") {
+            // Without a `beforeinput` there is no reading of what the paste
+            // replaced, and a paste equal to its own result cannot be undone
+            // into anything else anyway.
+            paste = { before: replaced ?? text, after: text }
+          } else if (intent === "historyUndo") {
+            // Armed while an undo lands on the text the paste replaced; an undo
+            // that went past the paste leaves nothing to put back.
+            if (paste !== undefined && text !== paste.before) paste = undefined
+          } else paste = undefined
+          props.draft.setText(text)
           // Whatever the last write said was about the text this replaces.
           props.draft.setSaid(null)
         }}

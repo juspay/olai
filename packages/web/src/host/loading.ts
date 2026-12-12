@@ -57,13 +57,16 @@ export const heldToWord = <T>(id: string, load: () => Promise<T>): (() => Promis
       + `End it with \`export default definePlugin({ name: "${id}", needs, apply })\`.`)
 }
 
-/** An entry fetch can recover under a fresh URL, but a failed static dependency
- * remains cached under its original URL. Preserve shared Effect/Solid identity:
- * retry the entry once, then explicitly require a user-initiated page reload if
- * it still fails. Browsers do not reliably identify the failed dependency in the
- * rejection, so this is a conservative recovery boundary, not a claim that every
- * second failure is cached. Successful modules retain their identity; unrelated
- * roster changes do not keep retrying a graph that needs a new document. */
+/** An entry fetch can recover under a fresh URL. Whether a failed static
+ * dependency is fetched again or replayed from the browser's module map is the
+ * browser's own policy — Chromium 156 fetches it again, earlier ones kept the
+ * failure — and either way the second failure is the boundary. Preserve shared
+ * Effect/Solid identity: retry the entry once, then explicitly require a
+ * user-initiated page reload if it still fails. Browsers do not reliably
+ * identify the failed dependency in the rejection, so this is a conservative
+ * recovery boundary, not a claim that every second failure is cached.
+ * Successful modules retain their identity; unrelated roster changes do not
+ * keep retrying a graph that needs a new document. */
 export const retryableModule = <T>(
   initial: () => Promise<T>,
   url: () => string | undefined,
