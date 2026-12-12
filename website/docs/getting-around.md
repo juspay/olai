@@ -103,6 +103,8 @@ On a zoomed row's page, the palette lists what that row can take: `Mark: To do`,
 
 The palette asks **Move to Trash**'s question in its own box, with the same sentence and count the row's menu uses. The question takes the caret while it is up, so `Enter` answers it, `Tab` moves between its two ways out, and `Escape` or **Cancel** backs out.
 
+The palette also holds **New outline** and **New document**: choosing one asks for a path in its own box, under the same rules as the sidebar's `+`, and opens the file it makes ([files](plugins/files.md)).
+
 Some rows open a level of their own, marked `›`: choosing one replaces the list with that row's choices and puts its name in front of the box as a crumb. `Backspace` in an empty box goes back a level, clicking the crumb goes back to the list before it, and `Escape` closes the palette, which opens at the top level next time.
 
 A second `Enter` while a write is still in flight is ignored rather than sent. A refusal, or a note from a write that landed, is drawn in the palette and the palette stays open; a write with nothing to add closes it. Either way `Cmd` + `Z` takes the edit back.
