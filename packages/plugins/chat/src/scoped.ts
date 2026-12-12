@@ -377,10 +377,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
     const memory = givenPanelOptions.memory
       ?? Memory.volatile()
     const panelOptions: PanelOptions = { ...givenPanelOptions, memory }
-    // Persist Unix timestamps, and use the same clock for restoring the
-    // remaining budget and sleeping on it, even across scheduler forks.
+    // THE INSTANT A SLOT CARRIES IS A UNIX TIMESTAMP, and one clock answers it:
+    // the same clock restores a spent budget and sleeps what is left of it, so
+    // a reopened slot and a live one are the same arithmetic, even across
+    // scheduler forks. `currentMillis` is that reading's one name.
     const clock = yield* Clock.Clock
-    const nowMillis = () => clock.currentTimeMillisUnsafe()
+    const currentMillis = () => clock.currentTimeMillisUnsafe()
     const gate = yield* Semaphore.make(1)
     /** One reopen pass at a time — see {@link reopenPending}. */
     const reopening = yield* Semaphore.make(1)
@@ -443,7 +445,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           continue
         }
         if (slot.node !== node) continue
-        slot.touched = nowMillis()
+        slot.touched = currentMillis()
         armIdle(slot)
       }
       // The record carries the new budget too, for the SIGKILL that lands
@@ -601,7 +603,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
     }
 
     const activate = (slot: NodeSlot): void => {
-      slot.touched = nowMillis()
+      slot.touched = currentMillis()
       if (active.kind === "node" && active.slot === slot) return
       const before = panelOf()
       active = { kind: "node", slot }
@@ -680,7 +682,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         // instant. `Math.max` keeps a budget that is already spent from asking
         // for a negative sleep: the boot check drops those, and an arm that
         // races it closes at once.
-        yield* clock.sleep(Duration.millis(Math.max(0, slot.touched + idleMs - nowMillis())))
+        yield* clock.sleep(Duration.millis(Math.max(0, slot.touched + idleMs - currentMillis())))
         if (slot.generation !== generation || slot.closing) return
         if (!quietState(slot.state)) return
         // The panel somebody is reading is part of their working set. Keep one
@@ -692,7 +694,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         // reader stayed. The reader is here NOW, so now is the budget's start.
         if (read(slot) || slot.uses > 0) {
           slot.timer = null
-          slot.touched = nowMillis()
+          slot.touched = currentMillis()
           // ...and the record follows: a SIGKILL during a long read must not
           // find an instant that says the budget was spent hours ago.
           persistLive()
@@ -757,7 +759,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         const held = nodes.get(key)
         if (held !== undefined && !held.closing) {
           held.uses += 1
-          held.touched = nowMillis()
+          held.touched = currentMillis()
           if (quietState(held.state)) {
             armIdle(held)
           } else {
@@ -851,7 +853,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
                 const session = state.session?.id ?? state.unopened?.what
                 if (agent != null && session != null) slot.readingFor = { agent: agent.id, session }
                 options.onConversationState?.(state, slot.panel.entries(), slot.node)
-                if (!still) slot.touched = nowMillis()
+                if (!still) slot.touched = currentMillis()
                 if (quietState(state)) {
                   armIdle(slot)
                 } else {
@@ -891,7 +893,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             panel,
             since: new Date().toISOString(),
             state: panel.state(),
-            touched: nowMillis(),
+            touched: currentMillis(),
             generation: 0,
             closing: false,
             closeReason: "scope released",
@@ -1084,7 +1086,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
      */
     const reopenPending = reopening.withPermit(Effect.gen(function*() {
       if (stopped || restore.size === 0) return
-      const now = nowMillis()
+      const now = currentMillis()
       const present = new Set(here(options.roster()).map(row => row.id))
       // Most recently touched first, so a restart that finds more work than it
       // can hold opens the conversations a person would expect to be there.
