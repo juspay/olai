@@ -443,6 +443,7 @@ const emptyTrashRequest = (
     op: "empty",
     file: piles[0]!,
     ...(edit.was === undefined ? {} : { was: edit.was }),
+    ...(edit.force === true ? { force: true } : {}),
   })
 }
 

@@ -24,6 +24,8 @@ Emptying asks once, and the question counts every row in `_olai/Trash.olai` rath
 
 The page's **Empty trash** button asks that question, pressing it a second time deletes the rows, and **Cancel** leaves them where they are.
 
+After a refusal the page also offers **Empty anyway**.[^force]
+
 > Emptying the Trash is the one write olai cannot undo. What git has already committed can be recovered, and nothing else. A directory with no git repository, or a Trash whose rows git has never committed, has nothing behind it.
 
 With the `outline-olai` plugin off, which is the plugin that reads and writes `.olai` files, the page reads `the outline-olai row is off.`
@@ -33,5 +35,7 @@ With the `outline-olai` plugin off, which is the plugin that reads and writes `.
 [^counts]: What the question counts: when you have selected several rows it counts them rather than naming them, and the rows nested under the ones you are moving are counted as well.
 
 [^drawn]: The **Put back** button appears when the pointer is on the row or the keyboard focus is in it, and is drawn all the time on a screen with no pointer to hover with.
+
+[^force]: The **Empty anyway** button deletes the rows and drops the links, properties and ordering edges that named them. A mirror of a deleted row is removed. The rows holding those references stay, with everything else they say.
 
 [^single]: For a single row the question reads `Permanently delete the one row in Trash? olai can't bring it back. Only what git has already saved can be recovered.`
