@@ -11,10 +11,11 @@ Feature: A node agent tidies its own memory when nobody is looking
 
   These scenarios hold the four things a person could check: the row in the
   transcript, the memo on the node, the commit in the log, and the one thing a
-  sleep must never do, which is wake somebody. The spans are the scenario's own
-  (`@sleep-fast` writes them into the chat row, the same words an operator would
-  write), because the product's are hours — and `@sleep-off` writes the pass's
-  own switch into the same row before the server boots.
+  sleep must never do, which is to wake somebody. The spans are the scenario's
+  own (`@sleep-fast` writes them into the chat row, the same words an operator would
+  write, and turns the pass on there), because the product's are hours and the pass
+  is off until a person turns it on — and `@sleep-off` writes the pass off in the
+  same row before the server boots.
 
   The fake agent's behaviour is chosen by marker files rather than by anything
   said to it: the pass always sends the same words, so there is no verb a
@@ -40,11 +41,13 @@ Feature: A node agent tidies its own memory when nobody is looking
   rows are lost, the mark stays, and the item says `unchanged` — the one that
   failed in CI.
 
-  AND NOTHING IS TIDIED UNTIL SOMEBODY ASKS. The pass is opt-in per chat, off by
-  default, so a scenario that wants the LOOP to pick a node up turns that node's
-  sleep on first — through the row-menu verb a person presses, never by writing
-  the property from the fixture — and the two scenarios that are about the mark
-  being absent or taken off say so themselves.
+  AND NOTHING IS TIDIED UNTIL SOMEBODY ASKS, twice over: the pass is off in the
+  directory's settings until a person turns it on, and off per chat until that
+  chat is marked. A scenario that wants the LOOP to pick a node up therefore has
+  both switched on — the directory switch by `@sleep-fast`, the chat's own
+  through the row-menu verb a person presses, never by writing the property from
+  the fixture — and the two scenarios that are about the mark being absent or
+  taken off say so themselves.
 
   @scratch:chat @git:repo
   Scenario: A node agent whose memory moved sleeps, and the pass is one commit
