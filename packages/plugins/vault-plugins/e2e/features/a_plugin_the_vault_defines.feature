@@ -568,3 +568,23 @@ Feature: A plugin the vault defines
     # ordinary gate, so it is in the ledger beside the code it is about.
     Then the commit ledger includes the "swatch" settings namespace
     And there should be no page errors
+
+  @scratch:plugins
+  Scenario: The ••• opens from the keyboard, and Enter at once trusts the changes
+    Given I open the outline "colours.olai"
+    When I approve the plugin "swatch"
+    And I go to the plugin "swatch"
+    And I open the plugin page's ••• with the keyboard
+    Then the plugin page's ••• menu's "Always trust changes" has the caret
+    When I press "Enter"
+    Then file "_olai/Settings.olai" has namespace "swatch" setting "approved" as "always"
+    And there should be no page errors
+
+  @scratch:plugins
+  Scenario: The ••• opened with the mouse leaves the caret on the panel
+    Given I open the outline "colours.olai"
+    When I approve the plugin "swatch"
+    And I go to the plugin "swatch"
+    And I open the plugin page's •••
+    Then no entry of the plugin page's ••• menu has the caret
+    When I press "Escape"

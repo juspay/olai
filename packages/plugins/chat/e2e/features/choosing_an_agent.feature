@@ -1231,3 +1231,19 @@ Feature: Choosing a node agent's engine
     When I start a fresh session with "Oh My Pi"
     And I open the fold history
     Then the row for "an Oh My Pi conversation" says it has 21 messages
+
+  @opencode @scratch:chat
+  Scenario: The start pill opens the agent menu from the keyboard, and Enter at once starts the first agent
+    When I press the agent start pill on "kitchen" with the keyboard
+    Then the agent menu's first entry has the caret
+    When I press "Enter"
+    Then the agent menu is shut
+    And node agent "kitchen" is unfolded
+    And there should be no page errors
+
+  @opencode @scratch:chat
+  Scenario: The start pill opened with the mouse leaves the caret on the panel
+    When I press the agent start pill on "kitchen"
+    Then no entry of the agent menu has the caret
+    When I press "Escape"
+    Then the agent menu is shut
