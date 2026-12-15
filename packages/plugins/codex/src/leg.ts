@@ -12,10 +12,11 @@ import { namedExactly, type Leg, type Meta, type Reported } from "@kolu/acp/engi
 
 import { AIR } from "./activity.ts"
 
-const fieldIn = (value: unknown, key: string): unknown =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)[key]
-    : undefined
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+}
+
+const fieldIn = (value: unknown, key: string): unknown => record(value)?.[key]
 
 /** The extension is advertised at the initialize response's top-level meta. */
 const steeringAdvertised = (initialized: unknown): boolean =>
@@ -96,10 +97,6 @@ export const CODEX: Leg = {
   models: { config: "model", nameIn: namedExactly },
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
-}
-
 export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined {
-  return record(record(record(rawOutput)?.["result"])?.["structuredContent"])
+  return record(fieldIn(fieldIn(rawOutput, "result"), "structuredContent"))
 }

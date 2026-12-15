@@ -23,9 +23,9 @@ nix build .#codex-agent
 
 Replace each fake hash with the value its failed fixed-output build reports.
 
-The build runs three upstream Vitest files inside the pinned source:
+The build runs three Vitest files inside the pinned source: upstream's
 `steer-events.test.ts` and `plan-review-events.test.ts` (the steering
-opt-in olai sends, including while a plan approval is pending) and olai's own
+opt-in olai sends, including while a plan approval is pending), and olai's own
 `permission-mode.test.ts.in`, copied in, which drives each of the four modes
 through a new and a loaded session to the next `turn/start`. A move that
 changes those contracts fails here, before any olai test runs.
