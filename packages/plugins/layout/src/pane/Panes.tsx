@@ -268,14 +268,34 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
     // repeated as the page GROWS — not on a clock and not frame by frame:
     // a growth is the only event that can change the answer, and the reader
     // taking the page over ends it at once.
+    //
+    // AND IT GIVES WAY once the window has moved since its own last write,
+    // whoever moved it. The window has other owners: a conversation that is
+    // following its newest words puts it at its end one frame after its tab
+    // is shown (`olai-plugin-chat`'s `follow.ts`), and an ask repeated after
+    // that wrote the window back UP to the place saved before — a move the
+    // conversation can only read as a hand, which lets go of following, so
+    // the chat's tab came back above its end and stayed there. The one move
+    // that is not another owner's is the browser's clamp, which lowers the
+    // window to the floor of a page that got shorter under it: that is what
+    // this ask exists to outlast.
+    let wrote = window.scrollY
     const stop = (): void => {
       growing.disconnect()
       for (const gesture of TAKEOVER) removeEventListener(gesture, stop)
       asking = undefined
     }
     const growing = new ResizeObserver(() => {
+      const now = window.scrollY
+      const floor = document.documentElement.scrollHeight - window.innerHeight
+      const clamped = now < wrote && now >= floor - 1
+      if (Math.abs(now - wrote) > 1 && !clamped) {
+        stop()
+        return
+      }
       window.scrollTo({ top, behavior: "instant" })
-      if (window.scrollY >= top) stop()
+      wrote = window.scrollY
+      if (wrote >= top) stop()
     })
     asking = stop
     for (const gesture of TAKEOVER) addEventListener(gesture, stop, { passive: true })

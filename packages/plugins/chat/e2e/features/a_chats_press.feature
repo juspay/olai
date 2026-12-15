@@ -277,13 +277,18 @@ Feature: A press in Chats opens the chat's own desk
     When I scroll this tab down a screen
     And I remember where this tab stands
     And I press Alt+Left
-    # THE CHAT OPENS AT ITS END, as it does in a column on a desktop.
+    # THE CHAT OPENS AT ITS END, as it does in a column on a desktop: at it
+    # to the pixel, and still following, so the way back is not offered.
     Then this tab is at the end of what it shows
+    And the page is at its end
+    And the way back to the newest words is not offered
     When I press Alt+Right
     Then this tab stands where it was left
     # ...AND BACK AGAIN, both ways, with no drift either way.
     When I press Alt+Left
     Then this tab is at the end of what it shows
+    And the page is at its end
+    And the way back to the newest words is not offered
     When I press Alt+Right
     Then this tab stands where it was left
     And there should be no page errors
