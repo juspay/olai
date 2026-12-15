@@ -102,7 +102,8 @@ test("MCP display reads this adapter's announcement and completion", () => {
   expect(CODEX.replyIn(wrapped({ content: [{ type: "text", text: "permission denied" }], isError: true }).rawOutput)).toBeUndefined()
 })
 
-test("dotted titles alone never identify an MCP call", () => {
+test("titles alone never identify an MCP call", () => {
+  expect(CODEX.mcpCall({ title: "olai: outlines_done" }, ["olai"])).toEqual([])
   expect(CODEX.mcpCall({ title: "mcp.olai.outlines_done" }, ["olai"])).toEqual([])
   expect(CODEX.mcpCall({ _meta: { is_mcp_tool_call: true }, rawInput: { server: "olai", tool: 7 } }, ["olai"])).toEqual([])
   expect(CODEX.replyIn({ result: { structuredContent: [] } })).toBeUndefined()
