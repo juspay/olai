@@ -2,9 +2,7 @@
 # convention). nixpkgs and the kolu source are pinned by npins
 # (npins/sources.json) and imported via fetchTarball, which keeps `nix
 # develop` cold eval near a second instead of the several the flake input
-# system costs per input. Add a pin, not an input. bun 1.4.1 is overlaid
-# from the official prebuilt zip (`nix/bun.nix`); drop that overlay when
-# NixOS/nixpkgs#556047 reaches the nixpkgs-unstable pin (bun-nixpkgs-catchup).
+# system costs per input. Add a pin, not an input.
 #
 # `bun2nix` is the ONE documented exception: nixpkgs has no fetchBunDeps /
 # buildBunPackage. Upstream (nix-community/bun2nix) is flake-parts-shaped
