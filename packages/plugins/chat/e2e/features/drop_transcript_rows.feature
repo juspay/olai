@@ -29,6 +29,20 @@ Feature: A transcript row carries its source words
       > you said: hello again
       """
 
+  # THE GRIP IS THE POINTER'S: on a phone a short answer on screen has none
+  # beside it, since the row itself is held to carry it...
+  @phone
+  Scenario: On a phone a short answer draws no grip beside it
+    When I ask the agent "hello"
+    Then the agent is idle
+    And the last answer draws no grip beside it
+
+  # ...and under a mouse the same answer shows its grip.
+  Scenario: On a desktop a short answer shows its grip under the pointer
+    When I ask the agent "hello"
+    Then the agent is idle
+    And the last answer shows its grip under the pointer
+
   Scenario: A message dropped into an outline is one undoable node
     When I ask the agent "a carried sentence"
     Then the agent is idle
