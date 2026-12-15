@@ -44,6 +44,15 @@ export const CLEARANCE_BARS = "--clearance-bars"
  *  reads); from `md` the line of room, once. */
 export const FOOT_CLEARANCE = "-mb-[var(--page-foot)] pb-[var(--clearance-bars)] md:pb-[var(--clearance)]"
 
+/** ...AND WHAT FOLLOWS A BOX HOLDING SUCH A FOOT starts below all of it. The
+ *  reach is a negative margin, and a negative margin pulls up whatever comes
+ *  next: another plugin's face drawn at the same page's foot after the chat's
+ *  (`outline.page.foot`) slid under the pinned foot by the page's padding,
+ *  where nothing in it could be pressed. Worn by the box a pinned foot ends —
+ *  the chat's own foot on a node's page — it gives the next thing back the
+ *  margin the reach took, so that thing stands where it stood. */
+export const AFTER_FOOT = "[&+*]:mt-[var(--page-foot)]"
+
 /** The top of {@link PAGE_INSET} alone, for a page that draws its own centred
  *  column — a plugin's own page: the column keeps its width and its sides, and
  *  its first line starts at the same height as every other page's. One page
