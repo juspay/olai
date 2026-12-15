@@ -1,13 +1,17 @@
+import { CLEARANCE_BARS } from "olai-plugin-layout/clearance"
+
 /**
- * WHICH WAY A LIST HUNG FROM A CHAT PAGE'S STATUS BAR OPENS, and how tall it
- * may be — the model list (`./Model.tsx`) and the strips' panel
- * (`./Strips.tsx`), both hung from the bar's box.
+ * WHICH WAY A LIST HUNG FROM AN AGENT LINE OPENS, and how tall it may be — the
+ * model list (`./Model.tsx`) and the strips' panel (`./Strips.tsx`), both
+ * hung from the line's box.
  *
- * The bar is pinned to the bottom of the page, so up is usually the room. But
- * a conversation shorter than the screen leaves the bar where its last line
- * ends, near the top, and a list opened upward there runs under the app's
- * pinned chrome where nothing in it can be pressed. So the side with more
- * room wins, and the model list, which can be long, is cut to that room.
+ * ONE RULE FOR EVERY LINE: the side with more room wins, and the model list,
+ * which can be long, is cut to that room. A chat page's status bar is pinned
+ * to the bottom, so up is usually the room; but a conversation shorter than
+ * the screen leaves it near the top, where a list opened upward runs under the
+ * app's pinned chrome. A fold's line, or a node page's head, can stand
+ * anywhere, the last stretch of the window included, where a list that only
+ * hung down was cut to almost nothing.
  *
  * THE TOP OF THE ROOM is the chrome the root reserves for jumps (its
  * `scroll-padding-top`, which is `--height-chrome` resolved to pixels,
@@ -37,24 +41,17 @@ export interface Hang {
  *  `env()`, and nought where no layout publishes it. */
 const barsBelow = (): number => {
   const probe = document.createElement("div")
-  probe.style.cssText = "position:fixed;visibility:hidden;height:var(--clearance-bars,0px)"
+  probe.style.cssText = `position:fixed;visibility:hidden;height:var(${CLEARANCE_BARS},0px)`
   document.body.append(probe)
   const height = probe.getBoundingClientRect().height
   probe.remove()
   return height
 }
 
-/** The room under a box, down to the bars at the foot of the page. */
-const roomBelow = (box: DOMRect): number => window.innerHeight - barsBelow() - box.bottom - GAP
-
 export const hangFrom = (bar: Element): Hang => {
   const box = bar.getBoundingClientRect()
   const chrome = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
   const above = box.top - chrome - NAME_LINE - GAP
-  const below = roomBelow(box)
+  const below = window.innerHeight - barsBelow() - box.bottom - GAP
   return above >= below ? { up: true, room: above } : { up: false, room: below }
 }
-
-/** ...and a list that always hangs DOWN from its box — the model list on an
- *  agent line at the top of a page — cut to the room under it. */
-export const hangDown = (from: Element): Hang => ({ up: false, room: roomBelow(from.getBoundingClientRect()) })

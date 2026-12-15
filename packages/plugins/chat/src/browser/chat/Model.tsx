@@ -11,12 +11,11 @@ import { TESTID } from "../../testids.ts"
 import { type Offered, visibleModels } from "./model-filter.ts"
 import type { Setting } from "@kolu/acp/wire"
 import type { Chat } from "./state.ts"
-import { type Hang, hangDown, hangFrom } from "./hang.ts"
+import { type Hang, hangFrom } from "./hang.ts"
 
-/** `foot` is a line at the foot of the screen (a chat page's status bar,
- *  `../agents/AgentLine.tsx`): the list opens to whichever side has the room,
- *  cut to it (`./hang.ts`). */
-export function Model(props: { readonly chat: Chat; readonly name: string; readonly foot?: boolean }) {
+/** The model list hangs from its line to whichever side has the room, cut to
+ *  it (`./hang.ts`), wherever that line stands. */
+export function Model(props: { readonly chat: Chat; readonly name: string }) {
   const state = () => props.chat.state()
   const [pending, setPending] = createSignal(false)
   const [hang, setHang] = createSignal<Hang>()
@@ -178,13 +177,9 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       <button type="button" ref={picker.setTrigger} disabled={disabled()}
         class={`truncate text-left hover:text-accent disabled:cursor-default ${TARGET_BOX} md:min-h-0 md:min-w-0`}
         aria-label="Change model" aria-expanded={picker.open() ? "true" : "false"} onClick={(event) => {
-          // Hung from the line's box: whichever side has room on a status bar,
-          // and down everywhere else — cut, either way, to the room the bars
-          // at the foot of the page leave (`./hang.ts`).
-          if (!picker.open()) {
-            const line = event.currentTarget.offsetParent ?? event.currentTarget
-            setHang(props.foot ? hangFrom(line) : hangDown(line))
-          }
+          // Hung from the line's box, to whichever side has the room, and cut
+          // to it (`./hang.ts`).
+          if (!picker.open()) setHang(hangFrom(event.currentTarget.offsetParent ?? event.currentTarget))
           picker.toggle()
         }}>
         <span data-testid={TESTID.chatModel}>{props.name}</span>
@@ -209,11 +204,13 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
           <For each={state().settings.filter((setting) => setting.kind !== "model")}>
             {(setting) => (
               <li class="border-t border-rule/60 px-2 py-2">
-                <label class="flex items-center justify-between gap-3 text-label">
+                {/* THE ROW IS THE FINGER'S TARGET, not a checkbox scaled to
+                    one: the label holds the setting's name and its control, so
+                    a tap anywhere along it reaches the control. */}
+                <label class={`flex items-center justify-between gap-3 text-label ${TARGET} md:min-h-0`}>
                   <span>{setting.name}</span>
                   <Show when={setting.kind === "choice" ? setting : undefined} fallback={
                     <input type="checkbox" aria-label={setting.name}
-                      class={`${TARGET_BOX} md:min-h-0 md:min-w-0`}
                       checked={setting.value === "true"} disabled={disabled()}
                       onChange={(event) => { const value = event.currentTarget.checked; event.currentTarget.checked = setting.value === "true"; choose(setting, value) }} />
                   }>
