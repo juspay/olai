@@ -695,6 +695,107 @@ Then("the typing box stays where it is while the page scrolls 200 pixels up from
     `the typing box moved from ${Math.round(before.y)} to ${Math.round(after.y)} while the page scrolled up from its end`);
 });
 
+// ── a hand on the page, and the way back to the newest words ────────────
+
+/** Where the page stood when a finger left it: its top, and how far above its
+ *  end that was. One per world, and a world is one scenario. */
+const leftBy = new WeakMap<OlaiWorld, { readonly top: number; readonly short: number }>();
+
+/** The document's own scroll, which is what a phone scrolls: its top, and
+ *  how far the view's bottom is above the end of the page. */
+const pageAt = (world: OlaiWorld) => world.page.evaluate(() => ({
+  top: window.scrollY,
+  short: document.documentElement.scrollHeight - window.scrollY - window.innerHeight,
+  height: document.documentElement.scrollHeight,
+}));
+
+/**
+ * A SLOW FINGER, PULLING THE PAGE BACK FROM ITS END — a thumb moved down the
+ * conversation a few pixels a frame (`world.drag`), started on the words in
+ * the middle of the screen. It fails when the page did not move: a drag that
+ * scrolled nothing says nothing about what the page does next.
+ */
+When("a slow finger pulls the page back {int} pixels", async function (this: OlaiWorld, by: number) {
+  const { width, height } = this.viewport();
+  const before = await pageAt(this);
+  await this.drag({ x: width / 2, y: height * 0.4 }, by);
+  const after = await pageAt(this);
+  // AWAY FROM THE END, which is what the finger did: the top itself may still
+  // have gone down with words that arrived before the hand took the page.
+  assert.ok(after.short > 1 && after.short > before.short, `the finger moved the page nowhere: ${JSON.stringify({ before, after })}`);
+  leftBy.set(this, { top: after.top, short: after.short });
+});
+
+/**
+ * THE PAGE WAS NOT PULLED BACK TO ITS END by anything but a person. A taller
+ * page (a browser bar sliding away) lowers the top to fit, which is the
+ * browser's and may put the view at the end; what may not happen is the view
+ * being written back to the end afterwards, so it stands no lower than the
+ * finger left it and at least as far above the end.
+ */
+Then("the page has not been pulled back to its end", async function (this: OlaiWorld) {
+  const left = leftBy.get(this);
+  assert.ok(left !== undefined, "no finger has left the page anywhere");
+  await this.waitForFrame();
+  const now = await pageAt(this);
+  const said = JSON.stringify({ left, now });
+  assert.ok(now.top <= left.top + 1, `the page was moved down towards its end: ${said}`);
+  assert.ok(now.short >= left.short - 1, `the page was pulled back towards its end: ${said}`);
+});
+
+/** WHILE THE REPLY GROWS UNDER IT, the page stands where the finger left it:
+ *  waited on the page growing by a screen's worth, and read then. */
+Then("the page stays where the finger left it while the reply grows", async function (this: OlaiWorld) {
+  const left = leftBy.get(this);
+  assert.ok(left !== undefined, "no finger has left the page anywhere");
+  const from = (await pageAt(this)).height;
+  await this.waitUntil(async () => (await pageAt(this)).height > from + 200, "the reply to grow the page", HYDRATION_TIMEOUT);
+  const now = await pageAt(this);
+  assert.ok(Math.abs(now.top - left.top) <= 1, `the page moved while the reply grew: ${JSON.stringify({ left, now })}`);
+});
+
+/** The way back to the newest words, on the foot of the conversation in front. */
+const latest = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatLatest));
+
+Then("the way back to the newest words is offered", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.ok(/Latest/.test(await latest(this).innerText()), "the way back does not say Latest");
+});
+
+Then("the way back to the newest words is not offered", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "detached", timeout: HYDRATION_TIMEOUT });
+});
+
+/** The live dot on it, which says words have arrived since the reader left. */
+Then("the way back says nothing new has arrived", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.equal(await latest(this).getAttribute("data-arrived"), null, "the way back says words arrived while nothing did");
+});
+
+Then("the way back says new words have arrived", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => await latest(this).getAttribute("data-arrived") === "true",
+    "the way back to carry the live dot", HYDRATION_TIMEOUT);
+});
+
+When("I tap Latest", async function (this: OlaiWorld) {
+  await this.press(latest(this), "tap");
+});
+
+/** At the end of the page, at once: a tap on the way back is an arrival. */
+Then("the page is at its end", async function (this: OlaiWorld) {
+  await this.waitForFrame();
+  const now = await pageAt(this);
+  assert.ok(now.short <= 1, `the page is ${Math.round(now.short)}px above its end`);
+});
+
+/** A programmatic scroll, which the page hears as a hand: up from the end. */
+When("I scroll the page up {int} pixels", async function (this: OlaiWorld, by: number) {
+  const before = await pageAt(this);
+  await this.page.evaluate((by) => window.scrollBy(0, -by), by);
+  await this.waitUntil(async () => (await pageAt(this)).top <= before.top - by + 1, `the page to scroll up ${by} pixels`);
+  await this.waitForFrame();
+});
+
 /**
  * THE SAME HANDSET, TURNED — 844×390, which is 390×844's other orientation
  * and the width at which this app stops being a phone (`md` is 48rem). One

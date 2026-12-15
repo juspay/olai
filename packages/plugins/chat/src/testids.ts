@@ -377,6 +377,9 @@ export const TESTID = {
    *  header's `chatWorking` says the same fact in the chrome, and this says it
    *  where a person who has just pressed enter is looking. */
   chatBusy: "chat-busy",
+  /** The way back to a conversation's newest words, drawn over its foot while
+   *  the reader is away from them; `data-arrived` once anything has come. */
+  chatLatest: "chat-latest",
   /** The header's SESSIONS pill: this node agent's own conversations, and the
    *  fresh one that ends the current one. Drawn only where the panel's
    *  conversation belongs to a node agent — the `chats` list that stood here

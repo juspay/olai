@@ -62,7 +62,7 @@ import { useWaitingForms } from "./waiting-forms.ts"
  */
 
 import { agentIn } from "olai-plugin-chat/wire"
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js"
 import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
 import { sameList } from "@olai/web/client/same.ts"
 import { TRANSCRIPT_PAGE, TRANSCRIPT_WINDOW } from "olai-plugin-chat/wire"
@@ -114,6 +114,13 @@ const HIDDEN_PLACE: Place = { kind: "hidden" }
  *  that begins its range, not the range's moving fields. */
 const samePlace = (one: Place, other: Place): boolean =>
   one.kind === other.kind && (one.kind !== "head" || other.kind === "head" && one.first === other.first)
+
+/** The newest thing a conversation holds: its last row, and that row's value
+ *  as it stands — what moves when words arrive. */
+interface Newest {
+  readonly key: string | undefined
+  readonly value: unknown
+}
 
 export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
@@ -228,6 +235,42 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   createEffect(() => ({ id: props.chat.state().session?.id, on: shown() }), ({ id }) => {
     if (id === opened) return
     opened = id
+    follower.arrive()
+  })
+
+  /**
+   * WHERE THE READER IS, said to the foot that draws the way back
+   * (`../agents/Fold.tsx`'s `Latest`) through the conversation's own memory
+   * (`./ui.tsx`'s `away`): away while this view is on screen and not
+   * following, and whether anything has ARRIVED since it left.
+   *
+   * ARRIVED IS THE NEWEST ROW, not the content's size. What was newest when
+   * the reader left is kept while they are away — the last row and its value
+   * — and words arriving move one or the other: a new row, or the row being
+   * said into growing. Rows loaded above by **Earlier messages**, or a tool's
+   * detail opened, change the size and not the newest row, and are not news.
+   */
+  const newest = (): Newest => {
+    const key = props.chat.rows().at(-1)
+    return { key, value: key === undefined ? undefined : props.chat.entry(key)() }
+  }
+  const leftWith = createMemo<Newest | undefined>(
+    (was) => follower.following() ? undefined : was ?? untrack(newest),
+    { name: "transcript.left" },
+  )
+  props.chat.ui.away.bind(() => {
+    const left = leftWith()
+    if (left === undefined || !shown()) return null
+    const now = newest()
+    return { arrived: now.key !== left.key || now.value !== left.value }
+  })
+  /** ...and a press on it, which is a person arriving: a ticket, honoured by
+   *  remembering the number answered, as the reveal's is. */
+  const [latest] = props.chat.ui.latest
+  let answered = 0
+  createEffect(() => latest(), (ticket) => {
+    if (ticket === answered) return
+    answered = ticket
     follower.arrive()
   })
 

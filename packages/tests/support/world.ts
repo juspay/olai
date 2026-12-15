@@ -2619,6 +2619,25 @@ export class OlaiWorld extends World {
   }
 
   /**
+   * A SLOW FINGER ON THE PAGE: down at `at`, moved `by` pixels (down is
+   * positive, which scrolls the page back towards its top), a few pixels a
+   * frame, and lifted. The pace is the FRAME's, not a clock's: each move is
+   * followed by a drawn frame, which is when the browser turns a moved touch
+   * into a scroll and dispatches its `scroll` event — the moment a page
+   * following its newest words decides whether a hand has taken it.
+   */
+  async drag(at: Point, by: number, perFrame = 3): Promise<void> {
+    await this.finger("touchStart", at);
+    const steps = Math.max(1, Math.ceil(Math.abs(by) / perFrame));
+    for (let step = 1; step <= steps; step++) {
+      await this.finger("touchMove", { x: at.x, y: at.y + (by * step) / steps });
+      await this.waitForFrame();
+    }
+    await this.finger("touchEnd");
+    await this.waitForFrame();
+  }
+
+  /**
    * Tap SOMEWHERE ELSE, which {@link clickAway} cannot do on a phone: the
    * sidebar it presses is a drawer there, and putting it up first would be
    * pressing something rather than pressing nothing.

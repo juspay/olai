@@ -64,6 +64,78 @@ Feature: The chat on a phone
     And the typing box stays where it is while the page scrolls 200 pixels up from its end
     And there should be no page errors
 
+  # ── a hand on the conversation ──────────────────────────────────────────
+
+  # A HAND THAT MOVES UP LETS GO AT ONCE. Safari's bar sliding away makes the
+  # page taller and lowers its top to fit, which is the browser's move; the
+  # page is not then written back to its end when the bar comes back.
+  @phone
+  Scenario: On a phone a finger that pulls the page back keeps it there while a browser bar slides
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And a slow finger pulls the page back 30 pixels
+    And the page is the size "an iPhone 13 in Safari with its bar away" gives
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the page has not been pulled back to its end
+    And the way back to the newest words is offered
+    And there should be no page errors
+
+  # ...AND WHILE A REPLY STREAMS: the words keep coming under a reader who has
+  # left them, the way back says so, and a tap on it is an arrival.
+  @phone
+  Scenario: On a phone a finger that pulls back during a reply is left there, and Latest follows the reply again
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I ask the agent "stream slow"
+    Then the agent is working
+    When a slow finger pulls the page back 30 pixels
+    Then the page stays where the finger left it while the reply grows
+    And the way back to the newest words is offered
+    And the way back says new words have arrived
+    When I tap Latest
+    Then the page is at its end
+    And the way back to the newest words is not offered
+    When the agent is idle
+    Then the page is at its end
+    And there should be no page errors
+
+  # THE DOT IS NEWS: none while nothing has come, and it lights when a reply
+  # arrives under a reader who is up the page. Back at the end, the way back
+  # is gone.
+  @phone
+  Scenario: On a phone the way back lights when a reply arrives and goes at the end
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I scroll the page up 400 pixels
+    Then the way back to the newest words is offered
+    And the way back says nothing new has arrived
+    When I ask the agent "and the hinges"
+    Then the way back says new words have arrived
+    When the agent is idle
+    And I scroll the page to its end
+    Then the way back to the newest words is not offered
+    And there should be no page errors
+
   # ── no thumb bar on a chat's own page ───────────────────────────────────
 
   # IN EVERY STATE THE PAGE DRAWS: the door of an item with no chat yet, the
