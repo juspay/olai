@@ -20,7 +20,6 @@ import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
 import { Strips } from "../chat/Strips.tsx"
 import { Conversation, FOOT } from "./Fold.tsx"
-import { AFTER_FOOT } from "olai-plugin-layout/clearance"
 import { AskBox } from "./AskBox.tsx"
 import { ChatBeside, useBeside } from "./ChatBeside.tsx"
 
@@ -230,7 +229,13 @@ export function PageFoot(props: { readonly node: string; readonly bar?: boolean 
 function PageConversation(props: { readonly node: string; readonly bar?: boolean }) {
   const page = usePage(() => props.node)
   return <Show when={page()}>{owner =>
-    <div class={`mt-6 ${AFTER_FOOT}`} data-testid={TESTID.agentPageFoot} data-agent={props.node}>
+    // THE PINNED BOX REACHES THROUGH THE PAGE'S PADDING ONLY WHILE THIS IS THE
+    // PAGE'S LAST THING (`olai-plugin-layout/clearance`'s `FOOT_CLEARANCE`).
+    // Another plugin's face hung at a node page's foot after this one
+    // (`outline.page.foot`) would be pulled up under the box by the reach; so
+    // while anything follows, this box takes the reach to nought for itself,
+    // and touches nothing that is not its own.
+    <div class="mt-6 [&:not(:last-child)]:[--page-foot:0px]" data-testid={TESTID.agentPageFoot} data-agent={props.node}>
       <Show when={owner().chat()} keyed fallback={<PlainComposer node={props.node} page={owner()} />}>{chat =>
         <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} /></AroundRows>
       }</Show>
