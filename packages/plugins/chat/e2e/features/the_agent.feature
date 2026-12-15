@@ -2123,9 +2123,10 @@ Feature: Talking to a node agent
     And the node agent's fold is ready
     # The human's ask, verbatim: outside with only the phone, wanting to take
     # photos into the chat. One invocation of a camera is ONE photo, so the
-    # strip is what makes it several — shoot → chip → shoot again — and the
-    # taps are the same two taps every time, with the `+` beside it exactly
-    # as reachable as it always was.
+    # strip is what makes it several — shoot → chip → shoot again. On a phone
+    # the camera is a row of "+", beside the library and the agent's
+    # commands, so the row under the box stays one row through a turn.
+    Then the composer's + holds "Attach a file, Take a photo, Record a video, Commands"
     #
     # The same photo TWICE is two attachments — what the chips pin here is
     # the SERVER's answer to a name it has already stored (`porch-1.jpg`)

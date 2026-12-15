@@ -22,7 +22,8 @@ import { AgentLine } from "./AgentLine.tsx"
 import { Strips } from "../chat/Strips.tsx"
 import { Transcript } from "../chat/Transcript.tsx"
 import { Preview } from "../chat/Preview.tsx"
-import { Busy } from "../chat/Busy.tsx"
+import { Busy, FootLine } from "../chat/Busy.tsx"
+import { desktop } from "../shell.ts"
 import { Composer } from "../chat/Composer.tsx"
 import { DropTarget } from "../chat/DropTarget.tsx"
 import { createHolding } from "../chat/holding.ts"
@@ -130,6 +131,9 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
     return forget
   })
   const holding = createHolding(props.chat)
+  /** A page's pinned foot below `md`: one status line for the strip and the
+   *  composer's notes. */
+  const oneLine = () => props.page === true && !desktop()
   return <div class="flex min-h-0 flex-col" data-testid={TESTID.chatPanel}
     data-drawn={props.page === true ? "page" : "fold"}
     data-session-id={props.chat.state().session?.id} data-session-title={props.chat.state().session?.title ?? undefined} data-status={props.chat.state().status} data-pending-sends={props.chat.pendingSends()}>
@@ -154,8 +158,10 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
       <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
       <div class={{ [FOOT]: props.page === true, "relative shrink-0": props.page !== true }}>
         <Latest chat={props.chat} />
-        <Show when={props.bar} fallback={<Busy chat={props.chat} />}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
-        <Composer chat={props.chat} holding={holding} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
+        {/* A PAGE'S FOOT BELOW `md` SAYS IT ON ONE LINE: the strip and the
+            composer's own notes share it (`../chat/Busy.tsx`'s `FootLine`). */}
+        <Show when={props.bar} fallback={<Show when={oneLine()} fallback={<Busy chat={props.chat} />}><FootLine chat={props.chat} holding={holding} /></Show>}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
+        <Composer chat={props.chat} holding={holding} notesInFoot={oneLine()} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
       </div>
     </DropTarget>}>{unopened => <>
       <Unopened chat={props.chat} unopened={unopened()} node={props.node} />

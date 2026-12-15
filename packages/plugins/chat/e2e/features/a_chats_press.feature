@@ -338,6 +338,9 @@ Feature: A press in Chats opens the chat's own desk
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
+    # The narrowest phone anything must fit, where a wrapped row would show
+    # first.
+    And the page is the size "a small phone" gives
     Then the chat page conversation is ready
     When I ask the agent "hold"
     Then the agent is working

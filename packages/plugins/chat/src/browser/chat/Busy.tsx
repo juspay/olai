@@ -39,6 +39,8 @@ import { Show } from "solid-js"
 
 import { TESTID } from "../../testids.ts"
 import { type Busy as Doing, busyIn } from "./busy.ts"
+import type { Holding } from "./holding.ts"
+import { promisedIn } from "./mid-turn.ts"
 import { LIVE_DOT } from "./live.ts"
 import type { Chat } from "./state.ts"
 
@@ -78,6 +80,48 @@ export function Busy(props: { readonly chat: Chat }) {
           <span class="truncate">{what()}</span>
         </div>
       )}
+    </Show>
+  )
+}
+
+/**
+ * ONE STATUS LINE, in a page's pinned foot below `md`: what this strip says,
+ * and what the composer's own note row would say under the box — a file being
+ * attached, the promise that a message waits its turn — on the one line above
+ * the box. A phone's foot is spent out of the only band a person reads, so a
+ * turn makes it taller by this line and nothing else, and "Waiting on your
+ * answer" is said here once rather than here and under the box.
+ *
+ * The parts keep the ids each wears where it is drawn on its own
+ * (`chatBusy`, `chatWaiting`, `chatUploadProgress`, `chatQueues`), so what a
+ * reader is told is the same fact by the same name wherever it is said.
+ */
+export function FootLine(props: { readonly chat: Chat; readonly holding: Holding }) {
+  const busy = () => busyIn(props.chat.state())
+  const promised = () => promisedIn(props.chat.state())
+  const sending = () => props.holding.sending()
+  return (
+    <Show when={busy() !== null || sending() > 0 || promised()}>
+      <div
+        class="flex shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap border-t border-rule px-3 py-1.5 text-label"
+        data-testid={TESTID.chatFootLine}
+        aria-live="polite"
+      >
+        <Show when={busy()}>{(doing) =>
+          <span class="flex min-w-0 shrink items-center gap-2 text-doing" data-testid={TESTID.chatBusy}>
+            <span class={LIVE_DOT} aria-hidden="true" />
+            <span class="truncate" data-testid={doing().kind === "waiting" ? TESTID.chatWaiting : undefined}>{saying(doing())}</span>
+          </span>
+        }</Show>
+        <Show when={sending() > 0}>
+          <span class="shrink-0 tabular-nums text-caption text-muted" data-testid={TESTID.chatUploadProgress}>
+            Attaching{sending() > 1 ? ` ${sending()}` : ""}… {props.holding.progress()}%
+          </span>
+        </Show>
+        <Show when={promised()}>
+          <span class="truncate text-caption text-muted" data-testid={TESTID.chatQueues}>Messages wait their turn</span>
+        </Show>
+      </div>
     </Show>
   )
 }

@@ -377,6 +377,10 @@ export const TESTID = {
    *  header's `chatWorking` says the same fact in the chrome, and this says it
    *  where a person who has just pressed enter is looking. */
   chatBusy: "chat-busy",
+  /** A page's one status line above its box below `md`: the busy strip and
+   *  the composer's own notes together (`./browser/chat/Busy.tsx`'s
+   *  `FootLine`). */
+  chatFootLine: "chat-foot-line",
   /** The way back to a conversation's newest words, drawn over its foot while
    *  the reader is away from them; `data-arrived` once anything has come. */
   chatLatest: "chat-latest",
@@ -911,8 +915,16 @@ export const TESTID = {
    *  attribute the ids in the agent's own prose are marked with — one selector
    *  for every reference, however it got there (`./browser/chat/refs.ts`). */
   chatNodeRef: "chat-node-ref",
-  /** The file picker beside the input — a phone has no Ctrl+V. */
+  /** The file picker beside the input — a phone has no Ctrl+V. Below `md`,
+   *  where it opens a menu of every door (`aria-haspopup="menu"`), it is that
+   *  menu's "+" ({@link chatPlusMenu}). */
   chatAttachButton: "chat-attach",
+  /** What "+" opens below `md`: one row per door to what is attached or
+   *  inserted. The photo, video and commands rows wear the ids their buttons
+   *  wear from `md` up. */
+  chatPlusMenu: "chat-plus-menu",
+  /** The row of {@link chatPlusMenu} that opens the file picker. */
+  chatAttachFile: "chat-attach-file",
   /** The camera's door beside the `+` — the second entry a phone gets
    *  (`./browser/chat/camera.ts`). Its input carries `capture="environment"`, which is
    *  what makes a phone's browser open the camera itself. Drawn ONLY where

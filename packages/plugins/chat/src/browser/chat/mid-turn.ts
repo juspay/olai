@@ -16,7 +16,7 @@
  *   - `word`: the plugin's declared word, for what neither can say (today,
  *     that the turn ends).
  */
-import type { Talking } from "olai-plugin-chat/wire"
+import { agentIn, type ChatState, type Talking } from "olai-plugin-chat/wire"
 
 /** What a message sent while a turn works does, as the server publishes it. */
 export type SaidMidTurn = Pick<Extract<Talking, { kind: "agent" }>, "queues" | "steers" | "midTurn">
@@ -34,3 +34,10 @@ export const midTurnOf = (said: SaidMidTurn | null | undefined): MidTurn => ({
   taken: said?.steers === true,
   word: said?.midTurn,
 })
+
+/** WHETHER A SEND NOW IS PROMISED A TURN: a turn is running, and what is sent
+ *  while it runs waits for it (`kept`). The one rule behind the line that says
+ *  **Messages wait their turn**, wherever that line is drawn — the composer's
+ *  own note row (`./Composer.tsx`) or a page's foot line (`./Busy.tsx`). */
+export const promisedIn = (state: ChatState): boolean =>
+  state.status === "thinking" && midTurnOf(agentIn(state)).kept

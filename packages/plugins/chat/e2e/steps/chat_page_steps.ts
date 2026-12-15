@@ -739,6 +739,100 @@ Then("the typing box is no taller than {int}% of the page", async function (this
   assert.ok(box.height > 40, `the typing box did not grow with its draft: ${Math.round(box.height)}px`);
 });
 
+// ── the row under the box, and the line above it ─────────────────────────
+
+/** The row of controls under the box in front: Send's own row. */
+const controlRow = (world: OlaiWorld): Locator =>
+  world.frontLane().locator(selector(TESTID.chatSend)).first().locator("xpath=..");
+
+/**
+ * ONE ROW: every control under the box stands at the same top. A row that
+ * wrapped put Send, or Cancel, on a line of its own, and the foot of the
+ * page grew by that line for the length of every turn.
+ */
+Then("the controls under the box stand on one row", async function (this: OlaiWorld) {
+  const row = controlRow(this);
+  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const tops = await row.evaluate((element) => [...element.querySelectorAll<HTMLElement>("button")]
+    .filter((button) => button.offsetParent !== null && button.closest("[role=menu]") === null)
+    .map((button) => ({ name: button.getAttribute("aria-label") ?? button.innerText.trim(), top: Math.round(button.getBoundingClientRect().top) })));
+  const { width } = this.viewport();
+  assert.ok(tops.length > 1, `the row under the box has ${tops.length} controls`);
+  assert.ok(tops.every((one) => Math.abs(one.top - tops[0]!.top) <= 1),
+    `the controls under the box wrap at ${width} wide: ${JSON.stringify(tops)}`);
+});
+
+Then("Send says {string}", async function (this: OlaiWorld, words: string) {
+  const send = this.frontLane().locator(selector(TESTID.chatSend)).first();
+  await this.waitUntil(async () => oneLine(await send.innerText()) === words, `Send to say ${words}`);
+});
+
+/** Where the box's top stood, for the next step to compare with. One per
+ *  world, and a world is one scenario. */
+const boxStood = new WeakMap<OlaiWorld, number>();
+const boxTop = async (world: OlaiWorld): Promise<number> => {
+  const box = await world.frontLane().locator(selector(TESTID.chatInput)).first().boundingBox();
+  assert.ok(box !== null, "the typing box is not drawn");
+  return box.y;
+};
+
+When("I remember where the typing box stands", async function (this: OlaiWorld) {
+  boxStood.set(this, await boxTop(this));
+});
+
+/**
+ * WHILE A TURN RUNS THE FOOT IS TALLER BY ONE LINE AND NOTHING ELSE: the box
+ * stands higher than it did by no more than the height of the status line
+ * above it, read once that line is on screen.
+ */
+Then("the typing box stands no more than the status line higher than it did", async function (this: OlaiWorld) {
+  const was = boxStood.get(this);
+  assert.ok(was !== undefined, "nothing remembered where the box stood");
+  const line = this.frontLane().locator(selector(TESTID.chatFootLine)).first();
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitForFrame();
+  const tall = (await line.boundingBox())?.height ?? 0;
+  const now = await boxTop(this);
+  assert.ok(was - now <= tall + 1 && was - now >= 0,
+    `the box rose ${Math.round(was - now)}px for a status line ${Math.round(tall)}px tall`);
+});
+
+Then("the typing box stands where it did", async function (this: OlaiWorld) {
+  const was = boxStood.get(this);
+  assert.ok(was !== undefined, "nothing remembered where the box stood");
+  await this.waitForFrame();
+  const now = await boxTop(this);
+  assert.ok(Math.abs(now - was) <= 1, `the box stands at ${Math.round(now)}, not at ${Math.round(was)}`);
+});
+
+/** SAID ONCE in the foot of the page: the status line carries it, and the
+ *  note row under the box does not say it again. */
+Then("the foot says {string} once", async function (this: OlaiWorld, words: string) {
+  const foot = this.frontLane().locator(selector(TESTID.agentPageFoot)).first();
+  await foot.getByText(words, { exact: true }).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual(await foot.getByText(words, { exact: true }).count(), 1, `the foot says "${words}" more than once`);
+});
+
+// ── "+" from the keyboard ────────────────────────────────────────────────
+
+const plus = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatAttachButton)).first();
+
+When("I open + from the keyboard", async function (this: OlaiWorld) {
+  await plus(this).focus();
+  await this.page.keyboard.press("Enter");
+  await this.frontLane().locator(selector(TESTID.chatPlusMenu)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+Then("the caret is on the first row of +", async function (this: OlaiWorld) {
+  const first = this.frontLane().locator(`${selector(TESTID.chatPlusMenu)} [role="menuitem"]`).first();
+  await this.waitUntil(async () => await first.evaluate((row) => row === document.activeElement), "the caret to land on the first row of +");
+});
+
+Then("+ is shut with the caret on it", async function (this: OlaiWorld) {
+  await this.frontLane().locator(selector(TESTID.chatPlusMenu)).waitFor({ state: "detached", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => await plus(this).evaluate((button) => button === document.activeElement), "the caret to go back to +");
+});
+
 // ── a hand on the page, and the way back to the newest words ────────────
 
 /** Where the page stood when a finger left it: its top, and how far above its

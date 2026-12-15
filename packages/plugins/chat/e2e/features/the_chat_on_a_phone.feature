@@ -203,6 +203,112 @@ Feature: The chat on a phone
       | large  |
       | medium |
 
+  # ── one row under the box, one line above it ────────────────────────────
+
+  # THE ROW UNDER THE BOX STAYS ONE ROW in every state it has, down to the
+  # narrowest phone: the camera, the video and the agent's commands are inside
+  # "+", so a turn adds Cancel and Interrupt beside Send and nothing wraps.
+  @phone
+  Scenario Outline: On <phone> the controls under the box stay on one row in every state
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "<phone>" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    And the controls under the box stand on one row
+    When I ask the agent "hold"
+    Then the agent is working
+    And the composer offers an interruption
+    And the controls under the box stand on one row
+    When the agent is released
+    Then the agent is idle
+    When I ask the agent "ask"
+    Then the chat shows a question
+    And the controls under the box stand on one row
+    When I cancel the turn
+    Then the agent is idle
+    # A SEND REFUSED keeps its words, and Send says it will send them again:
+    # the widest Send there is. A node named in the message and then gone
+    # from its outline is what the server refuses.
+    When I type "context @ord" into the chat
+    Then the completion offers "order"
+    When I press "Enter" in the chat
+    Then the composer is armed with "order"
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"demo","parent":"kitchen","ord":"a0","title":"take out the old counters","done":"2026-08-03"}
+      {"id":"install","parent":"kitchen","ord":"a2","title":"install the cabinets","doing":"2026-08-02"}
+      """
+    # ...gone from the server too, which another tab reading the outline shows.
+    And I open another browser tab
+    And I open the outline "house.olai"
+    Then the node "order" is not shown
+    When I use the original browser tab
+    And I send the chat message
+    Then the chat shows a refusal
+    And Send says "Send again"
+    And the controls under the box stand on one row
+    And there should be no page errors
+
+    Examples:
+      | phone                   |
+      | a small phone           |
+      | the Fold's cover screen |
+      | an iPhone 13 in Safari  |
+
+  # A TURN MAKES THE FOOT TALLER BY ONE LINE AND NOTHING ELSE: what the
+  # agent is doing, said once above the box, and the row under it unwrapped.
+  @phone
+  Scenario: On a phone a turn adds one status line to the foot, and takes it away again
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I remember where the typing box stands
+    And I ask the agent "stream slow"
+    Then the agent is working
+    And the typing box stands no more than the status line higher than it did
+    And the controls under the box stand on one row
+    When the agent is idle
+    Then the typing box stands where it did
+    And there should be no page errors
+
+  # A QUESTION WAITING is said once, on the status line: the note row under
+  # the box does not say it again.
+  @phone
+  Scenario: On a phone a question waiting is said once in the foot
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "ask"
+    Then the chat shows a question
+    And the foot says "Waiting on your answer" once
+    And there should be no page errors
+
+  # "+" IS A MENU, and a keyboard reaches it: opened with a key the caret is
+  # on its first row, and Escape shuts it and hands the caret back.
+  @phone
+  Scenario: On a phone + opens from the keyboard on its first row, and Escape gives the caret back
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I open + from the keyboard
+    Then the caret is on the first row of +
+    When I press "Escape"
+    Then + is shut with the caret on it
+    And there should be no page errors
+
   # ── no thumb bar on a chat's own page ───────────────────────────────────
 
   # IN EVERY STATE THE PAGE DRAWS: the door of an item with no chat yet, the

@@ -3898,6 +3898,24 @@ const emptyDragAt = (world: OlaiWorld, at: PluginTestId, kind: string): Promise<
     )
   }, { at: world.chatSelector(selector(at)), kind });
 
+/**
+ * A DOOR TO WHAT IS ATTACHED, pressed the way a person reaches it. Below `md`
+ * "+" is a menu of every door (`aria-haspopup="menu"`), so it is opened first
+ * and the door is its row; from `md` up each door is a button of its own, and
+ * the file picker's is "+" itself.
+ */
+const attachDoor = async (world: OlaiWorld, id: PluginTestId): Promise<Locator> => {
+  const plus = world.chat(CHAT_ATTACH_BUTTON);
+  await plus.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  if ((await plus.getAttribute("aria-haspopup")) !== "menu") {
+    return id === PLUGIN_TESTID.chatAttachFile ? plus : world.chat(selector(id));
+  }
+  if ((await plus.getAttribute("aria-expanded")) !== "true") await plus.click();
+  const row = world.chat(`${selector(PLUGIN_TESTID.chatPlusMenu)} ${selector(id)}`);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  return row;
+};
+
 When(
   "I pick {string} with the attach button",
   async function (this: OlaiWorld, name: string) {
@@ -3920,9 +3938,10 @@ When(
       `the picker offers "${accept}", which does not include "${extension}" — ` +
         `so a file the gate would take cannot be chosen`,
     );
+    const door = await attachDoor(this, PLUGIN_TESTID.chatAttachFile);
     const [chooser] = await Promise.all([
       this.page.waitForEvent("filechooser"),
-      this.chat(CHAT_ATTACH_BUTTON).click(),
+      door.click(),
     ]);
     await chooser.setFiles({
       name: spec.name,
@@ -3955,9 +3974,10 @@ When(
       accept !== null && accept.includes("image/"),
       `the camera offers "${accept}" — and one shot is only ever a picture`,
     );
+    const door = await attachDoor(this, PLUGIN_TESTID.chatCameraButton);
     const [chooser] = await Promise.all([
       this.page.waitForEvent("filechooser"),
-      this.chat(CHAT_CAMERA_BUTTON).click(),
+      door.click(),
     ]);
     await chooser.setFiles({
       name: spec.name,
@@ -3983,8 +4003,8 @@ When("I record a video called {string}", async function (this: OlaiWorld, name: 
   const hole = this.chat(`${CHAT_PANEL} input[type=file][accept="video/*"]`);
   assert.strictEqual(await hole.getAttribute("capture"), "environment");
   assert.strictEqual(await hole.getAttribute("multiple"), null);
-  const button = this.chat(selector(PLUGIN_TESTID.chatVideoButton));
-  assert.strictEqual(await button.getAttribute("aria-label"), "Record a video");
+  const button = await attachDoor(this, PLUGIN_TESTID.chatVideoButton);
+  assert.strictEqual((await button.getAttribute("aria-label")) ?? oneLine(await button.innerText()), "Record a video");
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
     button.click(),
@@ -3995,17 +4015,19 @@ When("I record a video called {string}", async function (this: OlaiWorld, name: 
 });
 
 When("I record an unnamed QuickTime video", async function (this: OlaiWorld) {
+  const door = await attachDoor(this, PLUGIN_TESTID.chatVideoButton);
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
-    this.chat(selector(PLUGIN_TESTID.chatVideoButton)).click(),
+    door.click(),
   ]);
   await chooser.setFiles({ name: "", mimeType: "video/quicktime", buffer: Buffer.from(TINY_MP4, "base64") });
 });
 
 When("I dismiss the camcorder", async function (this: OlaiWorld) {
+  const door = await attachDoor(this, PLUGIN_TESTID.chatVideoButton);
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
-    this.chat(selector(PLUGIN_TESTID.chatVideoButton)).click(),
+    door.click(),
   ]);
   await chooser.setFiles([]);
 });
@@ -4020,11 +4042,33 @@ When("I dismiss the camera", async function (this: OlaiWorld) {
   // (on the browsers that fire for it) a `change` — the same shape a
   // cancelled picker takes. The box must then be exactly as it was, which is
   // what the next step is for.
+  const door = await attachDoor(this, PLUGIN_TESTID.chatCameraButton);
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
-    this.chat(CHAT_CAMERA_BUTTON).click(),
+    door.click(),
   ]);
   await chooser.setFiles([]);
+});
+
+/** WHAT "+" HOLDS below `md`, in order: its menu opened and read by the
+ *  rows' own words, then put away with `Escape`. The separate buttons are not
+ *  drawn there — the row is one row because they are inside "+". */
+Then("the composer's + holds {string}", async function (this: OlaiWorld, labels: string) {
+  const plus = this.chat(CHAT_ATTACH_BUTTON);
+  await plus.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await plus.getAttribute("aria-haspopup"), "menu", "+ opens no menu");
+  for (const id of [PLUGIN_TESTID.chatCameraButton, PLUGIN_TESTID.chatVideoButton, PLUGIN_TESTID.chatCommands]) {
+    assert.strictEqual(await this.chat(`${CHAT_PANEL} ${selector(id)}`).count(), 0, `${id} is drawn beside +`);
+  }
+  await plus.click();
+  const menu = this.chat(selector(PLUGIN_TESTID.chatPlusMenu));
+  await menu.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  // The agent's commands arrive after the conversation opens, and the open
+  // menu draws them when they do: waited for, as the reader would.
+  await this.waitUntil(async () => (await menu.getByRole("menuitem").allInnerTexts()).map(oneLine).join(", ") === labels,
+    `+ to hold ${labels}`);
+  await this.page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 Then("the composer is not offering a camera", async function (this: OlaiWorld) {

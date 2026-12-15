@@ -12,6 +12,17 @@ On a phone, a chat's page gives the screen to the conversation and the box you t
 
 `Return` starts a new line, and **Send** sends.[^return] While you type, the bar of buttons at the bottom of other pages stands aside.[^keyboard]
 
+The `+` under the box opens a menu of what you can add:[^plus]
+
+| Entry | What it does |
+| --- | --- |
+| **Attach a file** | opens the phone's files and photos |
+| **Take a photo** | opens the camera |
+| **Record a video** | opens the camera, recording |
+| **Commands** | lists the agent's `/` commands |
+
+While the agent works, one line above the box says what it is doing.[^line]
+
 ## Leave a chat's page
 
 | To go to | Tap |
@@ -30,6 +41,10 @@ On a phone, a chat's page gives the screen to the conversation and the box you t
 [^return]: This holds wherever the pointer is a finger, a tablet too: in a conversation's box and in the box that starts one. A list of names or commands open over the box still takes `Return` for the row it is on. With a mouse, `Enter` sends and `Shift` + `Enter` starts a new line.
 
 [^keyboard]: The bar comes back when the keyboard goes down. Text in the boxes you type in on a chat is 16 pixels or more, so the phone does not zoom in when you tap one.
+
+[^plus]: The camera entries are there where the pointer is a finger, and **Commands** where the agent offers commands. With only a file to attach, `+` opens the files straight away. On a wider screen each entry is a button of its own beside `+`. Opened from the keyboard, the menu puts the caret on its first entry, and `Escape` closes it.
+
+[^line]: The line also says when a file is being attached, and **Messages wait their turn** for an agent that keeps what you send while it works. **Waiting on your answer** is said there once. The buttons under the box stay on one row: **Cancel** and **Interrupt** stand beside **Send** while a turn runs.
 
 [^name]: The row or document opens in the next tab along, and the conversation stays in its own tab.
 
