@@ -108,11 +108,16 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
   Scenario: While a thumb types, the bar stands aside and its room goes with it
     Given I open the outline "house.olai"
     Then the thumb bar is drawn
-    When I click the title of "install"
+    When I note which thumb bar is drawn
+    And I click the title of "install"
     Then there is no thumb bar
     And the page keeps room for the home indicator alone
+    And the thumb bar is out of reach of the keyboard and a screen reader
     When I put the keyboard down
     Then the thumb bar is drawn
+    # SHOWN AGAIN, NOT BUILT AGAIN: the bar and every door in it stayed on
+    # the page, hidden, while the keyboard was up.
+    And the thumb bar is the one drawn before the keyboard went up
     And there should be no page errors
 
   Scenario: Typing on a desktop leaves the foot of the page as it was

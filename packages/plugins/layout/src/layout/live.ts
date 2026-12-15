@@ -126,13 +126,21 @@ export const publishTyping = (value: boolean): void => { state()?.setTyping(valu
 const thumbTyping: Accessor<boolean> = () => thumb() && (state()?.typing() ?? false)
 
 /**
- * IS THE THUMB BAR DRAWN — ONE FACT, read by the frame that draws it
+ * DOES THIS SCREEN HAVE A THUMB BAR AT ALL: a phone's, while any plugin put a
+ * door in it (`seated`; an empty bar is no bar). The frame keeps the bar, and
+ * every door in it, mounted for as long as this holds (`../Frame.tsx`), and
+ * {@link thumbBar} only shows or hides it: a keyboard going up and down, or a
+ * chat's page coming to the front, must not rebuild every plugin's door.
+ */
+export const thumbSeat = (seated: boolean): boolean => seated && !desktop()
+
+/**
+ * IS THE THUMB BAR DRAWN — ONE FACT, read by the frame that shows it
  * (`../Frame.tsx`) and by what publishes its height (`./css.ts`), so the bar
- * and the room every page keeps for it cannot disagree. `seated` is whether
- * any plugin put a door in it: an empty bar is no bar. Not while a page in
+ * and the room every page keeps for it cannot disagree. Not while a page in
  * front asks to be drawn without it, and not while a thumb is typing.
  */
-export const thumbBar = (seated: boolean): boolean => seated && !desktop() && !thumbsAway() && !thumbTyping()
+export const thumbBar = (seated: boolean): boolean => thumbSeat(seated) && !thumbsAway() && !thumbTyping()
 
 /**
  * A page saying it is drawn WITHOUT the thumb bar while it is in front.
