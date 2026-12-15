@@ -7,8 +7,8 @@
  * The ITEM first, on one line: its mark, its name as the page's own title,
  * on a desktop the path of the note or the outline the node is written in
  * (in the small mono a place is written in everywhere else), how the chat
- * STANDS at the right of it (read-only — the page IS the conversation, so
- * there is nothing here for a press to unfold). The name itself is the door
+ * STANDS at the right of it — read-only where the agent line is the status
+ * bar, and the door to that line where it is not (`LineDoor`). The name itself is the door
  * back to the item: pressed, the item opens on the left and the chat on its
  * right (`./SubjectDoor.tsx`). That line is the one thing pinned at the top,
  * at every size.
@@ -25,7 +25,8 @@
  * already was, beside the box a person is looking at. ON A PHONE (`roomy`
  * below) the agent line and its strips stay under the item's line as the node
  * page draws them (`./Page.tsx`'s `PageHead`) and scroll away with the chat:
- * a phone's foot is the box and its keyboard, with no room for a bar.
+ * a phone's foot is the box and its keyboard, with no room for a bar. The
+ * mark beside the name, which stays pinned, opens the same line under it.
  *
  * NO BREADCRUMB. A chat is not inside anything — it belongs to one item, the
  * item is the title, and the trail above a note would be a trail to a file
@@ -70,7 +71,11 @@ import { AboutBox } from "./Door.tsx"
 import { lostOf } from "./lost.ts"
 import { LostNote } from "./Lost.tsx"
 import { SubjectDoor } from "./SubjectDoor.tsx"
-import { PageFoot, PageHead } from "./Page.tsx"
+import { PageFoot, PageHead, usePage } from "./Page.tsx"
+import { AgentLine } from "./AgentLine.tsx"
+import { AgentAbove } from "./AgentAbove.tsx"
+import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
+import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { createRemembered } from "./remembering.ts"
 import { LOOK, type Row, talking } from "./roster.ts"
 
@@ -125,10 +130,21 @@ function createRoomy(): Accessor<boolean> {
 const LINKS_ASIDE = { [LINKS_ELSEWHERE]: "" }
 
 /** How the chat stands, said once at the right of the head — the same table
- *  every other face reads it off (`./roster.ts`'s `LOOK`), with no press on
- *  it. */
-function Standing(props: { readonly row: Row }) {
+ *  every other face reads it off (`./roster.ts`'s `LOOK`). Its marks, drawn
+ *  read-only where the agent line is the page's status bar, and as the door
+ *  to that line where it is not (`LineDoor`). */
+function Marks(props: { readonly row: Row }) {
   const look = () => LOOK[props.row.standing]
+  return <>
+    <AgentMark id={props.row.engine} />
+    <span class={`${DOT} ${look().dot}`} aria-hidden="true" />
+    {/* What the standing MEANS, for a reader who never hovers — the same
+        sentence the pressable standing carries. */}
+    <span class="sr-only"> — {look().detail}</span>
+  </>
+}
+
+function Standing(props: { readonly row: Row }) {
   return (
     <span
       class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-caption text-muted"
@@ -136,13 +152,60 @@ function Standing(props: { readonly row: Row }) {
       data-agent={props.row.id}
       data-standing={props.row.standing}
     >
-      <AgentMark id={props.row.engine} />
-      <span class={`${DOT} ${look().dot}`} aria-hidden="true" />
-      {/* What the standing MEANS, for a reader who never hovers — the same
-          sentence the pressable standing carries. */}
-      <span class="sr-only"> — {look().detail}</span>
+      <Marks row={props.row} />
     </span>
   )
+}
+
+/**
+ * THE MARK AS THE DOOR TO THE AGENT LINE, where that line is not the page's
+ * status bar (`roomy` false: a phone, or a screen too short for it). There
+ * the line is in the head at the top of the chat and scrolls away with it —
+ * thousands of pixels above the newest words after a long reply — so the
+ * mark that stays pinned opens it: the agent line itself (`./AgentLine.tsx`,
+ * the one drawing of the model, the context reading, **Fresh start** and
+ * **Close**), hung under the pinned name line, over the conversation.
+ *
+ * Drawn only while open, and laid out where it stands
+ * (`@olai/web/client/inlinePicker.ts`): it shuts on a second press of the
+ * mark, a press outside it and `Escape`, and once what it would act on has
+ * moved — another model chosen, a fresh start made (the opening's `stale`);
+ * a chat closed takes the mark, and so the panel, with it. Hung from the
+ * pinned line, opening and closing it moves nothing under it.
+ */
+function LineDoor(props: { readonly row: Row; readonly node: string }) {
+  const page = usePage(() => props.node)
+  const chat = () => page()?.chat() ?? null
+  const at = () => ({ session: chat()?.state().session?.id, model: chat()?.state().model })
+  const panel = createInlinePicker({
+    opening: at,
+    stale: (was) => { const now = at(); return now.session !== was.session || now.model !== was.model },
+  })
+  const List = () => {
+    const bind = panel.listRef()
+    return (
+      <div ref={bind}
+        class={`absolute inset-x-0 top-full ${LAYER.page} mt-px rounded-b-surface border border-rule bg-paper shadow-raised`}
+        data-testid={TESTID.chatPageLinePanel} data-agent={props.node}>
+        <Show when={chat()} fallback={<AgentAbove node={props.node} line />}>{(held) =>
+          <AgentLine chat={held()} node={props.node} page own />
+        }</Show>
+      </div>
+    )
+  }
+  return <>
+    <button type="button" ref={panel.setTrigger}
+      class={`inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-control text-caption text-muted hover:bg-ink/5 ${TARGET_BOX} md:min-h-0 md:min-w-0`}
+      data-testid={TESTID.chatPageStanding}
+      data-agent={props.row.id}
+      data-standing={props.row.standing}
+      aria-expanded={panel.open() ? "true" : "false"}
+      onClick={panel.toggle}>
+      <Marks row={props.row} />
+      <span class="sr-only">, the agent line</span>
+    </button>
+    <Show when={panel.open()}><List /></Show>
+  </>
 }
 
 export function ChatPage(props: { readonly item: AgentItem }) {
@@ -233,7 +296,7 @@ export function ChatPage(props: { readonly item: AgentItem }) {
         </h1>
         <Show when={roomy() && where()}>{(at) => <At path={at()} class="min-w-0 truncate" />}</Show>
         <span class="flex-1" />
-        <Show when={row()}>{(held) => <Standing row={held()} />}</Show>
+        <Show when={row()}>{(held) => <Show when={roomy()} fallback={<LineDoor row={held()} node={key()} />}><Standing row={held()} /></Show>}</Show>
       </div>
       <header>
         <Show when={!roomy() && where()}>{(at) => <At path={at()} class="mb-2 mt-1" />}</Show>

@@ -309,6 +309,123 @@ Feature: The chat on a phone
     Then + is shut with the caret on it
     And there should be no page errors
 
+  # ── the agent's controls, at hand ───────────────────────────────────────
+
+  # THE AGENT LINE SCROLLS AWAY WITH THE CHAT ON A PHONE, thousands of pixels
+  # above the newest words after a long reply. The mark beside the chat's name
+  # stays pinned, and a tap on it hangs that line under the name.
+  @phone
+  Scenario: On a phone the mark beside the chat's name hangs the agent line under it, and the page stays put
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I remember where this tab stands
+    When I tap the mark beside the chat's name
+    Then the agent line hangs under the chat's name, with its model, Fresh start and Close on screen
+    And this tab stands where it was left
+    When I tap the mark beside the chat's name
+    Then the agent line under the chat's name is shut
+    And this tab stands where it was left
+    When I tap the mark beside the chat's name
+    And I tap the conversation
+    Then the agent line under the chat's name is shut
+    When I tap the mark beside the chat's name
+    And I press "Escape"
+    Then the agent line under the chat's name is shut
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone another model chosen from the line under the name is the chat's, and the line shuts
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    When I tap the mark beside the chat's name
+    And I choose the model "Fake Two" from the line under the chat's name
+    Then the panel header names the model "Fake Two"
+    And the agent line under the chat's name is shut
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone a fresh start from the line under the name starts fresh, and the line shuts
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan"
+    When I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    And I ask from the chat page "what is left to decide"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I remember this conversation as "before"
+    When I tap the mark beside the chat's name
+    And I start fresh from the line under the chat's name
+    Then the panel has a different conversation from "before"
+    And the agent line under the chat's name is shut
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone Close from the line under the name closes the chat, and the line goes with it
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    When I tap the mark beside the chat's name
+    And I close the chat from the line under the chat's name
+    Then the chat page offers to chat about "plan"
+    And the note "notes/plan.md" has no chat
+    And there should be no page errors
+
+  # OPENING AND SHUTTING IT DISTURBS NOTHING UNDER IT, a reply being followed
+  # to its end included.
+  @phone
+  Scenario: On a phone the line under the name opens and shuts while a reply is followed to its end
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I ask the agent "stream slow"
+    Then the agent is working
+    When I tap the mark beside the chat's name
+    Then the agent line hangs under the chat's name, with its model, Fresh start and Close on screen
+    When I tap the mark beside the chat's name
+    Then the agent line under the chat's name is shut
+    When the agent is idle
+    Then the page is at its end
+    And there should be no page errors
+
+  # WHERE THE AGENT LINE IS THE STATUS BAR, the mark is only a mark.
+  Scenario: On a desktop the mark beside the chat's name is not a button
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    And the mark beside the chat's name is not a button
+    And there should be no page errors
+
   # ── no thumb bar on a chat's own page ───────────────────────────────────
 
   # IN EVERY STATE THE PAGE DRAWS: the door of an item with no chat yet, the

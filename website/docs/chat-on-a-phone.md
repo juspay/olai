@@ -23,6 +23,10 @@ The `+` under the box opens a menu of what you can add:[^plus]
 
 While the agent works, one line above the box says what it is doing.[^line]
 
+## Reach the agent's controls
+
+Tap the mark beside the chat's name. The agent line opens under the name, over the conversation, with the model, how full its context is, **Fresh start** and **Close**.[^mark]
+
 ## Leave a chat's page
 
 | To go to | Tap |
@@ -45,6 +49,8 @@ While the agent works, one line above the box says what it is doing.[^line]
 [^plus]: The camera entries are there where the pointer is a finger, and **Commands** where the agent offers commands. With only a file to attach, `+` opens the files straight away. On a wider screen each entry is a button of its own beside `+`. Opened from the keyboard, the menu puts the caret on its first entry, and `Escape` closes it.
 
 [^line]: The line also says when a file is being attached, and **Messages wait their turn** for an agent that keeps what you send while it works. **Waiting on your answer** is said there once. The buttons under the box stay on one row: **Cancel** and **Interrupt** stand beside **Send** while a turn runs.
+
+[^mark]: The line closes when you tap the mark again, tap outside it or press `Escape`, and once another model, a fresh start or a close has taken effect. Opening it moves nothing under it. On a screen wide and tall enough, this line sits on the box you type in instead, and the mark is not a button.
 
 [^name]: The row or document opens in the next tab along, and the conversation stays in its own tab.
 

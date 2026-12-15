@@ -124,9 +124,14 @@ export const TESTID = {
   /** One strip's place in that panel, `data-strip` as on its chip, `hidden`
    *  unless the panel is showing it. */
   chatBarStrip: "chat-bar-strip",
-  /** How the chat stands, at the right of the head. Read-only here: the page
-   *  IS the conversation, so there is nothing for a press to unfold. */
+  /** How the chat stands, at the right of the head. Read-only where the agent
+   *  line is the page's status bar; elsewhere a button that hangs that line
+   *  under the head ({@link chatPageLinePanel}), with `aria-expanded`. */
   chatPageStanding: "chat-page-standing",
+  /** The agent line, hung under a chat page's pinned name line by a press on
+   *  the mark beside the name — where the line is not the page's status bar
+   *  (`./browser/agents/ChatPage.tsx`'s `LineDoor`). */
+  chatPageLinePanel: "chat-page-line-panel",
   /** THE CHAT'S NAME IN ITS PAGE'S HEAD, which is the door to what the chat is
    *  about: the item into the pane on the left, this chat into the one on its
    *  right — on a phone, the item as the next tab. Where a pane already has the

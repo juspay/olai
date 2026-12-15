@@ -813,6 +813,90 @@ Then("the foot says {string} once", async function (this: OlaiWorld, words: stri
   assert.strictEqual(await foot.getByText(words, { exact: true }).count(), 1, `the foot says "${words}" more than once`);
 });
 
+// ── the mark beside the name, and the agent line it hangs ────────────────
+
+const mark = (world: OlaiWorld): Locator => page(world).locator(CHAT_PAGE_STANDING).first();
+const linePanel = (world: OlaiWorld): Locator => page(world).locator(selector(TESTID.chatPageLinePanel));
+
+When("I tap the mark beside the chat's name", async function (this: OlaiWorld) {
+  await this.press(mark(this), "tap");
+});
+
+/**
+ * THE AGENT LINE, HUNG UNDER THE PINNED NAME — its model, **Fresh start** and
+ * **Close** on the screen and on top (hit-tested at their middles), and the
+ * mark saying it is open.
+ */
+Then("the agent line hangs under the chat's name, with its model, Fresh start and Close on screen", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual(await mark(this).getAttribute("aria-expanded"), "true", "the mark does not say the line is open");
+  const head = await page(this).locator(CHAT_PAGE_HEAD).boundingBox();
+  const hung = await panel.boundingBox();
+  assert.ok(head !== null && hung !== null && Math.abs(hung.y - (head.y + head.height)) <= 2,
+    `the line does not hang under the name: ${JSON.stringify({ head, hung })}`);
+  const { height } = this.viewport();
+  for (const [name, control] of [
+    ["the model", panel.getByRole("button", { name: "Change model", exact: true })],
+    ["Fresh start", panel.locator(selector(TESTID.chatFreshSession))],
+    ["Close", panel.locator(selector(TESTID.chatCloseAgent))],
+  ] as const) {
+    await control.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    const box = await control.boundingBox();
+    assert.ok(box !== null && box.y >= 0 && box.y + box.height <= height, `${name} is not on the screen: ${JSON.stringify(box)}`);
+    const onTop = await control.evaluate((element) => {
+      const at = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+      return hit !== null && element.contains(hit);
+    });
+    assert.ok(onTop, `${name} is painted over`);
+  }
+});
+
+Then("the agent line under the chat's name is shut", async function (this: OlaiWorld) {
+  await linePanel(this).waitFor({ state: "detached", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual(await mark(this).getAttribute("aria-expanded"), "false", "the mark says the line is open");
+});
+
+When("I choose the model {string} from the line under the chat's name", async function (this: OlaiWorld, name: string) {
+  const panel = linePanel(this);
+  await this.press(panel.getByRole("button", { name: "Change model", exact: true }), "tap");
+  await this.press(panel.getByRole("list", { name: "Models", exact: true }).getByRole("button", { name, exact: true }), "tap");
+});
+
+When("I start fresh from the line under the chat's name", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await this.press(panel.locator(selector(TESTID.chatFreshSession)), "tap");
+  await this.press(panel.getByRole("group", { name: "Confirm fresh start", exact: true })
+    .getByRole("button", { name: "Start fresh chat", exact: true }), "tap");
+});
+
+When("I close the chat from the line under the chat's name", async function (this: OlaiWorld) {
+  await this.press(linePanel(this).locator(selector(TESTID.chatCloseAgent)), "tap");
+});
+
+/** A tap on the words of the conversation, in the middle of the screen —
+ *  outside the line hung over it. */
+When("I tap the conversation", async function (this: OlaiWorld) {
+  const { width, height } = this.viewport();
+  const at = { x: width / 2, y: height * 0.6 };
+  const outside = await linePanel(this).evaluate((panel, point) => {
+    const box = panel.getBoundingClientRect();
+    return point.y > box.bottom || point.y < box.top;
+  }, at);
+  assert.ok(outside, "the tap would land on the line it is meant to shut");
+  await this.page.touchscreen.tap(at.x, at.y);
+  await this.waitForFrame();
+});
+
+/** WHERE THE AGENT LINE IS THE PAGE'S STATUS BAR, the mark beside the name
+ *  says how the chat stands and does nothing more. */
+Then("the mark beside the chat's name is not a button", async function (this: OlaiWorld) {
+  await mark(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.notStrictEqual(await mark(this).evaluate((element) => element.tagName), "BUTTON", "the mark is a button");
+  assert.strictEqual(await mark(this).getAttribute("aria-expanded"), null, "the mark opens something");
+});
+
 // ── "+" from the keyboard ────────────────────────────────────────────────
 
 const plus = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatAttachButton)).first();
