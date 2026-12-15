@@ -426,6 +426,76 @@ Feature: The chat on a phone
     And the mark beside the chat's name is not a button
     And there should be no page errors
 
+  # ── a finger's size ─────────────────────────────────────────────────────
+
+  # EVERYTHING A THUMB PRESSES ON A CHAT'S PAGE IS A FINGER'S SIZE, in each
+  # state the page is in while somebody reads it: quiet at its end, a reply
+  # arriving, "+" open, the agent line open with its model list, and two
+  # questions waiting.
+  @phone
+  Scenario: On a phone every control on a chat's page is a finger's size
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    Then every control on the chat page that is on screen is a finger's size
+    When I ask the agent "stream slow"
+    Then the agent is working
+    And every control on the chat page that is on screen is a finger's size
+    When the agent is idle
+    And I open + with a finger
+    Then every control on the chat page that is on screen is a finger's size
+    When I press "Escape"
+    And I tap the mark beside the chat's name
+    And I open the model list on the line under the chat's name
+    Then every control on the chat page that is on screen is a finger's size
+    When I press "Escape"
+    And I press "Escape"
+    And I ask the agent "ask two"
+    Then the chat shows a question
+    And every control on the chat page that is on screen is a finger's size
+    And there should be no page errors
+
+  # A LIST HUNG FROM A LINE LOW ON THE SCREEN stops at the bar of buttons
+  # under it, where its last rows would otherwise be drawn and pressable by
+  # nothing.
+  @phone
+  Scenario: On a phone a node's model list stops above the bar of buttons
+    Given I open the plain node composer for "install"
+    And the page is the size "an iPhone 13 in Safari" gives
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I put the keyboard down
+    And I bring the page's agent line to the middle of the screen
+    Then the page's agent line stands too low for a whole model list above the thumb bar
+    When I open the session settings
+    # The list's filter takes the caret, and with it the keyboard; put down,
+    # the bar of buttons is back under the list.
+    And I put the keyboard down
+    Then the open model list ends above the thumb bar
+    And there should be no page errors
+
+  # SAY, ON A ROW OF THE PHONE'S DRAWER, stands beside the time it was last
+  # heard from rather than over it, and a finger's height.
+  @phone
+  Scenario: On a phone a chat's row in the drawer keeps Say clear of its time
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "hello"
+    And the agent is idle
+    And I put the keyboard down
+    And I tap the burger
+    Then the Chats row "plan-chat" keeps Say clear of its time
+    And there should be no page errors
+
   # ── no thumb bar on a chat's own page ───────────────────────────────────
 
   # IN EVERY STATE THE PAGE DRAWS: the door of an item with no chat yet, the

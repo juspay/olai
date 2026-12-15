@@ -176,6 +176,8 @@ export const TESTID = {
   agentRow: "agent-row",
   /** How many questions that chat is waiting on you to answer, on its row. */
   agentWaiting: "agent-waiting",
+  /** How long ago a chat's row last heard from it, at the row's right. */
+  agentAgo: "agent-ago",
   /** How long a working chat has been working, on its row. */
   agentWorkingFor: "agent-working-for",
   /** *2 need you* beside the heading — a press goes to the next chat that

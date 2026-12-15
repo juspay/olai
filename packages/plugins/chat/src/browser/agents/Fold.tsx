@@ -31,6 +31,7 @@ import { Unopened } from "../chat/Unopened.tsx"
 import { SignIn } from "../chat/SignIn.tsx"
 import { Fetching } from "../chat/Fetching.tsx"
 import { LIVE_DOT } from "../chat/live.ts"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 
 /** THE FOLD DOES NOT CLIP. A card wants its corners, and `overflow-hidden`
  *  is the cheap way to get them — but an overflow-hidden box is a scroll
@@ -93,7 +94,7 @@ function Latest(props: { readonly chat: Chat }) {
   const arrived = () => props.chat.ui.away.value()?.arrived === true
   return <Show when={away()}>
     <button type="button"
-      class="absolute bottom-full left-1/2 mb-2 inline-flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-control border border-rule bg-paper px-3 text-label text-ink shadow-raised hover:border-accent"
+      class={`absolute bottom-full left-1/2 mb-2 inline-flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-control border border-rule bg-paper px-3 text-label text-ink shadow-raised hover:border-accent ${TARGET} md:min-h-0`}
       data-testid={TESTID.chatLatest} data-arrived={arrived() ? "true" : undefined}
       onClick={() => press(ticket => ticket + 1)}>
       <Show when={arrived()}><span class={LIVE_DOT} aria-hidden="true" /></Show>

@@ -195,7 +195,11 @@ function LineDoor(props: { readonly row: Row; readonly node: string }) {
   }
   return <>
     <button type="button" ref={panel.setTrigger}
-      class={`inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-control text-caption text-muted hover:bg-ink/5 ${TARGET_BOX} md:min-h-0 md:min-w-0`}
+      // A FINGER'S BOX THAT DOES NOT GROW THE LINE: the negative margin gives
+      // back to the pinned line what the box adds past the name's own height,
+      // so the target reaches into the line's padding and over the first
+      // pixels of the conversation rather than pushing either down.
+      class={`-my-3 inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-control text-caption text-muted hover:bg-ink/5 ${TARGET_BOX} md:my-0 md:min-h-0 md:min-w-0`}
       data-testid={TESTID.chatPageStanding}
       data-agent={props.row.id}
       data-standing={props.row.standing}
@@ -289,13 +293,16 @@ export function ChatPage(props: { readonly item: AgentItem }) {
         <Show when={mark()}>
           {(drawn) => <span class={`${MARK_BOX} self-center text-muted`} data-testid={TESTID.chatFileMark}><Dynamic component={drawn()} /></span>}
         </Show>
-        <h1 class={`min-w-0 ${CHAT_TITLE}`} data-testid={TESTID.chatPageTitle}>
+        {/* BELOW `md` THE NAME TAKES THE LINE'S FREE WIDTH, and the link in it
+            with it (`./SubjectDoor.tsx`): a short name is a target a thumb can
+            miss sideways, and the line it stands on is the target instead. */}
+        <h1 class={`min-w-0 flex-1 md:flex-none ${CHAT_TITLE}`} data-testid={TESTID.chatPageTitle}>
           {/* THE NAME IS THE WAY TO THE ITEM — except for a note that is gone:
               there is no page left to put beside this one. */}
           <Show when={lost()?.kind !== "gone"} fallback={name()}><SubjectDoor item={props.item} name={name()} /></Show>
         </h1>
         <Show when={roomy() && where()}>{(at) => <At path={at()} class="min-w-0 truncate" />}</Show>
-        <span class="flex-1" />
+        <span class="hidden flex-1 md:block" />
         <Show when={row()}>{(held) => <Show when={roomy()} fallback={<LineDoor row={held()} node={key()} />}><Standing row={held()} /></Show>}</Show>
       </div>
       <header>

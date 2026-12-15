@@ -7,6 +7,7 @@ On a phone, a chat's page gives the screen to the conversation and the box you t
 - The line with the chat's name stays at the top while you scroll.[^head]
 - The box you type in stays at the bottom, one line tall while it is empty.[^box]
 - No bar of buttons is drawn under the box.[^bar]
+- Every button is at least a finger's size.[^size]
 
 ## Type a message
 
@@ -41,6 +42,8 @@ Tap the mark beside the chat's name. The agent line opens under the name, over t
 [^box]: The box grows as you type, up to two fifths of the part of the page you can see, then scrolls. On a wider screen it is two lines tall while empty ([talking to an agent](chat.md)).
 
 [^bar]: Every other page keeps the bar of buttons at the bottom of the screen, and it comes back as soon as you leave the chat's page ([layout](plugins/layout.md)).
+
+[^size]: That is 44 by 44 pixels, the size both phone makers print. On a chat's row in the drawer, **Say** stands beside how long ago the chat last spoke, not over it. A line of the conversation draws no grip on a phone: hold the line itself to quote it.
 
 [^return]: This holds wherever the pointer is a finger, a tablet too: in a conversation's box and in the box that starts one. A list of names or commands open over the box still takes `Return` for the row it is on. With a mouse, `Enter` sends and `Shift` + `Enter` starts a new line.
 

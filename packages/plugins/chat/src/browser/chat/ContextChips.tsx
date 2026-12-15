@@ -15,6 +15,7 @@
  * shows you the row you armed — the answer to "is this the right node" being
  * the node itself, rather than a longer label.
  */
+import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { servedDirectory } from "../vault.ts"
 import { For, Show } from "solid-js"
 
@@ -75,7 +76,7 @@ export function ContextChips(props: {
                 {(remove) => (
                   <button
                     type="button"
-                    class="shrink-0 text-muted hover:text-alarm"
+                    class={`inline-flex shrink-0 items-center justify-center text-muted hover:text-alarm ${TARGET_BOX} md:min-h-0 md:min-w-0`}
                     aria-label={`Send without ${node().title}`}
                     data-testid={TESTID.chatContextRemove}
                     onClick={() => remove()(node().id)}

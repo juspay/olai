@@ -30,6 +30,7 @@ import type { Locator } from "@olai/tests/harness/playwright.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
+import { revealChat } from "../chats_rows.ts";
 import {
   ASK_INPUT,
   ASK_SEND,
@@ -895,6 +896,103 @@ Then("the mark beside the chat's name is not a button", async function (this: Ol
   await mark(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.notStrictEqual(await mark(this).evaluate((element) => element.tagName), "BUTTON", "the mark is a button");
   assert.strictEqual(await mark(this).getAttribute("aria-expanded"), null, "the mark opens something");
+});
+
+// ── a finger's size ─────────────────────────────────────────────────────
+
+/**
+ * EVERY CONTROL ON THE CHAT PAGE THAT IS ON SCREEN IS A FINGER'S SIZE — 44 by
+ * 44 CSS pixels, the number both mobile platforms print: every button, link,
+ * select and field inside the page whose box is on the screen. THE PINNED
+ * NAME'S LINK is held to the width alone when it spans its whole line: a link
+ * the line's width wide is a target a thumb cannot miss sideways, and its
+ * height is the name's own type.
+ */
+Then("every control on the chat page that is on screen is a finger's size", async function (this: OlaiWorld) {
+  const here = page(this);
+  await here.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitForFrame();
+  const small = await here.evaluate((root, ids) => {
+    const found: string[] = [];
+    const door = root.querySelector(ids.door);
+    for (const one of root.querySelectorAll<HTMLElement>("button, a[href], select, textarea, input:not([type=hidden]):not([type=file]), [role=button]")) {
+      const box = one.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      if (box.bottom <= 0 || box.top >= window.innerHeight) continue;
+      const spans = one === door && box.width >= (one.closest("h1")?.getBoundingClientRect().width ?? Infinity) - 1;
+      if (box.width >= 44 - 0.5 && (spans || box.height >= 44 - 0.5)) continue;
+      const name = one.getAttribute("data-testid") ?? one.getAttribute("aria-label") ?? one.textContent?.trim().slice(0, 24) ?? one.tagName;
+      found.push(`${name} ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    return found;
+  }, { door: CHAT_SUBJECT_DOOR });
+  assert.deepStrictEqual(small, [], `controls under a finger's 44px: ${JSON.stringify(small)}`);
+});
+
+When("I open the model list on the line under the chat's name", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await this.press(panel.getByRole("button", { name: "Change model", exact: true }), "tap");
+  await panel.getByRole("list", { name: "Models", exact: true }).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+When("I open + with a finger", async function (this: OlaiWorld) {
+  await this.press(plus(this), "tap");
+  await this.frontLane().locator(selector(TESTID.chatPlusMenu)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+/** The model's button on the page's own agent line (its head's). */
+const headModel = (world: OlaiWorld): Locator =>
+  world.frontLane().locator(selector(TESTID.agentPageHead)).first().getByRole("button", { name: "Change model", exact: true });
+
+/** THE PAGE'S AGENT LINE, brought to the middle of the screen the way a hand
+ *  scrolls to a control. */
+When("I bring the page's agent line to the middle of the screen", async function (this: OlaiWorld) {
+  const model = headModel(this);
+  await model.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await model.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await this.waitForFrame();
+});
+
+/** ...WHERE IT STANDS TOO LOW for a whole model list — up to `20rem` — to hang
+ *  under it above the bar of buttons: the case a list cut to its room is
+ *  about, asserted so the next step is not about nothing. */
+Then("the page's agent line stands too low for a whole model list above the thumb bar", async function (this: OlaiWorld) {
+  const line = await headModel(this).boundingBox();
+  const bar = await this.wholeWindow().locator(selector(PLUGIN_TESTID.thumbs)).boundingBox();
+  const rem = await remOf(this);
+  assert.ok(line !== null && bar !== null && line.y + line.height + 20 * rem > bar.y,
+    `a whole list fits under the line: ${JSON.stringify({ line, bar, rem })}`);
+});
+
+/** THE OPEN MODEL LIST ENDS ABOVE THE BAR OF BUTTONS: hung down from its line
+ *  and cut to the room the bars at the foot of the page leave. */
+Then("the open model list ends above the thumb bar", async function (this: OlaiWorld) {
+  const list = this.frontLane().getByRole("list", { name: "Models", exact: true }).first();
+  await list.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const bar = this.wholeWindow().locator(selector(PLUGIN_TESTID.thumbs));
+  await bar.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const hung = await list.boundingBox();
+  const under = await bar.boundingBox();
+  assert.ok(hung !== null && under !== null && hung.y + hung.height <= under.y + 1,
+    `the model list runs under the thumb bar: ${JSON.stringify({ hung, under })}`);
+});
+
+/**
+ * WHERE NOTHING HOVERS, A CHAT'S ROW KEEPS ROOM FOR SAY: its box and the time
+ * beside it do not overlap, and Say is a finger's height.
+ */
+Then("the Chats row {string} keeps Say clear of its time", async function (this: OlaiWorld, name: string) {
+  const row = (await revealChat(this, this.nodeId(name))).locator("xpath=ancestor::li[1]");
+  const say = row.locator(selector(TESTID.chatSayButton));
+  const time = row.locator(selector(TESTID.agentAgo));
+  await say.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await time.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const a = await say.boundingBox();
+  const b = await time.boundingBox();
+  assert.ok(a !== null && b !== null, "Say or the time is not drawn");
+  const apart = a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+  assert.ok(apart, `Say lies over the time: ${JSON.stringify({ say: a, time: b })}`);
+  assert.ok(a.height >= 44, `Say is ${Math.round(a.height)}px tall`);
 });
 
 // ── "+" from the keyboard ────────────────────────────────────────────────

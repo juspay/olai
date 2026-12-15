@@ -61,6 +61,7 @@ import { useWaitingForms } from "./waiting-forms.ts"
  * top. The jump is instant, because an open is a place, not a motion.
  */
 
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { agentIn } from "olai-plugin-chat/wire"
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js"
 import { markdownWaiting } from "@olai/markdown-ui/chunk.ts"
@@ -609,7 +610,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
               data-earlier={earlier()}
               data-earlier-unheld={props.chat.earlier()}
               disabled={props.chat.earlierLoading()}
-              class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60"
+              class={`flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60 ${TARGET} md:min-h-0`}
               onClick={showEarlier}
             >
               {props.chat.earlierLoading()

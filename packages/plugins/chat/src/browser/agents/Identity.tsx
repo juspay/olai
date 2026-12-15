@@ -25,6 +25,7 @@
  * not change height as the chip comes and goes (`./verb.ts` argues it).
  */
 
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { Show } from "solid-js"
 
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -73,7 +74,7 @@ export function Identity(props: {
       <Tip text={`${title()} — press to sign in as someone else`}>
         <button
           type="button"
-          class={`${CHIP} hover:bg-ink/10 hover:text-ink`}
+          class={`${CHIP} hover:bg-ink/10 hover:text-ink ${TARGET} md:min-h-0`}
           data-testid={TESTID.chatIdentity}
           data-kind={kind()}
           data-pressable="true"

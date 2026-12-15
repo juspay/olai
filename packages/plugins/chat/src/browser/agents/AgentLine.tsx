@@ -97,7 +97,7 @@ export function AgentLine(props: { readonly chat: Chat; readonly node: string; r
     <Show when={!props.own}>
       <ChatBeside item={itemOf(props.node)} class={`hidden md:inline-flex ${LINE_VERB}`} />
     </Show>
-    <Show when={!props.page}><Link route={atNode(props.node)} class={LINE_VERB}>Show in outline ›</Link></Show>
+    <Show when={!props.page}><Link route={atNode(props.node)} class={`inline-flex items-center ${LINE_VERB}`}>Show in outline ›</Link></Show>
     <Show when={agents.at(props.node)}>
       {agent => <>
         <FreshStart agent={agent()} page={props.page} />

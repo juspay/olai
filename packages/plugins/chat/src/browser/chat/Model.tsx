@@ -1,5 +1,5 @@
 /** Model selection uses ACP configuration, including on adapters with no /model command. */
-import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
+import { TARGET, TARGET_BOX, THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { agentIn } from "olai-plugin-chat/wire"
@@ -11,7 +11,7 @@ import { TESTID } from "../../testids.ts"
 import { type Offered, visibleModels } from "./model-filter.ts"
 import type { Setting } from "@kolu/acp/wire"
 import type { Chat } from "./state.ts"
-import { type Hang, hangFrom } from "./hang.ts"
+import { type Hang, hangDown, hangFrom } from "./hang.ts"
 
 /** `foot` is a line at the foot of the screen (a chat page's status bar,
  *  `../agents/AgentLine.tsx`): the list opens to whichever side has the room,
@@ -115,7 +115,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       <>
         <li>
           <input type="search" aria-label="Filter models" data-testid={TESTID.chatModelFilter}
-            class={`block w-full rounded-control bg-transparent px-2 py-1 text-label text-ink outline-none placeholder:text-muted ${THUMB_FIELD_TEXT}`}
+            class={`block w-full rounded-control bg-transparent px-2 py-1 text-label text-ink outline-none placeholder:text-muted ${THUMB_FIELD_TEXT} ${TARGET} md:min-h-0`}
             placeholder="Filter"
             // Enter TAKES the model under the cursor and shuts the list
             // (`key`'s `"take"` arm, above), which is a choice being made
@@ -152,7 +152,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
             createEffect(() => selected(index()), here => { if (here) button?.scrollIntoView({ block: "nearest" }) })
             return <li>
               <button type="button" ref={button}
-                class={["block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule", { "bg-rule": selected(index()) }]}
+                class={["block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule", TARGET, "md:min-h-0", { "bg-rule": selected(index()) }]}
                 aria-selected={selected(index()) ? "true" : "false"}
                 onPointerEnter={() => cursor.to(index())}
                 onClick={() => pick(model)}>
@@ -176,9 +176,15 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
     <Show when={state().models.length > 0 || state().settings.length > 0}
       fallback={<span data-testid={TESTID.chatModel}>{props.name}</span>}>
       <button type="button" ref={picker.setTrigger} disabled={disabled()}
-        class="truncate text-left hover:text-accent disabled:cursor-default"
+        class={`truncate text-left hover:text-accent disabled:cursor-default ${TARGET_BOX} md:min-h-0 md:min-w-0`}
         aria-label="Change model" aria-expanded={picker.open() ? "true" : "false"} onClick={(event) => {
-          if (props.foot && !picker.open()) setHang(hangFrom(event.currentTarget.offsetParent ?? event.currentTarget))
+          // Hung from the line's box: whichever side has room on a status bar,
+          // and down everywhere else — cut, either way, to the room the bars
+          // at the foot of the page leave (`./hang.ts`).
+          if (!picker.open()) {
+            const line = event.currentTarget.offsetParent ?? event.currentTarget
+            setHang(props.foot ? hangFrom(line) : hangDown(line))
+          }
           picker.toggle()
         }}>
         <span data-testid={TESTID.chatModel}>{props.name}</span>
@@ -207,11 +213,12 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
                   <span>{setting.name}</span>
                   <Show when={setting.kind === "choice" ? setting : undefined} fallback={
                     <input type="checkbox" aria-label={setting.name}
+                      class={`${TARGET_BOX} md:min-h-0 md:min-w-0`}
                       checked={setting.value === "true"} disabled={disabled()}
                       onChange={(event) => { const value = event.currentTarget.checked; event.currentTarget.checked = setting.value === "true"; choose(setting, value) }} />
                   }>
                     {(select) => <select aria-label={select().name} value={select().value ?? ""}
-                      disabled={disabled()} class="max-w-40 rounded-control border border-rule bg-panel px-1 py-1"
+                      disabled={disabled()} class={`max-w-40 rounded-control border border-rule bg-panel px-1 py-1 ${TARGET_BOX} md:min-h-0 md:min-w-0`}
                       onChange={(event) => { const value = event.currentTarget.value; event.currentTarget.value = select().value ?? ""; choose(setting, value) }}>
                       {/* THE ONE `title` THIS APP KEEPS, and it is kept
                           because an `<option>` can hold nothing else. A

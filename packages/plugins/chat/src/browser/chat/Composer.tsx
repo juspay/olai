@@ -137,7 +137,7 @@ import { createSearch } from "../search.ts"
 import { atOnce, spend as spendRow } from "@olai/web/client/settled.ts"
 import { useServed } from "../vault.ts"
 import { desktop, thumb } from "../shell.ts"
-import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
+import { TARGET, TARGET_BOX, THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { TESTID } from "../../testids.ts"
 import { useConversationUI } from "./ui.tsx"
 import { Attachments } from "./Attachments.tsx"
@@ -166,9 +166,14 @@ import type { Chat } from "./state.ts"
 
 /** Every control on the toolbar, the same height and the same corners. Written
  *  once because "these line up" is the property, and a class list copied per
- *  button lines up only until somebody edits one of the copies. */
+ *  button lines up only until somebody edits one of the copies. A finger's
+ *  height below `md` (`TARGET`), the compact row from it. */
 const CONTROL =
-  "flex h-8 shrink-0 items-center justify-center rounded-control border text-label"
+  `flex h-8 shrink-0 items-center justify-center rounded-control border text-label ${TARGET} md:min-h-0`
+
+/** ...and the ones that are an icon or one character wide, which a finger
+ *  would miss sideways: a finger's box below `md`, the row's square above. */
+const ICON = `${CONTROL} w-8 ${TARGET_BOX} md:min-w-0`
 
 /** OLAI'S OWN SLASH WORD — the one command this panel answers itself, for an
  *  agent that offered a way to sign in. Spelled once because two places need
@@ -1097,7 +1102,7 @@ export function Composer(props: {
         // around them is room the conversation above does not get.
         // ...AND ITS TEXT IS NEVER UNDER 16px ON A FINGER'S SCREEN, where
         // Safari zooms into a field set any smaller (`THUMB_FIELD_TEXT`).
-        class={`max-h-[calc(var(--visible-h,100dvh)*0.4)] w-full resize-none overflow-y-auto rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1 ${THUMB_FIELD_TEXT}`}
+        class={`max-h-[calc(var(--visible-h,100dvh)*0.4)] w-full resize-none overflow-y-auto rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1 ${THUMB_FIELD_TEXT} ${TARGET} md:min-h-0`}
         data-testid={TESTID.chatInput}
         // WHAT THE RETURN KEY DOES, said to the on-screen keyboard, and the
         // two must not be allowed to disagree (`onKey`): on a thumb device
@@ -1333,7 +1338,7 @@ export function Composer(props: {
         <Show when={!desktop() && doors().length > 1} fallback={<>
           <button
             type="button"
-            class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
+            class={`${ICON} border-rule text-muted hover:text-ink`}
             data-testid={TESTID.chatAttachButton}
             aria-label="Attach a file"
             onClick={() => picker?.click()}
@@ -1343,7 +1348,7 @@ export function Composer(props: {
           <Show when={camera()}>
             <button
               type="button"
-              class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
+              class={`${ICON} border-rule text-muted hover:text-ink`}
               data-testid={TESTID.chatCameraButton}
               aria-label="Take a photo"
               onClick={() => shutter?.click()}
@@ -1361,7 +1366,7 @@ export function Composer(props: {
             </button>
             <button
               type="button"
-              class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
+              class={`${ICON} border-rule text-muted hover:text-ink`}
               data-testid={TESTID.chatVideoButton}
               aria-label="Record a video"
               onClick={() => camcorder?.click()}
@@ -1375,7 +1380,7 @@ export function Composer(props: {
           <Show when={props.chat.state().commands.length > 0}>
             <button
               type="button"
-              class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
+              class={`${ICON} border-rule text-muted hover:text-ink`}
               data-testid={TESTID.chatCommands}
               aria-label="Show slash commands"
               onClick={askForAll}
@@ -1478,7 +1483,7 @@ function PlusMenu(props: { readonly doors: ReadonlyArray<Door> }) {
           <button
             type="button"
             role="menuitem"
-            class="flex w-full items-center rounded-control px-2 py-1.5 text-left text-label text-ink hover:bg-ink/5 focus:bg-ink/5 focus:outline-none"
+            class={`flex w-full items-center rounded-control px-2 py-1.5 text-left text-label text-ink hover:bg-ink/5 focus:bg-ink/5 focus:outline-none ${TARGET} md:min-h-0`}
             data-testid={door.testid}
             onClick={() => { menu.shut(); door.open() }}
           >
@@ -1493,7 +1498,7 @@ function PlusMenu(props: { readonly doors: ReadonlyArray<Door> }) {
       <button
         type="button"
         ref={menu.setTrigger}
-        class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
+        class={`${ICON} border-rule text-muted hover:text-ink`}
         data-testid={TESTID.chatAttachButton}
         aria-label="Attach or insert"
         aria-haspopup="menu"
