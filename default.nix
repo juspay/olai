@@ -157,7 +157,7 @@ let
   # `b2n.fetchBunDeps` reads the committed bun.nix and builds a fake Bun cache
   # from per-tarball FODs (hashes out of the lockfile, so no network in the
   # sandbox); `b2n.hook` installs that cache with `bun install
-  # --ignore-scripts`. `--offline` (bun 1.4.1) is the sandbox contract: a
+  # --ignore-scripts`. `--offline` (bun 1.4.1+) is the sandbox contract: a
   # registry round-trip is a hard error naming the missing cache entry, not
   # DNSResolveFailed from a private netns. `--frozen-lockfile` is the other
   # half — bun 1.4 otherwise wants to rewrite bun.lock (lockfileVersion 1→2)
