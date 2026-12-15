@@ -357,6 +357,28 @@ Feature: The chat on a phone
       | the Fold's cover screen |
       | an iPhone 13 in Safari  |
 
+  # WHAT THE AGENT IS DOING IS READ WHOLE on the narrowest phones, through a
+  # whole turn; the promise that a message waits its turn gives way to it.
+  @phone
+  Scenario Outline: On <phone> the foot line says what the agent is doing whole
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "<phone>" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "hold"
+    Then the agent is working
+    And the foot line says what the agent is doing whole, and the promise gives way
+    When the agent is released
+    Then the agent is idle
+    And there should be no page errors
+
+    Examples:
+      | phone                  |
+      | a small phone          |
+      | an iPhone 13 in Safari |
+
   # A TURN MAKES THE FOOT TALLER BY ONE LINE AND NOTHING ELSE: what the
   # agent is doing, said once above the box, and the row under it unwrapped.
   @phone

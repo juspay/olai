@@ -906,6 +906,27 @@ Then("the mark beside the chat's name is not a button", async function (this: Ol
   assert.strictEqual(await mark(this).getAttribute("aria-expanded"), null, "the mark opens something");
 });
 
+/**
+ * THE FOOT LINE SAYS WHAT THE AGENT IS DOING WHOLE, with the promise that a
+ * message waits its turn beside it and giving way to it: the busy words are
+ * not cut short and stand inside the line, and the promise is there, in what
+ * room is left.
+ */
+Then("the foot line says what the agent is doing whole, and the promise gives way", async function (this: OlaiWorld) {
+  const line = this.frontLane().locator(selector(TESTID.chatFootLine));
+  await line.locator(selector(TESTID.chatQueues)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const busy = line.locator(selector(TESTID.chatBusy));
+  await busy.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const said = await busy.evaluate((element) => {
+    const words = element.lastElementChild ?? element;
+    const own = element.getBoundingClientRect();
+    const around = element.parentElement?.getBoundingClientRect();
+    return { text: words.textContent, scroll: words.scrollWidth, client: words.clientWidth, right: own.right, lineRight: around?.right ?? Number.NaN };
+  });
+  assert.ok(said.scroll <= said.client, `the busy words are cut short: ${JSON.stringify(said)}`);
+  assert.ok(said.right <= said.lineRight + 0.5, `the busy words run past the line: ${JSON.stringify(said)}`);
+});
+
 // ── a finger's size ─────────────────────────────────────────────────────
 
 /**

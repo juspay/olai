@@ -97,7 +97,7 @@ export function Attaching(props: { readonly holding: Holding }) {
 export function WaitsItsTurn(props: { readonly chat: Chat }) {
   return (
     <Show when={promisedIn(props.chat.state())}>
-      <span class="truncate text-caption text-muted" data-testid={TESTID.chatQueues}>Messages wait their turn</span>
+      <span class="min-w-0 truncate text-caption text-muted" data-testid={TESTID.chatQueues}>Messages wait their turn</span>
     </Show>
   )
 }
@@ -142,8 +142,12 @@ export function FootLine(props: { readonly chat: Chat; readonly holding: Holding
         data-testid={TESTID.chatFootLine}
         aria-live="polite"
       >
+        {/* WHAT THE AGENT IS DOING STANDS WHOLE, and the promise beside it
+            gives way: both were cut on a phone's width ("Claude Code is
+            workin…", "Messages wait their t…") through every reply, and the
+            first is the one a person is waiting to read. */}
         <Show when={busy()}>{(doing) =>
-          <span class="flex min-w-0 shrink items-center gap-2 text-doing" data-testid={TESTID.chatBusy}>
+          <span class="flex max-w-full shrink-0 items-center gap-2 text-doing" data-testid={TESTID.chatBusy}>
             <Doing doing={doing()} words={doing().kind === "waiting" ? TESTID.chatWaiting : undefined} />
           </span>
         }</Show>
