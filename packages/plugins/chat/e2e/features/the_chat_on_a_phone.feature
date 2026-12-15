@@ -607,9 +607,15 @@ Feature: The chat on a phone
     And the agent is idle
     And I ask the agent "benchmark-transcript"
     And the agent is idle
-    # OPENED AGAIN, the page draws the newest rows and the rest wait behind
-    # Earlier messages at its top.
-    And I open the address "/chat/notes/plan.md"
+    # OPENED AGAIN from the drawer, the page draws the newest rows the tab
+    # holds and the rest wait behind Earlier messages at its top. Through the
+    # app, not a reload: a reload fetches the rows again, and a page that
+    # opens before they have all come draws them as they arrive.
+    When I tap the burger
+    And I follow the Today row
+    Then the day open is today
+    When I tap the burger
+    And I press the Chats row "plan-chat"
     Then the chat page conversation is ready
     And the chat page draws 60 rows, and Earlier messages offers the rest
     When I scroll the page to its top
