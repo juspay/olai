@@ -38,7 +38,8 @@ export const createLayoutState = () => {
   const [prefs, setPreferences] = createSignal<LayoutPreferences>()
   const [drawer, setDrawer] = createSignal(false)
   const [strips, setStrips] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
-  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips }
+  const [bare, setBare] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
+  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, bare, setBare }
 }
 const held = heldService<ReturnType<typeof createLayoutState>>()
 export const holdLayoutState = held.hold
@@ -90,6 +91,46 @@ export const phoneTabsClaim: Accessor<(draws: Accessor<boolean>) => () => void> 
     return () => {
       owner?.setStrips((all) => {
         const at = all.indexOf(draws)
+        return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
+      })
+    }
+  }
+}
+
+// ── the phone's thumb bar, and the pages drawn without it ─────────────────
+//
+// A PAGE MAY ASK FOR NO THUMB BAR while it is in front — the chat's own page,
+// whose foot is the box somebody types in and whose way out is the menu, the
+// chat's name and Back. The same list-of-claims shape as the strip above, for
+// its reason: a page registers WHETHER it is in front, once, for as long as it
+// is here, and the bar is a reading of every claim in the same flush as
+// whatever changed one.
+
+/** Does a page in front ask for no thumb bar? */
+const thumbsAway: Accessor<boolean> = () => (state()?.bare() ?? []).some((front) => front())
+
+/**
+ * IS THE THUMB BAR DRAWN — ONE FACT, read by the frame that draws it
+ * (`../Frame.tsx`) and by what publishes its height (`./css.ts`), so the bar
+ * and the room every page keeps for it cannot disagree. `seated` is whether
+ * any plugin put a door in it: an empty bar is no bar.
+ */
+export const thumbBar = (seated: boolean): boolean => seated && !desktop() && !thumbsAway()
+
+/**
+ * A page saying it is drawn WITHOUT the thumb bar while it is in front.
+ *
+ * Two calls, for {@link phoneTabsClaim}'s reason: which layout state stands is
+ * read in a tracking scope, and the claim is the effect's own work, whose
+ * cleanup is the release.
+ */
+export const thumbsAwayClaim: Accessor<(front: Accessor<boolean>) => () => void> = () => {
+  const owner = state()
+  return (front) => {
+    owner?.setBare((all) => [...all, front])
+    return () => {
+      owner?.setBare((all) => {
+        const at = all.indexOf(front)
         return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
       })
     }

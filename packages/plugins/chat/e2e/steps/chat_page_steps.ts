@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { opaque } from "@olai/tests/harness/paint.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import {
   APP_HEADER,
@@ -615,6 +616,83 @@ Then("the conversation gets at least {int}% of the screen", async function (this
   const said = JSON.stringify({ chrome: Math.round(chrome), box: Math.round(typed.y), room: Math.round(room), screen: [width, height] });
   assert.ok(got >= share,
     `the conversation gets ${got}% of a ${width}×${height} screen (${Math.round(room)}px), under the ${share}% this asks for: ${said}`);
+});
+
+/** How tall the phone's home indicator is, as the page reads it: what every
+ *  pinned foot clears under itself whatever else is there. Nought on a screen
+ *  with none, which is every browser this suite drives. */
+const insetOf = (world: OlaiWorld): Promise<number> => world.page.evaluate(() => {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;height:env(safe-area-inset-bottom,0px)";
+  document.body.append(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  return height;
+});
+
+/** One `rem` of this page, in pixels: the root's own size, which the reader's
+ *  Size preference moves. */
+const remOf = (world: OlaiWorld): Promise<number> =>
+  world.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+
+/** The bottom of the conversation's **Send** in front, measured. */
+const sendBottom = async (world: OlaiWorld): Promise<number> => {
+  const send = world.frontLane().locator(CHAT_SEND).first();
+  await send.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const box = await send.boundingBox();
+  assert.ok(box !== null, "Send is not drawn");
+  return box.y + box.height;
+};
+
+/**
+ * NOTHING UNDER THE BOX BUT ITS OWN EDGE — at most a line of room (`1rem`)
+ * and the home indicator between the bottom of **Send** and the bottom of the
+ * screen. The room the page keeps at its foot is the PAGE's: a foot pinned to
+ * it reaches through it (`olai-plugin-layout`'s `FOOT_CLEARANCE`), and the
+ * thumb bar is not drawn on a chat's own page.
+ */
+Then("Send is at most a line above the foot of the screen", async function (this: OlaiWorld) {
+  const bottom = await sendBottom(this);
+  const { height } = this.viewport();
+  const allowed = (await remOf(this)) + (await insetOf(this));
+  const under = height - bottom;
+  assert.ok(under >= -1 && under <= allowed + 1,
+    `${Math.round(under)}px lie under Send on a ${height}px screen, where ${Math.round(allowed)}px is the most there may be`);
+});
+
+/** ...AND ON A NODE'S PAGE, WHERE THE THUMB BAR IS DRAWN, the same box stands
+ *  on the bar: at most `1.5rem` between the bottom of **Send** and its top. */
+Then("Send is at most a line and a half above the thumb bar", async function (this: OlaiWorld) {
+  const bar = this.wholeWindow().locator(selector(PLUGIN_TESTID.thumbs));
+  await bar.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const top = (await bar.boundingBox())?.y;
+  assert.ok(top !== undefined, "the thumb bar is not drawn");
+  const bottom = await sendBottom(this);
+  const allowed = 1.5 * (await remOf(this));
+  const between = top - bottom;
+  assert.ok(between >= -1 && between <= allowed + 1,
+    `${Math.round(between)}px lie between Send and the thumb bar, where ${Math.round(allowed)}px is the most there may be`);
+});
+
+/**
+ * THE BOX DOES NOT SLIDE. Where the foot sits at the end of the page and
+ * where it is pinned while the page scrolls are one place, so the top of the
+ * box somebody types in is the same at the end and two hundred pixels above
+ * it — read on the document, which is what a phone scrolls.
+ */
+Then("the typing box stays where it is while the page scrolls 200 pixels up from its end", async function (this: OlaiWorld) {
+  const box = this.frontLane().locator(selector(TESTID.chatInput)).first();
+  await box.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const before = await box.boundingBox();
+  const at = await this.page.evaluate(() => window.scrollY);
+  await this.page.evaluate(() => window.scrollBy(0, -200));
+  await this.waitUntil(async () => await this.page.evaluate(() => window.scrollY) <= at - 199,
+    "the page to have scrolled 200 pixels up");
+  await this.waitForFrame();
+  const after = await box.boundingBox();
+  assert.ok(before !== null && after !== null, "the typing box is not drawn");
+  assert.ok(Math.abs(after.y - before.y) <= 1,
+    `the typing box moved from ${Math.round(before.y)} to ${Math.round(after.y)} while the page scrolled up from its end`);
 });
 
 /**

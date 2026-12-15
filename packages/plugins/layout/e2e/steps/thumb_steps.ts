@@ -27,6 +27,19 @@ const CHATS = selector(PLUGIN_TESTID.thumbChats);
 const ROSTER = selector(PLUGIN_TESTID.agentRoster);
 const NOW_PAGE = selector(PLUGIN_TESTID.nowPage);
 
+/** What the frame reserves under every page for the bar, as it RESOLVES:
+ *  `--height-bottom-chrome` is a `var()` reference, so it is measured through
+ *  a box sized by it rather than read as text. */
+const reserved = (world: OlaiWorld): Promise<number> => world.page.evaluate(() => {
+  const probe = document.createElement("div");
+  probe.style.height = "var(--height-bottom-chrome, 0px)";
+  probe.style.position = "absolute";
+  document.body.append(probe);
+  const height = probe.getBoundingClientRect().height;
+  probe.remove();
+  return height;
+});
+
 /** A door, by the word under its icon — the one thing a person reads. */
 const thumb = (world: OlaiWorld, label: string) =>
   world.wholeWindow().locator(BAR).getByRole("link", { name: label, exact: true })
@@ -39,8 +52,20 @@ Then("the thumb bar holds {string}", async function (this: OlaiWorld, labels: st
   assert.deepStrictEqual(doors, labels.split(" "), "the bar's doors, left to right");
 });
 
+/** ...and with no bar the page keeps no room for one: the frame's own reading
+ *  of the bar (`../../src/layout/live.ts`'s `thumbBar`) is what both the bar
+ *  and `--height-bottom-chrome` follow, so they go together. */
 Then("there is no thumb bar", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(BAR).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => await reserved(this) === 0, "the frame to reserve nothing under the page");
+});
+
+/** The bar is drawn, at the foot of the screen, and the page keeps its room. */
+Then("the thumb bar is drawn", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(BAR).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const bar = await this.box(this.wholeWindow().locator(BAR), "the thumb bar");
+  await this.waitUntil(async () => Math.abs(await reserved(this) - bar.height) <= 1,
+    "the frame to reserve the thumb bar's height under the page");
 });
 
 /** A finger's height (the 44px both platforms print), pinned to the foot of
@@ -66,17 +91,9 @@ Then("the thumb bar is a finger's height at the foot of the screen", async funct
  *  `var()` reference, and what matters is what it RESOLVES to. */
 Then("the frame reserves the thumb bar's height under the page", async function (this: OlaiWorld) {
   const bar = await this.box(this.wholeWindow().locator(BAR), "the thumb bar");
-  const reserved = await this.page.evaluate(() => {
-    const probe = document.createElement("div");
-    probe.style.height = "var(--height-bottom-chrome, 0px)";
-    probe.style.position = "absolute";
-    document.body.append(probe);
-    const height = probe.getBoundingClientRect().height;
-    probe.remove();
-    return height;
-  });
-  assert.ok(Math.abs(reserved - bar.height) <= 1,
-    `the frame reserves ${Math.round(reserved)}px under the page for a bar ${Math.round(bar.height)}px tall`);
+  const room = await reserved(this);
+  assert.ok(Math.abs(room - bar.height) <= 1,
+    `the frame reserves ${Math.round(room)}px under the page for a bar ${Math.round(bar.height)}px tall`);
 });
 
 When("I tap the thumb {string}", async function (this: OlaiWorld, label: string) {

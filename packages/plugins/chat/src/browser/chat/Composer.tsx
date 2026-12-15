@@ -134,6 +134,7 @@ import { createSearch } from "../search.ts"
 // down, which is the BOX being spent (a sent line) rather than a ROW.
 import { atOnce, spend as spendRow } from "@olai/web/client/settled.ts"
 import { useServed } from "../vault.ts"
+import { desktop } from "../shell.ts"
 import { TESTID } from "../../testids.ts"
 import { useConversationUI } from "./ui.tsx"
 import { Attachments } from "./Attachments.tsx"
@@ -1068,7 +1069,12 @@ export function Composer(props: {
         // a query that named nothing draws no list (`open` is `rows().length
         // > 0`), and the wait still has to see that the search settled.
         data-asked={nodesNamed.answering() ?? undefined}
-        rows={2}
+        // ONE LINE WHEN EMPTY BELOW `md`, TWO FROM IT. A phone's foot is
+        // spent out of the only band a person reads, and an empty second line
+        // there is a line of conversation gone for a box with nothing in it;
+        // a desktop has the room and the bigger target. Either way the box
+        // grows with what is typed (`fit`).
+        rows={desktop() ? 2 : 1}
         placeholder={working() ? "…or say the next thing" : "Ask the agent…"}
         value={draft()}
         // ONE KEYSTROKE IS ONE QUESTION, and the writes below are what it costs:

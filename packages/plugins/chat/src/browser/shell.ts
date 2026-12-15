@@ -28,3 +28,9 @@ export const holdShell = provider.hold
 
 /** Is the viewport at the phone/desktop split? */
 export const desktop: Accessor<boolean> = () => provider.read()?.desktop() ?? false
+
+/** The shell's claim for a page drawn without the phone's thumb bar — read in
+ *  a tracking scope and claimed in an effect, whose cleanup is the release.
+ *  `undefined` with no shell mounted: there is no bar to put away. */
+export const withoutThumbs: Accessor<((front: Accessor<boolean>) => () => void) | undefined> = () =>
+  provider.read()?.withoutThumbs()

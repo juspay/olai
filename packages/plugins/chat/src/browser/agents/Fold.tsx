@@ -8,7 +8,7 @@ import { landings } from "../landings.ts"
 import { quoted, type Insertion } from "../chat/insertion.ts"
 import { inserted } from "../chat/completion.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
-import { CLEARANCE } from "olai-plugin-layout/clearance"
+import { FOOT_CLEARANCE } from "olai-plugin-layout/clearance"
 import { AroundRows } from "../chat/Around.tsx"
 import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
@@ -69,8 +69,11 @@ export function Fold(props: { readonly node: string; readonly record?: string })
   }}</Show></ShownProvider>
 }
 
-/** A page's foot, pinned to the bottom of whatever scrolls the page. */
-const FOOT = `sticky bottom-0 ${LAYER.row} bg-paper ${CLEARANCE}`
+/** A page's foot, pinned to the bottom of whatever scrolls the page — and
+ *  reaching that bottom at the end of the page too, through the page's own
+ *  clearance (`FOOT_CLEARANCE`), so it does not slide over the last stretch of
+ *  a scroll. The plain composer is pinned the same way (`./Page.tsx`). */
+export const FOOT = `sticky bottom-0 ${LAYER.row} bg-paper ${FOOT_CLEARANCE}`
 
 /** `page` is the node page's face: the pane is the scroll, so the transcript is
  * uncapped, the composer pins to the bottom, and the standing strips are drawn

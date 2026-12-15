@@ -2,6 +2,12 @@
  *  indicator, and the thumb bar while the frame draws one
  *  (`--height-bottom-chrome`, published by `../layout/css.ts`).
  *
+ *  THE TERMS ARE SPELLED ONCE, in `../all.css`: `--clearance-bars` is the
+ *  thumb bar and the home indicator, and `--clearance` is those with the line
+ *  of room on top. Both constants here read them, so the page's clearance and
+ *  its pinned foot's ({@link FOOT_CLEARANCE}) cannot come to mean two
+ *  different sums.
+ *
  *  THE LINE OF ROOM IS A VARIABLE because a short screen cannot spare one:
  *  `--room-foot` is that line, and `../all.css` gives it back under 540
  *  pixels of height, where a page with something PINNED at its foot — a chat
@@ -9,7 +15,20 @@
  *  other two terms are not negotiable at any height: they are the hardware's
  *  and the frame's own bars, and a page under either of them is a page with
  *  its last line covered. */
-export const CLEARANCE = "pb-[calc(var(--room-foot,1rem)+var(--height-bottom-chrome,0px)+env(safe-area-inset-bottom,0px))]"
+export const CLEARANCE = "pb-[var(--clearance)]"
+
+/** THE CLEARANCE OF A FOOT PINNED TO THE BOTTOM OF ITS PAGE — a chat's
+ *  composer, and the box that starts one.
+ *
+ *  It reaches down THROUGH the page's own {@link CLEARANCE} (the negative
+ *  margin is that clearance), so where the foot sits at the end of the page
+ *  and where `sticky bottom-0` pins it while the page scrolls are one place:
+ *  a foot that stopped one clearance short of the page's bottom slid by that
+ *  much over the last stretch of every scroll. Then it pads only what the
+ *  bars need: below `md` the thumb bar and the home indicator and no room
+ *  (the room was the page's, and under a pinned box it is a band nobody
+ *  reads); from `md` the line of room, once. */
+export const FOOT_CLEARANCE = "-mb-[var(--clearance)] pb-[var(--clearance-bars)] md:pb-[var(--clearance)]"
 
 /** The top of {@link PAGE_INSET} alone, for a page that draws its own centred
  *  column — a plugin's own page: the column keeps its width and its sides, and

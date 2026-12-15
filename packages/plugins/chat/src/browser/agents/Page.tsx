@@ -1,5 +1,3 @@
-import { LAYER } from "@olai/web/client/layer.ts"
-import { CLEARANCE } from "olai-plugin-layout/clearance"
 import { itemOf, memoryOf, nodeChatTitle, UsageFailure } from "@olai/format"
 import { Result } from "effect"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, runWithOwner, Show } from "solid-js"
@@ -21,7 +19,7 @@ import { createConversation, useFront } from "./conversation-reading.ts"
 import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
 import { Strips } from "../chat/Strips.tsx"
-import { Conversation } from "./Fold.tsx"
+import { Conversation, FOOT } from "./Fold.tsx"
 import { AskBox } from "./AskBox.tsx"
 import { ChatBeside, useBeside } from "./ChatBeside.tsx"
 
@@ -257,13 +255,17 @@ function PlainComposer(props: { readonly node: string; readonly page: PageSessio
       // rule the roster titles a row with).
       ? { title: nodeChatTitle(page.zoomed.shows.node.title), memory: page.zoomed.under } : null
   }, { equals: (was, now) => was?.title === now?.title && was?.memory === now?.memory })
+  // PINNED AS THE CONVERSATION'S FOOT IS (`./Fold.tsx`'s `FOOT`), around the
+  // box rather than on it: the box keeps its own dashed edge and padding, and
+  // what reaches the page's bottom and clears the bars is the band it stands in.
   return <Show when={metadata()}>{node =>
-    <AskBox name={node().title} draft={props.page.draft} setDraft={props.page.setDraft}
-      starting={props.page.starting} failure={props.page.failure}
-      send={engine => void props.page.start(engine)}
-      fixed={agents.at(props.node)?.engine}
-      note={<>Sending starts an agent here · Memory: {memoryOf(node())}</>}
-      testid={TESTID.agentPlainComposer}
-      class={`sticky bottom-0 ${LAYER.row} rounded-control border border-dashed border-rule bg-paper p-3 ${CLEARANCE}`} />
+    <div class={FOOT}>
+      <AskBox name={node().title} draft={props.page.draft} setDraft={props.page.setDraft}
+        starting={props.page.starting} failure={props.page.failure}
+        send={engine => void props.page.start(engine)}
+        fixed={agents.at(props.node)?.engine}
+        note={<>Sending starts an agent here · Memory: {memoryOf(node())}</>}
+        testid={TESTID.agentPlainComposer} />
+    </div>
   }</Show>
 }

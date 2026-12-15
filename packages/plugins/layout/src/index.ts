@@ -84,8 +84,10 @@ export const strip = location<() => JSX.Element>("layout.strip", "one")
  * THE PHONE'S THUMB BAR — a row of doors pinned to the bottom of a handset,
  * where a thumb already is.
  *
- * Drawn below the breakpoint only, and only while somebody is in it; a desktop
- * has the sidebar's column for every one of these doors and draws no bar. Each
+ * Drawn below the breakpoint only, and only while somebody is in it and no
+ * page in front asks to be drawn without it (`Shell`'s `withoutThumbs`); a
+ * desktop has the sidebar's column for every one of these doors and draws no
+ * bar. Each
  * entry is a plugin's own face (`./contracts/Thumb.tsx` is the shape they
  * share), ordered by `order` rather than by who registered first. While the
  * bar is drawn the frame publishes `--height-bottom-chrome` so a page's
@@ -146,5 +148,14 @@ export interface Shell {
   /** Put the directory column back to its default width — the palette's
    *  command. */
   readonly resetSidebarWidth: () => void
+  /**
+   * A PAGE DRAWN WITHOUT THE PHONE'S THUMB BAR, for as long as it is in front
+   * — the chat's own page, whose foot is its box. Read in a tracking scope;
+   * handed whether the page is in front, it claims, and its answer is the
+   * release, which belongs to whatever owns the page (an effect's cleanup).
+   * While any claim is in front the bar is not drawn and the room every page
+   * keeps for it (`--height-bottom-chrome`) is nought.
+   */
+  readonly withoutThumbs: Accessor<(front: Accessor<boolean>) => () => void>
 }
 export const shell = serviceTag<Shell>("layout.shell")

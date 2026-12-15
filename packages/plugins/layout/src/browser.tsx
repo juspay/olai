@@ -24,7 +24,7 @@ import { contentStatus,name,overlays,type Shell,sidebar,strip,thumbs,tools } fro
 import { trackDesktop } from "./layout/media-owner.ts"
 import {
   createLayoutState, holdLayoutState, desktop, resetSidebarWidth,
-  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, toggleSidebar,
+  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumbsAwayClaim, toggleSidebar,
 } from "./layout/live.ts"
 import { followLayout } from "./layout/prefs-owner.ts"
 
@@ -51,7 +51,7 @@ export default definePlugin({
     // contribution's `activate` below, on this same activation.
     yield* (yield* Offers).own("shell", (): Shell => ({
       desktop, sidebarOpen, setSidebarOpen, toggleSidebar, revealSidebar, sidebarWidth, setSidebarWidth,
-      resetSidebarWidth,
+      resetSidebarWidth, withoutThumbs: thumbsAwayClaim,
     }))
     // THE SHELL'S FAULT IS LATCHED, and the latch is the point.
     //

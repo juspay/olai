@@ -39,7 +39,7 @@ import { PluginBanners } from "./Chrome.tsx"
 import { PluginsMounted } from "./Mounted.tsx"
 import { connectionCard, connectionReadout, loadingPlugins, switchingPlugins } from "@olai/web/client/wire.ts"
 import { desktop } from "./layout/live.ts"
-import { drawerOpen as menuOpen,setDrawerOpen as setMenuOpen,sidebarOpen,toggleSidebar } from "./layout/live.ts"
+import { drawerOpen as menuOpen,setDrawerOpen as setMenuOpen,sidebarOpen,thumbBar,toggleSidebar } from "./layout/live.ts"
 import { SHELL_LONE,SHELL_SPLIT } from "olai-plugin-layout/sheet"
 import { RouterProvider } from "olai-plugin-navigation/routing"
 import { Header } from "./Header.tsx"
@@ -179,8 +179,10 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
             drawer's scrim, under the drawer itself, so a door is pressable
             with the page dimmed and a drawer sliding over it covers it. The
             frame publishes its height as `--height-bottom-chrome` for every
-            page's clearance (`./layout/css.ts`). */}
-        <Show when={!desktop() && props.slots.read(thumbs).length > 0}>
+            page's clearance (`./layout/css.ts`). Not while a page in front
+            asks to be drawn without it (`./layout/live.ts`'s `thumbBar`, the
+            one fact both read). */}
+        <Show when={thumbBar(props.slots.read(thumbs).length > 0)}>
           <nav
             class={`fixed inset-x-0 bottom-0 ${LAYER.strip} olai-frame flex items-stretch pb-[env(safe-area-inset-bottom,0px)] shadow-[inset_0_1px_0_var(--color-rule)] md:hidden`}
             data-testid={LAYOUT_TESTID.thumbs}

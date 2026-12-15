@@ -61,7 +61,8 @@ import { LINKS_ELSEWHERE } from "olai-plugin-navigation/elsewhere"
 import { fileMark } from "../kinds.ts"
 import { createDeclared, createHome } from "../references.ts"
 import { servedDirectory } from "../vault.ts"
-import { desktop } from "../shell.ts"
+import { useShown } from "olai-plugin-navigation/routing"
+import { desktop, withoutThumbs } from "../shell.ts"
 import { AgentMark } from "../chat/AgentMark.tsx"
 import { useAgents } from "./answered.tsx"
 import { nameOfItem, namesNode, titleOfNode } from "./called.ts"
@@ -187,13 +188,20 @@ export function ChatPage(props: { readonly item: AgentItem }) {
     was: was(),
   }))
   const roomy = createRoomy()
+  // NO THUMB BAR WHILE THIS PAGE IS IN FRONT, in every state it draws — the
+  // door, the conversation, a lost note. Its foot is the box somebody types
+  // in; the way out is the menu, the chat's name and Back. The claim is the
+  // shell's (`olai-plugin-layout`'s `Shell.withoutThumbs`), made for as long as
+  // this page is drawn and released with it.
+  const shown = useShown()
+  createEffect(() => withoutThumbs(), (claim) => claim?.(shown))
   /** Where the item is, written once: on the item's line where the screen has
    *  room for it, on a line of its own under it on a phone. */
   const At = (at: { readonly path: string; readonly class: string }) =>
     <p class={`font-mono text-caption text-muted ${at.class}`} data-testid={TESTID.chatPageWhere}>{at.path}</p>
   return (
     <main
-      class={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pb-6 ${CLEARANCE}`}
+      class={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${CLEARANCE}`}
       data-testid={TESTID.chatPage}
       data-item={key()}
       data-kind={props.item.kind}
