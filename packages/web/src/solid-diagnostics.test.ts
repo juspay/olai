@@ -14,14 +14,17 @@ import { ALLOWANCES, isAllowed } from "./solid-diagnostics.ts"
 describe("the allowance ledger", () => {
   test("Kobalte's item registration and list state no longer pass", () => {
     const item = ["<DropdownMenu.Item>", "<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
-    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: item })).toBe(false)
-    expect(isAllowed({ code: "EFFECT_RELAY_TEAR", severity: "info", ownerPath: item })).toBe(false)
     const trigger = ["<provider>", "computed", "<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
-    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: trigger })).toBe(false)
     const menu = ["<Anonymous>", "computed", "<DropdownMenu>", "<MenuRoot>", "<provider>", "computed", "<Menu>", "effect"]
-    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: menu })).toBe(false)
     const sub = ["<Show>", "value", "<Sub>", "<DropdownMenu.Sub>", "<Menu>", "effect"]
-    expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: sub })).toBe(false)
+    const findings = [
+      { code: "EFFECT_WRITES_OWN_SOURCE", ownerPath: item },
+      { code: "EFFECT_RELAY_TEAR", ownerPath: item },
+      { code: "EFFECT_WRITES_OWN_SOURCE", ownerPath: trigger },
+      { code: "EFFECT_WRITES_OWN_SOURCE", ownerPath: menu },
+      { code: "EFFECT_WRITES_OWN_SOURCE", ownerPath: sub },
+    ]
+    for (const finding of findings) expect(isAllowed({ ...finding, severity: "info" })).toBe(false)
   })
 
   test("a menu item's data attributes pass from inside Kobalte's item, and only there", () => {
