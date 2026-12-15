@@ -35,3 +35,27 @@ Feature: A parked draft owns its input while becoming active
     Then the node titled "driveway entrance" comes before the node titled "garage"
     And the node titled "garage" comes before "kitchen"
     And there should be no page errors
+
+  Scenario: The clicked draft keeps its text while the connection check comes due during a late reply
+    # A slow machine's hold outlasts the tab's connection check. Late updates
+    # are not a dead link: the check is answered, the socket stays, and the
+    # save that was waiting is answered on it.
+    Given incoming updates to this browser tab can be held
+    And this browser tab's clock can be run ahead
+    And I open the outline "house.olai"
+    When I click the title of "kitchen"
+    And I put the caret at the start of the line
+    And I press "Enter"
+    And I press "Enter"
+    And I type "garage"
+    And I hold incoming updates to the original browser tab
+    And I click the first new row
+    And I type "driveway"
+    Then "house.olai" holds a node titled "garage"
+    When the tab's connection check comes due
+    And I release incoming updates to the original browser tab
+    And I type " entrance"
+    And I press "Enter"
+    Then the node titled "driveway entrance" comes before the node titled "garage"
+    And the node titled "garage" comes before "kitchen"
+    And there should be no page errors

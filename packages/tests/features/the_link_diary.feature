@@ -102,10 +102,10 @@ Feature: The server's log says why a tab's connection dropped
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"
     And the connection is "live"
-    When I hold incoming updates to the original browser tab
+    When this tab's socket stops answering
     Then the server logs "heartbeat gave up" with "side=browser" within 60 seconds
     And the server logs "wire dropped" with "side=browser cause=half-open by=page"
-    When I release incoming updates to the original browser tab
+    When this tab's socket answers again
     Then the connection is "live"
 
   Scenario: A roster change is olai's own redial, said at debug

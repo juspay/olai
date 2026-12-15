@@ -2,46 +2,92 @@ import * as assert from "node:assert";
 import { Given, When } from "@cucumber/cucumber";
 import type { Page } from "playwright";
 import type { OlaiWorld } from "../support/world.ts";
-import { PANE, NOTHING, HYDRATION_TIMEOUT } from "../support/world.ts";
+import { PANE, NOTHING, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "../support/world.ts";
+import {
+  DEFAULT_HEARTBEAT_INTERVAL_MS,
+  DEFAULT_HEARTBEAT_TIMEOUT_MS,
+  type Mark,
+  routeWireHold,
+  type WireHold,
+  wireHoldOf,
+} from "../support/wire_hold.ts";
 
 interface Tabs {
   original: Page;
   other?: Page;
-  held: boolean;
-  pending: Array<() => void>;
 }
 const tabs = new WeakMap<OlaiWorld, Tabs>();
 
+const heldWire = (world: OlaiWorld): WireHold => {
+  const hold = wireHoldOf(world);
+  assert.ok(hold, "this tab's socket was never routed through a hold");
+  return hold;
+};
+
 Given("incoming updates to this browser tab can be held", async function (this: OlaiWorld) {
-  const state: Tabs = { original: this.page, held: false, pending: [] };
-  tabs.set(this, state);
-  // A reconnect echoes the server identity as ?pid=… . Match the transport's
-  // pathname so that redial cannot escape an intentionally held response.
-  await this.page.routeWebSocket(url => url.pathname === "/rpc/ws", (client) => {
-    const server = client.connectToServer();
-    client.onMessage((message) => server.send(message));
-    server.onMessage((message) => {
-      if (state.held) state.pending.push(() => client.send(message));
-      else client.send(message);
-    });
-  });
+  tabs.set(this, { original: this.page });
+  await routeWireHold(this, this.page);
 });
 
+// LATE UPDATES, not a dead link: the keep-alive and the connection check go
+// through, so a hold of any length is a slow tab and never a reconnect
+// (`support/wire_hold.ts`).
 When("I hold incoming updates to the original browser tab", function (this: OlaiWorld) {
-  const state = tabs.get(this);
-  assert.ok(state);
-  state.held = true;
+  heldWire(this).hold("updates");
 });
 
 When("I release incoming updates to the original browser tab", function (this: OlaiWorld) {
-  const state = tabs.get(this);
-  assert.ok(state);
-  state.held = false;
-  for (const send of state.pending.splice(0)) send();
+  heldWire(this).release();
+});
+
+// A SILENT SOCKET: everything waits, the keep-alive included, which is the
+// half-open link the tab's watchdog exists for.
+When("this tab's socket stops answering", function (this: OlaiWorld) {
+  heldWire(this).hold("everything");
+});
+
+When("this tab's socket answers again", function (this: OlaiWorld) {
+  heldWire(this).release();
+});
+
+// The page's timers run on Playwright's clock from here on: still at real
+// speed, and able to be run ahead. Installed before the first navigation, so
+// every timer the page sets is one the clock owns.
+Given("this browser tab's clock can be run ahead", async function (this: OlaiWorld) {
+  await this.page.clock.install();
+});
+
+/** Where the last connection check came due, so a later step can wait for
+ *  what happened after it. */
+const dueFrom = new WeakMap<OlaiWorld, Mark>();
+
+When("the tab's connection check comes due", async function (this: OlaiWorld) {
+  const hold = heldWire(this);
+  const page = tabs.get(this)?.original ?? this.page;
+  const since = hold.mark();
+  dueFrom.set(this, since);
+  // A whole interval guarantees one check fires, wherever the last one was.
+  await page.clock.fastForward(DEFAULT_HEARTBEAT_INTERVAL_MS);
+  // The check has to have gone out, and its answer reached the route — held
+  // or passed on, whichever this hold does — before its deadline is run past:
+  // otherwise "no answer" would be the clock outrunning the server.
+  await hold.until(
+    () => hold.checkAnsweredSince(since),
+    "the tab sent its next connection check and the answer reached the route",
+    POLL_TIMEOUT,
+  );
+  await page.clock.fastForward(DEFAULT_HEARTBEAT_TIMEOUT_MS);
+});
+
+When("the tab opens a new socket", async function (this: OlaiWorld) {
+  const hold = heldWire(this);
+  const since = dueFrom.get(this);
+  assert.ok(since, "no connection check has come due in this scenario");
+  await hold.until(() => hold.openedSince(since), "the tab opened a new socket", POLL_TIMEOUT);
 });
 
 When("I open another browser tab", async function (this: OlaiWorld) {
-  const state: Tabs = tabs.get(this) ?? { original: this.page, held: false, pending: [] };
+  const state: Tabs = tabs.get(this) ?? { original: this.page };
   tabs.set(this, state);
   state.other = await this.context.newPage();
   this.page = state.other;
