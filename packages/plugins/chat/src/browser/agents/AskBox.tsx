@@ -70,8 +70,8 @@ export function AskBox(props: {
           <span class="flex-1" />
           <button type="button" class="rounded-control bg-accent px-3 py-1 font-semibold text-paper" data-testid={TESTID.agentPlainSend} disabled={props.starting()} onClick={send}
             // THE CARET STAYS IN THE BOX on the way down, so a phone's keyboard
-            // — and the bar of buttons it keeps away — does not move under the
-            // finger before it lifts (`../chat/Composer.tsx`'s control row).
+            // and the page laid out above it stay still through a send
+            // (`../chat/Composer.tsx`'s control row says what the suite saw).
             onMouseDown={event => { if (document.activeElement === field) event.preventDefault() }}>
             {props.starting() ? "Starting…" : "Send"}
           </button>

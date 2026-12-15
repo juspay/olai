@@ -60,24 +60,61 @@ const saying = (doing: Doing): string => {
   return doing.agent === null ? "Working…" : `${doing.agent} is working…`
 }
 
+// ── each fact, drawn once ───────────────────────────────────────────────
+//
+// What a turn has a person told — what the agent is busy with, a file being
+// attached, that a message waits its turn — is drawn by ONE component each,
+// strings included. Where it stands is the caller's: the strip over the box
+// (`Busy`), the composer's note row under it (`./Composer.tsx`), or a phone's
+// one foot line (`FootLine`).
+
+/** WHAT THE AGENT IS BUSY WITH, behind its live dot — this face's wording
+ *  ({@link saying}). `words` names the words where they stand for a fact said
+ *  nowhere else on screen (a phone's foot line, where "Waiting on your
+ *  answer" is the composer's `chatWaiting`). */
+const Doing = (props: { readonly doing: Doing; readonly words?: string }) => (
+  <>
+    <span class={LIVE_DOT} aria-hidden="true" />
+    <span class="truncate" data-testid={props.words}>{saying(props.doing)}</span>
+  </>
+)
+
+/** A FILE ON ITS WAY UP, and how far: a picture big enough to notice is a
+ *  picture whose upload is worth saying is happening. */
+export function Attaching(props: { readonly holding: Holding }) {
+  return (
+    <Show when={props.holding.sending() > 0}>
+      <span class="shrink-0 tabular-nums text-caption text-muted" data-testid={TESTID.chatUploadProgress}>
+        Attaching{props.holding.sending() > 1 ? ` ${props.holding.sending()}` : ""}… {props.holding.progress()}%
+      </span>
+    </Show>
+  )
+}
+
+/** THE PROMISE THAT A MESSAGE WAITS ITS TURN, while one runs, where that queue
+ *  is a fact (`./mid-turn.ts`'s `promisedIn`; the composer's note row says
+ *  why it is drawn only there). */
+export function WaitsItsTurn(props: { readonly chat: Chat }) {
+  return (
+    <Show when={promisedIn(props.chat.state())}>
+      <span class="truncate text-caption text-muted" data-testid={TESTID.chatQueues}>Messages wait their turn</span>
+    </Show>
+  )
+}
+
 /** The strip. Drawn between the transcript and the box (`../agents/Fold.tsx`)
  *  — except on a chat page on a desktop, whose status bar stands there and
  *  says the same thing beside the agent's controls (`../agents/AgentLine.tsx`). */
 export function Busy(props: { readonly chat: Chat }) {
-  const doing = () => {
-    const busy = busyIn(props.chat.state())
-    return busy === null ? null : saying(busy)
-  }
   return (
-    <Show when={doing()}>
-      {(what) => (
+    <Show when={busyIn(props.chat.state())}>
+      {(doing) => (
         <div
           class="flex shrink-0 items-center gap-2 border-t border-rule px-3 py-1.5 text-label text-doing"
           data-testid={TESTID.chatBusy}
           aria-live="polite"
         >
-          <span class={LIVE_DOT} aria-hidden="true" />
-          <span class="truncate">{what()}</span>
+          <Doing doing={doing()} />
         </div>
       )}
     </Show>
@@ -98,10 +135,8 @@ export function Busy(props: { readonly chat: Chat }) {
  */
 export function FootLine(props: { readonly chat: Chat; readonly holding: Holding }) {
   const busy = () => busyIn(props.chat.state())
-  const promised = () => promisedIn(props.chat.state())
-  const sending = () => props.holding.sending()
   return (
-    <Show when={busy() !== null || sending() > 0 || promised()}>
+    <Show when={busy() !== null || props.holding.sending() > 0 || promisedIn(props.chat.state())}>
       <div
         class="flex shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap border-t border-rule px-3 py-1.5 text-label"
         data-testid={TESTID.chatFootLine}
@@ -109,18 +144,11 @@ export function FootLine(props: { readonly chat: Chat; readonly holding: Holding
       >
         <Show when={busy()}>{(doing) =>
           <span class="flex min-w-0 shrink items-center gap-2 text-doing" data-testid={TESTID.chatBusy}>
-            <span class={LIVE_DOT} aria-hidden="true" />
-            <span class="truncate" data-testid={doing().kind === "waiting" ? TESTID.chatWaiting : undefined}>{saying(doing())}</span>
+            <Doing doing={doing()} words={doing().kind === "waiting" ? TESTID.chatWaiting : undefined} />
           </span>
         }</Show>
-        <Show when={sending() > 0}>
-          <span class="shrink-0 tabular-nums text-caption text-muted" data-testid={TESTID.chatUploadProgress}>
-            Attaching{sending() > 1 ? ` ${sending()}` : ""}… {props.holding.progress()}%
-          </span>
-        </Show>
-        <Show when={promised()}>
-          <span class="truncate text-caption text-muted" data-testid={TESTID.chatQueues}>Messages wait their turn</span>
-        </Show>
+        <Attaching holding={props.holding} />
+        <WaitsItsTurn chat={props.chat} />
       </div>
     </Show>
   )
