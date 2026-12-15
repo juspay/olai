@@ -286,10 +286,10 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
       asking = undefined
     }
     const growing = new ResizeObserver(() => {
-      const now = window.scrollY
+      const stands = window.scrollY
       const floor = document.documentElement.scrollHeight - window.innerHeight
-      const clamped = now < wrote && now >= floor - 1
-      if (Math.abs(now - wrote) > 1 && !clamped) {
+      const clamped = stands < wrote && stands >= floor - 1
+      if (Math.abs(stands - wrote) > 1 && !clamped) {
         stop()
         return
       }

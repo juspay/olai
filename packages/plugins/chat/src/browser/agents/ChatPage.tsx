@@ -179,7 +179,7 @@ function LineDoor(props: { readonly row: Row; readonly node: string }) {
   const at = () => ({ session: chat()?.state().session?.id, model: chat()?.state().model })
   const panel = createInlinePicker({
     opening: at,
-    stale: (was) => { const now = at(); return now.session !== was.session || now.model !== was.model },
+    stale: (was) => { const is = at(); return is.session !== was.session || is.model !== was.model },
   })
   const List = () => {
     const bind = panel.listRef()
@@ -261,7 +261,10 @@ export function ChatPage(props: { readonly item: AgentItem }) {
   // shell's (`olai-plugin-layout`'s `Shell.withoutThumbs`), made for as long as
   // this page is drawn and released with it.
   const shown = useShown()
-  createEffect(() => withoutThumbs(), (claim) => claim?.(shown))
+  createEffect(() => withoutThumbs(), (claim) => {
+    const release = claim?.(shown)
+    return release
+  })
   /** Where the item is, written once: on the item's line where the screen has
    *  room for it, on a line of its own under it on a phone. */
   const At = (at: { readonly path: string; readonly class: string }) =>

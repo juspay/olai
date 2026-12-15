@@ -262,8 +262,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
   props.chat.ui.away.bind(() => {
     const left = leftWith()
     if (left === undefined || !shown()) return null
-    const now = newest()
-    return { arrived: now.key !== left.key || now.value !== left.value }
+    const last = newest()
+    return { arrived: last.key !== left.key || last.value !== left.value }
   })
   /** ...and a press on it, which is a person arriving: a ticket, honoured by
    *  remembering the number answered, as the reveal's is. */
