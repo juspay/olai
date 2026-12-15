@@ -32,7 +32,7 @@ Tap the mark beside the chat's name. The agent line opens under the name, over t
 
 | To go to | Tap |
 | --- | --- |
-| the row or document the chat is about | the chat's name at the top[^name] |
+| the row or document the chat is about | the chat's name at the top, or the space beside it[^name] |
 | Now, Today, another chat or a file | the menu button, then the entry in the drawer |
 | the page you came from | Back |
 | a quick capture into the inbox | the magnifier, then type `+ ` and your line[^capture] |

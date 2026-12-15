@@ -2,6 +2,7 @@ import { createSignal, lazy, Loading, Show } from "solid-js"
 import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { memoryOf } from "@olai/format"
 import { ALARM_PILL, QUIET_PILL } from "@olai/web/client/pill.ts"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { LINE_VERB } from "./verb.ts"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
@@ -148,8 +149,10 @@ export function FreshStart(props: {
         onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel() } }}>
         <span>{freshStartQuestion(agents.named(props.agent).name)}</span>
         <span class="mt-2 flex gap-2">
-          <button type="button" class={ALARM_PILL} onClick={() => fresh(chosen())}>Start fresh chat</button>
-          <button type="button" class={QUIET_PILL}
+          {/* A FINGER'S SIZE BELOW `md`, both: the one that ends the chat
+              stands beside the one that keeps it. */}
+          <button type="button" class={`${ALARM_PILL} inline-flex items-center ${TARGET} md:min-h-0`} onClick={() => fresh(chosen())}>Start fresh chat</button>
+          <button type="button" class={`${QUIET_PILL} inline-flex items-center ${TARGET} md:min-h-0`}
             ref={element => queueMicrotask(() => { if (element.isConnected) element.focus() })}
             onClick={cancel}>Cancel</button>
         </span>

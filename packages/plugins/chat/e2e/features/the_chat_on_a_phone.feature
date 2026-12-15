@@ -31,6 +31,39 @@ Feature: The chat on a phone
       | phone                   |
       | an iPhone 13 in Safari  |
       | the Fold's cover screen |
+      | the Fold's inner screen |
+
+  # THE FOLD OPENED AND SHUT AGAIN under a reader at the end of a chat, with
+  # words typed: the page stays at its end and goes on following, the words
+  # stay in the box, and the row under it stays one row at each size.
+  @phone
+  Scenario: On the Fold a chat at its end stays there, following, with its draft, as the phone opens and shuts
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "the Fold's cover screen" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I type "stream slow" into the chat
+    And I put the keyboard down
+    And the page is the size "the Fold's inner screen" gives
+    Then the page is at its end
+    And the chat input reads "stream slow"
+    And the controls under the box stand on one row
+    When the page is the size "the Fold's cover screen" gives
+    Then the page is at its end
+    And the chat input reads "stream slow"
+    And the controls under the box stand on one row
+    # STILL FOLLOWING: the words typed before the fold opened, sent now, are
+    # a reply the page follows to its end.
+    When I send the chat message
+    Then the agent is working
+    When the agent is idle
+    Then the page is at its end
+    And there should be no page errors
 
   # THE BOX DOES NOT SLIDE: where the foot stands at the end of the page and
   # where it is pinned while the page scrolls are the same place, on a chat's
@@ -65,6 +98,31 @@ Feature: The chat on a phone
     Then the thumb bar is drawn
     And Send is at most a line and a half above the thumb bar
     And the typing box stays where it is while the page scrolls 200 pixels up from its end
+    And there should be no page errors
+
+  # ...AND ON A DESKTOP, where a node's page pads its foot more than the
+  # clearance: the box reaches through what its page really pads.
+  Scenario: On a desktop the chat page's typing box stays put as the page scrolls up from its end
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    Then the typing box stays where it is while the page scrolls 200 pixels up from its end
+    And there should be no page errors
+
+  Scenario: On a desktop a node's typing box stays put as the page scrolls up from its end
+    Given I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    Then the typing box stays where it is while the page scrolls 200 pixels up from its end
     And there should be no page errors
 
   # ── a hand on the conversation ──────────────────────────────────────────
@@ -139,6 +197,44 @@ Feature: The chat on a phone
     Then the way back to the newest words is not offered
     And there should be no page errors
 
+  # THE WAY BACK IS EVERY CONVERSATION'S, at every size: on a desktop's chat
+  # page...
+  Scenario: On a desktop Latest takes a chat's page back to its end, and it follows again
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the page to its end
+    And I scroll the page up 400 pixels
+    Then the way back to the newest words is offered
+    When I press Latest
+    Then the page is at its end
+    And the way back to the newest words is not offered
+    When I ask the agent "stream slow"
+    Then the agent is working
+    When the agent is idle
+    Then the page is at its end
+    And there should be no page errors
+
+  # ...and in a fold, which scrolls inside itself: the way back stands over
+  # the fold's own last lines, and takes the fold, not the page, to its end.
+  Scenario: In a fold Latest stands over its last lines and takes the fold back to its end
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I scroll the fold's conversation up 200 pixels
+    Then the way back to the newest words is offered
+    And the way back stands inside the fold, over its last lines, whole and on screen
+    When I press Latest
+    Then the fold's conversation is at its end
+    And the way back to the newest words is not offered
+    And there should be no page errors
+
   # ── a keyboard over the page ────────────────────────────────────────────
 
   # CHROME ON ANDROID SHRINKS THE PAGE UNDER ITS KEYBOARD, to about 364 of an
@@ -180,9 +276,12 @@ Feature: The chat on a phone
   # default size and at the smaller one.
   @phone
   Scenario Outline: On a phone the fields a thumb types in on a chat are 16 pixels or more, at the <size> size
-    Given I open the outline "house.olai"
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And I open the outline "house.olai"
     And I set Size to "<size>"
-    And I open the plain node composer for "install"
+    And I open the document "notes/plan.md"
+    Then the "document line's box" is set at 16 pixels or more
+    When I open the plain node composer for "install"
     Then the "plain composer" is set at 16 pixels or more
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
@@ -429,9 +528,9 @@ Feature: The chat on a phone
   # ── a finger's size ─────────────────────────────────────────────────────
 
   # EVERYTHING A THUMB PRESSES ON A CHAT'S PAGE IS A FINGER'S SIZE, in each
-  # state the page is in while somebody reads it: quiet at its end, a reply
-  # arriving, "+" open, the agent line open with its model list, and two
-  # questions waiting.
+  # state the page is in while somebody reads it: quiet at its end, up the
+  # page with the way back offered, a reply arriving, "+" open, the agent line
+  # open with its model list, and two questions waiting.
   @phone
   Scenario: On a phone every control on a chat's page is a finger's size
     Given the vault holds "notes/plan.md" saying "# Plan"
@@ -443,7 +542,11 @@ Feature: The chat on a phone
     And the agent is idle
     And I scroll the page to its end
     Then every control on the chat page that is on screen is a finger's size
-    When I ask the agent "stream slow"
+    When I scroll the page up 400 pixels
+    Then the way back to the newest words is offered
+    And every control on the chat page that is on screen is a finger's size
+    When I scroll the page to its end
+    And I ask the agent "stream slow"
     Then the agent is working
     And every control on the chat page that is on screen is a finger's size
     When the agent is idle
@@ -458,6 +561,110 @@ Feature: The chat on a phone
     And I ask the agent "ask two"
     Then the chat shows a question
     And every control on the chat page that is on screen is a finger's size
+    And there should be no page errors
+
+  # ...AT THE TOP OF A CHAT: the earlier chats, Earlier messages and what the
+  # chat has standing, under the pinned name; and the question a fresh start
+  # asks, whose two answers stand side by side.
+  @phone
+  Scenario: On a phone the top of a chat's page and a fresh start's question are a finger's size
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan"
+    When I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    And I ask from the chat page "what is left to decide"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I tap the mark beside the chat's name
+    And I press Fresh start on the line under the chat's name
+    Then every control on the chat page that is on screen is a finger's size
+    When I confirm the fresh start
+    And the chat page conversation is ready
+    And I ask the agent "done alcove"
+    And the agent is idle
+    And I ask the agent "benchmark-transcript"
+    And the agent is idle
+    And I put the keyboard down
+    And I scroll the page to its top
+    Then every control on the chat page that is on screen is a finger's size
+    And there should be no page errors
+
+  # ...IN THE COMPOSER'S OWN LISTS AND CHIPS: the rows the box completes from,
+  # and the × on a node the message is about and on a file attached to it.
+  @phone
+  Scenario: On a phone the composer's completion rows and chips are a finger's size
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I type "look at @hing" into the chat
+    Then the completion offers "hinges"
+    And every control on the chat page that is on screen is a finger's size
+    When I accept the completion
+    Then the composer is armed with "hinges"
+    When I pick "notes.txt" with the attach button
+    Then the composer is holding "notes.txt", showing how big it is
+    And every control on the chat page that is on screen is a finger's size
+    And there should be no page errors
+
+  # ...AND IN A SIGN-IN, where the chat page draws it: the scripted login's
+  # methods, its code box (16 pixels or more, so Safari does not zoom into
+  # it) and its buttons. Nothing here signs in anywhere.
+  @phone @claude @signin
+  Scenario: On a phone the scripted sign-in on a chat's page is a finger's size
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I type "/login" into the chat
+    And I send the chat message
+    Then the panel offers a sign-in
+    When I put the keyboard down
+    Then every control on the chat page that is on screen is a finger's size
+    When I press the sign-in for "claude-ai-login"
+    Then the sign-in is running "claude-ai-login"
+    And the "sign-in code box" is set at 16 pixels or more
+    When I put the keyboard down
+    Then every control on the chat page that is on screen is a finger's size
+    When I type "123456" into the sign-in
+    Then the panel offers no sign-in
+    And there should be no page errors
+
+  # A FOLD'S LINE IN THE LAST STRETCH OF A DESKTOP'S WINDOW opens its model
+  # list to the side with the room: whole, on screen, and tall enough to
+  # hold its rows.
+  # The row is the last of a long list, so its fold stands far enough down
+  # the page that a list opened above its line has room for every row.
+  Scenario: On a desktop a fold's model list opened at the foot of the window is whole and on screen
+    Given I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"shelf-1","parent":"kitchen","ord":"b01","title":"fit shelf 1"}
+      {"id":"shelf-2","parent":"kitchen","ord":"b02","title":"fit shelf 2"}
+      {"id":"shelf-3","parent":"kitchen","ord":"b03","title":"fit shelf 3"}
+      {"id":"shelf-4","parent":"kitchen","ord":"b04","title":"fit shelf 4"}
+      {"id":"shelf-5","parent":"kitchen","ord":"b05","title":"fit shelf 5"}
+      {"id":"shelf-6","parent":"kitchen","ord":"b06","title":"fit shelf 6"}
+      {"id":"shelf-7","parent":"kitchen","ord":"b07","title":"fit shelf 7"}
+      {"id":"shelf-8","parent":"kitchen","ord":"b08","title":"fit shelf 8"}
+      {"id":"shelf-9","parent":"kitchen","ord":"b09","title":"fit shelf 9"}
+      {"id":"shelf-10","parent":"kitchen","ord":"b10","title":"fit shelf 10"}
+      {"id":"shelf-11","parent":"kitchen","ord":"b11","title":"fit shelf 11"}
+      {"id":"shelf-12","parent":"kitchen","ord":"b12","title":"fit shelf 12"}
+      {"id":"shelf-13","parent":"kitchen","ord":"b13","title":"fit shelf 13"}
+      {"id":"shelf-14","parent":"kitchen","ord":"b14","title":"fit shelf 14"}
+      {"id":"pantry","parent":"kitchen","ord":"c0","title":"stock the pantry"}
+      """
+    And I open the outline "house.olai"
+    And I open the "claude" agent on node "pantry"
+    And the node agent's fold is ready
+    When the window ends just under the fold's agent line
+    And I open the session settings
+    Then the open model list is whole, on screen, and holds its rows
     And there should be no page errors
 
   # A LIST HUNG FROM A LINE LOW ON THE SCREEN stops at the bar of buttons

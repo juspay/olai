@@ -73,6 +73,7 @@ import { Dynamic } from "@solidjs/web"
  */
 import { servedDirectory } from "../vault.ts"
 import { Terminals } from "./Terminals.tsx"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { fileKind } from "@olai/format"
 import type { ToolEntry } from "olai-plugin-chat/wire"
 import type { ToolStatus } from "@kolu/acp/wire"
@@ -219,7 +220,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
           unique, and a scenario that reached for it that way found two. */}
       <button
         type="button"
-        class="flex w-full items-center gap-2 px-2 py-1 text-left font-mono text-label text-muted hover:text-ink"
+        class={`flex w-full items-center gap-2 px-2 py-1 text-left font-mono text-label text-muted hover:text-ink ${TARGET} md:min-h-0`}
         data-testid={TESTID.chatToolFold}
         aria-expanded={open() ? "true" : "false"}
         disabled={!body()}

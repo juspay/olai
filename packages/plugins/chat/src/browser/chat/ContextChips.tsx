@@ -60,7 +60,9 @@ export function ContextChips(props: {
                   and a chip with a title in it are otherwise one shape saying
                   two things. */}
               <span class="text-muted" aria-hidden="true">◦</span>
-              <Reference id={node().id} class="min-w-0 truncate">
+              {/* A FINGER'S HEIGHT BELOW `md`, as one line that tall: the
+                  title still truncates, and stands centred in it. */}
+              <Reference id={node().id} class="min-w-0 truncate leading-11 md:leading-[inherit]">
                 {/* The one reading every face makes of a title: its `#tags`
                     styled and in their own hues (`../markdown/title.ts`) —
                     through the pipeline itself, not `../NodeTitle.tsx`: the

@@ -622,14 +622,7 @@ Then("the conversation gets at least {int}% of the screen", async function (this
 /** How tall the phone's home indicator is, as the page reads it: what every
  *  pinned foot clears under itself whatever else is there. Nought on a screen
  *  with none, which is every browser this suite drives. */
-const insetOf = (world: OlaiWorld): Promise<number> => world.page.evaluate(() => {
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;height:env(safe-area-inset-bottom,0px)";
-  document.body.append(probe);
-  const height = probe.getBoundingClientRect().height;
-  probe.remove();
-  return height;
-});
+const insetOf = (world: OlaiWorld): Promise<number> => world.lengthOf("env(safe-area-inset-bottom,0px)");
 
 /** One `rem` of this page, in pixels: the root's own size, which the reader's
  *  Size preference moves. */
@@ -698,12 +691,14 @@ Then("the typing box stays where it is while the page scrolls 200 pixels up from
 
 // ── a keyboard over the page ─────────────────────────────────────────────
 
-/** The four fields a thumb types in on a chat, by what a person calls them. */
+/** The six fields a thumb types in on a chat, by what a person calls them. */
 const FIELDS: Readonly<Record<string, string>> = {
   "chat box": selector(TESTID.chatInput),
   "plain composer": selector(TESTID.agentPlainInput),
   "question's other box": `${selector(TESTID.chatAskText)}[data-field$="_custom"]`,
   "model filter": selector(TESTID.chatModelFilter),
+  "document line's box": `${selector(TESTID.chatAbout)}[data-where="line"] ${selector(TESTID.agentPlainInput)}`,
+  "sign-in code box": selector(TESTID.chatSignInInput),
 };
 
 /** SET AT 16 PIXELS OR MORE, read as the browser computes it: under that,
@@ -872,6 +867,19 @@ When("I start fresh from the line under the chat's name", async function (this: 
     .getByRole("button", { name: "Start fresh chat", exact: true }), "tap");
 });
 
+/** The two halves of that: Fresh start pressed, and its question asked... */
+When("I press Fresh start on the line under the chat's name", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await this.press(panel.locator(selector(TESTID.chatFreshSession)), "tap");
+  await panel.getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+/** ...and answered with the one that starts over. */
+When("I confirm the fresh start", async function (this: OlaiWorld) {
+  await this.press(linePanel(this).getByRole("group", { name: "Confirm fresh start", exact: true })
+    .getByRole("button", { name: "Start fresh chat", exact: true }), "tap");
+});
+
 When("I close the chat from the line under the chat's name", async function (this: OlaiWorld) {
   await this.press(linePanel(this).locator(selector(TESTID.chatCloseAgent)), "tap");
 });
@@ -906,7 +914,11 @@ Then("the mark beside the chat's name is not a button", async function (this: Ol
  * select and field inside the page whose box is on the screen. THE PINNED
  * NAME'S LINK is held to the width alone when it spans its whole line: a link
  * the line's width wide is a target a thumb cannot miss sideways, and its
- * height is the name's own type.
+ * height is the name's own type. A FIELD INSIDE A LABEL is measured by its
+ * label, which is what a tap lands on to reach it. A LINK INSIDE A SENTENCE —
+ * an inline link with words of its own around it — is exempt, as it is by
+ * every guideline that sets this size: it is the sentence's type, and growing
+ * it would pull the lines of the sentence apart.
  */
 Then("every control on the chat page that is on screen is a finger's size", async function (this: OlaiWorld) {
   const here = page(this);
@@ -916,7 +928,11 @@ Then("every control on the chat page that is on screen is a finger's size", asyn
     const found: string[] = [];
     const door = root.querySelector(ids.door);
     for (const one of root.querySelectorAll<HTMLElement>("button, a[href], select, textarea, input:not([type=hidden]):not([type=file]), [role=button]")) {
-      const box = one.getBoundingClientRect();
+      const inSentence = one.tagName === "A" && getComputedStyle(one).display === "inline"
+        && [...(one.parentElement?.childNodes ?? [])].some((node) => node !== one && node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+      if (inSentence) continue;
+      const label = one.tagName === "INPUT" ? one.closest("label") : null;
+      const box = (label ?? one).getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       if (box.bottom <= 0 || box.top >= window.innerHeight) continue;
       const spans = one === door && box.width >= (one.closest("h1")?.getBoundingClientRect().width ?? Infinity) - 1;
@@ -1023,11 +1039,27 @@ const leftBy = new WeakMap<OlaiWorld, { readonly top: number; readonly short: nu
 
 /** The document's own scroll, which is what a phone scrolls: its top, and
  *  how far the view's bottom is above the end of the page. */
-const pageAt = (world: OlaiWorld) => world.page.evaluate(() => ({
-  top: window.scrollY,
-  short: document.documentElement.scrollHeight - window.scrollY - window.innerHeight,
-  height: document.documentElement.scrollHeight,
-}));
+/** THE CONVERSATION IN FRONT, and what it scrolls in: the page itself on a
+ *  chat's page (the document, at every width this suite drives), the
+ *  conversation's own pane in a fold. */
+const conversation = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatTranscript)).first();
+
+/** Where the conversation in front stands in what it scrolls in. */
+const pageAt = (world: OlaiWorld) => conversation(world).evaluate((pane) => {
+  let at: Element | null = pane;
+  while (at !== null && !(/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
+  const scroller = at ?? document.documentElement;
+  return { top: scroller.scrollTop, short: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight, height: scroller.scrollHeight };
+});
+
+/** Scroll what the conversation in front scrolls in, by `by` (up is less). */
+const scrollConversation = (world: OlaiWorld, by: number | "top") => conversation(world).evaluate((pane, by) => {
+  let at: Element | null = pane;
+  while (at !== null && !(/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
+  const scroller = at ?? document.documentElement;
+  if (by === "top") scroller.scrollTo({ top: 0, behavior: "instant" });
+  else scroller.scrollBy({ top: by, behavior: "instant" });
+}, by);
 
 /**
  * A SLOW FINGER, PULLING THE PAGE BACK FROM ITS END — a thumb moved down the
@@ -1108,12 +1140,109 @@ Then("the page is at its end", async function (this: OlaiWorld) {
   assert.ok(now.short <= 1, `the page is ${Math.round(now.short)}px above its end`);
 });
 
-/** A programmatic scroll, which the page hears as a hand: up from the end. */
+/** A programmatic scroll, which the page hears as a hand: up from the end. A
+ *  fold's conversation scrolls in its own pane, and the same hand moves it. */
+const scrollUp = async (world: OlaiWorld, by: number): Promise<void> => {
+  const before = await pageAt(world);
+  await scrollConversation(world, -by);
+  await world.waitUntil(async () => (await pageAt(world)).top <= before.top - by + 1, `the conversation to scroll up ${by} pixels`);
+  await world.waitForFrame();
+};
 When("I scroll the page up {int} pixels", async function (this: OlaiWorld, by: number) {
-  const before = await pageAt(this);
-  await this.page.evaluate((by) => window.scrollBy(0, -by), by);
-  await this.waitUntil(async () => (await pageAt(this)).top <= before.top - by + 1, `the page to scroll up ${by} pixels`);
+  await scrollUp(this, by);
+});
+When("I scroll the fold's conversation up {int} pixels", async function (this: OlaiWorld, by: number) {
+  await scrollUp(this, by);
+});
+
+/** All the way up, to the first thing the page draws. */
+When("I scroll the page to its top", async function (this: OlaiWorld) {
+  await scrollConversation(this, "top");
+  await this.waitUntil(async () => (await pageAt(this)).top <= 0, "the page to stand at its top");
   await this.waitForFrame();
+});
+
+/** At the end of the fold's own pane: the fold's own scroll, not the page's. */
+Then("the fold's conversation is at its end", async function (this: OlaiWorld) {
+  await this.waitForFrame();
+  const now = await pageAt(this);
+  assert.ok(now.short <= 1, `the fold's conversation is ${Math.round(now.short)}px above its end`);
+});
+
+/** A pointer's press on the way back, as a desktop has it. */
+When("I press Latest", async function (this: OlaiWorld) {
+  await latest(this).click();
+});
+
+/**
+ * IN A FOLD THE WAY BACK STANDS OVER THE FOLD'S OWN LAST LINES: inside the
+ * fold, over the bottom of its conversation's pane, on screen, and whole — no
+ * edge of it cut off by the fold or the page around it (each corner, just
+ * inside it, is the button itself to a pointer).
+ */
+Then("the way back stands inside the fold, over its last lines, whole and on screen", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const fold = await this.box(this.frontLane().locator(selector(TESTID.agentFold)).first(), "the fold");
+  const pane = await this.box(conversation(this), "the fold's conversation");
+  const way = await this.box(latest(this), "the way back");
+  const { width, height } = this.viewport();
+  const said = JSON.stringify({ fold, pane, way });
+  assert.ok(way.x >= fold.x && way.x + way.width <= fold.x + fold.width && way.y >= fold.y && way.y + way.height <= fold.y + fold.height,
+    `the way back stands outside the fold: ${said}`);
+  assert.ok(way.y >= pane.y && way.y + way.height <= pane.y + pane.height + 1 && way.y + way.height >= pane.y + pane.height - 3 * way.height,
+    `the way back is not over the fold's last lines: ${said}`);
+  assert.ok(way.x >= 0 && way.y >= 0 && way.x + way.width <= width && way.y + way.height <= height, `the way back is off screen: ${said}`);
+  const whole = await latest(this).evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const inset = 2;
+    return [[box.left + inset, box.top + inset], [box.right - inset, box.top + inset], [box.left + inset, box.bottom - inset], [box.right - inset, box.bottom - inset]]
+      .every(([x, y]) => { const hit = document.elementFromPoint(x!, y!); return hit !== null && button.contains(hit); });
+  });
+  assert.ok(whole, `an edge of the way back is covered or cut off: ${said}`);
+});
+
+/**
+ * A FOLD'S AGENT LINE IN THE LAST STRETCH OF THE WINDOW: the window is made to
+ * end just under the line's model button, the way a short window or a page
+ * scrolled that far would leave it, and the step asserts it got there.
+ */
+When("the window ends just under the fold's agent line", async function (this: OlaiWorld) {
+  const model = this.chatLine().getByRole("button", { name: "Change model", exact: true }).first();
+  await model.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const box = await this.box(model, "the fold's model button");
+  await this.sizeWindow(this.viewport().width, Math.ceil(box.y + box.height + 60));
+  await this.waitForFrame();
+  const now = await this.box(model, "the fold's model button");
+  const { height } = this.viewport();
+  assert.ok(now.y + now.height <= height && now.y + now.height >= height - 100,
+    `the fold's agent line ends at ${Math.round(now.y + now.height)} on a ${height}px window`);
+});
+
+/** THE MODEL LIST, opened there, is whole, on screen, and tall enough for its
+ *  rows: nothing of it past either edge of the window; as tall as it is when
+ *  nothing cuts it — its rows, up to its own `20rem` — rather than cut to the
+ *  room on one side of its line; and every model it offers inside what it
+ *  shows, with no scroll. */
+Then("the open model list is whole, on screen, and holds its rows", async function (this: OlaiWorld) {
+  const list = this.chatLine().getByRole("list", { name: "Models", exact: true }).first();
+  await list.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const box = await this.box(list, "the model list");
+  const { height } = this.viewport();
+  assert.ok(box.y >= 0 && box.y + box.height <= height, `the model list runs off the window: ${JSON.stringify({ box, height })}`);
+  const fits = await list.evaluate((element) => {
+    const shown = element.getBoundingClientRect();
+    const rows = [...element.querySelectorAll("button[aria-selected]")].map((row) => row.getBoundingClientRect());
+    return {
+      scroll: element.scrollHeight,
+      client: element.clientHeight,
+      cap: 20 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+      rows: rows.length,
+      hidden: rows.filter((row) => row.top < shown.top - 0.5 || row.bottom > shown.bottom + 0.5).length,
+    };
+  });
+  const said = JSON.stringify(fits);
+  assert.ok(fits.client >= Math.min(fits.scroll, fits.cap) - 4, `the model list is cut shorter than its rows: ${said}`);
+  assert.ok(fits.rows > 0 && fits.hidden === 0, `the model list shows no models, or hides some: ${said}`);
 });
 
 /**
