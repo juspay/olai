@@ -23,29 +23,39 @@ nix build .#codex-agent
 
 Replace each fake hash with the value its failed fixed-output build reports.
 
-### What the move to 1.13.1 found (2026-09-24)
+The build runs three upstream Vitest files inside the pinned source:
+`steer-events.test.ts` and `plan-review-events.test.ts` (the steering
+opt-in olai sends, including while a plan approval is pending) and olai's own
+`permission-mode.test.ts.in`, copied in, which drives each of the four modes
+through a new and a loaded session to the next `turn/start`. A move that
+changes those contracts fails here, before any olai test runs.
 
-The npm registry's latest stable `@agentclientprotocol/codex-acp` is 1.13.1.
-Its upstream lockfile resolves Codex CLI **0.156.1** (from 0.153.3 in our
-1.10.0 pin). The source and npm dependency hashes were recalculated by Nix;
-the dependency hash covers that lockfile's Linux x64/arm64 and Darwin
-x64/arm64 native tarball integrity hashes. There is no separate per-platform
-hash table in this derivation.
+### What the move to 2.16.0 found (2026-12-15)
 
-**The steering backport stays.** `git tag --contains
-84bfbe8318400b139214e9aa51352585aae19368` on the upstream clone, after fetching
-that commit explicitly, lists no tags. The v1.13.1 source has neither
-`idleBehavior` nor `promptRequired`. The unchanged `fetchpatch` backport of
-[PR #441](https://github.com/agentclientprotocol/codex-acp/pull/441) still
-applies (line offsets only). With `steering.idleBehavior: "promptRequired"`,
-a steer arriving after completion leaves its input with Olai, which owns the
-next prompt; legacy clients keep upstream's default. Nothing was retired.
+2.16.0 is the latest stable `@agentclientprotocol/codex-acp`. Its lockfile
+resolves Codex CLI **0.177.4** and ACP SDK 2.15.0 (1.13.1 had 0.156.1 and
+1.5.0). Both hashes were recalculated by Nix; the dependency hash covers the
+four native tarballs, as before.
 
-The release range adds tool names, file-change diff statistics and turn-diff
-reporting, terminal-output deltas, compaction updates and optional session
-notices, as well as CLI updates. These are upstream changes, not new Olai
-capability advertisements. The Nix build ran `steer-events.test.ts` and
-Olai's `permission-mode.test.ts.in`: **2 files, 17 tests passed**. `just e2e-fast-remote` also passed all
-1,905 scenarios / 22,698 steps across six shards (Odu
-`0mufn6371-vhewx5al`), including both Codex activity and steering features.
-The Claude leg and chat plugin are unchanged in this bump.
+**No patch is applied.** Upstream merged the steering opt-in as
+[PR #593](https://github.com/agentclientprotocol/codex-acp/pull/593)
+(released in 2.4.0), built on the commit of the closed
+[PR #441](https://github.com/agentclientprotocol/codex-acp/pull/441) that olai
+used to fetch. A steer sent with `_meta.steering.idleBehavior:
+"promptRequired"` that finds no turn answers
+`{outcome: "promptRequired", reason: "noRunningTurn"}`, consumes nothing and
+starts no turn, also while a plan approval is pending. Without the opt-in the
+adapter starts the turn itself (`startedNewTurn`).
+
+What changed for what olai reads, for a protocol-1 client sending the AIR
+client meta:
+
+| Surface | 2.16.0 | olai |
+| --- | --- | --- |
+| steering reply | as above; `injected` is the only answer that took the message | `leg.ts` counts only `injected` |
+| MCP startup report | id is `mcp_startup.<encoded server>.<uuid>` (since 2.0.0); title unchanged | `serversInUpdate` reads the name from the title and checks the id |
+| MCP call title | `server: tool` for an AIR client (2.0.0 tool call contract) | fake and feature use the real title |
+| modes | `read-only` (now a read-only sandbox), `workspace-write` (new), `agent`, `agent-full-access`; a loaded session restores its saved permissions until a mode is set | unchanged: olai sets `agent-full-access` on every open |
+| read, search, list output | sent once as `rawOutput`, not as `terminal_output` chunks, to a client declaring only `terminal_output` | drawn in the call's details; shell commands still stream |
+| fast mode | a **Speed** select (off, fast, ultrafast) instead of a switch | drawn as a choice list |
+| auth methods, `_auth/status_update`, `_meta.steering.supported`, `CODEX_PATH`, `CODEX_CONFIG`, AIR activity updates, `model` config option | unchanged | unchanged |
