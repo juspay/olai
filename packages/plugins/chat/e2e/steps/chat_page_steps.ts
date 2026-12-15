@@ -1058,29 +1058,25 @@ Then("+ is shut with the caret on it", async function (this: OlaiWorld) {
  *  end that was. One per world, and a world is one scenario. */
 const leftBy = new WeakMap<OlaiWorld, { readonly top: number; readonly short: number }>();
 
-/** The document's own scroll, which is what a phone scrolls: its top, and
- *  how far the view's bottom is above the end of the page. */
 /** THE CONVERSATION IN FRONT, and what it scrolls in: the page itself on a
  *  chat's page (the document, at every width this suite drives), the
  *  conversation's own pane in a fold. */
 const conversation = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatTranscript)).first();
 
-/** Where the conversation in front stands in what it scrolls in. */
-const pageAt = (world: OlaiWorld) => conversation(world).evaluate((pane) => {
-  let at: Element | null = pane;
-  while (at !== null && !(/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
-  const scroller = at ?? document.documentElement;
-  return { top: scroller.scrollTop, short: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight, height: scroller.scrollHeight };
-});
-
-/** Scroll what the conversation in front scrolls in, by `by` (up is less). */
-const scrollConversation = (world: OlaiWorld, by: number | "top") => conversation(world).evaluate((pane, by) => {
+/** WHERE THE CONVERSATION IN FRONT STANDS in what it scrolls in — the
+ *  nearest ancestor of its rows that scrolls and has somewhere to go, or the
+ *  document — after scrolling it `by` that much (up is less), or to its top,
+ *  when asked. */
+const scrollerAt = (world: OlaiWorld, by?: number | "top") => conversation(world).evaluate((pane, by) => {
   let at: Element | null = pane;
   while (at !== null && !(/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
   const scroller = at ?? document.documentElement;
   if (by === "top") scroller.scrollTo({ top: 0, behavior: "instant" });
-  else scroller.scrollBy({ top: by, behavior: "instant" });
+  else if (by !== undefined) scroller.scrollBy({ top: by, behavior: "instant" });
+  return { top: scroller.scrollTop, short: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight, height: scroller.scrollHeight };
 }, by);
+const pageAt = (world: OlaiWorld) => scrollerAt(world);
+const scrollConversation = (world: OlaiWorld, by: number | "top") => scrollerAt(world, by);
 
 /**
  * A SLOW FINGER, PULLING THE PAGE BACK FROM ITS END — a thumb moved down the
