@@ -1768,6 +1768,21 @@ export class OlaiWorld extends World {
     );
   }
 
+  /** A CSS LENGTH AS THE PAGE RESOLVES IT, in pixels: a sum of `var()`s and
+   *  `env()` (`--clearance`, `--height-bottom-chrome`, the home indicator) is
+   *  text until something is sized by it, so it is measured through a box of
+   *  that height under the body, which is where the root's sums resolve. */
+  async lengthOf(css: string): Promise<number> {
+    return this.page.evaluate((height) => {
+      const probe = document.createElement("div");
+      probe.style.cssText = `position:absolute;visibility:hidden;height:${height}`;
+      document.body.append(probe);
+      const tall = probe.getBoundingClientRect().height;
+      probe.remove();
+      return tall;
+    }, css);
+  }
+
   /** Open the app and wait for it to commit to a shape.
    *
    *  One of those shapes is the client having thrown, and no scenario that

@@ -15,20 +15,34 @@
  *  other two terms are not negotiable at any height: they are the hardware's
  *  and the frame's own bars, and a page under either of them is a page with
  *  its last line covered. */
-export const CLEARANCE = "pb-[var(--clearance)]"
+export const CLEARANCE = "[--page-foot:var(--clearance)] pb-[var(--page-foot)]"
+
+/** WHAT A PAGE PADS AT ITS FOOT, SAID ONCE ON ITS OWN ELEMENT: {@link
+ *  CLEARANCE} declares `--page-foot` as the clearance and pads by it, and a
+ *  page whose foot is otherwise — an outline's page keeps `1.5rem` from `md`
+ *  — sets the property rather than a padding of its own. A foot pinned inside
+ *  the page ({@link FOOT_CLEARANCE}) reaches down through exactly that, so
+ *  what the page pads and what its foot reaches through cannot differ. */
+export const PAGE_FOOT = "--page-foot"
+
+/** The name of the bars' sum in `../all.css` — the thumb bar while one is
+ *  drawn and the home indicator — for a script that measures it: a list hung
+ *  above the bars (the chat's `hang.ts`) reads it by this name, not by a copy
+ *  of it. */
+export const CLEARANCE_BARS = "--clearance-bars"
 
 /** THE CLEARANCE OF A FOOT PINNED TO THE BOTTOM OF ITS PAGE — a chat's
  *  composer, and the box that starts one.
  *
- *  It reaches down THROUGH the page's own {@link CLEARANCE} (the negative
- *  margin is that clearance), so where the foot sits at the end of the page
+ *  It reaches down THROUGH what its page pads at its foot ({@link PAGE_FOOT};
+ *  the negative margin is that padding), so where the foot sits at the end of the page
  *  and where `sticky bottom-0` pins it while the page scrolls are one place:
  *  a foot that stopped one clearance short of the page's bottom slid by that
  *  much over the last stretch of every scroll. Then it pads only what the
  *  bars need: below `md` the thumb bar and the home indicator and no room
  *  (the room was the page's, and under a pinned box it is a band nobody
  *  reads); from `md` the line of room, once. */
-export const FOOT_CLEARANCE = "-mb-[var(--clearance)] pb-[var(--clearance-bars)] md:pb-[var(--clearance)]"
+export const FOOT_CLEARANCE = "-mb-[var(--page-foot)] pb-[var(--clearance-bars)] md:pb-[var(--clearance)]"
 
 /** The top of {@link PAGE_INSET} alone, for a page that draws its own centred
  *  column — a plugin's own page: the column keeps its width and its sides, and

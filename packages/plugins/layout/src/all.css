@@ -27,7 +27,9 @@
  * the thumb bar while the frame draws one (`./layout/css.ts`) and the
  * hardware's home indicator — and those with the line of room on top. A page
  * pads `--clearance`; a foot pinned to it reaches through that and pads
- * `--clearance-bars`. */
+ * `--clearance-bars`. Both sums resolve here at the root, so a term set lower
+ * down — a `--height-bottom-chrome` on some element — changes nothing: an
+ * element inherits the root's resolved length, not the formula. */
 :root {
   --clearance-bars: calc(var(--height-bottom-chrome, 0px) + env(safe-area-inset-bottom, 0px));
   --clearance: calc(var(--room-foot, 1rem) + var(--clearance-bars));

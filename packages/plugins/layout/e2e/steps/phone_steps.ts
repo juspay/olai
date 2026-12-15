@@ -141,17 +141,10 @@ When("I put the keyboard down", async function (this: OlaiWorld) {
  *  for a bar of buttons. Read as the sums resolve (`--clearance-bars`, and
  *  the inset itself), through boxes sized by them. */
 Then("the page keeps room for the home indicator alone", async function (this: OlaiWorld) {
-  const kept = await this.page.evaluate(() => {
-    const probe = (height: string) => {
-      const box = document.createElement("div");
-      box.style.cssText = `position:absolute;height:${height}`;
-      document.body.append(box);
-      const tall = box.getBoundingClientRect().height;
-      box.remove();
-      return tall;
-    };
-    return { bars: probe("var(--clearance-bars)"), inset: probe("env(safe-area-inset-bottom,0px)") };
-  });
+  const kept = {
+    bars: await this.lengthOf("var(--clearance-bars)"),
+    inset: await this.lengthOf("env(safe-area-inset-bottom,0px)"),
+  };
   assert.ok(Math.abs(kept.bars - kept.inset) <= 1, `the page keeps ${JSON.stringify(kept)} for bars`);
 });
 
