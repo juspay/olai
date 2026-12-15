@@ -25,7 +25,7 @@ import { trackDesktop } from "./layout/media-owner.ts"
 import { trackThumb, trackTyping } from "./layout/thumb-owner.ts"
 import {
   createLayoutState, holdLayoutState, desktop, resetSidebarWidth,
-  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumb, thumbsAwayClaim, toggleSidebar,
+  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumb, withoutThumbsClaim, toggleSidebar,
 } from "./layout/live.ts"
 import { followLayout } from "./layout/prefs-owner.ts"
 
@@ -52,7 +52,7 @@ export default definePlugin({
     // contribution's `activate` below, on this same activation.
     yield* (yield* Offers).own("shell", (): Shell => ({
       desktop, sidebarOpen, setSidebarOpen, toggleSidebar, revealSidebar, sidebarWidth, setSidebarWidth,
-      resetSidebarWidth, withoutThumbs: thumbsAwayClaim, thumb,
+      resetSidebarWidth, withoutThumbs: withoutThumbsClaim, thumb,
     }))
     // THE SHELL'S FAULT IS LATCHED, and the latch is the point.
     //

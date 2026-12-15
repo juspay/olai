@@ -38,10 +38,10 @@ export const createLayoutState = () => {
   const [prefs, setPreferences] = createSignal<LayoutPreferences>()
   const [drawer, setDrawer] = createSignal(false)
   const [strips, setStrips] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
-  const [bare, setBare] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
+  const [withoutThumbs, setWithoutThumbs] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
   const [thumb, setThumb] = createSignal(false)
   const [typing, setTyping] = createSignal(false)
-  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, bare, setBare, thumb, setThumb, typing, setTyping }
+  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping }
 }
 const held = heldService<ReturnType<typeof createLayoutState>>()
 export const holdLayoutState = held.hold
@@ -109,7 +109,7 @@ export const phoneTabsClaim: Accessor<(draws: Accessor<boolean>) => () => void> 
 // whatever changed one.
 
 /** Does a page in front ask for no thumb bar? */
-const thumbsAway: Accessor<boolean> = () => (state()?.bare() ?? []).some((front) => front())
+const pageWithoutThumbs: Accessor<boolean> = () => (state()?.withoutThumbs() ?? []).some((front) => front())
 
 /** IS THIS A THUMB DEVICE — the primary pointer is coarse and cannot hover:
  *  a phone, a tablet. Published by `./thumb-owner.ts` for the activation. */
@@ -140,7 +140,7 @@ export const thumbSeat = (seated: boolean): boolean => seated && !desktop()
  * and the room every page keeps for it cannot disagree. Not while a page in
  * front asks to be drawn without it, and not while a thumb is typing.
  */
-export const thumbBar = (seated: boolean): boolean => thumbSeat(seated) && !thumbsAway() && !thumbTyping()
+export const thumbBar = (seated: boolean): boolean => thumbSeat(seated) && !pageWithoutThumbs() && !thumbTyping()
 
 /**
  * A page saying it is drawn WITHOUT the thumb bar while it is in front.
@@ -149,12 +149,12 @@ export const thumbBar = (seated: boolean): boolean => thumbSeat(seated) && !thum
  * read in a tracking scope, and the claim is the effect's own work, whose
  * cleanup is the release.
  */
-export const thumbsAwayClaim: Accessor<(front: Accessor<boolean>) => () => void> = () => {
+export const withoutThumbsClaim: Accessor<(front: Accessor<boolean>) => () => void> = () => {
   const owner = state()
   return (front) => {
-    owner?.setBare((all) => [...all, front])
+    owner?.setWithoutThumbs((all) => [...all, front])
     return () => {
-      owner?.setBare((all) => {
+      owner?.setWithoutThumbs((all) => {
         const at = all.indexOf(front)
         return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
       })
