@@ -7,6 +7,8 @@ import { insertAt, type Insertion } from "./insertion.ts"
  *
  *   - **Enter sends, Shift+Enter is a newline.** A prompt is usually one line
  *     and occasionally several, and the common case should not need a button.
+ *     ON A THUMB DEVICE Return is the newline and **Send** sends: a phone's
+ *     keyboard has no Shift beside its Return.
  *   - **Alt+Enter INTERRUPTS**, and it is the only way to. A plain send goes to
  *     the agent at once and waits its turn there, which is what it does whether
  *     the agent is idle or three minutes into something; the modifier asks for
@@ -134,7 +136,8 @@ import { createSearch } from "../search.ts"
 // down, which is the BOX being spent (a sent line) rather than a ROW.
 import { atOnce, spend as spendRow } from "@olai/web/client/settled.ts"
 import { useServed } from "../vault.ts"
-import { desktop } from "../shell.ts"
+import { desktop, thumb } from "../shell.ts"
+import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { TESTID } from "../../testids.ts"
 import { useConversationUI } from "./ui.tsx"
 import { Attachments } from "./Attachments.tsx"
@@ -904,6 +907,12 @@ export function Composer(props: {
     }
   })
 
+  /** A press on a control while the box has the caret leaves it there: the
+   *  focus is not moved on the way down (the row's own note says why). */
+  const keepCaret = (event: MouseEvent): void => {
+    if (input !== undefined && document.activeElement === input) event.preventDefault()
+  }
+
   const onKey = (event: KeyboardEvent) => {
     // THE KEY DECIDES AGAINST THE BOX AS IT STANDS, which is the list's rule
     // one layer down ({@link ./CompletionMenu.tsx}'s `onKey`) and is this
@@ -939,7 +948,14 @@ export function Composer(props: {
     // a decision. Shift+Enter is a newline and stays one; the modifier is read
     // only where there is an interruption to make, so Alt+Enter at an idle
     // agent is an ordinary send rather than a key that does nothing.
-    if (event.key === "Enter" && !event.shiftKey) {
+    //
+    // ON A THUMB DEVICE RETURN IS A NEW LINE, which the browser makes: nothing
+    // is prevented and nothing is sent, and **Send** is how the message goes.
+    // A phone's keyboard has one Return and no Shift beside it, so a key that
+    // sent left a thumb no way to write a second line. The completion list
+    // still takes Return while it is open, on every device — it is answered
+    // in the capture phase, before this handler is asked (`onListKey`).
+    if (event.key === "Enter" && !event.shiftKey && !thumb()) {
       event.preventDefault()
       // AND IT IS NOT THE IME'S ENTER. Confirming a candidate in Japanese,
       // Chinese or Korean is a `keydown` whose `key` reads `Enter`, so without
@@ -1044,27 +1060,31 @@ export function Composer(props: {
         // was a `box-shadow` under the app's own outline (the `outline-none`
         // never removed that one — `@olai/appearance/chrome.css` is
         // unlayered), and forced colours deletes box-shadows outright.
-        // ...AND IT GROWS WITH WHAT IS TYPED, up to a share of the window and
-        // no further: `fit` measures the content, `max-h-[40vh]` clamps the
-        // measurement, and `overflow-y-auto` scrolls the rest. The share is
-        // there so a pasted paragraph cannot take the conversation above it
-        // away, which is the one thing a chat box may not do.
-        // ...AND ITS TWO LINES SIT TIGHTER ON A SHORT SCREEN, where the room
+        // ...AND IT GROWS WITH WHAT IS TYPED, up to a share of what can be
+        // SEEN and no further: `fit` measures the content, the `max-h` clamps
+        // the measurement, and `overflow-y-auto` scrolls the rest. The share
+        // is there so a pasted paragraph cannot take the conversation above
+        // it away, which is the one thing a chat box may not do — and it is
+        // a share of the visible strip (`--visible-h`, which the layout
+        // publishes) rather than of the tallest viewport, because a keyboard
+        // over the page leaves the strip above it and nothing else.
+        // ...AND ITS LINES SIT TIGHTER ON A SHORT SCREEN, where the room
         // around them is room the conversation above does not get.
-        class="max-h-[40vh] w-full resize-none overflow-y-auto rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1"
+        // ...AND ITS TEXT IS NEVER UNDER 16px ON A FINGER'S SCREEN, where
+        // Safari zooms into a field set any smaller (`THUMB_FIELD_TEXT`).
+        class={`max-h-[calc(var(--visible-h,100dvh)*0.4)] w-full resize-none overflow-y-auto rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1 ${THUMB_FIELD_TEXT}`}
         data-testid={TESTID.chatInput}
-        // WHAT THE RETURN KEY DOES, said to the on-screen keyboard: this box's
-        // Enter sends (`onKey`, one scroll down — Shift+Enter is the newline),
-        // so a phone draws a Send key rather than the generic carriage return
-        // every untyped box gets. It is a label and nothing else; the send is
-        // still `onKey`'s, and the two must not be allowed to disagree — if
-        // Enter ever stops sending here, this attribute goes with it.
+        // WHAT THE RETURN KEY DOES, said to the on-screen keyboard, and the
+        // two must not be allowed to disagree (`onKey`): on a thumb device
+        // Return is a new line and the key says so, since a phone's keyboard
+        // has no Shift+Return and a message of two lines needs one; everywhere
+        // else Enter sends, and a keyboard drawn there says Send.
         //
         // Nothing is turned off beside it. A message is PROSE, so autocorrect,
         // autocapitalize and the spell checker are all wanted — the identifier
         // rule that strips them off the address bar and the path boxes is
         // about fields that hold names, not sentences.
-        enterkeyhint="send"
+        enterkeyhint={thumb() ? "enter" : "send"}
         // THE NODE HALF'S ANSWER, on the box rather than only on the list:
         // a query that named nothing draws no list (`open` is `rows().length
         // > 0`), and the wait still has to see that the search settled.
@@ -1204,7 +1224,13 @@ export function Composer(props: {
           wider than the phone, the browser zoomed out to fit it, and the
           window's height (and with it the scroll's floor) changed under the
           conversation following its newest line. */}
-      <div class="mt-2 flex flex-wrap items-center gap-2">
+      {/* A PRESS ON THE ROW LEAVES THE CARET IN THE BOX. A button that took
+          the focus on its way down took the phone's keyboard with it, and on
+          a page that draws a bar of buttons while nobody types, that bar came
+          back under the finger before it lifted — so the press landed on the
+          bar and not on Send. The box is where a person goes on typing after
+          a send anyway (`spend`). The keyboard still reaches every button. */}
+      <div class="mt-2 flex flex-wrap items-center gap-2" onMouseDown={keepCaret}>
         {/* One tap to the library, on every device — and on a phone one of
             THREE doors, beside photo and video capture. There is deliberately
             no `capture` on THIS input: a file is often already in the library,

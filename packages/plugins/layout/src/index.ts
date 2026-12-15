@@ -135,6 +135,11 @@ export const thumbs = location<Thumb>("layout.thumbs")
 export interface Shell {
   /** Is the viewport at the phone/desktop split? */
   readonly desktop: Accessor<boolean>
+  /** Is this a THUMB DEVICE — a primary pointer that is coarse and cannot
+   *  hover, a phone or a tablet? What a field's Return key and its type size
+   *  answer to: such a device types on a keyboard drawn over the page, with
+   *  no Shift beside its Return. */
+  readonly thumb: Accessor<boolean>
   readonly sidebarOpen: Accessor<boolean>
   readonly setSidebarOpen: (open: boolean) => void
   readonly toggleSidebar: () => void

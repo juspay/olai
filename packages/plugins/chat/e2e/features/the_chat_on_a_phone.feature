@@ -59,6 +59,9 @@ Feature: The chat on a phone
     When I ask the agent "flood"
     And the agent is idle
     And I scroll the page to its end
+    # The box keeps the caret after a send, and the bar stands aside while a
+    # thumb types: the keyboard goes down first.
+    And I put the keyboard down
     Then the thumb bar is drawn
     And Send is at most a line and a half above the thumb bar
     And the typing box stays where it is while the page scrolls 200 pixels up from its end
@@ -135,6 +138,70 @@ Feature: The chat on a phone
     And I scroll the page to its end
     Then the way back to the newest words is not offered
     And there should be no page errors
+
+  # ── a keyboard over the page ────────────────────────────────────────────
+
+  # CHROME ON ANDROID SHRINKS THE PAGE UNDER ITS KEYBOARD, to about 364 of an
+  # iPhone-sized 664: the conversation still has two fifths of what is left.
+  @phone
+  Scenario: With a phone's keyboard up the conversation keeps two fifths of the page
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I tap the typing box
+    And the page is the size "a phone with its keyboard up" gives
+    And I scroll the page to its end
+    Then the conversation gets at least 40% of the screen
+    And there should be no page errors
+
+  # A LONG DRAFT STOPS AT TWO FIFTHS OF WHAT CAN BE SEEN, not of the tallest
+  # the window has been: the strip over a keyboard is all there is.
+  @phone
+  Scenario: With a phone's keyboard up a long draft stops at two fifths of the page
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I tap the typing box
+    And the page is the size "a phone with its keyboard up" gives
+    And I type a draft of 30 lines into the chat
+    Then the typing box is no taller than 40% of the page
+    And there should be no page errors
+
+  # SAFARI ZOOMS INTO A FIELD SET UNDER 16 PIXELS, and leaves the page zoomed:
+  # every field a thumb types in on a chat is set at 16 or more, at the
+  # default size and at the smaller one.
+  @phone
+  Scenario Outline: On a phone the fields a thumb types in on a chat are 16 pixels or more, at the <size> size
+    Given I open the outline "house.olai"
+    And I set Size to "<size>"
+    And I open the plain node composer for "install"
+    Then the "plain composer" is set at 16 pixels or more
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    And the "chat box" is set at 16 pixels or more
+    # The model list opens only while no turn runs, so it is read before the
+    # question that holds one open.
+    When I open the session settings
+    Then the "model filter" is set at 16 pixels or more
+    When I press "Escape" in the model filter
+    And I ask the agent "ask"
+    Then the chat shows a question
+    And the "question's other box" is set at 16 pixels or more
+    And there should be no page errors
+
+    Examples:
+      | size   |
+      | large  |
+      | medium |
 
   # ── no thumb bar on a chat's own page ───────────────────────────────────
 

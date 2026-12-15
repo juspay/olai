@@ -695,6 +695,50 @@ Then("the typing box stays where it is while the page scrolls 200 pixels up from
     `the typing box moved from ${Math.round(before.y)} to ${Math.round(after.y)} while the page scrolled up from its end`);
 });
 
+// ── a keyboard over the page ─────────────────────────────────────────────
+
+/** The four fields a thumb types in on a chat, by what a person calls them. */
+const FIELDS: Readonly<Record<string, string>> = {
+  "chat box": selector(TESTID.chatInput),
+  "plain composer": selector(TESTID.agentPlainInput),
+  "question's other box": `${selector(TESTID.chatAskText)}[data-field$="_custom"]`,
+  "model filter": selector(TESTID.chatModelFilter),
+};
+
+/** SET AT 16 PIXELS OR MORE, read as the browser computes it: under that,
+ *  Safari zooms the page into the field when a thumb puts the caret in it. */
+Then("the {string} is set at 16 pixels or more", async function (this: OlaiWorld, name: string) {
+  const field = this.frontLane().locator(FIELDS[name] ?? assert.fail(`no field is called ${name}`)).first();
+  await field.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const size = await field.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  assert.ok(size >= 16, `the ${name} is set at ${size}px`);
+});
+
+/** A thumb on the box: the caret goes in, and on a phone the keyboard comes up. */
+When("I tap the typing box", async function (this: OlaiWorld) {
+  const box = this.frontLane().locator(selector(TESTID.chatInput)).first();
+  await this.press(box, "tap");
+  await this.waitUntil(async () => await box.evaluate((element) => element === document.activeElement),
+    "the caret to be in the typing box");
+});
+
+When("I type a draft of {int} lines into the chat", async function (this: OlaiWorld, lines: number) {
+  const box = this.frontLane().locator(selector(TESTID.chatInput)).first();
+  await box.fill(Array.from({ length: lines }, (_, at) => `line ${at + 1} of the draft`).join("\n"));
+  await this.waitForFrame();
+});
+
+/** The box grows with its draft and stops at a share of the page, so the
+ *  conversation above it is still there. */
+Then("the typing box is no taller than {int}% of the page", async function (this: OlaiWorld, share: number) {
+  const box = await this.frontLane().locator(selector(TESTID.chatInput)).first().boundingBox();
+  const { height } = this.viewport();
+  assert.ok(box !== null, "the typing box is not drawn");
+  assert.ok(box.height <= (height * share) / 100 + 1,
+    `the typing box is ${Math.round(box.height)}px tall on a ${height}px page, over ${share}%`);
+  assert.ok(box.height > 40, `the typing box did not grow with its draft: ${Math.round(box.height)}px`);
+});
+
 // ── a hand on the page, and the way back to the newest words ────────────
 
 /** Where the page stood when a finger left it: its top, and how far above its

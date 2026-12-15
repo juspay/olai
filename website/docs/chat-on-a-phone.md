@@ -8,6 +8,10 @@ On a phone, a chat's page gives the screen to the conversation and the box you t
 - The box you type in stays at the bottom, one line tall while it is empty.[^box]
 - No bar of buttons is drawn under the box.[^bar]
 
+## Type a message
+
+`Return` starts a new line, and **Send** sends.[^return] While you type, the bar of buttons at the bottom of other pages stands aside.[^keyboard]
+
 ## Leave a chat's page
 
 | To go to | Tap |
@@ -19,9 +23,13 @@ On a phone, a chat's page gives the screen to the conversation and the box you t
 
 [^head]: The agent line, the tool row and the sleep line sit under the name line and scroll away with the conversation. With the row or document open as a second tab, the strip of tabs stays at the top too, and each tab keeps its place.
 
-[^box]: The box grows as you type, up to just under half the window's height, then scrolls. On a wider screen it is two lines tall while empty ([talking to an agent](chat.md)).
+[^box]: The box grows as you type, up to two fifths of the part of the page you can see, then scrolls. On a wider screen it is two lines tall while empty ([talking to an agent](chat.md)).
 
 [^bar]: Every other page keeps the bar of buttons at the bottom of the screen, and it comes back as soon as you leave the chat's page ([layout](plugins/layout.md)).
+
+[^return]: This holds wherever the pointer is a finger, a tablet too: in a conversation's box and in the box that starts one. A list of names or commands open over the box still takes `Return` for the row it is on. With a mouse, `Enter` sends and `Shift` + `Enter` starts a new line.
+
+[^keyboard]: The bar comes back when the keyboard goes down. Text in the boxes you type in on a chat is 16 pixels or more, so the phone does not zoom in when you tap one.
 
 [^name]: The row or document opens in the next tab along, and the conversation stays in its own tab.
 

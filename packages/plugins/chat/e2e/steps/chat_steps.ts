@@ -213,20 +213,42 @@ When("I ask the agent {string}", async function (this: OlaiWorld, text: string) 
   await askTheAgent(this, text);
 });
 
-/**
- * The same message, sent WITH THE RETURN KEY — the gesture the composer's
- * `enterkeyhint="send"` is a label for.
- *
- * Its own step beside `I ask the agent` rather than a flag on it, because the
- * two are different presses: one is the button under the box, and this is the
- * key a phone draws a Send cap on. A scenario that asserts the cap has to be
- * able to press the key, or the attribute is decoration nobody checked.
- */
-When("I type {string} into the chat and send it with the return key", async function (this: OlaiWorld, text: string) {
+/** Words, the RETURN KEY, and more words — keystrokes after the first line,
+ *  so the key is pressed in the box the way a keyboard presses it, and what it
+ *  did is in the value the next letters land after. A scenario that asserts
+ *  the key's label presses the key too, or the label is decoration nobody
+ *  checked. */
+When("I type {string}, press the return key, and type {string} into the chat", async function (this: OlaiWorld, first: string, second: string) {
   const box = await chatBox(this);
-  await box.fill(text);
+  await box.fill(first);
   await box.press("Enter");
+  await box.pressSequentially(second);
   await keysSettled(this);
+});
+
+/** Two lines in the box: the first, a new line, the second. */
+Then("the chat input reads {string} over {string}", async function (this: OlaiWorld, first: string, second: string) {
+  await this.waitUntil(async () => (await this.chat(CHAT_INPUT).inputValue()) === `${first}\n${second}`,
+    `the input to read ${JSON.stringify(`${first}\n${second}`)}`);
+});
+
+/** NOTHING WAS SENT: no message of mine in the conversation, and nothing on
+ *  its way to the agent. */
+Then("I have sent nothing to the chat", async function (this: OlaiWorld) {
+  assert.strictEqual(await this.chat(CHAT_MINE).count(), 0, "a message of mine is in the conversation");
+  assert.strictEqual(await this.chat(CHAT_PANEL).getAttribute("data-pending-sends"), "0", "a message is on its way to the agent");
+});
+
+/** ONE message of mine carrying both lines — read off the bubble's own text,
+ *  which keeps the line break the box had. */
+Then("the chat shows one message of mine reading {string} over {string}", async function (this: OlaiWorld, first: string, second: string) {
+  const mine = this.chat(CHAT_MINE);
+  await mine.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await mine.count(), 1, "the two lines went as more than one message");
+  const said = (await mine.first().innerText()).trim();
+  assert.ok(said.includes(first) && said.includes(second) && said.indexOf(first) < said.indexOf(second)
+    && /\n/.test(said.slice(said.indexOf(first) + first.length, said.indexOf(second))),
+  `my message does not carry the two lines: ${JSON.stringify(said)}`);
 });
 
 /** WHAT THE ON-SCREEN KEYBOARD IS TOLD this box's return key does. Read off

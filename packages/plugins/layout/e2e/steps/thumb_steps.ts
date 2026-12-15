@@ -171,3 +171,18 @@ When("I press {string} in the palette", async function (this: OlaiWorld, key: st
   await this.wholeWindow().locator(PALETTE_INPUT).press(key);
   await keysSettled(this);
 });
+
+/** A LINE OF ROOM at the foot of the page, and nothing for a bar: what a
+ *  desktop keeps whether or not anything is being typed. */
+Then("the page keeps a line of room at its foot", async function (this: OlaiWorld) {
+  const kept = await this.page.evaluate(() => {
+    const box = document.createElement("div");
+    box.style.cssText = "position:absolute;height:var(--clearance)";
+    document.body.append(box);
+    const tall = box.getBoundingClientRect().height;
+    box.remove();
+    return { tall, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) };
+  });
+  assert.ok(Math.abs(kept.tall - kept.rem) <= 1, `the page keeps ${JSON.stringify(kept)} at its foot`);
+  assert.strictEqual(await reserved(this), 0, "a desktop reserves room for a bar of buttons");
+});

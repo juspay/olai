@@ -39,7 +39,9 @@ export const createLayoutState = () => {
   const [drawer, setDrawer] = createSignal(false)
   const [strips, setStrips] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
   const [bare, setBare] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
-  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, bare, setBare }
+  const [thumb, setThumb] = createSignal(false)
+  const [typing, setTyping] = createSignal(false)
+  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, bare, setBare, thumb, setThumb, typing, setTyping }
 }
 const held = heldService<ReturnType<typeof createLayoutState>>()
 export const holdLayoutState = held.hold
@@ -109,13 +111,28 @@ export const phoneTabsClaim: Accessor<(draws: Accessor<boolean>) => () => void> 
 /** Does a page in front ask for no thumb bar? */
 const thumbsAway: Accessor<boolean> = () => (state()?.bare() ?? []).some((front) => front())
 
+/** IS THIS A THUMB DEVICE — the primary pointer is coarse and cannot hover:
+ *  a phone, a tablet. Published by `./thumb-owner.ts` for the activation. */
+export const thumb: Accessor<boolean> = () => state()?.thumb() ?? false
+export const publishThumb = (value: boolean): void => { state()?.setThumb(value) }
+
+/** Is a field that takes text focused — a textarea, a text-like input, an
+ *  editable region? Published by `./thumb-owner.ts` for the activation. */
+export const publishTyping = (value: boolean): void => { state()?.setTyping(value) }
+
+/** A THUMB IS TYPING: on a thumb device a focused text field means the
+ *  on-screen keyboard is up, and a bar of buttons drawn over it is drawn in
+ *  the one strip left to read in. The bar's second reason to stand aside. */
+const thumbTyping: Accessor<boolean> = () => thumb() && (state()?.typing() ?? false)
+
 /**
  * IS THE THUMB BAR DRAWN — ONE FACT, read by the frame that draws it
  * (`../Frame.tsx`) and by what publishes its height (`./css.ts`), so the bar
  * and the room every page keeps for it cannot disagree. `seated` is whether
- * any plugin put a door in it: an empty bar is no bar.
+ * any plugin put a door in it: an empty bar is no bar. Not while a page in
+ * front asks to be drawn without it, and not while a thumb is typing.
  */
-export const thumbBar = (seated: boolean): boolean => seated && !desktop() && !thumbsAway()
+export const thumbBar = (seated: boolean): boolean => seated && !desktop() && !thumbsAway() && !thumbTyping()
 
 /**
  * A page saying it is drawn WITHOUT the thumb bar while it is in front.

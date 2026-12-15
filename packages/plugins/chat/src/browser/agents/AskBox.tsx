@@ -12,7 +12,9 @@
 import { type Accessor, createSignal, For, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { composing } from "@olai/web/client/composition.ts"
+import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { TESTID } from "../../testids.ts"
+import { thumb } from "../shell.ts"
 import { NoAgent } from "../chat/NoAgent.tsx"
 import { EngineAbsence } from "./EngineAbsence.tsx"
 import { useAgents } from "./answered.tsx"
@@ -38,6 +40,7 @@ export function AskBox(props: {
   const [chosen, choose] = createSignal<string>()
   const engine = () => props.fixed ?? chosen() ?? agents.engines()[0]?.id
   const send = () => { const id = engine(); if (id !== undefined) props.send(id) }
+  let field: HTMLTextAreaElement | undefined
   return (
     <div class={props.class ?? "rounded-control border border-dashed border-rule bg-paper p-3"} data-testid={props.testid} data-where={props.where}>
       <Show when={agents.engines().some(one => one.id === engine())} fallback={
@@ -51,17 +54,25 @@ export function AskBox(props: {
             drawn by the chat row, which names navigation nowhere — so the
             window-wide guard that keeps an IME's key out of every handler is
             not promised to it. */}
-        <textarea class="min-h-20 w-full resize-y bg-transparent text-body outline-none" data-testid={TESTID.agentPlainInput}
+        {/* ON A THUMB DEVICE RETURN IS A NEW LINE and **Send** sends, as in
+            the conversation's own box (`../chat/Composer.tsx`): the key is
+            labelled to match, and nothing is prevented. */}
+        <textarea ref={field} class={`min-h-20 w-full resize-y bg-transparent text-body outline-none ${THUMB_FIELD_TEXT}`} data-testid={TESTID.agentPlainInput}
           aria-label={`Ask about ${props.name}`} placeholder={`Ask about ${props.name}…`}
+          enterkeyhint={thumb() ? "enter" : "send"}
           value={props.draft()} onInput={event => props.setDraft(event.currentTarget.value)}
-          onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (composing(event)) return; send() } }} />
+          onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !thumb()) { event.preventDefault(); if (composing(event)) return; send() } }} />
         <div class="flex flex-wrap items-center gap-2 text-label text-muted">
           <select aria-label="Agent" data-testid={TESTID.agentPlainEngine} value={engine()} disabled={props.starting() || props.fixed !== undefined}
             onChange={event => choose(event.currentTarget.value)}>
             <For each={agents.engines()}>{one => <option value={one.id}>{one.name}</option>}</For>
           </select>
           <span class="flex-1" />
-          <button type="button" class="rounded-control bg-accent px-3 py-1 font-semibold text-paper" data-testid={TESTID.agentPlainSend} disabled={props.starting()} onClick={send}>
+          <button type="button" class="rounded-control bg-accent px-3 py-1 font-semibold text-paper" data-testid={TESTID.agentPlainSend} disabled={props.starting()} onClick={send}
+            // THE CARET STAYS IN THE BOX on the way down, so a phone's keyboard
+            // — and the bar of buttons it keeps away — does not move under the
+            // finger before it lifts (`../chat/Composer.tsx`'s control row).
+            onMouseDown={event => { if (document.activeElement === field) event.preventDefault() }}>
             {props.starting() ? "Starting…" : "Send"}
           </button>
         </div>

@@ -128,7 +128,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^send]: The box never locks, and **Send** says the same thing the whole time. While a turn runs, **Cancel** sits beside **Send**, and on an agent that takes interruptions, **Interrupt** sits between them. What you send goes to the conversation on screen when you press. A browser tab that has moved to another row cannot send, interrupt, cancel or retry here, and the refused text, with the files and rows attached to it, goes back to the conversation it came from.
 
-[^grow]: The box grows with the message, up to just under half the window's height, then scrolls. Once sent, it is two lines again, or one on a phone.
+[^grow]: The box grows with the message, up to two fifths of the window you can see, then scrolls. Once sent, it is two lines again, or one on a phone.
 
 [^cancel]: Pressing **Cancel** stops the turn and nothing else. A message waiting behind it is answered next.
 

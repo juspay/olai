@@ -1,4 +1,5 @@
 /** Model selection uses ACP configuration, including on adapters with no /model command. */
+import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { agentIn } from "olai-plugin-chat/wire"
@@ -114,7 +115,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       <>
         <li>
           <input type="search" aria-label="Filter models" data-testid={TESTID.chatModelFilter}
-            class="block w-full rounded-control bg-transparent px-2 py-1 text-label text-ink outline-none placeholder:text-muted"
+            class={`block w-full rounded-control bg-transparent px-2 py-1 text-label text-ink outline-none placeholder:text-muted ${THUMB_FIELD_TEXT}`}
             placeholder="Filter"
             // Enter TAKES the model under the cursor and shuts the list
             // (`key`'s `"take"` arm, above), which is a choice being made

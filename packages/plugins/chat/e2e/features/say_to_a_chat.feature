@@ -729,6 +729,9 @@ Feature: Saying something to a chat without opening it
   @phone
   Scenario: On a phone, Say on a row in the drawer opens the step, which sends and answers, and Send and open opens the chat
     When I ask the agent "ask"
+    # A thumb typing has the keyboard up and no bar of buttons under it, so
+    # the keyboard goes down before the bar is reached for.
+    And I put the keyboard down
     And I tap the thumb "Chats"
     And I press Say on the Chats row "order"
     Then Say to a chat is aimed at "order"

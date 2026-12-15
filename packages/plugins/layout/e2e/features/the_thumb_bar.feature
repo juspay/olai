@@ -55,6 +55,9 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     Then the panel header names the node agent "install the cabinets"
     When I ask the agent "ask"
     Then the chat shows a question
+    # The box keeps the caret after a send, and a thumb typing has no bar of
+    # buttons under the keyboard: it goes down before the bar is read.
+    And I put the keyboard down
     And the Chats thumb counts 1 waiting
     When I tap the thumb "Chats"
     Then the directory drawer is open with a scrim
@@ -74,6 +77,9 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     # it: the row's "Not running" below is what says the chat has gone.
     When I ask the agent "crash"
     Then the chat eventually shows "the agent exited"
+    # The box keeps the caret after a send, and a thumb typing has no bar of
+    # buttons under the keyboard: it goes down before the bar is read.
+    And I put the keyboard down
     And the Chats thumb counts nobody
     When I tap the thumb "Chats"
     Then the directory drawer is open with a scrim
@@ -92,4 +98,26 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And I press "Enter" in the palette
     Then "_olai/Inbox.olai" holds exactly 1 node titled "milk, and the good kind"
     And the page has not reloaded
+    And there should be no page errors
+
+  # A THUMB TYPING HAS THE KEYBOARD UP, and the bar of buttons would be drawn
+  # on it, in the one strip left to read. The bar stands aside while a text
+  # field has the caret, the page keeps no room for it, and both come back
+  # when the keyboard goes down.
+  @phone
+  Scenario: While a thumb types, the bar stands aside and its room goes with it
+    Given I open the outline "house.olai"
+    Then the thumb bar is drawn
+    When I click the title of "install"
+    Then there is no thumb bar
+    And the page keeps room for the home indicator alone
+    When I put the keyboard down
+    Then the thumb bar is drawn
+    And there should be no page errors
+
+  Scenario: Typing on a desktop leaves the foot of the page as it was
+    Given I open the outline "house.olai"
+    When I click the title of "install"
+    Then there is no thumb bar
+    And the page keeps a line of room at its foot
     And there should be no page errors

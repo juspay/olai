@@ -56,7 +56,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^noteline]: A document's page carries one line at the top, under the path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda, the Trash or a file olai only shows. It reads nothing, so opening the document wakes no agent.
 
-    Without a chat about that document, the line holds a box reading **Ask about plan…** where `Enter` sends, and an agent picker where more than one agent can start.
+    Without a chat about that document, the line holds a box reading **Ask about plan…** where `Enter` sends (**Send** on a phone), and an agent picker where more than one agent can start.
 
 [^links]: Every row a conversation names is a link you can click. A reference an author wrote, the result of a write, and an id in backticks all select that row in whichever outline is showing it. A **Chats** row and an agent in the palette go to the chat's own tab instead, so that you can read the whole chat.
 
@@ -118,7 +118,7 @@ An agent that is working or starting shows a dot that pulses, with a ring around
 
 Two doors offer a chat where the page in front is a document with no chat yet and an agent this machine can start. They are the box in the line at the top of that document, and **Chat about this page** in the palette, under **New chat**.
 
-Sending writes `chat-agent-session` into the document's own frontmatter, starts the agent and delivers your message once. The line's box sends on `Enter`; the conversation then opens in the pane to the right of the document, once, on that press. A second chat for one document is refused with `“plan” already has a chat; no conversation was created`, and a path the directory serves nothing at with `olai holds nothing at /notes/plan.md to talk about; no conversation was created`.
+Sending writes `chat-agent-session` into the document's own frontmatter, starts the agent and delivers your message once. The line's box sends on `Enter`, or on **Send** on a phone; the conversation then opens in the pane to the right of the document, once, on that press. A second chat for one document is refused with `“plan” already has a chat; no conversation was created`, and a path the directory serves nothing at with `olai holds nothing at /notes/plan.md to talk about; no conversation was created`.
 
 A start the agent refuses keeps your words in the box you typed them in, with the reason beside them, and writes no session into the document. Sending again starts on the same document. A start that stops at sign-in leaves your words waiting for the conversation the sign-in opens.
 

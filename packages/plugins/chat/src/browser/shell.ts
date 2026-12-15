@@ -29,6 +29,10 @@ export const holdShell = provider.hold
 /** Is the viewport at the phone/desktop split? */
 export const desktop: Accessor<boolean> = () => provider.read()?.desktop() ?? false
 
+/** Is this a thumb device — a coarse pointer that cannot hover? With no shell
+ *  mounted, no: a box keeps the keys every keyboard has. */
+export const thumb: Accessor<boolean> = () => provider.read()?.thumb() ?? false
+
 /** The shell's claim for a page drawn without the phone's thumb bar — read in
  *  a tracking scope and claimed in an effect, whose cleanup is the release.
  *  `undefined` with no shell mounted: there is no bar to put away. */

@@ -2143,18 +2143,48 @@ Feature: Talking to a node agent
     When I ask the agent "what are these"
     Then the agent read "porch.jpg, porch-1.jpg, door.jpg" in that order
 
+  # ON A THUMB DEVICE RETURN IS A NEW LINE, and Send sends. A phone's keyboard
+  # has one Return and no Shift beside it, so a Return that sent left a thumb
+  # no way to write a second line. This replaces the scenario that held the
+  # Return key to sending: the label and the press are still asserted
+  # together, because a label whose key does something else is worse than
+  # none — they now say "enter" and make the line.
   @scratch:chat @phone
-  Scenario: A thumb's return key says Send, and sends
-    # The whole of what a phone keyboard knows about a box is what the markup
-    # tells it. This composer's return key SENDS, so the cap says Send — and
-    # the press is made in the same scenario, because a hint whose key does
-    # something else is worse than no hint at all.
+  Scenario: A thumb's return key makes a new line, and Send sends both lines
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    Then the chat composer's return key is labelled "send"
-    When I type "hello from a thumb" into the chat and send it with the return key
-    Then the chat shows my message "hello from a thumb"
+    Then the chat composer's return key is labelled "enter"
+    When I type "hello from a thumb", press the return key, and type "and a second line" into the chat
+    Then the chat input reads "hello from a thumb" over "and a second line"
+    And I have sent nothing to the chat
+    When I send the chat message
+    Then the chat shows one message of mine reading "hello from a thumb" over "and a second line"
     And the agent's answer mentions "you said: hello from a thumb"
+    And there should be no page errors
+
+  # ...AND THE BOX THAT STARTS A CHAT keeps the same rule.
+  @scratch:chat @phone
+  Scenario: A thumb's return key makes a new line in the box that starts a chat, and Send starts it with both lines
+    Given I open the plain node composer for "install"
+    Then the plain node composer's return key is labelled "enter"
+    When I type "hello from a thumb", press the return key, and type "and a second line" into the plain node composer
+    Then the plain node composer reads "hello from a thumb" over "and a second line", unsent
+    When I press Send on the plain node composer
+    Then the node page conversation is ready for "install"
+    And the chat shows one message of mine reading "hello from a thumb" over "and a second line"
+    And there should be no page errors
+
+  # ...BUT AN OPEN COMPLETION LIST STILL TAKES RETURN for the row it is on,
+  # on every device: picking a name is not writing a line.
+  @scratch:chat @phone
+  Scenario: A thumb's return key takes the completion row while the list is open
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I type "read @cab" into the chat
+    Then the completion offers "notes/cabinets.md"
+    When I press "Enter" in the chat
+    Then the chat input reads "read @notes/cabinets.md "
+    And I have sent nothing to the chat
     And there should be no page errors
 
   @scratch:chat @phone

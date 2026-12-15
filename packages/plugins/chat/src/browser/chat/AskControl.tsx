@@ -19,6 +19,7 @@
  * three turns ago.
  */
 
+import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { type AskField, YES_NO } from "@kolu/acp/wire"
 import { For, Match, Show, Switch } from "solid-js"
 
@@ -87,7 +88,7 @@ export function AskControl(props: {
           // than with a message after the fact; the server checks it again,
           // because an input's `step` is a hint and not a gate.
           step={props.field.kind === "integer" ? 1 : undefined}
-          class="w-full rounded-control border border-rule bg-paper px-2 py-1.5 text-body outline-none focus:border-accent disabled:text-muted"
+          class={`w-full rounded-control border border-rule bg-paper px-2 py-1.5 text-body outline-none focus:border-accent disabled:text-muted ${THUMB_FIELD_TEXT}`}
           data-testid={TESTID.chatAskText}
           data-field={props.field.key}
           placeholder={props.field.attachedTo === null

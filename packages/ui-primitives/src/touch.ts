@@ -59,6 +59,19 @@
  *  48rem (`md:min-h-0`, or whatever compact size that control has). */
 export const TARGET = "min-h-11"
 
+/**
+ * THE TEXT OF A FIELD A THUMB TYPES IN: never under 16px where the pointer is
+ * coarse, and whatever the field says everywhere else.
+ *
+ * Safari on a phone ZOOMS THE PAGE INTO a focused field whose text is under
+ * 16px, and leaves it zoomed: the page is then wider than the screen until a
+ * pinch puts it back. The body size is `0.875rem` — 15.75px at the default
+ * root, 14px at the "medium" one — so every field set in it is under the line
+ * on a phone. A field wearing this is set in the body size or 16px, whichever
+ * is larger, and only on a coarse pointer, where that keyboard is.
+ */
+export const THUMB_FIELD_TEXT = "[@media(pointer:coarse)]:[font-size:max(16px,var(--text-body))]"
+
 /** The same, both ways: for a control with no column of its own to fill it
  *  out — a chevron, a lone icon — where the height alone would leave a target
  *  a finger still misses sideways. */
