@@ -18,6 +18,7 @@
  */
 
 import { Show } from "solid-js"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 
 import { TESTID } from "../../testids.ts"
 
@@ -50,7 +51,7 @@ export function LinkCard(props: {
       <p class="m-0 whitespace-pre-wrap text-body">{props.message}</p>
       <div class="mt-2 flex items-center gap-2 text-label">
         <a
-          class="rounded-control border border-accent px-2 py-1 text-accent underline underline-offset-2"
+          class={`inline-flex items-center rounded-control border border-accent px-2 py-1 text-accent underline underline-offset-2 ${TARGET} md:min-h-0`}
           href={props.url}
           target="_blank"
           rel="noreferrer"

@@ -26,7 +26,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^line]: The line sits at the top of a document (a `.md` file), under its path. No other page has one: not an outline, a day, the Agenda, the Trash, or a file olai only shows such as a `.csv` or a picture. With a chat there it carries the agent's mark, how the chat stands, **Chat about this page** and **Open beside ›**. It reads nothing, so opening a document never wakes its agent.
 
-    Without a chat, the line holds a box reading **Ask about plan…** where `Enter` sends, or **Send** on a phone. The closed block below says what sending does.
+    Without a chat, the line holds a box reading **Ask about plan…** where `Enter` sends. The closed block below says what sending does.
 
 [^palette]: `Cmd` + `K` opens the palette on a Mac, and `Ctrl` + `K` everywhere else. The `+` beside **Chats** opens the palette already on **New chat**, which asks two things, and nothing is started until you send the second.
 
