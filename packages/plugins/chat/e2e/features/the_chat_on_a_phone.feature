@@ -563,9 +563,10 @@ Feature: The chat on a phone
     And every control on the chat page that is on screen is a finger's size
     And there should be no page errors
 
-  # ...AT THE TOP OF A CHAT: the earlier chats, Earlier messages and what the
-  # chat has standing, under the pinned name; and the question a fresh start
-  # asks, whose two answers stand side by side.
+  # ...AT THE TOP OF A CHAT: the agent line, the tool servers and the wakes
+  # the chat has standing, the earlier chats and Earlier messages, under the
+  # pinned name; and the question a fresh start asks, whose two answers stand
+  # side by side.
   @phone
   Scenario: On a phone the top of a chat's page and a fresh start's question are a finger's size
     Given the harness keeps distinct sessions on disk
@@ -584,8 +585,12 @@ Feature: The chat on a phone
     And the agent is idle
     And I ask the agent "benchmark-transcript"
     And the agent is idle
-    And I put the keyboard down
-    And I scroll the page to its top
+    # OPENED AGAIN, the page draws the newest rows and the rest wait behind
+    # Earlier messages at its top.
+    And I open the address "/chat/notes/plan.md"
+    Then the chat page conversation is ready
+    And the chat page draws 60 rows, and Earlier messages offers the rest
+    When I scroll the page to its top
     Then every control on the chat page that is on screen is a finger's size
     And there should be no page errors
 
