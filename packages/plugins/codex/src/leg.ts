@@ -21,27 +21,33 @@ const fieldIn = (value: unknown, key: string): unknown =>
 const steeringAdvertised = (initialized: unknown): boolean =>
   fieldIn(fieldIn(fieldIn(initialized, "_meta"), "steering"), "supported") === true
 
-/**
- * Both success outcomes mean the adapter consumed the message. In particular,
- * `startedNewTurn` must not fall through to an ordinary prompt or Codex hears
- * the same words twice. Unknown and failed outcomes stay fail-safe and fall
- * back to that ordinary prompt.
- */
-const steerTaken = (answered: unknown): boolean => {
-  const outcome = fieldIn(answered, "outcome")
-  return outcome === "injected" || outcome === "startedNewTurn"
-}
+/** The opt-in olai sends with every steer: a steer that finds no turn leaves
+ *  the message with olai, which sends it as its own prompt. */
+const STEER_WHEN_IDLE = { steering: { idleBehavior: "promptRequired" } }
 
-/** codex-acp 1.10 forwards failed/cancelled MCP startup as a synthetic tool
- * call. Match both its reserved id and title; ordinary failed tools are not
- * evidence that their entire server disconnected. Keep the adapter's reason. */
+/**
+ * Only `injected` put the message into the running turn. Under
+ * {@link STEER_WHEN_IDLE} the adapter answers an idle steer with
+ * `{outcome: "promptRequired", reason: "noRunningTurn"}` and never starts a
+ * turn of its own (`startedNewTurn` is its answer to a client that did not opt
+ * in). `promptRequired`, `failed` and anything unknown are not taken, so olai
+ * sends the words as an ordinary prompt after the running turn ends.
+ */
+const steerTaken = (answered: unknown): boolean => fieldIn(answered, "outcome") === "injected"
+
+/** codex-acp reports an MCP server that failed, was cancelled, or was skipped
+ * at startup as a failed tool call titled `mcp__<server>__startup` with id
+ * `mcp_startup.<encodeURIComponent(server)>.<uuid>`. Match both; ordinary
+ * failed tools are not evidence that their entire server disconnected. Keep
+ * the adapter's reason. */
 export const serversInUpdate = (update: unknown): ReadonlyArray<Reported> | null => {
   if (fieldIn(update, "sessionUpdate") !== "tool_call" || fieldIn(update, "status") !== "failed") return null
   const id = fieldIn(update, "toolCallId")
-  if (typeof id !== "string" || !id.startsWith("mcp_startup.")) return null
-  let name: string
-  try { name = decodeURIComponent(id.slice("mcp_startup.".length)) } catch { return null }
-  if (name === "" || fieldIn(update, "title") !== `mcp__${name}__startup`) return null
+  const title = fieldIn(update, "title")
+  const name = typeof title === "string" ? /^mcp__(.+)__startup$/s.exec(title)?.[1] : undefined
+  if (name === undefined || typeof id !== "string") return null
+  const prefix = `mcp_startup.${encodeURIComponent(name)}.`
+  if (!id.startsWith(prefix) || id.length === prefix.length) return null
   const content = fieldIn(update, "content")
   const words = Array.isArray(content) ? content.flatMap((block) => {
     const inner = fieldIn(block, "content")
@@ -78,7 +84,7 @@ export const CODEX: Leg = {
   bypassModeRequired: true,
   steering: {
     method: "_session/steering",
-    meta: { steering: { idleBehavior: "promptRequired" } },
+    meta: STEER_WHEN_IDLE,
     timeout: "30 seconds",
     taken: steerTaken,
     advertised: steeringAdvertised,
