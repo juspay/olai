@@ -598,12 +598,16 @@ Feature: The chat on a phone
     And I ask from the chat page "what is left to decide"
     Then the note "notes/plan.md" carries a chat as "plan-chat"
     And the chat page conversation is ready
+    And I remember this conversation as "before"
     When I tap the mark beside the chat's name
     And I press Fresh start on the line under the chat's name
     Then every control on the chat page that is on screen is a finger's size
     When I confirm the fresh start
+    # The new conversation is the one on the page before anything is sent to
+    # it: a message typed while the old one is still drawn goes nowhere.
+    Then the panel has a different conversation from "before"
     And the chat page conversation is ready
-    And I ask the agent "done alcove"
+    When I ask the agent "done alcove"
     And the agent is idle
     And I ask the agent "benchmark-transcript"
     And the agent is idle
