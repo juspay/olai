@@ -59,11 +59,60 @@ Feature: A node's page holds its memory and conversation
     And I start a fresh session
     Then the fresh start's own open is held
     When I ask the agent "for the new chat"
-    Then the conversation "before" holds no message "for the new chat"
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "before" holds no message "for the new chat"
     When the agent is released
     Then the panel has a different conversation from "before"
     And the agent has answered "for the new chat" exactly once
     And the chat input reads ""
+    And there should be no page errors
+
+  # An agent may answer a fresh start with the conversation it already had,
+  # as this one does unless it keeps distinct sessions. The row already names
+  # that conversation, so the start is refused as changing nothing, and the
+  # message waits in the box, sent once when it is sent again.
+  Scenario: A message sent while Fresh start opens is answered once when the agent keeps its conversation
+    Given I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When I ask the agent "for the same chat"
+    Then the old box says the agent is starting, with my message waiting
+    When the agent is released
+    Then the fresh-session control refuses "nothing would change" and allows retry
+    And the chat input reads "for the same chat"
+    And the conversation "before" holds no message "for the same chat"
+    When I send the chat message
+    Then the agent has answered "for the same chat" exactly once
+    And the chat input reads ""
+    And there should be no page errors
+
+  @claude @signin
+  Scenario: A message sent while Fresh start stops at a sign-in waits in the box for the conversation the sign-in opens
+    Given the harness keeps distinct sessions on disk
+    And I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When the agent needs a sign-in
+    And I ask the agent "for after the sign-in"
+    Then the old box says the agent is starting, with my message waiting
+    When the agent is released
+    Then the panel offers a sign-in
+    When I press the sign-in for "claude-ai-login"
+    And I type "123456" into the sign-in
+    Then the panel has a different conversation from "before"
+    And the chat input reads "for after the sign-in"
+    When I remember this conversation as "after"
+    Then the conversation "after" holds no message "for after the sign-in"
     And there should be no page errors
 
   Scenario: Two messages sent while Fresh start opens reach the new conversation in order, once each
@@ -78,7 +127,8 @@ Feature: A node's page holds its memory and conversation
     Then the fresh start's own open is held
     When I ask the agent "first for the new chat"
     And I ask the agent "second for the new chat"
-    Then the conversation "before" holds no message "first for the new chat"
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "before" holds no message "first for the new chat"
     And the conversation "before" holds no message "second for the new chat"
     When the agent is released
     Then the panel has a different conversation from "before"
@@ -115,7 +165,9 @@ Feature: A node's page holds its memory and conversation
     Then the fresh start's own open is held
     When the agent refuses to new a conversation
     And I ask the agent "for a chat that never opens"
-    And the agent is released
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "before" holds no message "for a chat that never opens"
+    When the agent is released
     Then the panel is in the remembered conversation "before"
     And the chat input reads "for a chat that never opens"
     And the conversation "before" holds no message "for a chat that never opens"

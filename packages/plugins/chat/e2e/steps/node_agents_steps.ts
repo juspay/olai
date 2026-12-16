@@ -679,6 +679,21 @@ Then("the fresh start's own open is held", async function (this: OlaiWorld) {
     "the fresh start's open to reach the agent and wait there");
 });
 
+/** WHAT THE HOLD SHOWS while a message waits for the conversation a fresh
+ *  start is opening: the old conversation reads as starting, with my message
+ *  on its way, and the line by the box says so in the words a boot has. A
+ *  check of what the old conversation holds waits on this first, so it reads
+ *  after the send has been dealt with rather than before. */
+Then("the old box says the agent is starting, with my message waiting", async function (this: OlaiWorld) {
+  const panel = this.chat(selector(PLUGIN_TESTID.chatPanel));
+  await this.waitUntil(async () => await panel.getAttribute("data-status") === "booting"
+    && Number(await panel.getAttribute("data-pending-sends")) > 0,
+  "the old conversation to read as starting, with a message waiting");
+  const busy = this.chat(selector(PLUGIN_TESTID.chatBusy)).first();
+  await busy.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.match(await busy.innerText(), /^Starting\b/, "what the line by the box says while a message waits");
+});
+
 /** WHAT THE OLD CONVERSATION HOLDS, read where it is: still on the page while
  *  the fresh start is held, with no message of mine reading `text`. */
 Then("the conversation {string} holds no message {string}", async function (this: OlaiWorld, name: string, text: string) {

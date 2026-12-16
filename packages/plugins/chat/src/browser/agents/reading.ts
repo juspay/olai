@@ -12,12 +12,15 @@ import { createPageOwners } from "./page-owners.ts"
 import type { PageSession } from "./Page.tsx"
 import { sendable } from "./roster.ts"
 import { createFreshStarts } from "./fresh-starts.ts"
+import type { UnsentWords } from "../chat/unsent.ts"
 
 /** The address every awake chat is held by: one spelling, since the lease,
  *  a page following the chat and the quick send share a reading only by it. */
 export const keptAddress = (to: Conversing): PanelAddress => ({ ...to, current: true, kept: true })
 
-export const createAgentReadings = (agents: Roster) => {
+/** `unsent` is the same activation's unsent words, which a fresh start that
+ *  stops at a sign-in hands its held words to. */
+export const createAgentReadings = (agents: Roster, unsent: UnsentWords) => {
   const newChat = createNewChat()
   const page = createPageOwners<PageSession>()
   const previews = createPreviews()
@@ -126,7 +129,7 @@ export const createAgentReadings = (agents: Roster) => {
    *  replaces obeys it ({@link ./fresh-starts.ts}). Made before the first
    *  conversation, which is handed it. */
   const fresh = createFreshStarts({
-    at: agents.at, ui, retainUI,
+    at: agents.at, ui, retainUI, unsent,
     lease: (to) => conversation(keptAddress(to), to),
   })
 

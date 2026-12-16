@@ -72,7 +72,7 @@
  */
 
 import type { Server } from "@kolu/acp/wire"
-import { For, Show } from "solid-js"
+import { createMemo, For, Show } from "solid-js"
 
 import { TESTID } from "../../testids.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -80,8 +80,20 @@ import { Missing } from "./Missing.tsx"
 import { SAID } from "./standing.ts"
 import type { Chat } from "./state.ts"
 
+/** Two server lists that say the same: every field of every server. */
+const sameServers = (a: ReadonlyArray<Server>, b: ReadonlyArray<Server>): boolean =>
+  a.length === b.length && a.every((one, at) => {
+    const other = b[at]!
+    return one.name === other.name && one.standing === other.standing && one.said === other.said
+      && one.where === other.where && one.at === other.at
+  })
+
 export function Roster(props: { readonly chat: Chat }) {
-  const servers = () => props.chat.state().servers
+  // THE SAME LIST IS NOT NEWS. While a message waits for a fresh start the
+  // chat reads as starting (`./state.ts`'s `booting`), and the state is then
+  // derived again on every frame the server sends, each carrying its own copy
+  // of a list that has not changed.
+  const servers = createMemo(() => props.chat.state().servers, { equals: sameServers, name: "chat.roster" })
 
   return (
     <Show when={servers().length > 0}>
