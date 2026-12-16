@@ -1,6 +1,6 @@
 @codex @scratch:chat
 Feature: Codex subagents and background terminals are visible
-  These fixtures use codex-acp 1.10's native child sessions and AIR async tasks.
+  These fixtures use codex-acp's native child sessions and AIR async tasks.
   They deliberately reuse tool IDs across sessions and carry no Claude metadata.
 
   Background:

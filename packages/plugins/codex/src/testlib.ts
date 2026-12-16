@@ -7,7 +7,7 @@ export interface CallToolResult {
   readonly isError?: boolean
 }
 export const announced = (server: string, tool: string, args: unknown): Partial<ToolCall> => {
-  return { title: `mcp.${server}.${tool}`, kind: "execute", rawInput: { server, tool, arguments: args }, _meta: { is_mcp_tool_call: true } }
+  return { title: `${server}: ${tool}`, kind: "execute", rawInput: { server, tool, arguments: args }, _meta: { is_mcp_tool_call: true } }
 }
 export const wrapped = (result: CallToolResult): { rawOutput: unknown; content?: ToolCallContent[] } => {
   return { rawOutput: { result, error: null } }
