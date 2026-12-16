@@ -118,9 +118,29 @@ Then("the shown browser tab in pane {int} is titled {string}", async function (t
 
 const frameIn = (world: OlaiWorld, index: number) => pageIn(world, index).locator(id(TESTID.browserFrame))
 
+/**
+ * WAIT FOR A PANE'S PICTURE, and when none comes, say what the pane showed
+ * instead: where the browser stands, the words where the picture goes, and
+ * the line under it that says why. A timeout that only names the picture it
+ * waited for leaves a later failure with no cause; the pane's own words are
+ * the cause, read as they stand at that moment, without waiting.
+ */
+const pictureIn = async (world: OlaiWorld, index: number) => {
+  const frame = frameIn(world, index)
+  await frame.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT }).catch(async (cause) => {
+    // With no tab open there is no viewer, and the pane's own words say so.
+    const shown = await pageIn(world, index).evaluateAll((pages, selectors) => pages.map((page) => ({
+      standing: page.getAttribute("data-standing"),
+      whereThePictureGoes: (page.querySelector(selectors.viewer) ?? page).textContent,
+      said: page.querySelector(selectors.said)?.textContent ?? null,
+    })), { viewer: id(TESTID.browserViewer), said: id(TESTID.browserSaid) })
+    throw new Error(`${String(cause)}; pane ${index} showed ${JSON.stringify(shown)}`)
+  })
+  return frame
+}
+
 Then("pane {int} draws a picture of the page", async function (this: OlaiWorld, index: number) {
-  const frame = frameIn(this, index)
-  await frame.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  const frame = await pictureIn(this, index)
   const seen = () => frame.evaluate((img: HTMLImageElement) =>
     ({ complete: img.complete, width: img.naturalWidth, src: `${img.src.slice(0, 40)}… (${img.src.length} chars)` }))
   await this.waitUntil(async () => {
@@ -188,8 +208,7 @@ Then("the browser's address bar asks for a URL keyboard and a Go key", async fun
 
 /** A press on the picture at a fraction of its drawn box. */
 const pressAt = async (world: OlaiWorld, index: number, fx: number, fy: number, modifiers: Array<"Alt"> = []) => {
-  const frame = frameIn(world, index)
-  await frame.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  const frame = await pictureIn(world, index)
   // As a person waits for the picture to settle after a pane changes size:
   // a press while the page is being resized is dropped by the pane.
   await pageIn(world, index).locator(`${id(TESTID.browserViewer)}${attr("data-sized", "true")}`)
@@ -351,8 +370,7 @@ When("I press the page's bottom button through pane {int}", async function (this
 
 Then("pane {int} draws a picture as tall as its viewer", async function (this: OlaiWorld, index: number) {
   const viewer = pageIn(this, index).locator(id(TESTID.browserViewer))
-  const frame = frameIn(this, index)
-  await frame.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  const frame = await pictureIn(this, index)
   const sizes = async () => ({
     box: await viewer.evaluate((element) => ({ width: element.clientWidth, height: element.clientHeight })),
     picture: await frame.evaluate((img: HTMLImageElement) => ({ width: img.naturalWidth, height: img.naturalHeight })),
