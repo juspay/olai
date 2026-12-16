@@ -163,9 +163,9 @@ export const createFreshStarts = (reading: {
       if (!flights.has(flight)) return
       if (flight.ui !== null && flight.from !== null) {
         const old = draftIn(flight.ui.messages, flight.from)
-        const now = untrack(old.text)
-        if (now !== "" && now !== flight.typed) {
-          keepMessage(ui.messages, key, now)
+        const typed = untrack(old.text)
+        if (typed !== "" && typed !== flight.typed) {
+          keepMessage(ui.messages, key, typed)
           old.set("")
         }
       }
