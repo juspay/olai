@@ -24,15 +24,21 @@ export const runWrite = (ops: Ops, request: Parameters<Ops["run"]>[0]) => Effect
 })
 
 /**
- * HOW MANY EDIT PRESSES A ROW REMEMBERS THE ANSWERS OF. A press is sent again
- * within one reconnection, and what can be waiting on one is small: a tab's
- * editor sends one edit at a time and a gesture of several sends them in turn
- * (`@olai/web`'s `client/writes.ts`), so a tab has one edit, a few at most,
- * cut by a reconnect. Sixty-four is every edit a dozen tabs could have in
- * flight on one row when their connections go, several times over, and a
- * press is a few hundred bytes.
+ * HOW MANY SETTLED EDIT PRESSES A ROW REMEMBERS THE ANSWERS OF, on top of the
+ * presses whose writes are still running, which are never forgotten
+ * (`@olai/plugin-api`'s `pressMemory`).
+ *
+ * The quantity that matters is not how many edits are in flight when a
+ * connection goes: it is how many edits EVERY page makes to this row while one
+ * page is away with an answer it never heard. Its repeat arrives when it is
+ * back, and if the other pages made more pressed edits than this meanwhile,
+ * the press has been forgotten and the edit is written a second time. 1024 is
+ * a long day of typing in other tabs and devices; an agent's edits (MCP) carry
+ * no press and take no room. The cost is one entry per edit, an id and the
+ * answer it was given (the written row and its inverse), a few hundred bytes:
+ * well under a megabyte per row.
  */
-export const EDIT_PRESSES_KEPT = 64
+export const EDIT_PRESSES_KEPT = 1024
 
 /**
  * ONE ROW'S `edit.apply`, keeping the press rule (`@olai/plugin-api`'s
@@ -44,6 +50,14 @@ export const EDIT_PRESSES_KEPT = 64
  * again. The memory is this closure's, and the row's activation is its owner:
  * switching the row off ends the scope, every write still running on it, and
  * the memory with them.
+ *
+ * WHERE "ONCE" ENDS: within this memory and this activation. A repeat is
+ * written again if its press was forgotten (more than
+ * {@link EDIT_PRESSES_KEPT} other pressed edits to this row while its page was
+ * away), or if the row was mounted again on the server in between, since a new
+ * activation starts with an empty memory and a page whose connection was
+ * replaced sends its waiting edit to it. Both need an answer lost on a dead
+ * link and a second event before the page is back. The memory is not durable.
  *
  * An edit with no press (an older page, the MCP door, an agent) is applied
  * exactly as it was before presses existed.

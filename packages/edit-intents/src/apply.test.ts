@@ -55,7 +55,7 @@ test("a refusal is the press's answer too, and is not tried again", async () => 
   expect(second).toBe(first)
 })
 
-test("a call cut after its write was made still answers its repeat with that answer", async () => {
+test("a call cut while its write runs is answered, on its repeat, with that write's answer", async () => {
   let writes = 0
   let finished = false
   const result = await Effect.runPromise(Effect.scoped(Effect.gen(function*() {
@@ -74,9 +74,11 @@ test("a call cut after its write was made still answers its repeat with that ans
     const call = yield* Effect.forkChild(apply({ ...EDIT, press: "p" }))
     yield* Deferred.await(started)
     yield* Fiber.interrupt(call)
-    // The write finishes anyway, and the call made again gets its answer.
+    // The call is made again while the write is still running: it waits for
+    // that write's answer rather than starting a second one.
+    const repeat = yield* Effect.forkChild(apply({ ...EDIT, press: "p" }), { startImmediately: true })
     yield* Deferred.succeed(gate, undefined)
-    return yield* apply({ ...EDIT, press: "p" })
+    return yield* Fiber.join(repeat)
   })))
   expect(finished).toBe(true)
   expect(writes).toBe(1)
