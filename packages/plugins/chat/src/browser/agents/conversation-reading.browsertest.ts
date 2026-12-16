@@ -25,6 +25,7 @@ import { holdChatWire } from "../wire.ts"
 import type { Roster } from "./answered.tsx"
 import { createConversation } from "./conversation-reading.ts"
 import { createAgentReadings } from "./reading.ts"
+import { createUnsentWords } from "../chat/unsent.ts"
 import type { Row } from "./roster.ts"
 
 const settle = async () => { for (let i = 0; i < 8; i++) await Bun.sleep(0); flush() }
@@ -71,7 +72,7 @@ test("a refused chat stays drawn until the node's own reading has answered, then
     ({ id: "install", engine: "claude", session: "install-session", standing: "idle", unopened, unread: false }) as unknown as Row
   const [rows, setRows] = createSignal<ReadonlyArray<Row>>([row(false)])
   const roster = { rows, at: (key: string) => rows().find(one => one.id === key), chats: () => null } as unknown as Roster
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster, createUnsentWords()) }))
   const view = createRoot(dispose => ({
     dispose,
     conversation: createConversation(() => owner.reading, () => "install", () => true, () => true),
@@ -112,7 +113,7 @@ test("a view with nothing drawn yet starts on the reading it asks for", async ()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const rows = () => [({ id: "install", engine: "claude", session: null, standing: "idle", unopened: true, unread: false }) as unknown as Row]
   const roster = { rows, at: (key: string) => rows().find(one => one.id === key), chats: () => null } as unknown as Roster
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster, createUnsentWords()) }))
   const view = createRoot(dispose => ({
     dispose,
     conversation: createConversation(() => owner.reading, () => "install", () => true, () => true),
@@ -149,7 +150,7 @@ test("a past session the person opens is drawn at once, answered or not", async 
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const rows = () => [({ id: "install", engine: "claude", session: "install-session", standing: "idle", unopened: false, unread: false }) as unknown as Row]
   const roster = { rows, at: (key: string) => rows().find(one => one.id === key), chats: () => null } as unknown as Roster
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster, createUnsentWords()) }))
   const view = createRoot(dispose => ({
     dispose,
     conversation: createConversation(() => owner.reading, () => "install", () => true, () => true),
@@ -189,7 +190,7 @@ const scene = async (answer: (to: PanelAddress) => ChatState | "later", first: R
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const [rows, setRows] = createSignal<ReadonlyArray<Row>>([first])
   const roster = { rows, at: (key: string) => rows().find(one => one.id === key), chats: () => null } as unknown as Roster
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster, createUnsentWords()) }))
   const view = createRoot(dispose => ({
     dispose,
     conversation: createConversation(() => owner.reading, () => "install", () => true, () => true),
