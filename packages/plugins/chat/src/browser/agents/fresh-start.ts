@@ -1,9 +1,11 @@
 /** ONE FRESH START, however it was pressed — the shared copy and the shared
  *  gesture.
  *
- *  Two faces ask for one: the agent line's *Fresh start*, with its engine menu
- *  and its confirmation, and the refused-chat body's *Start fresh chat*, which
- *  is one press and no question ({@link ../chat/Unopened.tsx}). What differs is
+ *  Three faces ask for one: the agent line's *Fresh start*, with its engine
+ *  menu and its confirmation; the outline row menu's *Fresh start*, with the
+ *  same engine choice and question (`../verbs.tsx`); and the refused-chat
+ *  body's *Start fresh chat*, which is one press and no question
+ *  ({@link ../chat/Unopened.tsx}). What differs is
  *  everything BEFORE the request — which engine, and whether anything is asked
  *  first. What must not differ is what happens after it, and it did: the body's
  *  copy did not return the reader to the conversation a refused start left it
@@ -37,10 +39,10 @@ export const freshStartQuestion = (title: string): string =>
  * success arm leaves on screen.
  *
  * FROM THE PRESS UNTIL THE ANSWER the start is a fact the chat activation
- * keeps (`./fresh-starts.ts`): a message sent to the conversation it replaces
- * is held there and goes to the new one. It is begun here and ended here, on
- * every way out — opened, refused, a sign-in — so neither face keeps a copy.
- * An activation replaced meanwhile settled its own starts as it went.
+ * keeps (`./fresh-starts.ts`): a message sent to `from`, the conversation it
+ * replaces, is held there and goes to the new one. It is begun here and ended
+ * here, on every way out — opened, refused, a sign-in — so no face keeps a
+ * copy. An activation replaced meanwhile settled its own starts as it went.
  *
  * Answers the refusal, or `null`. The caller says it: the agent line has a
  * said-line, the refused-chat body has the refusal line it already draws for a
@@ -49,10 +51,11 @@ export const freshStartQuestion = (title: string): string =>
 export const startFreshChat = async (
   node: string,
   engine: string,
+  from: Conversing | null,
   resumeTo: () => Conversing | null,
 ): Promise<OpFailure | null> => {
   const reading = agentReadings()
-  const end = reading?.fresh.begin(node, resumeTo())
+  const end = reading?.fresh.begin(node, from)
   reading?.visit(node)
   const outcome = await runAsync(chatWire().procedures.conversation.startAgentSession({ node, agent: engine }))
   // A chat activation that was replaced while this was in flight owns none of

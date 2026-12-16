@@ -92,7 +92,7 @@ export function FreshStart(props: {
       // The node still bound to what it was bound to when this was pressed is
       // the only node a refusal may send the reader back to — asked of the one
       // predicate that knows a conversation is a PAIR ({@link ./past.ts}).
-      const failure = await startFreshChat(node, engine, () =>
+      const failure = await startFreshChat(node, engine, previous, () =>
         previous !== null && !movedOn(previous, props.agent) ? previous : null)
       setRunning((were) => were.filter((one) => one !== engine))
       confirm.done()

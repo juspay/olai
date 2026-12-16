@@ -282,7 +282,7 @@ function StartFresh(props: { readonly chat: Chat; readonly node: string }) {
     chat.refuse([])
     void (async () => {
       try {
-        const failure = await startFreshChat(node, pair.agent, () => pair)
+        const failure = await startFreshChat(node, pair.agent, pair, () => pair)
         if (failure === null) return
         const bodies = agentReadings()?.at(node)
         for (const body of bodies === undefined || bodies.size === 0 ? [chat] : bodies) {
