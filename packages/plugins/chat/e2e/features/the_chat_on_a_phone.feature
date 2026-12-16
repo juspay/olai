@@ -515,7 +515,8 @@ Feature: The chat on a phone
     And I start fresh from the line under the chat's name
     Then the fresh start's own open is held
     When I ask the agent "for the new chat"
-    Then the conversation "before" holds no message "for the new chat"
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "before" holds no message "for the new chat"
     When the agent is released
     Then the panel has a different conversation from "before"
     And the agent has answered "for the new chat" exactly once

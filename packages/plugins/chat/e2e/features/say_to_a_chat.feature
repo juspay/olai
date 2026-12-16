@@ -476,7 +476,8 @@ Feature: Saying something to a chat without opening it
     When I press Say on the Chats row "order"
     And I type "said while it opens" into the palette
     And I press "Enter"
-    Then the conversation "before" holds no message "said while it opens"
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "before" holds no message "said while it opens"
     When the agent is released
     Then the Chats row "order" says Sent
     And the Say box holds ""
