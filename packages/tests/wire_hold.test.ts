@@ -36,7 +36,9 @@ test("the answer to a liveness request passes, the root's and a plugin's", () =>
   hold.fromServer(socket, line({ _tag: "Chunk", requestId: "8", values: [] }));
   hold.fromServer(socket, line({ _tag: "Exit", requestId: "8", exit: {} }));
   expect(end.got.map((one) => JSON.parse(one).requestId)).toEqual(["7", "8", "8"]);
-  expect(hold.queued).toBe(0);
+  // ...and nothing was kept back for the release.
+  hold.release();
+  expect(end.got).toHaveLength(3);
 });
 
 test("any other Chunk or Exit is held", () => {
@@ -52,7 +54,8 @@ test("any other Chunk or Exit is held", () => {
   hold.fromPage(other, line({ _tag: "Request", id: "4", tag: "surface/system/live", payload: {} }));
   hold.fromServer(socket, line({ _tag: "Exit", requestId: "4", exit: {} }));
   expect(end.got).toEqual([]);
-  expect(hold.queued).toBe(3);
+  hold.release();
+  expect(end.got.map((one) => JSON.parse(one).requestId)).toEqual(["3", "3", "4"]);
 });
 
 test("a message of several lines is judged line by line", () => {
@@ -68,7 +71,8 @@ test("a message of several lines is judged line by line", () => {
     "",
   ].join("\n"));
   expect(end.got.map((one) => JSON.parse(one)._tag)).toEqual(["Pong", "Exit"]);
-  expect(hold.queued).toBe(1);
+  hold.release();
+  expect(end.got.map((one) => JSON.parse(one)._tag)).toEqual(["Pong", "Exit", "Chunk"]);
 });
 
 test("a silent socket holds the keep-alive too", () => {
@@ -122,7 +126,6 @@ test("only the answers to an asked request are held, and every other frame arriv
   hold.fromServer(socket, line({ _tag: "Exit", requestId: "2", exit: {} }));
   hold.fromServer(socket, line({ _tag: "Pong" }));
   expect(end.got.map((one) => JSON.parse(one)._tag)).toEqual(["Chunk", "Pong"]);
-  expect(hold.queued).toBe(2);
   hold.release();
   expect(end.got.map((one) => JSON.parse(one).requestId)).toEqual(["1", undefined, "2", "2"]);
 });

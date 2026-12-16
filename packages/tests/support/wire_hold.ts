@@ -45,7 +45,7 @@ export { DEFAULT_HEARTBEAT_INTERVAL_MS, DEFAULT_HEARTBEAT_TIMEOUT_MS };
 /** One line of the wire, as JSON: what this module reads of it and nothing
  *  more. A `Request` carries `id`, `tag` and `payload`; its answers carry
  *  `requestId`. */
-export interface Frame {
+interface Frame {
   readonly _tag?: unknown;
   readonly id?: unknown;
   readonly tag?: unknown;
@@ -54,7 +54,7 @@ export interface Frame {
 }
 
 /** What a hold is doing right now. */
-export type Holding =
+type Holding =
   /** Every frame passes. */
   | "nothing"
   /** Everything but the connection's keep-alive waits. */
@@ -66,7 +66,7 @@ export type Holding =
  *  `surface/<plugin>/system/live`. */
 const LIVENESS_TAG = /(?:^|\/)system\/live$/;
 
-export const isLivenessRequest = (frame: Frame): boolean =>
+const isLivenessRequest = (frame: Frame): boolean =>
   frame._tag === "Request" && typeof frame.tag === "string" && LIVENESS_TAG.test(frame.tag);
 
 /** Whether one frame from the server goes through a hold of UPDATES: the
@@ -78,16 +78,16 @@ export const passesHold = (frame: Frame, liveness: ReadonlySet<string>): boolean
 
 /** The lines of one socket message. Several frames may share a message, and
  *  each is judged on its own. */
-export const linesOf = (message: string | Buffer): ReadonlyArray<string> =>
+const linesOf = (message: string | Buffer): ReadonlyArray<string> =>
   String(message).split("\n").filter((line) => line !== "");
 
 /** The page end of one socket, as this module needs it. */
-export interface PageEnd {
+interface PageEnd {
   send(line: string): void;
 }
 
 /** A question a caller names: a request's tag and payload. */
-export type Asks = (tag: string, payload: unknown) => boolean;
+type Asks = (tag: string, payload: unknown) => boolean;
 
 interface Socket {
   readonly end: PageEnd;
@@ -122,10 +122,6 @@ export class WireHold {
   readonly #checks: Array<Check> = [];
   readonly #waiters = new Set<() => void>();
 
-  get holding(): Holding {
-    return this.#holding;
-  }
-
   /** Whether a request {@link keepNext} named is still to come. */
   get keeping(): boolean {
     return this.#keep !== undefined;
@@ -136,10 +132,7 @@ export class WireHold {
     return this.#sockets.some((socket) => socket.asked.size > 0);
   }
 
-  /** How many frames are waiting for release. */
-  get queued(): number {
-    return this.#queue.length;
-  }
+
 
   /** Begin holding, now. */
   hold(what: Exclude<Holding, "nothing">): void {
@@ -279,7 +272,7 @@ export class WireHold {
  *
  *  Both close handlers forward as Playwright's defaults do; they are installed
  *  only so the hold knows which sockets are gone. */
-export const routeHold = (page: Page, hold: WireHold): Promise<void> =>
+const routeHold = (page: Page, hold: WireHold): Promise<void> =>
   page.routeWebSocket((url) => url.pathname === "/rpc/ws", (client) => {
     const server = client.connectToServer();
     const socket = hold.opened({ send: (line) => client.send(line) });

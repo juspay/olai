@@ -38,7 +38,7 @@ export const runWrite = (ops: Ops, request: Parameters<Ops["run"]>[0]) => Effect
  * answer it was given (the written row and its inverse), a few hundred bytes:
  * well under a megabyte per row.
  */
-export const EDIT_PRESSES_KEPT = 1024
+const EDIT_PRESSES_KEPT = 1024
 
 /**
  * ONE ROW'S `edit.apply`, keeping the press rule (`@olai/plugin-api`'s
