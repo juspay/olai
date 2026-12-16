@@ -51,8 +51,7 @@ const DOORS: Readonly<Record<string, { readonly module: object; readonly names: 
   /** WHAT CORE SERVES WITH NO ROW AT ALL — `surface` (the four members), the
    *  roster vocabulary the composition root mints and the panel reads, who is
    *  looking, what the deployment is called — plus the protocol constants both
-   *  ends spell and no member declares: the edit union and the press a page
-   *  sends one with, the media URL, the
+   *  ends spell and no member declares: the edit union, the media URL, the
    *  saved-page seal, the attachment policy, what a click meant, and where the
    *  hashed browser bundle lives. Not one collection, stream or procedure a
    *  row fills, and not one shape a row is declared with. */
@@ -78,7 +77,6 @@ const DOORS: Readonly<Record<string, { readonly module: object; readonly names: 
       "PLUGIN_README_FILE",
       "PLUGIN_SERVER_FILE",
       "PluginRoster",
-      "PressedEdit",
       "REFUSED_MARKUP",
       "ROUNDING",
       "SEAL",
