@@ -106,7 +106,7 @@ interface Work {
   /** Documents the rebuild check read, summed over revisions. */
   documentsRebuilt: number
   /** Index members compared with the rebuild, and the bytes stringified to
-   *  compare them. */
+   *  compare them — each distinct face once, and the rest of each member. */
   entriesCompared: number
   indexBytes: number
   /** Name indexes built fresh (the check's and the walk's), and the bytes
@@ -152,7 +152,7 @@ const noWork = (): Work => ({
  */
 const replay = (
   revisions: Iterable<Revision>,
-  ask: (set: OutlineSet, turn: number) => ReadonlyArray<Address> = addressesIn,
+  ask: (set: OutlineSet, turn: number) => ReadonlyArray<Address>,
 ): Report => {
   const divergences: Array<string> = []
   const stale: Array<string> = []
@@ -166,6 +166,7 @@ const replay = (
   let keys = 0
   let named = 0
   const work = noWork()
+  const faces = faceTexts(work)
   for (const revision of revisions) {
     revisionsSeen++
     const changed: Array<string> = []
@@ -214,7 +215,7 @@ const replay = (
       set.documents,
     )
     for (const part of PARTS) {
-      if (sameIndex(at.pointing[part], rebuilt[part], work)) continue
+      if (sameIndex(at.pointing[part], rebuilt[part], work, faces)) continue
       stale.push(`revision ${revisionsSeen}, ${part}: ${storyOf(at.pointing[part], rebuilt[part])}`)
     }
 
@@ -236,17 +237,17 @@ const replay = (
 
     // (1) THE ANSWERS: the index arm against the walk arm, per address — the
     // walk over a membership built fresh from this revision's paths, once.
-    const faces = facesIn(set)
+    const walking = facesIn(set)
     const scanned = namesOf(TEST_CLAIMS, paths)
     work.namesBuilt++
-    const links = faces.reduce((held, face) => held + face.links.length + (face.named?.length ?? 0), 0)
+    const links = walking.reduce((held, face) => held + face.links.length + (face.named?.length ?? 0), 0)
     for (const address of ask(set, revisionsSeen - 1)) {
       asked++
       work.asked[address.kind]++
-      work.facesWalked += faces.length
+      work.facesWalked += walking.length
       work.linksRead += links
       const found = referencesOf(at, address)
-      const walked = scannedReferrers(address, faces, at.derived, scanned)
+      const walked = scannedReferrers(address, walking, at.derived, scanned)
       if (found.length > 0) hits++
       if (!sameReferrers(found, walked, work)) {
         divergences.push(
@@ -317,20 +318,44 @@ const sameIndex = (
   found: ReadonlyMap<string, ReadonlyArray<{ face: { path: string } }>>,
   rebuilt: ReadonlyMap<string, ReadonlyArray<{ face: { path: string } }>>,
   work: Work,
+  faces: (face: object) => string,
 ): boolean => {
   if (found.size !== rebuilt.size) return false
   for (const [key, own] of found) {
     const other = rebuilt.get(key)
     if (other === undefined || own.length !== other.length) return false
-    for (const [at, face] of own.entries()) {
-      const mine = JSON.stringify(face)
-      const theirs = JSON.stringify(other[at])
+    for (const [at, member] of own.entries()) {
+      const theirs = other[at] as { face: { path: string } }
       work.entriesCompared++
-      work.indexBytes += mine.length + theirs.length
-      if (mine !== theirs) return false
+      if (faces(member.face) !== faces(theirs.face)) return false
+      const mine = JSON.stringify({ ...member, face: undefined })
+      const rest = JSON.stringify({ ...theirs, face: undefined })
+      work.indexBytes += mine.length + rest.length
+      if (mine !== rest) return false
     }
   }
   return true
+}
+
+/**
+ * EACH FACE WRITTEN OUT ONCE. A member carries its document's whole face, and
+ * the index holds ONE face object per document, shared by every entry the
+ * document files ({@link pointingOf}) and by the next revision when the file
+ * did not move — so stringifying it per entry wrote the same object out once
+ * per link the page holds, at every revision, which goes with the square of one
+ * page's links. Kept per object for the replay, the text is the very one a
+ * fresh `JSON.stringify` would make, and the comparison is the one it was.
+ */
+const faceTexts = (work: Work): ((face: object) => string) => {
+  const held = new WeakMap<object, string>()
+  return (face) => {
+    const known = held.get(face)
+    if (known !== undefined) return known
+    const text = JSON.stringify(face)
+    work.indexBytes += text.length
+    held.set(face, text)
+    return text
+  }
 }
 
 /** …and when they differ, WHICH key did it, because a property test that says
@@ -403,12 +428,38 @@ test("…and over this repository's own website/docs/, edited", () => {
   expect(report.asked).toBeGreaterThan(500)
   expect(report.hits).toBeGreaterThan(50)
   expect(report.carried).toBeGreaterThan(3)
-  // …and the work is bounded whatever the directory grows to: the sample's
-  // bytes decoded, the index compared with its rebuild, and the walk.
+  expectDocsCeilings(report)
+})
+
+/** The work the docs differential may do, whatever the directory grows to and
+ *  whichever sample the budget takes from it: the bytes decoded, the index
+ *  compared with its rebuild, and the walk. */
+const expectDocsCeilings = (report: Report): void => {
   expect(report.work.bytesDecoded).toBeLessThanOrEqual(236_000)
   expect(report.work.indexBytes).toBeLessThanOrEqual(83_000_000)
   expect(report.work.facesWalked).toBeLessThanOrEqual(141_000)
   expect(report.work.linksRead).toBeLessThanOrEqual(1_500_000)
+}
+
+test("the docs ceilings hold for a sample at the edge of the budget", () => {
+  // THE WORST SAMPLE THE BUDGET TAKES, built here: every file it allows, the
+  // bytes it allows, and one page that is mostly links — the page whose
+  // entries each carry its whole face, which is what made the compare go with
+  // the square of one page's links rather than with the sample's bytes.
+  const hub = `# Hub\n\n${Array.from({ length: 400 }, (_, at) => `[t](target${at}.md)`).join(" ")}\n`
+  const each = Math.floor((DOCS_BYTES - Buffer.byteLength(hub)) / (DOCS_FILES - 1))
+  const sample = new Map([["hub.md", hub]])
+  for (let at = 1; at < DOCS_FILES; at++) {
+    const head = `# Page ${at}\n\n## part\n\nsee [hub](hub.md) and [next](page${(at % (DOCS_FILES - 1)) + 1}.md)\n\n`
+    sample.set(`page${at}.md`, `${head}${"words ".repeat(Math.floor((each - head.length - 1) / 6))}\n`)
+  }
+  // …and the budget takes all of it.
+  expect([...docsCorpus(sample).keys()].sort()).toEqual([...sample.keys()].sort())
+  // A few revisions of the docs stream: the compare is paid per revision.
+  const report = replay(linkyRevisions(sample, seeded(20260826), 2), docsAddresses)
+  expect(report.divergences).toEqual([])
+  expect(report.stale).toEqual([])
+  expectDocsCeilings(report)
 })
 
 test("the docs corpus is a fixed-size sample, however big the directory", () => {
