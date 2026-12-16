@@ -102,3 +102,27 @@ export const retypedAndPressed = async (
   // this suite waits for, and the assertion after it polls.
   await world.waitForFrame();
 };
+
+/**
+ * THE CARET MOVED AND A KEY PRESSED IN ONE TASK: `box`'s selection put at
+ * `at`, then `key` dispatched on it, before any event the move raises has
+ * reached a listener.
+ *
+ * What a page script, an extension or a fast hand on a busy renderer can do,
+ * and the one case where nothing has told the app the caret moved: whatever
+ * judges the key has only the field itself to ask (the completion lists,
+ * `olai-plugin-outlines`' `complete/completing.tsx`).
+ */
+export const caretMovedAndPressed = async (
+  world: OlaiWorld,
+  box: Locator,
+  at: number,
+  key: string,
+): Promise<void> => {
+  await box.evaluate((element, { at, key }) => {
+    const field = element as HTMLInputElement | HTMLTextAreaElement;
+    field.setSelectionRange(at, at);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  }, { at, key });
+  await keysSettled(world);
+};

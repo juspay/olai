@@ -43,7 +43,7 @@ import type { ElementHandle, Locator } from "@olai/tests/harness/playwright.ts";
 
 import { leavingTheLine, nothingIsBeingTyped } from "@olai/tests/harness/caret.ts";
 import { pressed, typed } from "@olai/tests/harness/settling.ts";
-import { retypedAndTaken } from "@olai/tests/harness/atonce.ts";
+import { caretMovedAndPressed, retypedAndTaken } from "@olai/tests/harness/atonce.ts";
 import { announcedAs, saysNothing, saysThat } from "@olai/tests/harness/said.ts";
 import {
   DESC_EDITOR,
@@ -332,6 +332,15 @@ When("I put the caret at the start of the line", async function (this: OlaiWorld
     (element as HTMLInputElement).setSelectionRange(0, 0);
   });
 });
+
+/** ...and the same move with a key pressed IN THE SAME TASK, before the move
+ *  has raised any event (`@olai/tests/harness/atonce.ts`). */
+When(
+  "I put the caret at the start of the line and press {string} in the same task",
+  async function (this: OlaiWorld, key: string) {
+    await caretMovedAndPressed(this, await openEditor(this), 0, key);
+  },
+);
 
 When(
   "I select {string} in the line",

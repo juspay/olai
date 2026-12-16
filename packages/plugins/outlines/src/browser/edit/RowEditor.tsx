@@ -120,6 +120,18 @@ export function TitleEditor(props: {
   const readCaret = (): void => {
     setCaret(element.selectionStart ?? 0)
   }
+  // EVERY MOVE THE BROWSER MAKES ITSELF, which is the one kind no handler here
+  // sees land: a key's default action (`Home`, the arrows) moves the caret
+  // after the key's own handlers have run, and a page's or a script's
+  // `setSelectionRange` raises `select` only a task later, if at all for a
+  // collapsed caret. `selectionchange` is the selection's own event; it is the
+  // document's in every browser, so it is heard there and read only while this
+  // field holds the focus.
+  const followSelection = (): void => {
+    if (document.activeElement === element) readCaret()
+  }
+  document.addEventListener("selectionchange", followSelection)
+  onCleanup(() => document.removeEventListener("selectionchange", followSelection))
 
   takeCaret(() => element, {
     slot: props.slot,
@@ -147,6 +159,7 @@ export function TitleEditor(props: {
     }),
     text: () => props.text,
     caret,
+    readCaret,
     rewrite: (next) => {
       element.value = next.text
       element.setSelectionRange(next.caret, next.caret)
@@ -274,9 +287,11 @@ export function TitleEditor(props: {
             return
           }
           props.onKey(event)
-          // AFTER the row's own handler, so a key that moved the caret has
-          // moved it: `queueMicrotask` is one turn later, which is when the
-          // field's selection reflects the press.
+          // AFTER the row's own handler, so a caret the HANDLER moved is read
+          // as it left it. A caret the browser moves for the key (its default
+          // action) is not there yet one microtask later — measured: `Home`
+          // read the old offset here — and is read when `selectionchange`
+          // says it moved (above).
           queueMicrotask(readCaret)
         }}
         onClick={readCaret}
