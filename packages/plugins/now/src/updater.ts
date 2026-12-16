@@ -30,7 +30,8 @@
 import { scopedToolName } from "@kolu/surface-mcp"
 import type { AttentionEntry, ConversationSeen, Conversations } from "@olai/plugin-api/services"
 import { accept, type Catalogue, type Draft, Stored } from "@olai/widgets"
-import { Deferred, Effect, Schema } from "effect"
+import { pressMemory } from "@olai/plugin-api/presses"
+import { Effect, Schema } from "effect"
 
 import { cellOf } from "./frame.ts"
 import { NOTE } from "./index.ts"
@@ -432,27 +433,12 @@ export const makeUpdater = (deps: UpdaterDeps): Updater => {
   })
 
   /** ONE PRESS IS ONE PICK OR ONE REFRESH, however many times its call is
-   *  made: the page mints a press id once and sends it again when a replaced
-   *  connection cut the call. A press already taken is answered with its own
-   *  answer, waiting for it if it is still being made, and starts nothing.
-   *  The work runs apart from the call ({@link UpdaterDeps.detach}), so a call
-   *  that goes leaves the press to finish, and the answer is however the work
-   *  ended: a work that dies ends every call waiting on it with that defect.
-   *  The newest {@link PRESSES_KEPT} presses are kept: a call is made again
-   *  within one reconnection. */
-  const presses = new Map<string, Deferred.Deferred<string | null>>()
-  const pressed = (press: string, work: Effect.Effect<string | null>): Effect.Effect<string | null> =>
-    Effect.suspend(() => {
-      const taken = presses.get(press)
-      if (taken !== undefined) return Deferred.await(taken)
-      const answer = Deferred.makeUnsafe<string | null>()
-      presses.set(press, answer)
-      if (presses.size > PRESSES_KEPT) presses.delete(presses.keys().next().value!)
-      // The detached fiber ends quietly: the calls waiting on `answer` are
-      // where the work's end is said.
-      const settled = Effect.exit(Effect.onExit(work, (exit) => Deferred.done(answer, exit)))
-      return Effect.andThen(deps.detach(Effect.asVoid(settled)), Deferred.await(answer))
-    })
+   *  made — `@olai/plugin-api`'s `pressMemory`, the rule every call a page
+   *  makes again keeps. The work runs apart from the call
+   *  ({@link UpdaterDeps.detach}), on Now's own scope. The newest
+   *  {@link PRESSES_KEPT} presses are kept: a call is made again within one
+   *  reconnection. */
+  const pressed = pressMemory<string | null>(PRESSES_KEPT, deps.detach)
 
   /** WHAT THE SOON RULE UPDATES: a line the last update did not know that is not
    *  only coming up, or a line the last update was given that no list holds

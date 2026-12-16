@@ -41,7 +41,7 @@ import type { Server } from "node:net";
 import * as path from "node:path";
 import * as os from "node:os";
 
-import { LONG_PRESS_MS, selector } from "@olai/web/testlib"
+import { BOOT_NOTICE_NAME, LONG_PRESS_MS, selector } from "@olai/web/testlib"
 // ...and the PLUGINS' half of the same table, which is where the bulk of this
 // file's selectors now come from. The ids split by RENDERER — a scenario
 // asserting on the padi pill is asserting on `olai-plugin-kolu`'s output, not
@@ -94,6 +94,7 @@ import type {
   CDPSession,
   Locator,
   Page,
+  Request,
   Route,
 } from "playwright";
 
@@ -165,6 +166,11 @@ export const addressOf = (url: URL): string =>
   url.pathname + url.search + url.hash;
 
 export const POLL_TIMEOUT = 15_000;
+
+/** How many browser connection-diary lines a page's account quotes
+ *  ({@link OlaiWorld.whatThePageHad}): the last dial, its answer and what
+ *  became of it, with room for a redial. */
+const DIARY_LINES = 8;
 
 /** How much longer than the client's own deadline a held finger stays down.
  *  Enough that a loaded runner's timer running late is still a long press, and
@@ -1328,6 +1334,11 @@ export class OlaiWorld extends World {
    *  works by never testing it. */
   refused: Array<{ readonly url: string; readonly why: string }> = [];
 
+  /** ...and every one of those still waiting for its answer: asked, and
+   *  neither finished nor refused yet. What a page that never opened was still
+   *  waiting on ({@link whatThePageHad}). */
+  unanswered = new Set<Request>();
+
   /**
    * Every frame the WEBSOCKET delivered to this tab, as text — or `undefined`
    * for a scenario that did not ask to be recorded (`@wire`, `hooks.ts`).
@@ -1745,6 +1756,10 @@ export class OlaiWorld extends World {
    *  dropped the stale-tab line when it arrived in the gap between "serving"
    *  and the new listener — the restart flake under load. */
   serverLog: { text: string } = { text: "" };
+  /** Where this scenario began in {@link serverLog}'s box: a shared server's
+   *  log holds every scenario's lines that borrowed it. A box replaced since
+   *  (a restarted server) is this scenario's from its start. */
+  logFrom: { readonly box: { text: string }; readonly at: number } = { box: this.serverLog, at: 0 };
   /** How many listing asks the agents had been through when a scenario
    *  noted it — `null` until one does, so comparing is a sentence about
    *  noted-and-now, never about a zero the scenario forgot to set. */
@@ -1812,8 +1827,70 @@ export class OlaiWorld extends World {
     await this.page
       .locator(SETTLED_SELECTOR)
       .first()
-      .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+      .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+      // The locator that never appeared says nothing about WHY: a stuck page
+      // and a slow one print the same line. The time limit and the selector
+      // stay exactly as they are; the error carries what the page had.
+      .catch(async (error: unknown) => {
+        throw new Error(`${error instanceof Error ? error.message : String(error)}\n${await this.whatThePageHad()}`, { cause: error });
+      });
     await this.waitForFrame();
+  }
+
+  /**
+   * WHAT THE PAGE HAD, when it has not opened: the page's own account, read
+   * as it stands and never waited for.
+   *
+   * A first paint that never comes fails on its time limit naming only the
+   * locator it waited for, and several real stuck states print exactly that
+   * line: the host's "olai couldn't start" notice (`@olai/web`'s
+   * `host/boot-status.ts`), a page whose root is empty, a plugin chunk that
+   * never arrived, a socket that never answered. So this says what there was
+   * instead — the root, the notice, the connection card if the frame is drawn,
+   * the requests still unanswered or refused, and the last browser
+   * connection-diary lines the server logged since this scenario began. {@link settle}'s timeout adds it to
+   * its error; a scenario asks it directly.
+   */
+  async whatThePageHad(): Promise<string> {
+    const lines = ["what the page had:"];
+    try {
+      const seen = await this.page.evaluate(({ offline, health, noticeName }) => {
+        const root = document.getElementById("root");
+        const notice = [...document.querySelectorAll('[role="alert"]')].find((one) => one.getAttribute("aria-label") === noticeName) ?? null;
+        const card = document.querySelector(offline);
+        const dot = document.querySelector(health);
+        return {
+          root: root === null ? "no #root in the document" : root.childElementCount === 0 ? "#root is empty" : `#root holds ${root.childElementCount} element(s)`,
+          // The notice's sentence, which is its paragraph: the button beside
+          // it is the way out, not the reason.
+          notice: notice === null ? null : (notice.querySelector("p")?.textContent ?? "").trim(),
+          card: card === null ? null : card.getAttribute("data-connection"),
+          health: dot === null ? null : dot.getAttribute("aria-label"),
+        };
+      }, { offline: OFFLINE, health: HEALTH, noticeName: BOOT_NOTICE_NAME });
+      lines.push(
+        `  root: ${seen.root}`,
+        `  startup notice: ${seen.notice ?? "none"}`,
+        `  connection card: ${seen.card === null ? "not drawn" : `data-connection="${seen.card}"`}` +
+          (seen.health === null ? "" : `, health "${seen.health}"`),
+      );
+    } catch (error) {
+      lines.push(`  the document could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const asked = (url: string) => {
+      const at = new URL(url);
+      return at.origin === new URL(this.baseUrl).origin ? at.pathname + at.search : url;
+    };
+    const waiting = [...this.unanswered].map((request) => `${request.method()} ${asked(request.url())}`);
+    lines.push(`  requests still unanswered: ${waiting.length === 0 ? "none" : waiting.join(", ")}`);
+    lines.push(`  requests refused: ${this.refused.length === 0 ? "none" : this.refused.map((one) => `${asked(one.url)} (${one.why})`).join(", ")}`);
+    const log = this.logFrom.box === this.serverLog ? this.serverLog.text.slice(this.logFrom.at) : this.serverLog.text;
+    const diary = log.split("\n").filter((line) => line.includes("side=browser")).slice(-DIARY_LINES);
+    lines.push(
+      `  browser connection diary since this scenario began, last ${DIARY_LINES} lines: ${diary.length === 0 ? "none" : ""}`,
+      ...diary.map((line) => `    ${line}`),
+    );
+    return lines.join("\n");
   }
 
   /** Open a node's own page COLD — the permalink, in a fresh document, with

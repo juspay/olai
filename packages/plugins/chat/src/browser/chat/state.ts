@@ -102,6 +102,11 @@ export interface Chat {
   /** Where the conversation stands: session, model, commands, whether a turn
    *  is running. */
   readonly state: Accessor<ChatState>
+  /** Whether the server has answered this reading's state at all. Before it,
+   *  `state()` is the default every reading starts from (`CHAT_OFF`), which
+   *  the server never said: a view moving to this reading keeps drawing the
+   *  one it had until this is true (`../agents/conversation-reading.ts`). */
+  readonly answered: Accessor<boolean>
   /** The row KEYS OF THE CONVERSATION'S OWN COLUMN, in order. Keys rather than
    *  values so a `<For>` over them diffs stable strings — see the header.
    *
@@ -287,7 +292,10 @@ export interface Chat {
  * message is a module snapshot in `last.ts`, written only while the open panel
  * is mounted — never a second transcript subscription.
  */
-export const createChatState = (conv: PanelAddress, expected?: Conversing | null): Accessor<ChatState> => {
+export const createChatState = (
+  conv: PanelAddress,
+  expected?: Conversing | null,
+): { readonly state: Accessor<ChatState>; readonly answered: Accessor<boolean> } => {
   const cell = chatWire().streams.state.use(() => conv)
   // The cell always has a value: the spec declares a default, and the framework
   // seeds the subscription with it — so `off` is what a page reads before the
@@ -299,12 +307,16 @@ export const createChatState = (conv: PanelAddress, expected?: Conversing | null
   // Surface cells reconcile in place, so keeping the previous object would
   // still expose its changed session. Show the opening state until the draft
   // owner matches instead of retaining that mutable reading.
-  return createMemo<ChatState>(() => {
+  const state = createMemo<ChatState>(() => {
     const next = cell() ?? CHAT_OFF
     if (expected !== undefined && next.session !== null
       && (expected === null || next.session.id !== expected.session || agentIn(next)?.id !== expected.agent)) return CHAT_OFF
     return next
   }, { name: "chat.served" })
+  // WHETHER THE SERVER HAS SAID ANYTHING YET: the framework's own answer for
+  // a subscription with no frame (`pending`), so a reader can tell the
+  // default above from a frame that says the same.
+  return { state, answered: () => !cell.pending() }
 }
 
 /**
@@ -338,7 +350,7 @@ const restartedUnderneath = (
 export const createChat = (conv: PanelAddress, options: { readonly ui?: ConversationUI; readonly expected?: Conversing | null; readonly visit?: (to: Conversing) => void } = {}): Chat => {  const ui = options.ui ?? createConversationUI()
   const { closePreview } = ui.previewing
   const [refused, setRefused] = ui.refused
-  const served = createChatState(conv, options.expected)
+  const { state: served, answered } = createChatState(conv, options.expected)
   const transcript = chatWire().streams.transcript.useCollection(conv, transcriptRows)
   // THE ROW STILL BEING SAID, in pieces. A second subscription rather than a
   // second delivery of the first, and the reason a streaming answer costs the
@@ -868,6 +880,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
 
   return {
     state,
+    answered,
     rows,
     lanes,
     entry,

@@ -38,6 +38,7 @@ import { retypedAndTaken } from "@olai/tests/harness/atonce.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { SESSION_STORE_MARKER } from "@olai/tests/agent/session-store.ts";
 import { keysSettled } from "@olai/tests/harness/settling.ts";
+import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts";
 import { saysThat } from "@olai/tests/harness/said.ts";
 import { answered } from "@olai/tests/harness/shortlist.ts";
 
@@ -3475,6 +3476,26 @@ When("I try to open it again", async function (this: OlaiWorld) {
   await again.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await again.click();
 });
+
+/** THE ANSWER TO ONE QUESTION HELD: the tab's state reading addressed to the
+ *  node itself (`chat/state/get` with `{ node }`), which is what a view asks
+ *  for once the roster says the node's bound session was refused. Only that
+ *  request's answers wait for the release, by request id; the refusal on the
+ *  session's own reading, the roster and the keep-alive arrive when they do,
+ *  in whatever order the server sends them (`@olai/tests/harness/wire_hold.ts`).
+ *  The harness knows nothing of chat's wire: this predicate is chat's. */
+When(
+  "the answers to this tab's request for the chat of the node {string} are held",
+  function (this: OlaiWorld, node: string) {
+    const hold = wireHoldOf(this);
+    assert.ok(hold, "this tab's socket was never routed through a hold");
+    hold.holdAnswersTo(
+      (tag, payload) =>
+        tag === "surface/chat/state/get" && typeof payload === "object" && payload !== null &&
+        "node" in payload && payload.node === node,
+    );
+  },
+);
 
 /** What a CLICK was told, wherever the panel says it. The refused-conversation
  *  body draws the same line the transcript does — there is no transcript in it

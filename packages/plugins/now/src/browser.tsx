@@ -13,9 +13,9 @@
  */
 import type { OpFailure } from "@olai/format"
 import { clientOf, Clocks, definePlugin, Offers, Slots, Wired } from "@olai/plugin-api"
-import { cutWithConnection, runAsync } from "@olai/web/client/run.ts"
 import { randomUuid } from "@olai/web/client/uuid.ts"
-import { connectionEpoch, connectionReachable } from "@olai/web/client/wire.ts"
+import { nextConnection, throughDoor as throughConnection } from "@olai/web/client/again.ts"
+import { connection } from "@olai/web/client/wire.ts"
 import { thumbs } from "olai-plugin-layout/contract"
 import { frontPage } from "olai-plugin-navigation/contract"
 import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
@@ -24,7 +24,7 @@ import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import type {} from "olai-plugin-sidebar/slots"
 import { Effect, Result } from "effect"
-import { createEffect, createRoot, runWithOwner, untrack } from "solid-js"
+import { createEffect, createRoot, runWithOwner } from "solid-js"
 
 import { NowEntry, NowRail, NowThumb } from "./browser/Entry.tsx"
 import { NowPage } from "./browser/Page.tsx"
@@ -60,40 +60,15 @@ export default definePlugin({
         all.clear()
       }),
     )
-    /** Settles once a connection newer than `epoch` stands and a question can
-     *  reach the server; never, if this activation ends first. */
-    const nextConnection = (epoch: number): Promise<void> => {
-      const { promise, resolve } = Promise.withResolvers<void>()
-      runWithOwner(null, () => createRoot((dispose) => {
-        waits.add(dispose)
-        createEffect(() => connectionEpoch() !== epoch && connectionReachable(), (ready) => {
-          if (!ready) return
-          waits.delete(dispose)
-          queueMicrotask(dispose)
-          resolve()
-        })
-      }))
-      return promise
-    }
     /** EVERY CALL THIS PAGE MAKES GOES THROUGH THE CLIENT'S ONE DOOR
-     *  (`@olai/web/client/run.ts`). A call cut with its connection
-     *  (`cutWithConnection`: a redial, or the socket closing under it) is made
-     *  again, the same call, once the next connection stands: the wire's
-     *  clock, not a timer. Every other failure is said in the door's words. A
-     *  call made again must say it is the same one: a pick or a refresh carries
-     *  the press it is (`./wire.ts`), and the page saying it is open twice says
-     *  it once. `undefined` while this plugin is not on the tab's wire. */
-    const throughDoor = <A,>(make: () => Effect.Effect<A, unknown> | undefined): Promise<Result.Result<A, OpFailure> | undefined> => {
-      const work = make()
-      if (work === undefined) return Promise.resolve(undefined)
-      // The connection the call goes out on, read without subscribing: a call
-      // is made from an effect's callback as often as from a press.
-      const epoch = untrack(connectionEpoch)
-      return runAsync(work).then((outcome) =>
-        Result.isFailure(outcome) && cutWithConnection(outcome.failure)
-          ? nextConnection(epoch).then(() => throughDoor(make))
-          : outcome)
-    }
+     *  (`@olai/web/client/run.ts`), and a call cut with its connection is made
+     *  again, the same call, once the next connection stands
+     *  (`@olai/web/client/again.ts`, the rule this page shares with the edit
+     *  door). The waits are this activation's. A pick or a refresh carries
+     *  the press it is (`./wire.ts`), and the page saying it is open twice
+     *  says it once. `undefined` while this plugin is not on the tab's wire. */
+    const throughDoor = <A,>(make: () => Effect.Effect<A, unknown> | undefined): Promise<Result.Result<A, OpFailure> | undefined> =>
+      throughConnection(connection, (epoch) => nextConnection(connection, epoch, waits), make)
     /** One press's answer: the server's refusal, else the door's own sentence
      *  for a failure, never a raw error's name. The press id is minted here,
      *  once, and every time the call is made it carries the same one. */

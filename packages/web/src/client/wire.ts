@@ -12,6 +12,7 @@ import { createOutbox } from "./connection/outbox.ts"
 import { reachableOf } from "./connection/reaching.ts"
 import { relayDiary } from "./connection/relay.ts"
 import { subscriptionLiveness } from "@kolu/surface/subscriptions"
+import type { Connection } from "./again.ts"
 import { clip, type LinkEvent, STARVED_LIMIT } from "@olai/log/link"
 import { refreshesConnection, restartRows, signatureOf, type Following, type Named } from "./connection/signature.ts"
 import { bootstrapSelected } from "../host/bootstrap.ts"
@@ -611,6 +612,10 @@ export const connectionCard = (card: Extract<LinkEvent, { readonly _tag: "Card" 
 
 /** Re-fetch per-connection answers after an establishment; never remount UI. */
 export const connectionEpoch = live.connectionEpoch
+
+/** THE TWO FACTS A CALL CUT WITH ITS CONNECTION WAITS ON before it is made
+ *  again (`./again.ts`): a newer connection, and a server it can reach. */
+export const connection: Connection = { epoch: connectionEpoch, reachable: connectionReachable }
 
 await supplyManagement({
   roster: () => olai.cells.plugins.use().value,

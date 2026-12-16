@@ -2,6 +2,7 @@ import { Edits, Wired, editApply } from "@olai/plugin-api"
 import { holdClient, type Client } from "./client.ts"
 import { dispatch } from "./surface.ts"
 import { holdEdits } from "./writes.ts"
+import { connection } from "@olai/web/client/wire.ts"
 import { inboxIn } from "@olai/format"
 import { definePlugin } from "@olai/plugin-api"
 import { createInboxHeld } from "./inbox.ts"
@@ -35,7 +36,7 @@ export default definePlugin({name:"capture", needs:[Wired, Edits, rendererSlots,
   // beside it is how this row's faces spend the same table (`./writes.ts`).
   const edits = yield* Edits
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
-  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits, connection)), stop => Effect.sync(stop))
 
  const nav=yield* navigation
  yield* (yield* rendererSlots).contribute(regions, {at:"primary" as const, Body:props=><Entry {...props} active={()=>fileNamed(nav.route())??nav.focused()?.file}/>})
