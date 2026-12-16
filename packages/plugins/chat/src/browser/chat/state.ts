@@ -372,11 +372,14 @@ export const createChat = (conv: PanelAddress, options: {
   /** NOTHING GOES ON THE WIRE for a conversation a fresh start is replacing:
    *  a verb that is not a message waits for the start to end, and then goes
    *  as it would have — the server's own guard answers it if the
-   *  conversation it names was replaced. */
+   *  conversation it names was replaced. A verb whose `Chat` was taken down
+   *  meanwhile does not go at all: the activation that ends every start as it
+   *  goes takes its `Chat`s down with it, so nothing is asked of a wire that
+   *  is no longer this activation's. */
   const afterFresh = (go: () => void): void => {
     const fresh = replacing()
     if (fresh === undefined) go()
-    else void fresh.ended().then(go)
+    else void fresh.ended().then(() => { if (!disposed) go() })
   }
   const { closePreview } = ui.previewing
   const [refused, setRefused] = ui.refused
