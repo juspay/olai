@@ -122,11 +122,13 @@ export default definePlugin({
     const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const agents = createAgents()
       const folding = createFolding()
+      // CHATS' UNSENT WORDS that no conversation holds yet, and their moves
+      // to and from a conversation's draft (`./browser/chat/unsent.ts`). The
+      // readings hand a fresh start's words to them when it stops at a sign-in.
+      const unsent = createUnsentWords()
       return {
-        dispose, agents, engines: enginesService(agents), readings: createAgentReadings(agents), folding, history: createHistory(),
-        // CHATS' UNSENT WORDS that no conversation holds yet, and their moves
-        // to and from a conversation's draft (`./browser/chat/unsent.ts`).
-        unsent: createUnsentWords(),
+        dispose, agents, engines: enginesService(agents), readings: createAgentReadings(agents, unsent), folding, history: createHistory(),
+        unsent,
         // ...a chat's row saying **Sent** for a moment, where a door lands on
         // the Chats list, and the banner presses a transcript is to answer
         // (`./browser/agents/sent.ts`, `landing.ts`, `reveals.ts`).

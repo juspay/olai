@@ -10,6 +10,7 @@ import { createMemo, createRoot, createSignal, flush } from "solid-js"
 import { CHAT_OFF, surface, type ChatState, type Conversing } from "../../wire.ts"
 import { holdChatWire } from "../wire.ts"
 import { createChat, createChatState } from "./state.ts"
+import { createUnsentWords } from "./unsent.ts"
 
 const settle = async () => { for (let i = 0; i < 8; i++) await Bun.sleep(0) }
 
@@ -87,6 +88,43 @@ test("a send waits for its keyed opening, and disposal settles a queued gesture 
     expect(sent).toEqual([{ conv: { agent: "alpha", session: "opening" }, scope: "opened-lifetime", text: "queued words", attachments: [], context: [] }])
   } finally {
     first.dispose(); second.dispose(); wire.dispose()
+    await Effect.runPromise(Scope.close(activation, Exit.void))
+  }
+})
+
+test("an answer, a dismissal and Send again held for a fresh start go after it ends, and not at all from a Chat taken down meanwhile", async () => {
+  const sent: Array<unknown> = []
+  const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
+    unary: (tag, input) => Effect.sync(() => { sent.push([tag.split("/").at(-1), (input as { conv: Conversing }).conv.session]) }),
+    stream: (tag, input) => Stream.callback<unknown>(queue => Effect.sync(() => {
+      const to = input as Conversing
+      Queue.offerUnsafe(queue, tag.split("/").at(-2) === "state" ? {
+        ...CHAT_OFF, status: "idle", uploadScope: `scope-${to.session}`,
+        session: { id: to.session, title: null, updatedAt: null },
+      } : { kind: "snapshot", entries: [] })
+    })),
+  }, () => true) }))
+  const activation = Scope.makeUnsafe()
+  await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
+  const { promise: ended, resolve: end } = Promise.withResolvers<void>()
+  const replacing = () => ({ carry: () => new Promise<never>(() => {}), ended: () => ended })
+  const standing = createRoot(dispose => ({ dispose, chat: createChat({ agent: "alpha", session: "standing" }, { replacing }) }))
+  const gone = createRoot(dispose => ({ dispose, chat: createChat({ agent: "alpha", session: "gone" }, { replacing }) }))
+  try {
+    await settle()
+    for (const one of [standing.chat, gone.chat]) {
+      one.answer("ask:1", [])
+      one.decline("ask:2")
+      one.resend("user:1")
+    }
+    await settle()
+    expect(sent).toEqual([])
+    gone.dispose()
+    end()
+    await settle()
+    expect(sent.toSorted()).toEqual([["answer", "standing"], ["decline", "standing"], ["resend", "standing"]])
+  } finally {
+    standing.dispose(); gone.dispose(); wire.dispose()
     await Effect.runPromise(Scope.close(activation, Exit.void))
   }
 })
@@ -261,7 +299,7 @@ test("conversation views lease one activation-owned reading until the last view 
   }, () => true) }))
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({} as Roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({} as Roster, createUnsentWords()) }))
   const pair = { agent: "alpha", session: "shared" }
   const view = () => createRoot(dispose => {
     const chat = owner.reading.conversation(pair, pair)
@@ -307,7 +345,7 @@ test("a refused fresh start signs in through the node while keeping the previous
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const [row, setRow] = createSignal<Row>({ id: "one", kind: "node", file: "Work.olai", title: "one", engine: "alpha", session: "old", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null })
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row(), chatOf: () => row(), named: one => ({ name: one.title }), rows: () => [row()], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row(), chatOf: () => row(), named: one => ({ name: one.title }), rows: () => [row()], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }, createUnsentWords()) }))
   const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true, () => true) }))
   try {
     await settle()
@@ -355,7 +393,7 @@ test("a page keeps the node's chat, claims it as current, and asks for an earlie
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
   const row: Row = { id: "one", kind: "node", file: "Work.olai", title: "one", engine: "alpha", session: "now", memory: 1, standing: "idle", waiting: 0, said: null, seen: null, unread: false, sleeps: false, sleep: null }
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row, chatOf: () => row, named: one => ({ name: one.title }), rows: () => [row], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ at: () => row, chatOf: () => row, named: one => ({ name: one.title }), rows: () => [row], engines: () => [], standings: () => [], only: () => null, missing: () => null, chats: () => null, askChats: () => {}, starts: createStarts() }, createUnsentWords()) }))
   const view = createRoot(dispose => ({ dispose, reading: createConversation(() => owner.reading, () => "one", () => true, () => true) }))
   const followed = [
     { agent: "alpha", session: "now", current: true, kept: true },

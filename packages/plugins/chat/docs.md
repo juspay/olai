@@ -107,7 +107,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 Where a pane already holds a conversation, the fold under its row, that row's page and the Now page's card take you to it.
 
-On a phone the chat page fills the screen. The line with the item's name and its door stays pinned under the app's bar for the whole scroll; the rest of the head scrolls. With the document as a second tab, that strip is pinned too, and each tab keeps its place. Pressing the name there puts the row or document in the next tab along.
+On a phone the chat page fills the screen; [the chat on a phone](../chat-on-a-phone.md) says what it draws there and how to leave it.
 
 An agent that is working or starting shows a dot that pulses, with a ring around it, so a computer set to reduce motion still shows what the agent is doing. On a screen that forces its own colours, these marks are drawn in your colours rather than olai's ([theme](theme.md)). The words beside them say the same thing either way.
 

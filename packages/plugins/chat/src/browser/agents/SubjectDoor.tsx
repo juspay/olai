@@ -72,7 +72,7 @@ export function SubjectDoor(props: { readonly item: AgentItem; readonly name: st
     <Tip text={said()}>
       <a
         href={router.routes.href(target())}
-        class="cursor-pointer rounded-control text-left text-inherit [font:inherit] hover:underline focus-visible:underline"
+        class="block cursor-pointer rounded-control text-left text-inherit [font:inherit] hover:underline focus-visible:underline md:inline"
         data-testid={TESTID.chatSubjectDoor}
         data-beside={String(desktop() && shown() >= 0)}
         // THE NAME OF THE HEADING IS THE CHAT'S NAME, which is why there is no

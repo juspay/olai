@@ -11,12 +11,16 @@ import type { Roster } from "./answered.tsx"
 import { createPageOwners } from "./page-owners.ts"
 import type { PageSession } from "./Page.tsx"
 import { sendable } from "./roster.ts"
+import { createFreshStarts } from "./fresh-starts.ts"
+import type { UnsentWords } from "../chat/unsent.ts"
 
 /** The address every awake chat is held by: one spelling, since the lease,
  *  a page following the chat and the quick send share a reading only by it. */
 export const keptAddress = (to: Conversing): PanelAddress => ({ ...to, current: true, kept: true })
 
-export const createAgentReadings = (agents: Roster) => {
+/** `unsent` is the same activation's unsent words, which a fresh start that
+ *  stops at a sign-in hands its held words to. */
+export const createAgentReadings = (agents: Roster, unsent: UnsentWords) => {
   const newChat = createNewChat()
   const page = createPageOwners<PageSession>()
   const previews = createPreviews()
@@ -124,6 +128,13 @@ export const createAgentReadings = (agents: Roster) => {
     let held = true
     return () => { if (held) { held = false; releaseUI(value) } }
   }
+  /** A FRESH START IN FLIGHT, kept here so every door onto the chat it
+   *  replaces obeys it ({@link ./fresh-starts.ts}). Made before the first
+   *  conversation, which is handed it. */
+  const fresh = createFreshStarts({
+    at: agents.at, ui, retainUI, unsent,
+    lease: (to) => conversation(keptAddress(to), to),
+  })
 
   /** EVERY READING A VIEW OF A NODE DRAWS, OR IS MOVING TO: what is said
    *  about the node's chat as it stands after a gesture (a fresh start's
@@ -153,7 +164,7 @@ export const createAgentReadings = (agents: Roster) => {
     let entry = conversations.get(key)
     if (entry === undefined) {
       entry = runWithOwner(owner, () => createRoot(dispose => {
-        const value = createChat(to, { expected, ui: ui(to) })
+        const value = createChat(to, { expected, ui: ui(to), replacing: fresh.replacing })
         value.ui.question.bind(createAsked(value))
         return { value, dispose, leases: 0 }
       }))
@@ -203,7 +214,7 @@ export const createAgentReadings = (agents: Roster) => {
   })
   createEffect(awakeLeases, () => {}, { name: "agents.awakeLeases" })
   return {
-    agents, ui, page, newChat, retainUI, conversation,
+    agents, ui, page, newChat, retainUI, conversation, fresh,
     visiting: (node: string) => visits[node],
     visit: (node: string, to?: Conversing) => {
       setVisits((all) => { if (to === undefined) delete all[node]; else said(all, node, to) })

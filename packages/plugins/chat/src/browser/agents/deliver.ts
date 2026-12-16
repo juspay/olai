@@ -42,8 +42,10 @@ export type Delivered = { readonly went: true } | { readonly went: false; readon
 /** Deliver `words` to the held `chat` whose row is `key`. */
 export const deliver = async (chat: Chat, key: string, words: string): Promise<Delivered> => {
   // INTO THE BOX THE AGENT PAIRED WITH THE CHOICES, or the choice field itself
-  // where it paired none, in the person's own words.
-  const asked = waitingQuestion(chat)
+  // where it paired none, in the person's own words — unless a fresh start is
+  // replacing the conversation that asked: the words are then a message for
+  // the new one (`./fresh-starts.ts`).
+  const asked = chat.replaced() ? undefined : waitingQuestion(chat)
   const whole = asked === undefined ? null : heldWhole(asked.ask)
   let went: boolean
   if (asked !== undefined && whole !== null) {

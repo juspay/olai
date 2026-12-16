@@ -466,6 +466,27 @@ Feature: Saying something to a chat without opening it
     Then the agent's answer mentions "after the tidy"
     And there should be no page errors
 
+  # A LINE SAID WHILE THE CHAT'S FRESH START OPENS is for the new
+  # conversation, as one sent from the chat's own box is.
+  Scenario: Said while the chat's Fresh start opens, a line goes to the new conversation once
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When I press Say on the Chats row "order"
+    And I type "said while it opens" into the palette
+    And I press "Enter"
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "before" holds no message "said while it opens"
+    When the agent is released
+    Then the Chats row "order" says Sent
+    And the Say box holds ""
+    When I press "Escape"
+    Then the panel has a different conversation from "before"
+    And the agent has answered "said while it opens" exactly once
+    And the chat input reads ""
+    And there should be no page errors
+
   @node-idle-fast
   Scenario: A chat that falls asleep under the box is said to be asleep, and Enter wakes it and sends
     Given I mark the page
@@ -729,6 +750,9 @@ Feature: Saying something to a chat without opening it
   @phone
   Scenario: On a phone, Say on a row in the drawer opens the step, which sends and answers, and Send and open opens the chat
     When I ask the agent "ask"
+    # A thumb typing has the keyboard up and no bar of buttons under it, so
+    # the keyboard goes down before the bar is reached for.
+    And I put the keyboard down
     And I tap the thumb "Chats"
     And I press Say on the Chats row "order"
     Then Say to a chat is aimed at "order"

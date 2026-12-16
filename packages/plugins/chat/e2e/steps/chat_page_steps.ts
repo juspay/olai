@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { opaque } from "@olai/tests/harness/paint.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import {
   APP_HEADER,
@@ -29,6 +30,7 @@ import type { Locator } from "@olai/tests/harness/playwright.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
+import { revealChat } from "../chats_rows.ts";
 import {
   ASK_INPUT,
   ASK_SEND,
@@ -615,6 +617,649 @@ Then("the conversation gets at least {int}% of the screen", async function (this
   const said = JSON.stringify({ chrome: Math.round(chrome), box: Math.round(typed.y), room: Math.round(room), screen: [width, height] });
   assert.ok(got >= share,
     `the conversation gets ${got}% of a ${width}×${height} screen (${Math.round(room)}px), under the ${share}% this asks for: ${said}`);
+});
+
+/** How tall the phone's home indicator is, as the page reads it: what every
+ *  pinned foot clears under itself whatever else is there. Nought on a screen
+ *  with none, which is every browser this suite drives. */
+const insetOf = (world: OlaiWorld): Promise<number> => world.lengthOf("env(safe-area-inset-bottom,0px)");
+
+/** One `rem` of this page, in pixels: the root's own size, which the reader's
+ *  Size preference moves. */
+const remOf = (world: OlaiWorld): Promise<number> =>
+  world.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+
+/** The bottom of the conversation's **Send** in front, measured. */
+const sendBottom = async (world: OlaiWorld): Promise<number> => {
+  const send = world.frontLane().locator(CHAT_SEND).first();
+  await send.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const box = await send.boundingBox();
+  assert.ok(box !== null, "Send is not drawn");
+  return box.y + box.height;
+};
+
+/**
+ * NOTHING UNDER THE BOX BUT ITS OWN EDGE — at most a line of room (`1rem`)
+ * and the home indicator between the bottom of **Send** and the bottom of the
+ * screen. The room the page keeps at its foot is the PAGE's: a foot pinned to
+ * it reaches through it (`olai-plugin-layout`'s `FOOT_CLEARANCE`), and the
+ * thumb bar is not drawn on a chat's own page.
+ */
+Then("Send is at most a line above the foot of the screen", async function (this: OlaiWorld) {
+  const bottom = await sendBottom(this);
+  const { height } = this.viewport();
+  const allowed = (await remOf(this)) + (await insetOf(this));
+  const under = height - bottom;
+  assert.ok(under >= -1 && under <= allowed + 1,
+    `${Math.round(under)}px lie under Send on a ${height}px screen, where ${Math.round(allowed)}px is the most there may be`);
+});
+
+/** ...AND ON A NODE'S PAGE, WHERE THE THUMB BAR IS DRAWN, the same box stands
+ *  on the bar: at most `1.5rem` between the bottom of **Send** and its top. */
+Then("Send is at most a line and a half above the thumb bar", async function (this: OlaiWorld) {
+  const bar = this.wholeWindow().locator(selector(PLUGIN_TESTID.thumbs));
+  await bar.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const top = (await bar.boundingBox())?.y;
+  assert.ok(top !== undefined, "the thumb bar is not drawn");
+  const bottom = await sendBottom(this);
+  const allowed = 1.5 * (await remOf(this));
+  const between = top - bottom;
+  assert.ok(between >= -1 && between <= allowed + 1,
+    `${Math.round(between)}px lie between Send and the thumb bar, where ${Math.round(allowed)}px is the most there may be`);
+});
+
+/**
+ * THE BOX DOES NOT SLIDE. Where the foot sits at the end of the page and
+ * where it is pinned while the page scrolls are one place, so the top of the
+ * box somebody types in is the same at the end and two hundred pixels above
+ * it — read on the document, which is what a phone scrolls.
+ */
+Then("the typing box stays where it is while the page scrolls 200 pixels up from its end", async function (this: OlaiWorld) {
+  const box = this.frontLane().locator(selector(TESTID.chatInput)).first();
+  await box.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const before = await box.boundingBox();
+  const at = await this.page.evaluate(() => window.scrollY);
+  await this.page.evaluate(() => window.scrollBy(0, -200));
+  await this.waitUntil(async () => await this.page.evaluate(() => window.scrollY) <= at - 199,
+    "the page to have scrolled 200 pixels up");
+  await this.waitForFrame();
+  const after = await box.boundingBox();
+  assert.ok(before !== null && after !== null, "the typing box is not drawn");
+  assert.ok(Math.abs(after.y - before.y) <= 1,
+    `the typing box moved from ${Math.round(before.y)} to ${Math.round(after.y)} while the page scrolled up from its end`);
+});
+
+// ── a keyboard over the page ─────────────────────────────────────────────
+
+/** The six fields a thumb types in on a chat, by what a person calls them. */
+const FIELDS: Readonly<Record<string, string>> = {
+  "chat box": selector(TESTID.chatInput),
+  "plain composer": selector(TESTID.agentPlainInput),
+  "question's other box": `${selector(TESTID.chatAskText)}[data-field$="_custom"]`,
+  "model filter": selector(TESTID.chatModelFilter),
+  "document line's box": `${selector(TESTID.chatAbout)}[data-where="line"] ${selector(TESTID.agentPlainInput)}`,
+  "sign-in code box": selector(TESTID.chatSignInInput),
+};
+
+/** SET AT 16 PIXELS OR MORE, read as the browser computes it: under that,
+ *  Safari zooms the page into the field when a thumb puts the caret in it. */
+Then("the {string} is set at 16 pixels or more", async function (this: OlaiWorld, name: string) {
+  const field = this.frontLane().locator(FIELDS[name] ?? assert.fail(`no field is called ${name}`)).first();
+  await field.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const size = await field.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+  assert.ok(size >= 16, `the ${name} is set at ${size}px`);
+});
+
+/** A thumb on the box: the caret goes in, and on a phone the keyboard comes up. */
+When("I tap the typing box", async function (this: OlaiWorld) {
+  const box = this.frontLane().locator(selector(TESTID.chatInput)).first();
+  await this.press(box, "tap");
+  await this.waitUntil(async () => await box.evaluate((element) => element === document.activeElement),
+    "the caret to be in the typing box");
+});
+
+When("I type a draft of {int} lines into the chat", async function (this: OlaiWorld, lines: number) {
+  const box = this.frontLane().locator(selector(TESTID.chatInput)).first();
+  await box.fill(Array.from({ length: lines }, (_, at) => `line ${at + 1} of the draft`).join("\n"));
+  await this.waitForFrame();
+});
+
+/** The box grows with its draft and stops at a share of the page, so the
+ *  conversation above it is still there. */
+Then("the typing box is no taller than {int}% of the page", async function (this: OlaiWorld, share: number) {
+  const box = await this.frontLane().locator(selector(TESTID.chatInput)).first().boundingBox();
+  const { height } = this.viewport();
+  assert.ok(box !== null, "the typing box is not drawn");
+  assert.ok(box.height <= (height * share) / 100 + 1,
+    `the typing box is ${Math.round(box.height)}px tall on a ${height}px page, over ${share}%`);
+  assert.ok(box.height > 40, `the typing box did not grow with its draft: ${Math.round(box.height)}px`);
+});
+
+// ── the row under the box, and the line above it ─────────────────────────
+
+/** The row of controls under the box in front: Send's own row. */
+const controlRow = (world: OlaiWorld): Locator =>
+  world.frontLane().locator(selector(TESTID.chatSend)).first().locator("xpath=..");
+
+/**
+ * ONE ROW: every control under the box stands at the same top. A row that
+ * wrapped put Send, or Cancel, on a line of its own, and the foot of the
+ * page grew by that line for the length of every turn.
+ */
+Then("the controls under the box stand on one row", async function (this: OlaiWorld) {
+  const row = controlRow(this);
+  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const tops = await row.evaluate((element) => [...element.querySelectorAll<HTMLElement>("button")]
+    .filter((button) => button.offsetParent !== null && button.closest("[role=menu]") === null)
+    .map((button) => ({ name: button.getAttribute("aria-label") ?? button.innerText.trim(), top: Math.round(button.getBoundingClientRect().top) })));
+  const { width } = this.viewport();
+  assert.ok(tops.length > 1, `the row under the box has ${tops.length} controls`);
+  assert.ok(tops.every((one) => Math.abs(one.top - tops[0]!.top) <= 1),
+    `the controls under the box wrap at ${width} wide: ${JSON.stringify(tops)}`);
+});
+
+Then("Send says {string}", async function (this: OlaiWorld, words: string) {
+  const send = this.frontLane().locator(selector(TESTID.chatSend)).first();
+  await this.waitUntil(async () => oneLine(await send.innerText()) === words, `Send to say ${words}`);
+});
+
+/** Where the box's top stood, for the next step to compare with. One per
+ *  world, and a world is one scenario. */
+const boxStood = new WeakMap<OlaiWorld, number>();
+const boxTop = async (world: OlaiWorld): Promise<number> => {
+  const box = await world.frontLane().locator(selector(TESTID.chatInput)).first().boundingBox();
+  assert.ok(box !== null, "the typing box is not drawn");
+  return box.y;
+};
+
+When("I remember where the typing box stands", async function (this: OlaiWorld) {
+  boxStood.set(this, await boxTop(this));
+});
+
+/**
+ * WHILE A TURN RUNS THE FOOT IS TALLER BY ONE LINE AND NOTHING ELSE: the box
+ * stands higher than it did by no more than the height of the status line
+ * above it, read once that line is on screen.
+ */
+Then("the typing box stands no more than the status line higher than it did", async function (this: OlaiWorld) {
+  const was = boxStood.get(this);
+  assert.ok(was !== undefined, "nothing remembered where the box stood");
+  const line = this.frontLane().locator(selector(TESTID.chatFootLine)).first();
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitForFrame();
+  const tall = (await line.boundingBox())?.height ?? 0;
+  const now = await boxTop(this);
+  assert.ok(was - now <= tall + 1 && was - now >= 0,
+    `the box rose ${Math.round(was - now)}px for a status line ${Math.round(tall)}px tall`);
+});
+
+Then("the typing box stands where it did", async function (this: OlaiWorld) {
+  const was = boxStood.get(this);
+  assert.ok(was !== undefined, "nothing remembered where the box stood");
+  await this.waitForFrame();
+  const now = await boxTop(this);
+  assert.ok(Math.abs(now - was) <= 1, `the box stands at ${Math.round(now)}, not at ${Math.round(was)}`);
+});
+
+/** SAID ONCE in the foot of the page: the status line carries it, and the
+ *  note row under the box does not say it again. */
+Then("the foot says {string} once", async function (this: OlaiWorld, words: string) {
+  const foot = this.frontLane().locator(selector(TESTID.agentPageFoot)).first();
+  await foot.getByText(words, { exact: true }).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual(await foot.getByText(words, { exact: true }).count(), 1, `the foot says "${words}" more than once`);
+});
+
+// ── the mark beside the name, and the agent line it hangs ────────────────
+
+const mark = (world: OlaiWorld): Locator => page(world).locator(CHAT_PAGE_STANDING).first();
+const linePanel = (world: OlaiWorld): Locator => page(world).locator(selector(TESTID.chatPageLinePanel));
+
+When("I tap the mark beside the chat's name", async function (this: OlaiWorld) {
+  await this.press(mark(this), "tap");
+});
+
+/**
+ * THE AGENT LINE, HUNG UNDER THE PINNED NAME — its model, **Fresh start** and
+ * **Close** on the screen and on top (hit-tested at their middles), and the
+ * mark saying it is open.
+ */
+Then("the agent line hangs under the chat's name, with its model, Fresh start and Close on screen", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual(await mark(this).getAttribute("aria-expanded"), "true", "the mark does not say the line is open");
+  const head = await page(this).locator(CHAT_PAGE_HEAD).boundingBox();
+  const hung = await panel.boundingBox();
+  assert.ok(head !== null && hung !== null && Math.abs(hung.y - (head.y + head.height)) <= 2,
+    `the line does not hang under the name: ${JSON.stringify({ head, hung })}`);
+  const { height } = this.viewport();
+  for (const [name, control] of [
+    ["the model", panel.getByRole("button", { name: "Change model", exact: true })],
+    ["Fresh start", panel.locator(selector(TESTID.chatFreshSession))],
+    ["Close", panel.locator(selector(TESTID.chatCloseAgent))],
+  ] as const) {
+    await control.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    const box = await control.boundingBox();
+    assert.ok(box !== null && box.y >= 0 && box.y + box.height <= height, `${name} is not on the screen: ${JSON.stringify(box)}`);
+    const onTop = await control.evaluate((element) => {
+      const at = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+      return hit !== null && element.contains(hit);
+    });
+    assert.ok(onTop, `${name} is painted over`);
+  }
+});
+
+Then("the agent line under the chat's name is shut", async function (this: OlaiWorld) {
+  await linePanel(this).waitFor({ state: "detached", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual(await mark(this).getAttribute("aria-expanded"), "false", "the mark says the line is open");
+});
+
+When("I choose the model {string} from the line under the chat's name", async function (this: OlaiWorld, name: string) {
+  const panel = linePanel(this);
+  await this.press(panel.getByRole("button", { name: "Change model", exact: true }), "tap");
+  await this.press(panel.getByRole("list", { name: "Models", exact: true }).getByRole("button", { name, exact: true }), "tap");
+});
+
+When("I start fresh from the line under the chat's name", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await this.press(panel.locator(selector(TESTID.chatFreshSession)), "tap");
+  await this.press(panel.getByRole("group", { name: "Confirm fresh start", exact: true })
+    .getByRole("button", { name: "Start fresh chat", exact: true }), "tap");
+});
+
+/** The two halves of that: Fresh start pressed, and its question asked... */
+When("I press Fresh start on the line under the chat's name", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await this.press(panel.locator(selector(TESTID.chatFreshSession)), "tap");
+  await panel.getByRole("group", { name: "Confirm fresh start", exact: true }).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+/** ...and answered with the one that starts over. */
+When("I confirm the fresh start", async function (this: OlaiWorld) {
+  await this.press(linePanel(this).getByRole("group", { name: "Confirm fresh start", exact: true })
+    .getByRole("button", { name: "Start fresh chat", exact: true }), "tap");
+});
+
+When("I close the chat from the line under the chat's name", async function (this: OlaiWorld) {
+  await this.press(linePanel(this).locator(selector(TESTID.chatCloseAgent)), "tap");
+});
+
+/** A tap on the words of the conversation, in the middle of the screen —
+ *  outside the line hung over it. */
+When("I tap the conversation", async function (this: OlaiWorld) {
+  const { width, height } = this.viewport();
+  const at = { x: width / 2, y: height * 0.6 };
+  const outside = await linePanel(this).evaluate((panel, point) => {
+    const box = panel.getBoundingClientRect();
+    return point.y > box.bottom || point.y < box.top;
+  }, at);
+  assert.ok(outside, "the tap would land on the line it is meant to shut");
+  await this.page.touchscreen.tap(at.x, at.y);
+  await this.waitForFrame();
+});
+
+/** WHERE THE AGENT LINE IS THE PAGE'S STATUS BAR, the mark beside the name
+ *  says how the chat stands and does nothing more. */
+Then("the mark beside the chat's name is not a button", async function (this: OlaiWorld) {
+  await mark(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.notStrictEqual(await mark(this).evaluate((element) => element.tagName), "BUTTON", "the mark is a button");
+  assert.strictEqual(await mark(this).getAttribute("aria-expanded"), null, "the mark opens something");
+});
+
+/**
+ * THE FOOT LINE SAYS WHAT THE AGENT IS DOING WHOLE, with the promise that a
+ * message waits its turn beside it and giving way to it: the busy words are
+ * not cut short and stand inside the line, and the promise is there, in what
+ * room is left.
+ */
+Then("the foot line says what the agent is doing whole, and the promise gives way", async function (this: OlaiWorld) {
+  const line = this.frontLane().locator(selector(TESTID.chatFootLine));
+  await line.locator(selector(TESTID.chatQueues)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const busy = line.locator(selector(TESTID.chatBusy));
+  await busy.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const said = await busy.evaluate((element) => {
+    const words = element.lastElementChild ?? element;
+    const own = element.getBoundingClientRect();
+    const around = element.parentElement?.getBoundingClientRect();
+    return { text: words.textContent, scroll: words.scrollWidth, client: words.clientWidth, right: own.right, lineRight: around?.right ?? Number.NaN };
+  });
+  assert.ok(said.scroll <= said.client, `the busy words are cut short: ${JSON.stringify(said)}`);
+  assert.ok(said.right <= said.lineRight + 0.5, `the busy words run past the line: ${JSON.stringify(said)}`);
+});
+
+// ── a finger's size ─────────────────────────────────────────────────────
+
+/**
+ * EVERY CONTROL ON THE CHAT PAGE THAT IS ON SCREEN IS A FINGER'S SIZE — 44 by
+ * 44 CSS pixels, the number both mobile platforms print: every button, link,
+ * select and field inside the page whose box is on the screen. THE PINNED
+ * NAME'S LINK is held to the width alone when it spans its whole line: a link
+ * the line's width wide is a target a thumb cannot miss sideways, and its
+ * height is the name's own type. A FIELD INSIDE A LABEL is measured by its
+ * label, which is what a tap lands on to reach it. A LINK INSIDE A SENTENCE —
+ * an inline link with words of its own around it — is exempt, as it is by
+ * every guideline that sets this size: it is the sentence's type, and growing
+ * it would pull the lines of the sentence apart.
+ */
+Then("every control on the chat page that is on screen is a finger's size", async function (this: OlaiWorld) {
+  const here = page(this);
+  await here.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitForFrame();
+  const small = await here.evaluate((root, ids) => {
+    const found: string[] = [];
+    const door = root.querySelector(ids.door);
+    for (const one of root.querySelectorAll<HTMLElement>("button, a[href], select, textarea, input:not([type=hidden]):not([type=file]), [role=button]")) {
+      const inSentence = one.tagName === "A" && getComputedStyle(one).display === "inline"
+        && [...(one.parentElement?.childNodes ?? [])].some((node) => node !== one && node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+      if (inSentence) continue;
+      const label = one.tagName === "INPUT" ? one.closest("label") : null;
+      const box = (label ?? one).getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      if (box.bottom <= 0 || box.top >= window.innerHeight) continue;
+      const spans = one === door && box.width >= (one.closest("h1")?.getBoundingClientRect().width ?? Infinity) - 1;
+      if (box.width >= 44 - 0.5 && (spans || box.height >= 44 - 0.5)) continue;
+      const name = one.getAttribute("data-testid") ?? one.getAttribute("aria-label") ?? one.textContent?.trim().slice(0, 24) ?? one.tagName;
+      found.push(`${name} ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    return found;
+  }, { door: CHAT_SUBJECT_DOOR });
+  assert.deepStrictEqual(small, [], `controls under a finger's 44px: ${JSON.stringify(small)}`);
+});
+
+When("I open the model list on the line under the chat's name", async function (this: OlaiWorld) {
+  const panel = linePanel(this);
+  await this.press(panel.getByRole("button", { name: "Change model", exact: true }), "tap");
+  await panel.getByRole("list", { name: "Models", exact: true }).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+When("I open + with a finger", async function (this: OlaiWorld) {
+  await this.press(plus(this), "tap");
+  await this.frontLane().locator(selector(TESTID.chatPlusMenu)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+/** The model's button on the page's own agent line (its head's). */
+const headModel = (world: OlaiWorld): Locator =>
+  world.frontLane().locator(selector(TESTID.agentPageHead)).first().getByRole("button", { name: "Change model", exact: true });
+
+/** THE PAGE'S AGENT LINE, brought to the middle of the screen the way a hand
+ *  scrolls to a control. */
+When("I bring the page's agent line to the middle of the screen", async function (this: OlaiWorld) {
+  const model = headModel(this);
+  await model.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await model.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await this.waitForFrame();
+});
+
+/** ...WHERE IT STANDS TOO LOW for a whole model list — up to `20rem` — to hang
+ *  under it above the bar of buttons: the case a list cut to its room is
+ *  about, asserted so the next step is not about nothing. */
+Then("the page's agent line stands too low for a whole model list above the thumb bar", async function (this: OlaiWorld) {
+  const line = await headModel(this).boundingBox();
+  const bar = await this.wholeWindow().locator(selector(PLUGIN_TESTID.thumbs)).boundingBox();
+  const rem = await remOf(this);
+  assert.ok(line !== null && bar !== null && line.y + line.height + 20 * rem > bar.y,
+    `a whole list fits under the line: ${JSON.stringify({ line, bar, rem })}`);
+});
+
+/** THE OPEN MODEL LIST ENDS ABOVE THE BAR OF BUTTONS: hung down from its line
+ *  and cut to the room the bars at the foot of the page leave. */
+Then("the open model list ends above the thumb bar", async function (this: OlaiWorld) {
+  const list = this.frontLane().getByRole("list", { name: "Models", exact: true }).first();
+  await list.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const bar = this.wholeWindow().locator(selector(PLUGIN_TESTID.thumbs));
+  await bar.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const hung = await list.boundingBox();
+  const under = await bar.boundingBox();
+  assert.ok(hung !== null && under !== null && hung.y + hung.height <= under.y + 1,
+    `the model list runs under the thumb bar: ${JSON.stringify({ hung, under })}`);
+});
+
+/**
+ * WHERE NOTHING HOVERS, A CHAT'S ROW KEEPS ROOM FOR SAY: its box and the time
+ * beside it do not overlap, and Say is a finger's height.
+ */
+Then("the Chats row {string} keeps Say clear of its time", async function (this: OlaiWorld, name: string) {
+  const row = (await revealChat(this, this.nodeId(name))).locator("xpath=ancestor::li[1]");
+  const say = row.locator(selector(TESTID.chatSayButton));
+  const time = row.locator(selector(TESTID.agentAgo));
+  await say.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await time.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const a = await say.boundingBox();
+  const b = await time.boundingBox();
+  assert.ok(a !== null && b !== null, "Say or the time is not drawn");
+  const apart = a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+  assert.ok(apart, `Say lies over the time: ${JSON.stringify({ say: a, time: b })}`);
+  assert.ok(a.height >= 44, `Say is ${Math.round(a.height)}px tall`);
+});
+
+// ── "+" from the keyboard ────────────────────────────────────────────────
+
+const plus = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatAttachButton)).first();
+
+When("I open + from the keyboard", async function (this: OlaiWorld) {
+  await plus(this).focus();
+  await this.page.keyboard.press("Enter");
+  await this.frontLane().locator(selector(TESTID.chatPlusMenu)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
+Then("the caret is on the first row of +", async function (this: OlaiWorld) {
+  const first = this.frontLane().locator(`${selector(TESTID.chatPlusMenu)} [role="menuitem"]`).first();
+  await this.waitUntil(async () => await first.evaluate((row) => row === document.activeElement), "the caret to land on the first row of +");
+});
+
+Then("+ is shut with the caret on it", async function (this: OlaiWorld) {
+  await this.frontLane().locator(selector(TESTID.chatPlusMenu)).waitFor({ state: "detached", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => await plus(this).evaluate((button) => button === document.activeElement), "the caret to go back to +");
+});
+
+// ── a hand on the page, and the way back to the newest words ────────────
+
+/** Where the page stood when a finger left it: its top, and how far above its
+ *  end that was. One per world, and a world is one scenario. */
+const leftBy = new WeakMap<OlaiWorld, { readonly top: number; readonly short: number }>();
+
+/** THE CONVERSATION IN FRONT, and what it scrolls in: the page itself on a
+ *  chat's page (the document, at every width this suite drives), the
+ *  conversation's own pane in a fold. */
+const conversation = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatTranscript)).first();
+
+/** WHERE THE CONVERSATION IN FRONT STANDS in what it scrolls in — the
+ *  nearest ancestor of its rows that scrolls and has somewhere to go, or the
+ *  document — after scrolling it `by` that much (up is less), or to its top,
+ *  when asked. */
+const scrollerAt = (world: OlaiWorld, by?: number | "top") => conversation(world).evaluate((pane, by) => {
+  let at: Element | null = pane;
+  while (at !== null && !(/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
+  const scroller = at ?? document.documentElement;
+  if (by === "top") scroller.scrollTo({ top: 0, behavior: "instant" });
+  else if (by !== undefined) scroller.scrollBy({ top: by, behavior: "instant" });
+  return { top: scroller.scrollTop, short: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight, height: scroller.scrollHeight };
+}, by);
+const pageAt = (world: OlaiWorld) => scrollerAt(world);
+const scrollConversation = (world: OlaiWorld, by: number | "top") => scrollerAt(world, by);
+
+/**
+ * A SLOW FINGER, PULLING THE PAGE BACK FROM ITS END — a thumb moved down the
+ * conversation a few pixels a frame (`world.drag`), started on the words in
+ * the middle of the screen. It fails when the page did not move: a drag that
+ * scrolled nothing says nothing about what the page does next.
+ */
+When("a slow finger pulls the page back {int} pixels", async function (this: OlaiWorld, by: number) {
+  const { width, height } = this.viewport();
+  const before = await pageAt(this);
+  await this.drag({ x: width / 2, y: height * 0.4 }, by);
+  const after = await pageAt(this);
+  // AWAY FROM THE END, which is what the finger did: the top itself may still
+  // have gone down with words that arrived before the hand took the page.
+  assert.ok(after.short > 1 && after.short > before.short, `the finger moved the page nowhere: ${JSON.stringify({ before, after })}`);
+  leftBy.set(this, { top: after.top, short: after.short });
+});
+
+/**
+ * THE PAGE WAS NOT PULLED BACK TO ITS END by anything but a person. A taller
+ * page (a browser bar sliding away) lowers the top to fit, which is the
+ * browser's and may put the view at the end; what may not happen is the view
+ * being written back to the end afterwards, so it stands no lower than the
+ * finger left it and at least as far above the end.
+ */
+Then("the page has not been pulled back to its end", async function (this: OlaiWorld) {
+  const left = leftBy.get(this);
+  assert.ok(left !== undefined, "no finger has left the page anywhere");
+  await this.waitForFrame();
+  const now = await pageAt(this);
+  const said = JSON.stringify({ left, now });
+  assert.ok(now.top <= left.top + 1, `the page was moved down towards its end: ${said}`);
+  assert.ok(now.short >= left.short - 1, `the page was pulled back towards its end: ${said}`);
+});
+
+/** WHILE THE REPLY GROWS UNDER IT, the page stands where the finger left it:
+ *  waited on the page growing by a screen's worth, and read then. */
+Then("the page stays where the finger left it while the reply grows", async function (this: OlaiWorld) {
+  const left = leftBy.get(this);
+  assert.ok(left !== undefined, "no finger has left the page anywhere");
+  const from = (await pageAt(this)).height;
+  await this.waitUntil(async () => (await pageAt(this)).height > from + 200, "the reply to grow the page", HYDRATION_TIMEOUT);
+  const now = await pageAt(this);
+  assert.ok(Math.abs(now.top - left.top) <= 1, `the page moved while the reply grew: ${JSON.stringify({ left, now })}`);
+});
+
+/** The way back to the newest words, on the foot of the conversation in front. */
+const latest = (world: OlaiWorld): Locator => world.frontLane().locator(selector(TESTID.chatLatest));
+
+Then("the way back to the newest words is offered", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.ok(/Latest/.test(await latest(this).innerText()), "the way back does not say Latest");
+});
+
+Then("the way back to the newest words is not offered", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "detached", timeout: HYDRATION_TIMEOUT });
+});
+
+/** The live dot on it, which says words have arrived since the reader left. */
+Then("the way back says nothing new has arrived", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.equal(await latest(this).getAttribute("data-arrived"), null, "the way back says words arrived while nothing did");
+});
+
+Then("the way back says new words have arrived", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => await latest(this).getAttribute("data-arrived") === "true",
+    "the way back to carry the live dot", HYDRATION_TIMEOUT);
+});
+
+When("I tap Latest", async function (this: OlaiWorld) {
+  await this.press(latest(this), "tap");
+});
+
+/** At the end of the page, at once: a tap on the way back is an arrival. */
+Then("the page is at its end", async function (this: OlaiWorld) {
+  await this.waitForFrame();
+  const now = await pageAt(this);
+  assert.ok(now.short <= 1, `the page is ${Math.round(now.short)}px above its end`);
+});
+
+/** A programmatic scroll, which the page hears as a hand: up from the end. A
+ *  fold's conversation scrolls in its own pane, and the same hand moves it. */
+const scrollUp = async (world: OlaiWorld, by: number): Promise<void> => {
+  const before = await pageAt(world);
+  await scrollConversation(world, -by);
+  await world.waitUntil(async () => (await pageAt(world)).top <= before.top - by + 1, `the conversation to scroll up ${by} pixels`);
+  await world.waitForFrame();
+};
+When("I scroll the page up {int} pixels", async function (this: OlaiWorld, by: number) {
+  await scrollUp(this, by);
+});
+When("I scroll the fold's conversation up {int} pixels", async function (this: OlaiWorld, by: number) {
+  await scrollUp(this, by);
+});
+
+/** All the way up, to the first thing the page draws. */
+When("I scroll the page to its top", async function (this: OlaiWorld) {
+  await scrollConversation(this, "top");
+  await this.waitUntil(async () => (await pageAt(this)).top <= 0, "the page to stand at its top");
+  await this.waitForFrame();
+});
+
+/** At the end of the fold's own pane: the fold's own scroll, not the page's. */
+Then("the fold's conversation is at its end", async function (this: OlaiWorld) {
+  await this.waitForFrame();
+  const now = await pageAt(this);
+  assert.ok(now.short <= 1, `the fold's conversation is ${Math.round(now.short)}px above its end`);
+});
+
+/** A pointer's press on the way back, as a desktop has it. */
+When("I press Latest", async function (this: OlaiWorld) {
+  await latest(this).click();
+});
+
+/**
+ * IN A FOLD THE WAY BACK STANDS OVER THE FOLD'S OWN LAST LINES: inside the
+ * fold, over the bottom of its conversation's pane, on screen, and whole — no
+ * edge of it cut off by the fold or the page around it (each corner, just
+ * inside it, is the button itself to a pointer).
+ */
+Then("the way back stands inside the fold, over its last lines, whole and on screen", async function (this: OlaiWorld) {
+  await latest(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const fold = await this.box(this.frontLane().locator(selector(TESTID.agentFold)).first(), "the fold");
+  const pane = await this.box(conversation(this), "the fold's conversation");
+  const way = await this.box(latest(this), "the way back");
+  const { width, height } = this.viewport();
+  const said = JSON.stringify({ fold, pane, way });
+  assert.ok(way.x >= fold.x && way.x + way.width <= fold.x + fold.width && way.y >= fold.y && way.y + way.height <= fold.y + fold.height,
+    `the way back stands outside the fold: ${said}`);
+  assert.ok(way.y >= pane.y && way.y + way.height <= pane.y + pane.height + 1 && way.y + way.height >= pane.y + pane.height - 3 * way.height,
+    `the way back is not over the fold's last lines: ${said}`);
+  assert.ok(way.x >= 0 && way.y >= 0 && way.x + way.width <= width && way.y + way.height <= height, `the way back is off screen: ${said}`);
+  const whole = await latest(this).evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const inset = 2;
+    return [[box.left + inset, box.top + inset], [box.right - inset, box.top + inset], [box.left + inset, box.bottom - inset], [box.right - inset, box.bottom - inset]]
+      .every(([x, y]) => { const hit = document.elementFromPoint(x!, y!); return hit !== null && button.contains(hit); });
+  });
+  assert.ok(whole, `an edge of the way back is covered or cut off: ${said}`);
+});
+
+/**
+ * A FOLD'S AGENT LINE IN THE LAST STRETCH OF THE WINDOW: the window is made to
+ * end just under the line's model button, the way a short window or a page
+ * scrolled that far would leave it, and the step asserts it got there.
+ */
+When("the window ends just under the fold's agent line", async function (this: OlaiWorld) {
+  const model = this.chatLine().getByRole("button", { name: "Change model", exact: true }).first();
+  await model.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const box = await this.box(model, "the fold's model button");
+  await this.sizeWindow(this.viewport().width, Math.ceil(box.y + box.height + 60));
+  await this.waitForFrame();
+  const now = await this.box(model, "the fold's model button");
+  const { height } = this.viewport();
+  assert.ok(now.y + now.height <= height && now.y + now.height >= height - 100,
+    `the fold's agent line ends at ${Math.round(now.y + now.height)} on a ${height}px window`);
+});
+
+/** THE MODEL LIST, opened there, is whole, on screen, and tall enough for its
+ *  rows: nothing of it past either edge of the window; as tall as it is when
+ *  nothing cuts it — its rows, up to its own `20rem` — rather than cut to the
+ *  room on one side of its line; and every model it offers inside what it
+ *  shows, with no scroll. */
+Then("the open model list is whole, on screen, and holds its rows", async function (this: OlaiWorld) {
+  const list = this.chatLine().getByRole("list", { name: "Models", exact: true }).first();
+  await list.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const box = await this.box(list, "the model list");
+  const { height } = this.viewport();
+  assert.ok(box.y >= 0 && box.y + box.height <= height, `the model list runs off the window: ${JSON.stringify({ box, height })}`);
+  const fits = await list.evaluate((element) => {
+    const shown = element.getBoundingClientRect();
+    const rows = [...element.querySelectorAll("button[aria-selected]")].map((row) => row.getBoundingClientRect());
+    return {
+      scroll: element.scrollHeight,
+      client: element.clientHeight,
+      cap: 20 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+      rows: rows.length,
+      hidden: rows.filter((row) => row.top < shown.top - 0.5 || row.bottom > shown.bottom + 0.5).length,
+    };
+  });
+  const said = JSON.stringify(fits);
+  assert.ok(fits.client >= Math.min(fits.scroll, fits.cap) - 4, `the model list is cut shorter than its rows: ${said}`);
+  assert.ok(fits.rows > 0 && fits.hidden === 0, `the model list shows no models, or hides some: ${said}`);
 });
 
 /**

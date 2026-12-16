@@ -343,6 +343,9 @@ Feature: The Chats list is the first thing in the column
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
+    # The fold puts the caret in its box, and a thumb typing has no bar of
+    # buttons under the keyboard: it goes down before the bar is reached for.
+    And I put the keyboard down
     # THE THUMB IS THE DOOR: it opens the drawer and puts the caret on the list
     # rather than leaving somebody to find it.
     When I tap the thumb "Chats"

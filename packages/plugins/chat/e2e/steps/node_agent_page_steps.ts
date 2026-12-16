@@ -3,6 +3,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
+import { keysSettled } from "@olai/tests/harness/settling.ts";
 import { selector } from "@olai/web/testlib";
 import {
   attr,
@@ -71,6 +72,30 @@ Then("the plain node composer says {string} and {string}", async function(this: 
 });
 When("I send {string} from the plain node composer", async function(this: OlaiWorld, text: string) {
   await this.frontLane().locator(input).fill(text);
+  await this.frontLane().locator(send).click();
+});
+/** What the on-screen keyboard is told the plain composer's return key does. */
+Then("the plain node composer's return key is labelled {string}", async function(this: OlaiWorld, hint: string) {
+  const box = this.frontLane().locator(input);
+  await box.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.equal(await box.getAttribute("enterkeyhint"), hint, "the plain composer's enterkeyhint");
+});
+/** Words, the return key, and more words, pressed in the box itself. */
+When("I type {string}, press the return key, and type {string} into the plain node composer", async function(this: OlaiWorld, first: string, second: string) {
+  const box = this.frontLane().locator(input);
+  await box.fill(first);
+  await box.press("Enter");
+  await box.pressSequentially(second);
+  await keysSettled(this);
+});
+/** Two lines in the plain composer, and the start not begun: its Send still
+ *  says Send. */
+Then("the plain node composer reads {string} over {string}, unsent", async function(this: OlaiWorld, first: string, second: string) {
+  await this.waitUntil(async () => await this.frontLane().locator(input).inputValue() === `${first}\n${second}`,
+    `the plain composer to read ${JSON.stringify(`${first}\n${second}`)}`);
+  assert.equal((await this.frontLane().locator(send).innerText()).trim(), "Send", "the plain composer started something");
+});
+When("I press Send on the plain node composer", async function(this: OlaiWorld) {
   await this.frontLane().locator(send).click();
 });
 Then("the plain node composer is starting", async function(this: OlaiWorld) {

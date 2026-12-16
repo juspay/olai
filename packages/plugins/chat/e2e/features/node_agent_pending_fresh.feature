@@ -1,6 +1,6 @@
 @scratch:chat
-Feature: A send during node session replacement stays with its original conversation
-  Scenario: A delayed browser refuses an old-session send and recovers its draft in history
+Feature: A send during node session replacement goes to the new conversation
+  Scenario: A delayed browser sends an old-session send to the replacement, once
     Given incoming updates to this browser tab can be held
     And the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
@@ -27,13 +27,11 @@ Feature: A send during node session replacement stays with its original conversa
     Then the panel is in the remembered conversation "replacement"
     And the chat shows no refusal
     And the chat input reads ""
+    And the agent has answered "draft sent during replacement" exactly once
     When I open the fold history
     And I open the past session "before replacement"
     Then the panel is in the remembered conversation "original"
-    And the panel refuses, saying "the conversation changed; this action was not applied"
-    And the chat input reads "draft sent during replacement"
-    When I send the recovered draft again
-    Then the agent has answered "draft sent during replacement" exactly once
+    And the conversation "original" holds no message "draft sent during replacement"
     When I return to the node agent's current session
     Then the panel is in the remembered conversation "replacement"
     When I ask the agent "replacement remains usable"

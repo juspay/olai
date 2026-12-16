@@ -19,9 +19,13 @@ export const textCarry = (text: () => string | null) => {
     },
   }
 }
+/** THE GRIP IS THE POINTER'S. Where the pointer is a finger the row itself is
+ *  the handle — a hold on it carries the words (`textCarry`'s `touch`) — and a
+ *  grip a finger's size would lie over the first words of every row, so it is
+ *  not drawn there. */
 export function Grip(props: { readonly has: boolean; readonly carry: ReturnType<typeof textCarry> }) {
   return <Show when={props.has}><button type="button" aria-label="Drag these words" data-grip data-testid={TESTID.chatGrip}
-    class={`absolute left-0 top-0 cursor-grab text-muted ${HOVER_REVEAL}`}
+    class={`absolute left-0 top-0 cursor-grab text-muted ${HOVER_REVEAL} [@media(pointer:coarse)]:hidden`}
     draggable="false" onDragStart={event => event.preventDefault()}
     onPointerDown={event => { event.stopPropagation(); props.carry.grab(event) }}
     onContextMenu={props.carry.heldMenu} onClick={props.carry.click}>⠿</button></Show>

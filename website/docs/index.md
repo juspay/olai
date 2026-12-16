@@ -35,6 +35,7 @@ Chat with a coding agent, such as Claude Code, beside your notes, and give it wo
 | Page | What it covers |
 | --- | --- |
 | [Talking to an agent](chat.md) | Picking an agent, signing in, the chat page and its agent line, the controls while it works, and how full its context is. |
+| [Using a chat on a phone](chat-on-a-phone.md) | What a chat's page draws on a phone, the box you type in there, and how to leave the page. |
 | [Giving an agent work](giving-an-agent-work.md) | Handing an agent a file, a row or a picture, and reading what it changed. |
 | [Node agents: giving a row or a document its own agent](node-agents.md) | A chat that belongs to one row or one Markdown document: starting it, reading it in a pane, and managing the agent behind it. |
 | [When olai interrupts you, and what it marks unread](attention.md) | How olai tells you an agent is waiting on you, and which messages you have not read. |

@@ -214,20 +214,42 @@ When("I ask the agent {string}", async function (this: OlaiWorld, text: string) 
   await askTheAgent(this, text);
 });
 
-/**
- * The same message, sent WITH THE RETURN KEY — the gesture the composer's
- * `enterkeyhint="send"` is a label for.
- *
- * Its own step beside `I ask the agent` rather than a flag on it, because the
- * two are different presses: one is the button under the box, and this is the
- * key a phone draws a Send cap on. A scenario that asserts the cap has to be
- * able to press the key, or the attribute is decoration nobody checked.
- */
-When("I type {string} into the chat and send it with the return key", async function (this: OlaiWorld, text: string) {
+/** Words, the RETURN KEY, and more words — keystrokes after the first line,
+ *  so the key is pressed in the box the way a keyboard presses it, and what it
+ *  did is in the value the next letters land after. A scenario that asserts
+ *  the key's label presses the key too, or the label is decoration nobody
+ *  checked. */
+When("I type {string}, press the return key, and type {string} into the chat", async function (this: OlaiWorld, first: string, second: string) {
   const box = await chatBox(this);
-  await box.fill(text);
+  await box.fill(first);
   await box.press("Enter");
+  await box.pressSequentially(second);
   await keysSettled(this);
+});
+
+/** Two lines in the box: the first, a new line, the second. */
+Then("the chat input reads {string} over {string}", async function (this: OlaiWorld, first: string, second: string) {
+  await this.waitUntil(async () => (await this.chat(CHAT_INPUT).inputValue()) === `${first}\n${second}`,
+    `the input to read ${JSON.stringify(`${first}\n${second}`)}`);
+});
+
+/** NOTHING WAS SENT: no message of mine in the conversation, and nothing on
+ *  its way to the agent. */
+Then("I have sent nothing to the chat", async function (this: OlaiWorld) {
+  assert.strictEqual(await this.chat(CHAT_MINE).count(), 0, "a message of mine is in the conversation");
+  assert.strictEqual(await this.chat(CHAT_PANEL).getAttribute("data-pending-sends"), "0", "a message is on its way to the agent");
+});
+
+/** ONE message of mine carrying both lines — read off the bubble's own text,
+ *  which keeps the line break the box had. */
+Then("the chat shows one message of mine reading {string} over {string}", async function (this: OlaiWorld, first: string, second: string) {
+  const mine = this.chat(CHAT_MINE);
+  await mine.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await mine.count(), 1, "the two lines went as more than one message");
+  const said = (await mine.first().innerText()).trim();
+  assert.ok(said.includes(first) && said.includes(second) && said.indexOf(first) < said.indexOf(second)
+    && /\n/.test(said.slice(said.indexOf(first) + first.length, said.indexOf(second))),
+  `my message does not carry the two lines: ${JSON.stringify(said)}`);
 });
 
 /** WHAT THE ON-SCREEN KEYBOARD IS TOLD this box's return key does. Read off
@@ -3897,6 +3919,24 @@ const emptyDragAt = (world: OlaiWorld, at: PluginTestId, kind: string): Promise<
     )
   }, { at: world.chatSelector(selector(at)), kind });
 
+/**
+ * A DOOR TO WHAT IS ATTACHED, pressed the way a person reaches it. Below `md`
+ * "+" is a menu of every door (`aria-haspopup="menu"`), so it is opened first
+ * and the door is its row; from `md` up each door is a button of its own, and
+ * the file picker's is "+" itself.
+ */
+const attachDoor = async (world: OlaiWorld, id: PluginTestId): Promise<Locator> => {
+  const plus = world.chat(CHAT_ATTACH_BUTTON);
+  await plus.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  if ((await plus.getAttribute("aria-haspopup")) !== "menu") {
+    return id === PLUGIN_TESTID.chatAttachFile ? plus : world.chat(selector(id));
+  }
+  if ((await plus.getAttribute("aria-expanded")) !== "true") await plus.click();
+  const row = world.chat(`${selector(PLUGIN_TESTID.chatPlusMenu)} ${selector(id)}`);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  return row;
+};
+
 When(
   "I pick {string} with the attach button",
   async function (this: OlaiWorld, name: string) {
@@ -3919,9 +3959,10 @@ When(
       `the picker offers "${accept}", which does not include "${extension}" — ` +
         `so a file the gate would take cannot be chosen`,
     );
+    const door = await attachDoor(this, PLUGIN_TESTID.chatAttachFile);
     const [chooser] = await Promise.all([
       this.page.waitForEvent("filechooser"),
-      this.chat(CHAT_ATTACH_BUTTON).click(),
+      door.click(),
     ]);
     await chooser.setFiles({
       name: spec.name,
@@ -3954,9 +3995,10 @@ When(
       accept !== null && accept.includes("image/"),
       `the camera offers "${accept}" — and one shot is only ever a picture`,
     );
+    const door = await attachDoor(this, PLUGIN_TESTID.chatCameraButton);
     const [chooser] = await Promise.all([
       this.page.waitForEvent("filechooser"),
-      this.chat(CHAT_CAMERA_BUTTON).click(),
+      door.click(),
     ]);
     await chooser.setFiles({
       name: spec.name,
@@ -3982,8 +4024,8 @@ When("I record a video called {string}", async function (this: OlaiWorld, name: 
   const hole = this.chat(`${CHAT_PANEL} input[type=file][accept="video/*"]`);
   assert.strictEqual(await hole.getAttribute("capture"), "environment");
   assert.strictEqual(await hole.getAttribute("multiple"), null);
-  const button = this.chat(selector(PLUGIN_TESTID.chatVideoButton));
-  assert.strictEqual(await button.getAttribute("aria-label"), "Record a video");
+  const button = await attachDoor(this, PLUGIN_TESTID.chatVideoButton);
+  assert.strictEqual((await button.getAttribute("aria-label")) ?? oneLine(await button.innerText()), "Record a video");
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
     button.click(),
@@ -3994,17 +4036,19 @@ When("I record a video called {string}", async function (this: OlaiWorld, name: 
 });
 
 When("I record an unnamed QuickTime video", async function (this: OlaiWorld) {
+  const door = await attachDoor(this, PLUGIN_TESTID.chatVideoButton);
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
-    this.chat(selector(PLUGIN_TESTID.chatVideoButton)).click(),
+    door.click(),
   ]);
   await chooser.setFiles({ name: "", mimeType: "video/quicktime", buffer: Buffer.from(TINY_MP4, "base64") });
 });
 
 When("I dismiss the camcorder", async function (this: OlaiWorld) {
+  const door = await attachDoor(this, PLUGIN_TESTID.chatVideoButton);
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
-    this.chat(selector(PLUGIN_TESTID.chatVideoButton)).click(),
+    door.click(),
   ]);
   await chooser.setFiles([]);
 });
@@ -4019,11 +4063,33 @@ When("I dismiss the camera", async function (this: OlaiWorld) {
   // (on the browsers that fire for it) a `change` — the same shape a
   // cancelled picker takes. The box must then be exactly as it was, which is
   // what the next step is for.
+  const door = await attachDoor(this, PLUGIN_TESTID.chatCameraButton);
   const [chooser] = await Promise.all([
     this.page.waitForEvent("filechooser"),
-    this.chat(CHAT_CAMERA_BUTTON).click(),
+    door.click(),
   ]);
   await chooser.setFiles([]);
+});
+
+/** WHAT "+" HOLDS below `md`, in order: its menu opened and read by the
+ *  rows' own words, then put away with `Escape`. The separate buttons are not
+ *  drawn there — the row is one row because they are inside "+". */
+Then("the composer's + holds {string}", async function (this: OlaiWorld, labels: string) {
+  const plus = this.chat(CHAT_ATTACH_BUTTON);
+  await plus.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.strictEqual(await plus.getAttribute("aria-haspopup"), "menu", "+ opens no menu");
+  for (const id of [PLUGIN_TESTID.chatCameraButton, PLUGIN_TESTID.chatVideoButton, PLUGIN_TESTID.chatCommands]) {
+    assert.strictEqual(await this.chat(`${CHAT_PANEL} ${selector(id)}`).count(), 0, `${id} is drawn beside +`);
+  }
+  await plus.click();
+  const menu = this.chat(selector(PLUGIN_TESTID.chatPlusMenu));
+  await menu.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  // The agent's commands arrive after the conversation opens, and the open
+  // menu draws them when they do: waited for, as the reader would.
+  await this.waitUntil(async () => (await menu.getByRole("menuitem").allInnerTexts()).map(oneLine).join(", ") === labels,
+    `+ to hold ${labels}`);
+  await this.page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 Then("the composer is not offering a camera", async function (this: OlaiWorld) {
@@ -4954,11 +5020,6 @@ Then("exactly one further agent process has started", function (this: OlaiWorld)
 Then("the list-asks have grown", async function (this: OlaiWorld) {
   assert.notEqual(this.notedListAsks, null);
   await this.waitUntil(async () => listAsks(this.scratch()) > this.notedListAsks!, "the running engine to answer a new listing request");
-});
-
-When("I send the recovered draft again", async function (this: OlaiWorld) {
-  const button = this.chat(CHAT_SEND);
-  await button.filter({ hasText: "Send again" }).click();
 });
 
 Then("the active chat completion is {string}", async function(this: OlaiWorld, value: string) {

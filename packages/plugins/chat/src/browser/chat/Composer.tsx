@@ -7,6 +7,8 @@ import { insertAt, type Insertion } from "./insertion.ts"
  *
  *   - **Enter sends, Shift+Enter is a newline.** A prompt is usually one line
  *     and occasionally several, and the common case should not need a button.
+ *     ON A THUMB DEVICE Return is the newline and **Send** sends: a phone's
+ *     keyboard has no Shift beside its Return.
  *   - **Alt+Enter INTERRUPTS**, and it is the only way to. A plain send goes to
  *     the agent at once and waits its turn there, which is what it does whether
  *     the agent is idle or three minutes into something; the modifier asks for
@@ -119,8 +121,9 @@ import { insertAt, type Insertion } from "./insertion.ts"
 
 import { ATTACHMENT_ACCEPT } from "@olai/surface"
 import { agentIn } from "olai-plugin-chat/wire"
-import { midTurnOf } from "./mid-turn.ts"
-import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show } from "solid-js"
+import { midTurnOf, promisedIn } from "./mid-turn.ts"
+import { createEffect, createMemo, createSignal, flush, For, onCleanup, onSettled, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
 
 import type { Written } from "@olai/markdown-ui/insert.ts"
 import { camera } from "./camera.ts"
@@ -134,9 +137,12 @@ import { createSearch } from "../search.ts"
 // down, which is the BOX being spent (a sent line) rather than a ROW.
 import { atOnce, spend as spendRow } from "@olai/web/client/settled.ts"
 import { useServed } from "../vault.ts"
+import { desktop, thumb } from "../shell.ts"
+import { TARGET, TARGET_BOX, THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { TESTID } from "../../testids.ts"
 import { useConversationUI } from "./ui.tsx"
 import { Attachments } from "./Attachments.tsx"
+import { Attaching, WaitsItsTurn } from "./Busy.tsx"
 import {
   type Completing,
   completed,
@@ -150,6 +156,10 @@ import { createCompletionSelection } from "./selection.ts"
 import { listKey } from "@olai/web/client/keys.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { useShown } from "olai-plugin-navigation/routing"
+import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
+import { focusMenuAfterMount, type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
+import { WITHIN } from "@olai/web/client/layer.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { type Chip, ContextChips } from "./ContextChips.tsx"
 import type { Holding } from "./holding.ts"
 import { offers } from "./naming.ts"
@@ -158,9 +168,14 @@ import type { Chat } from "./state.ts"
 
 /** Every control on the toolbar, the same height and the same corners. Written
  *  once because "these line up" is the property, and a class list copied per
- *  button lines up only until somebody edits one of the copies. */
+ *  button lines up only until somebody edits one of the copies. A finger's
+ *  height below `md` (`TARGET`), the compact row from it. */
 const CONTROL =
-  "flex h-8 shrink-0 items-center justify-center rounded-control border text-label"
+  `flex h-8 shrink-0 items-center justify-center rounded-control border text-label ${TARGET} md:min-h-0`
+
+/** ...and the ones that are an icon or one character wide, which a finger
+ *  would miss sideways: a finger's box below `md`, the row's square above. */
+const ICON = `${CONTROL} w-8 ${TARGET_BOX} md:min-w-0`
 
 /** OLAI'S OWN SLASH WORD — the one command this panel answers itself, for an
  *  agent that offered a way to sign in. Spelled once because two places need
@@ -223,6 +238,10 @@ export function Composer(props: {
    *  panel is where a drop is caught and this row is where the chips go. */
   readonly onInsert?: (insert: (text: Insertion) => void) => () => void
   readonly holding: Holding
+  /** The status line under the transcript says what the note row would —
+   *  attaching, the queue's promise, a question waiting — so this row is not
+   *  drawn (`./Busy.tsx`'s `FootLine`, a page's pinned foot below `md`). */
+  readonly notesInFoot?: boolean
 }) {
   const { armedNodes, disarmNode, releaseArmed, restoreArmed } = useConversationUI().armed
   // Keep words, caret, chosen @ handles and the dismissed token together across remounts.
@@ -300,7 +319,7 @@ export function Composer(props: {
    *  sent while it is busy, and it is busy. The other half of the pair, and the
    *  half that is true of an agent with no interruption at all — which is what
    *  makes them two questions rather than one. */
-  const promised = () => working() && midTurnOf(agentIn(props.chat.state())).kept
+  const promised = () => promisedIn(props.chat.state())
 
   /** WHETHER THIS AGENT HAS A WAY IN — the handshake's own advertisement, read
    *  by the two places `/login` exists: the completion row and the send. */
@@ -788,6 +807,27 @@ export function Composer(props: {
   }
 
   /**
+   * EVERY DOOR TO WHAT IS ATTACHED OR INSERTED, written once: what it says,
+   * what it looks like as a button, where it is offered, and what pressing it
+   * does. From `md` up each is a button of its own beside the box — the file
+   * picker's is "+" itself — and below it they are the rows of the "+" menu
+   * (`PlusMenu`). Each is offered where it can do what it says: the camera's
+   * two where `camera()` says a finger is the pointer, the commands where the
+   * agent offers some (a button that opens nothing lies). Made once, so a door
+   * is one object for as long as this box stands and neither drawing is
+   * rebuilt when the list moves. A press clicks its input in the same
+   * gesture: a file dialog opens only for a press a person made.
+   */
+  const FILE: Door = { label: "Attach a file", glyph: () => "+", testid: TESTID.chatAttachFile, offered: () => true, open: () => picker?.click() }
+  const ALL_DOORS: ReadonlyArray<Door> = [
+    FILE,
+    { label: "Take a photo", glyph: CameraGlyph, testid: TESTID.chatCameraButton, offered: camera, open: () => shutter?.click() },
+    { label: "Record a video", glyph: VideoGlyph, testid: TESTID.chatVideoButton, offered: camera, open: () => camcorder?.click() },
+    { label: "Commands", glyph: () => "/", testid: TESTID.chatCommands, offered: () => props.chat.state().commands.length > 0, open: () => askForAll() },
+  ]
+  const doors = createMemo(() => ALL_DOORS.filter((door) => door.offered()), { equals: sameList })
+
+  /**
    * WHICH ROW THE KEYBOARD IS ON — this row's, and not the list's.
    *
    * It lived in {@link ./CompletionMenu.tsx} while that component was also
@@ -903,6 +943,12 @@ export function Composer(props: {
     }
   })
 
+  /** A press on a control while the box has the caret leaves it there: the
+   *  focus is not moved on the way down (the row's own note says why). */
+  const keepCaret = (event: MouseEvent): void => {
+    if (input !== undefined && document.activeElement === input) event.preventDefault()
+  }
+
   const onKey = (event: KeyboardEvent) => {
     // THE KEY DECIDES AGAINST THE BOX AS IT STANDS, which is the list's rule
     // one layer down ({@link ./CompletionMenu.tsx}'s `onKey`) and is this
@@ -938,7 +984,14 @@ export function Composer(props: {
     // a decision. Shift+Enter is a newline and stays one; the modifier is read
     // only where there is an interruption to make, so Alt+Enter at an idle
     // agent is an ordinary send rather than a key that does nothing.
-    if (event.key === "Enter" && !event.shiftKey) {
+    //
+    // ON A THUMB DEVICE RETURN IS A NEW LINE, which the browser makes: nothing
+    // is prevented and nothing is sent, and **Send** is how the message goes.
+    // A phone's keyboard has one Return and no Shift beside it, so a key that
+    // sent left a thumb no way to write a second line. The completion list
+    // still takes Return while it is open, on every device — it is answered
+    // in the capture phase, before this handler is asked (`onListKey`).
+    if (event.key === "Enter" && !event.shiftKey && !thumb()) {
       event.preventDefault()
       // AND IT IS NOT THE IME'S ENTER. Confirming a candidate in Japanese,
       // Chinese or Korean is a `keydown` whose `key` reads `Enter`, so without
@@ -1043,32 +1096,41 @@ export function Composer(props: {
         // was a `box-shadow` under the app's own outline (the `outline-none`
         // never removed that one — `@olai/appearance/chrome.css` is
         // unlayered), and forced colours deletes box-shadows outright.
-        // ...AND IT GROWS WITH WHAT IS TYPED, up to a share of the window and
-        // no further: `fit` measures the content, `max-h-[40vh]` clamps the
-        // measurement, and `overflow-y-auto` scrolls the rest. The share is
-        // there so a pasted paragraph cannot take the conversation above it
-        // away, which is the one thing a chat box may not do.
-        // ...AND ITS TWO LINES SIT TIGHTER ON A SHORT SCREEN, where the room
+        // ...AND IT GROWS WITH WHAT IS TYPED, up to a share of what can be
+        // SEEN and no further: `fit` measures the content, the `max-h` clamps
+        // the measurement, and `overflow-y-auto` scrolls the rest. The share
+        // is there so a pasted paragraph cannot take the conversation above
+        // it away, which is the one thing a chat box may not do — and it is
+        // a share of the visible strip (`--visible-h`, which the layout
+        // publishes) rather than of the tallest viewport, because a keyboard
+        // over the page leaves the strip above it and nothing else.
+        // ...AND ITS LINES SIT TIGHTER ON A SHORT SCREEN, where the room
         // around them is room the conversation above does not get.
-        class="max-h-[40vh] w-full resize-none overflow-y-auto rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1"
+        // ...AND ITS TEXT IS NEVER UNDER 16px ON A FINGER'S SCREEN, where
+        // Safari zooms into a field set any smaller (`THUMB_FIELD_TEXT`).
+        class={`max-h-[calc(var(--visible-h,100dvh)*0.4)] w-full resize-none overflow-y-auto rounded-control border border-rule bg-paper px-3 py-2 text-body placeholder:text-muted focus:border-accent short:py-1 ${THUMB_FIELD_TEXT} ${TARGET} md:min-h-0`}
         data-testid={TESTID.chatInput}
-        // WHAT THE RETURN KEY DOES, said to the on-screen keyboard: this box's
-        // Enter sends (`onKey`, one scroll down — Shift+Enter is the newline),
-        // so a phone draws a Send key rather than the generic carriage return
-        // every untyped box gets. It is a label and nothing else; the send is
-        // still `onKey`'s, and the two must not be allowed to disagree — if
-        // Enter ever stops sending here, this attribute goes with it.
+        // WHAT THE RETURN KEY DOES, said to the on-screen keyboard, and the
+        // two must not be allowed to disagree (`onKey`): on a thumb device
+        // Return is a new line and the key says so, since a phone's keyboard
+        // has no Shift+Return and a message of two lines needs one; everywhere
+        // else Enter sends, and a keyboard drawn there says Send.
         //
         // Nothing is turned off beside it. A message is PROSE, so autocorrect,
         // autocapitalize and the spell checker are all wanted — the identifier
         // rule that strips them off the address bar and the path boxes is
         // about fields that hold names, not sentences.
-        enterkeyhint="send"
+        enterkeyhint={thumb() ? "enter" : "send"}
         // THE NODE HALF'S ANSWER, on the box rather than only on the list:
         // a query that named nothing draws no list (`open` is `rows().length
         // > 0`), and the wait still has to see that the search settled.
         data-asked={nodesNamed.answering() ?? undefined}
-        rows={2}
+        // ONE LINE WHEN EMPTY BELOW `md`, TWO FROM IT. A phone's foot is
+        // spent out of the only band a person reads, and an empty second line
+        // there is a line of conversation gone for a box with nothing in it;
+        // a desktop has the room and the bigger target. Either way the box
+        // grows with what is typed (`fit`).
+        rows={desktop() ? 2 : 1}
         placeholder={working() ? "…or say the next thing" : "Ask the agent…"}
         value={draft()}
         // ONE KEYSTROKE IS ONE QUESTION, and the writes below are what it costs:
@@ -1131,15 +1193,10 @@ export function Composer(props: {
           The row is drawn only when there is something in it (`Show` per line
           leaves an empty flex box with a margin otherwise), and the whole strip
           is 11px mono like every other aside this panel draws. */}
-      <Show when={props.holding.sending() > 0 || props.chat.state().asking > 0 || promised()}>
+      <Show when={!props.notesInFoot && (props.holding.sending() > 0 || props.chat.state().asking > 0 || promised())}>
         <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {/* What is in flight. A picture big enough to notice is a picture
-              whose upload is worth saying is happening. */}
-          <Show when={props.holding.sending() > 0}>
-            <span class="tabular-nums text-caption text-muted" data-testid={TESTID.chatUploadProgress}>
-              Attaching{props.holding.sending() > 1 ? ` ${props.holding.sending()}` : ""}… {props.holding.progress()}%
-            </span>
-          </Show>
+          {/* What is in flight (`./Busy.tsx`'s `Attaching`). */}
+          <Attaching holding={props.holding} />
           {/* The turn is stopped on a PERSON, and this is where they find out.
               A blocked question has no clock behind it: nothing times out, the
               agent will wait as long as it takes, and a form scrolled off the
@@ -1181,14 +1238,7 @@ export function Composer(props: {
               anything: an idle agent starts on what you type at once, and that
               is also the moment somebody is deciding whether to say it now or
               wait. */}
-          <Show when={promised()}>
-            <span
-              class="text-caption text-muted"
-              data-testid={TESTID.chatQueues}
-            >
-              Messages wait their turn
-            </span>
-          </Show>
+          <WaitsItsTurn chat={props.chat} />
         </div>
       </Show>
 
@@ -1198,7 +1248,21 @@ export function Composer(props: {
           wider than the phone, the browser zoomed out to fit it, and the
           window's height (and with it the scroll's floor) changed under the
           conversation following its newest line. */}
-      <div class="mt-2 flex flex-wrap items-center gap-2">
+      {/* A PRESS ON THE ROW LEAVES THE CARET IN THE BOX, so the phone's
+          keyboard, and the page laid out above it, stay still through a send:
+          a button that took the focus on its way down would drop the keyboard
+          and move everything under the finger mid-press. The box is where a
+          person goes on typing after a send anyway (`spend`). The keyboard
+          still reaches every button.
+
+          WHAT THE SUITE SHOWED, with a mouse-style press (a `mousedown`, then
+          a `mouseup` at the same point) on a phone-sized node page: the box
+          lost the caret on the way down, the bar of buttons came back while
+          nobody typed, the page moved up, and the press ended on the bar, not
+          on Send. A real finger may not do that — a tap's focus moves only as
+          it lifts, and one hit test serves the whole tap — but the reason
+          above holds either way. */}
+      <div class="mt-2 flex flex-wrap items-center gap-2" onMouseDown={keepCaret}>
         {/* One tap to the library, on every device — and on a phone one of
             THREE doors, beside photo and video capture. There is deliberately
             no `capture` on THIS input: a file is often already in the library,
@@ -1222,15 +1286,6 @@ export function Composer(props: {
             event.currentTarget.value = ""
           }}
         />
-        <button
-          type="button"
-          class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
-          data-testid={TESTID.chatAttachButton}
-          aria-label="Attach a file"
-          onClick={() => picker?.click()}
-        >
-          +
-        </button>
         {/* THE CAPTURE DOORS. `capture="environment"` asks a phone to open
             its back camera directly. Each input names one media kind, so one
             button means photo and the other means video. Neither carries
@@ -1249,8 +1304,10 @@ export function Composer(props: {
 
             Drawn ONLY where `camera()` says a finger is the pointer. Desktop
             browsers ignore capture and would open an ordinary file dialog,
-            making a camera button lie. Each input and its button stand or go
-            together: an input without its button is markup nobody can reach. */}
+            making a camera button lie. Each input and its door stand or go
+            together: an input without its door is markup nobody can reach.
+            The DOOR is a button beside `+` from `md` up, and a row of the
+            `+` menu below it ({@link doors}). */}
         <Show when={camera()}>
           <input
             ref={shutter}
@@ -1263,24 +1320,6 @@ export function Composer(props: {
               event.currentTarget.value = ""
             }}
           />
-          <button
-            type="button"
-            class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
-            data-testid={TESTID.chatCameraButton}
-            aria-label="Take a photo"
-            onClick={() => shutter?.click()}
-          >
-            {/* A camera, drawn with the `+`'s ink and at the `+`'s weight:
-                the body, the viewfinder hump and the lens as one filled
-                shape, the lens cut out of it. */}
-            <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true" fill="currentColor">
-              <path
-                fill-rule="evenodd"
-                d="M5.5 2h5l1 2h1A1.5 1.5 0 0 1 14 5.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-6A1.5 1.5 0 0 1 3.5 4h1l1-2zM8 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
-                clip-rule="evenodd"
-              />
-            </svg>
-          </button>
           <input
             ref={camcorder}
             type="file"
@@ -1292,35 +1331,34 @@ export function Composer(props: {
               event.currentTarget.value = ""
             }}
           />
-          <button
-            type="button"
-            class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
-            data-testid={TESTID.chatVideoButton}
-            aria-label="Record a video"
-            onClick={() => camcorder?.click()}
-          >
-            <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true" fill="currentColor">
-              <path d="M2.5 3.5h7A1.5 1.5 0 0 1 11 5v6a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 1 11V5a1.5 1.5 0 0 1 1.5-1.5zM12 6l3-2v8l-3-2z" />
-            </svg>
-          </button>
         </Show>
-        {/* Only when the agent offers some: a button that opens nothing lies. */}
-        <Show when={props.chat.state().commands.length > 0}>
-          <button
-            type="button"
-            class={`${CONTROL} w-8 border-rule text-muted hover:text-ink`}
-            data-testid={TESTID.chatCommands}
-            aria-label="Show slash commands"
-            onClick={askForAll}
-          >
-            /
-          </button>
+        {/* BELOW `md`, "+" IS THE ONE DOOR to what is attached or inserted —
+            a file, a photo, a video, the agent's commands — so the row stays
+            one row through a turn (`PlusMenu`). A menu of one is not drawn:
+            with only a file to attach, "+" opens the picker itself. From `md`
+            up each door is a button of its own, as it always was. */}
+        <Show when={!desktop() && doors().length > 1} fallback={
+          <For each={doors()}>{(door) =>
+            <button
+              type="button"
+              class={`${ICON} border-rule text-muted hover:text-ink`}
+              // "+" IS THE COMPOSER'S OWN BUTTON, whichever way it is drawn:
+              // the file picker's door here, the menu's trigger below `md`.
+              data-testid={door === FILE ? TESTID.chatAttachButton : door.testid}
+              aria-label={door.label}
+              onClick={() => door.open()}
+            >
+              <door.glyph />
+            </button>
+          }</For>
+        }>
+          <PlusMenu doors={doors()} />
         </Show>
         <span class="flex-1" />
         <Show when={working()}>
           <button
             type="button"
-            class={`${CONTROL} border-alarm px-3 text-alarm`}
+            class={`${CONTROL} border-alarm px-2 text-alarm md:px-3`}
             data-testid={TESTID.chatCancel}
             onClick={() => props.chat.cancel()}
           >
@@ -1346,7 +1384,7 @@ export function Composer(props: {
           <Tip text="Send now, into the running turn (Alt+Enter)">
             <button
               type="button"
-              class={`${CONTROL} border-doing px-3 text-doing`}
+              class={`${CONTROL} border-doing px-2 text-doing md:px-3`}
               data-testid={TESTID.chatInterrupt}
               onClick={() => void send(true)}
             >
@@ -1361,13 +1399,100 @@ export function Composer(props: {
         </Show>
         <button
           type="button"
-          class={`${CONTROL} border-transparent bg-accent px-3 font-semibold text-paper hover:opacity-90`}
+          class={`${CONTROL} border-transparent bg-accent px-2 font-semibold text-paper hover:opacity-90 md:px-3`}
           data-testid={TESTID.chatSend}
           onClick={() => void send()}
         >
           {retry() && draft().trim() ? "Send again" : "Send"}
         </button>
       </div>
+    </div>
+  )
+}
+
+/** One door to what is attached or inserted: what it says (a row's words, a
+ *  button's name), what it looks like as a button, where it is offered, and
+ *  what pressing it does. */
+interface Door {
+  readonly label: string
+  readonly glyph: () => JSX.Element
+  readonly testid: string
+  readonly offered: () => boolean
+  readonly open: () => void
+}
+
+/** A camera, drawn with the `+`'s ink and at the `+`'s weight: the body, the
+ *  viewfinder hump and the lens as one filled shape, the lens cut out of it. */
+const CameraGlyph = (): JSX.Element => (
+  <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true" fill="currentColor">
+    <path
+      fill-rule="evenodd"
+      d="M5.5 2h5l1 2h1A1.5 1.5 0 0 1 14 5.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-6A1.5 1.5 0 0 1 3.5 4h1l1-2zM8 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
+      clip-rule="evenodd"
+    />
+  </svg>
+)
+
+/** A video camera, at the same weight. */
+const VideoGlyph = (): JSX.Element => (
+  <svg viewBox="0 0 16 16" class="size-4" aria-hidden="true" fill="currentColor">
+    <path d="M2.5 3.5h7A1.5 1.5 0 0 1 11 5v6a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 1 11V5a1.5 1.5 0 0 1 1.5-1.5zM12 6l3-2v8l-3-2z" />
+  </svg>
+)
+
+/**
+ * "+" AS A MENU — the composer's doors below `md`, opening upward from the box
+ * as the completion list does, and laid out where it stands
+ * (`@olai/web/client/inlinePicker.ts`): it shuts on a choice, a press outside
+ * it and `Escape`, which hands the caret back to "+". Opened from the keyboard
+ * the caret lands on the first row; opened by a pointer, on the menu
+ * (`@olai/web/client/menu-focus.ts`, every menu's one rule).
+ */
+function PlusMenu(props: { readonly doors: ReadonlyArray<Door> }) {
+  const menu = createInlinePicker<true>({ opening: () => true })
+  const shown = useShown()
+  const focusAfterMount = focusMenuAfterMount(shown)
+  let opening: MenuOpening = "pointer"
+  const List = () => {
+    const bind = menu.listRef()
+    return (
+      <div
+        role="menu"
+        aria-label="Attach or insert"
+        tabindex="-1"
+        ref={(element) => { bind(element); focusAfterMount(element, opening) }}
+        class={`absolute bottom-full left-0 ${WITHIN.pop} mb-1 min-w-48 rounded-surface border border-rule/60 bg-panel p-1 shadow-raised focus:outline-none`}
+        data-testid={TESTID.chatPlusMenu}
+      >
+        <For each={props.doors}>{(door) =>
+          <button
+            type="button"
+            role="menuitem"
+            class={`flex w-full items-center rounded-control px-2 py-1.5 text-left text-label text-ink hover:bg-ink/5 focus:bg-ink/5 focus:outline-none ${TARGET} md:min-h-0`}
+            data-testid={door.testid}
+            onClick={() => { menu.shut(); door.open() }}
+          >
+            {door.label}
+          </button>
+        }</For>
+      </div>
+    )
+  }
+  return (
+    <div class="relative">
+      <button
+        type="button"
+        ref={menu.setTrigger}
+        class={`${ICON} border-rule text-muted hover:text-ink`}
+        data-testid={TESTID.chatAttachButton}
+        aria-label="Attach or insert"
+        aria-haspopup="menu"
+        aria-expanded={menu.open() ? "true" : "false"}
+        onClick={(event) => { opening = openingOfPress(event); menu.toggle() }}
+      >
+        +
+      </button>
+      <Show when={menu.open()}><List /></Show>
     </div>
   )
 }

@@ -66,7 +66,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^ids]: Pressing an id in the panel shows you that row. Three things are ids: the chips on your own message, the row a write names, and an id the agent wrote in backticks. A row on another page takes you to that page, unfolded to the row, and a row hidden because it is done is revealed for the visit without changing what that page itself shows.
 
-[^camera]: On a phone, **Take a photo** and **Record a video** open the camera. Each capture joins the strip above the box, and one send carries them all.
+[^camera]: On a phone, **Take a photo** and **Record a video** under `+` open the camera. Each capture joins the strip above the box; one send carries them all.
 
 [^kinds]: Pictures and documents stop at 50 MB, videos at 200 MB. The agent is given the file's path and nothing else, so a video is not converted or given a thumbnail on the way through. An SVG is taken neither as a picture nor as a document. A transport stream is taken as `.m2ts` only, because a `.ts` file is TypeScript. Every extension olai takes is in the closed block at the foot of this page.
 

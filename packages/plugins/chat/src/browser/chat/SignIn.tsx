@@ -26,6 +26,7 @@
 import type { AuthMethod, SignIn as Attempt, SignInLink } from "@kolu/acp/wire"
 import { agentIn } from "olai-plugin-chat/wire"
 import { createSignal, For, Match, Show, Switch } from "solid-js"
+import { TARGET, THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import type { JSX } from "@solidjs/web"
 
 import { TESTID } from "../../testids.ts"
@@ -134,7 +135,7 @@ export function SignIn(props: { readonly chat: Chat }) {
           over a finished process would be one whose contents go nowhere. */}
       <Show when={body.attempt.running}>
         <input
-          class="mt-2 w-full rounded-control border border-rule bg-paper px-2 py-1 font-mono text-label"
+          class={`mt-2 w-full rounded-control border border-rule bg-paper px-2 py-1 font-mono text-label ${THUMB_FIELD_TEXT} ${TARGET} md:min-h-0`}
           data-testid={TESTID.chatSignInInput}
           placeholder="Paste the code here"
           // Enter writes the line to the process that is waiting for it
@@ -195,7 +196,7 @@ export function SignIn(props: { readonly chat: Chat }) {
             name, and under the pointer as this app's own tip. */}
         <For each={methods().filter((method) => method.runs !== "hand")}>{method =>
           <Tip text={method.description ?? ""} disabled={!method.description}><button type="button"
-            class="flex h-8 items-center rounded-control border border-accent px-3 text-label text-accent"
+            class={`flex h-8 items-center rounded-control border border-accent px-3 text-label text-accent ${TARGET} md:min-h-0`}
             data-testid={TESTID.chatSignInMethod} data-method={method.id}
             onClick={() => props.chat.signIn(method.id)}>
             {method.name}
@@ -275,7 +276,7 @@ export function SignIn(props: { readonly chat: Chat }) {
               {(method) => (
                 <button
                   type="button"
-                  class="flex h-8 items-center rounded-control border border-accent px-3 text-label text-accent"
+                  class={`flex h-8 items-center rounded-control border border-accent px-3 text-label text-accent ${TARGET} md:min-h-0`}
                   data-testid={TESTID.chatSignInRetry}
                   onClick={() => props.chat.signIn(method())}
                 >
@@ -285,7 +286,7 @@ export function SignIn(props: { readonly chat: Chat }) {
             </Show>
             <button
               type="button"
-              class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink"
+              class={`flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink ${TARGET} md:min-h-0`}
               data-testid={TESTID.chatSignInCancel}
               onClick={() => props.chat.signInCancel()}
             >

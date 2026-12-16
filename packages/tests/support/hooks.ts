@@ -643,6 +643,26 @@ const PHONE = {
  *  so the two sizes cannot drift into being two different phones. */
 export const PHONE_WIDTH = PHONE.viewport.width;
 export const SHORT_PHONE_HEIGHT = 400;
+
+/** THE PAGE A PHONE'S BROWSER ACTUALLY GIVES — which is never the whole
+ *  screen `@phone` is laid out on. Safari on an iPhone 13 spends 180 of its
+ *  844 points on its own bars while they show, and 99 once the address bar
+ *  has slid away; the Galaxy Z Fold 6's two screens are what Chrome leaves of
+ *  them (an estimate, from the hardware's pixels and Chrome's bars); and 360
+ *  is the narrowest phone anything here must fit; a keyboard that shrinks the
+ *  page leaves what is over it. A scenario names the page by
+ *  what a person is holding, and `world.sizeWindow` makes it. */
+export const PHONE_PAGES: Readonly<Record<string, { readonly width: number; readonly height: number }>> = {
+  "an iPhone 13 in Safari": { width: 390, height: 664 },
+  "an iPhone 13 in Safari with its bar away": { width: 390, height: 745 },
+  "the Fold's cover screen": { width: 369, height: 780 },
+  "the Fold's inner screen": { width: 707, height: 700 },
+  "a small phone": { width: 360, height: 740 },
+  // Chrome on Android shrinks the page under its keyboard
+  // (`interactive-widget=resizes-content`): about 300 points of an iPhone 13
+  // in Safari's 664 are left.
+  "a phone with its keyboard up": { width: 390, height: 364 },
+};
 /** Everything else: a laptop, with a pointer. */
 export const DESKTOP = { viewport: { width: 1440, height: 900 } } as const;
 

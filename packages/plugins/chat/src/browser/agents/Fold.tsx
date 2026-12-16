@@ -8,7 +8,7 @@ import { landings } from "../landings.ts"
 import { quoted, type Insertion } from "../chat/insertion.ts"
 import { inserted } from "../chat/completion.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
-import { CLEARANCE } from "olai-plugin-layout/clearance"
+import { FOOT_CLEARANCE } from "olai-plugin-layout/clearance"
 import { AroundRows } from "../chat/Around.tsx"
 import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
@@ -22,13 +22,16 @@ import { AgentLine } from "./AgentLine.tsx"
 import { Strips } from "../chat/Strips.tsx"
 import { Transcript } from "../chat/Transcript.tsx"
 import { Preview } from "../chat/Preview.tsx"
-import { Busy } from "../chat/Busy.tsx"
+import { Busy, FootLine } from "../chat/Busy.tsx"
+import { desktop } from "../shell.ts"
 import { Composer } from "../chat/Composer.tsx"
 import { DropTarget } from "../chat/DropTarget.tsx"
 import { createHolding } from "../chat/holding.ts"
 import { Unopened } from "../chat/Unopened.tsx"
 import { SignIn } from "../chat/SignIn.tsx"
 import { Fetching } from "../chat/Fetching.tsx"
+import { LIVE_DOT } from "../chat/live.ts"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 
 /** THE FOLD DOES NOT CLIP. A card wants its corners, and `overflow-hidden`
  *  is the cheap way to get them — but an overflow-hidden box is a scroll
@@ -69,8 +72,37 @@ export function Fold(props: { readonly node: string; readonly record?: string })
   }}</Show></ShownProvider>
 }
 
-/** A page's foot, pinned to the bottom of whatever scrolls the page. */
-const FOOT = `sticky bottom-0 ${LAYER.row} bg-paper ${CLEARANCE}`
+/** A page's foot, pinned to the bottom of whatever scrolls the page — and
+ *  reaching that bottom at the end of the page too, through the page's own
+ *  clearance (`FOOT_CLEARANCE`), so it does not slide over the last stretch of
+ *  a scroll. The plain composer is pinned the same way (`./Page.tsx`). */
+export const FOOT = `sticky bottom-0 ${LAYER.row} bg-paper ${FOOT_CLEARANCE}`
+
+/**
+ * THE WAY BACK TO THE NEWEST WORDS, while the reader on screen has scrolled
+ * away from them (`../chat/Transcript.tsx` says so, through the
+ * conversation's own memory). It floats just above the foot, over the last
+ * lines, so it takes no room and moves nothing; it carries the live dot once
+ * anything has arrived since the reader left. A press is an arrival:
+ * following again, at the end, at once.
+ */
+function Latest(props: { readonly chat: Chat }) {
+  const [, press] = props.chat.ui.latest
+  // TWO YES-OR-NO READINGS, not the reading's object: each read of it is a
+  // fresh one, and a condition on it would never close its gate.
+  const away = () => props.chat.ui.away.value() !== null
+  const arrived = () => props.chat.ui.away.value()?.arrived === true
+  return <Show when={away()}>
+    <button type="button"
+      class={`absolute bottom-full left-1/2 mb-2 inline-flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-control border border-rule bg-paper px-3 text-label text-ink shadow-raised hover:border-accent ${TARGET} md:min-h-0`}
+      data-testid={TESTID.chatLatest} data-arrived={arrived() ? "true" : undefined}
+      onClick={() => press(ticket => ticket + 1)}>
+      <Show when={arrived()}><span class={LIVE_DOT} aria-hidden="true" /></Show>
+      Latest <span aria-hidden="true">↓</span>
+      <Show when={arrived()}><span class="sr-only"> — new words below</span></Show>
+    </button>
+  </Show>
+}
 
 /** `page` is the node page's face: the pane is the scroll, so the transcript is
  * uncapped, the composer pins to the bottom, and the standing strips are drawn
@@ -100,6 +132,9 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
     return forget
   })
   const holding = createHolding(props.chat)
+  /** A page's pinned foot below `md`: one status line for the strip and the
+   *  composer's notes. */
+  const oneLine = () => props.page === true && !desktop()
   return <div class="flex min-h-0 flex-col" data-testid={TESTID.chatPanel}
     data-drawn={props.page === true ? "page" : "fold"}
     data-session-id={props.chat.state().session?.id} data-session-title={props.chat.state().session?.title ?? undefined} data-status={props.chat.state().status} data-pending-sends={props.chat.pendingSends()}>
@@ -122,9 +157,12 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
     <Fetching chat={props.chat} />
     <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
       <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
-      <div class={{ [FOOT]: props.page === true, contents: props.page !== true }}>
-        <Show when={props.bar} fallback={<Busy chat={props.chat} />}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
-        <Composer chat={props.chat} holding={holding} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
+      <div class={{ [FOOT]: props.page === true, "relative shrink-0": props.page !== true }}>
+        <Latest chat={props.chat} />
+        {/* A PAGE'S FOOT BELOW `md` SAYS IT ON ONE LINE: the strip and the
+            composer's own notes share it (`../chat/Busy.tsx`'s `FootLine`). */}
+        <Show when={props.bar} fallback={<Show when={oneLine()} fallback={<Busy chat={props.chat} />}><FootLine chat={props.chat} holding={holding} /></Show>}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
+        <Composer chat={props.chat} holding={holding} notesInFoot={oneLine()} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
       </div>
     </DropTarget>}>{unopened => <>
       <Unopened chat={props.chat} unopened={unopened()} node={props.node} />

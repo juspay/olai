@@ -26,6 +26,38 @@ const liveReading = <T,>(empty: T) => {
   }
 }
 
+/** A reader on screen who has left the newest words, and whether anything has
+ *  arrived since — what the way back to them draws from. */
+export interface Away {
+  readonly arrived: boolean
+}
+
+/**
+ * WHERE THE READER IS, as every drawing of the rows says it for itself
+ * (`./Transcript.tsx`): `null` while that drawing is following or off screen.
+ * The answer is the drawing on screen that is away, so a retained copy behind
+ * another tab cannot speak for the one being read. A binding is its owner's,
+ * in once the owner has settled and out with it.
+ */
+const awayReading = () => {
+  const [owners, setOwners] = createSignal<ReadonlyArray<Accessor<Away | null>>>([])
+  return {
+    value: (): Away | null => {
+      for (const read of owners()) {
+        const away = read()
+        if (away !== null) return away
+      }
+      return null
+    },
+    bind: (read: Accessor<Away | null>) => {
+      onSettled(() => {
+        setOwners(before => [...before, read])
+        return () => setOwners(before => before.filter(one => one !== read))
+      })
+    },
+  }
+}
+
 /**
  * THE PRESSES A TAB HAS MADE AND NOT HEARD BACK ABOUT (`starting`), and the
  * boundary that ends them ({@link ConversationUI.taken}).
@@ -53,6 +85,10 @@ export const createConversationUI = (previews = createPreviews()) => {
     // number it answered (`./Transcript.tsx`), so honouring a request is not a
     // write back into the value the request was read from.
     messages: createMessageMemory(), holding: createHoldingMemory(), armed: createArmed(), drafts: createDrafts(), folds: createFolds(), previewing: createPreviewing(), reveal: createSignal(0), question: liveReading<Asked | undefined>(undefined),
+    // THE WAY BACK TO THE NEWEST WORDS: where the reader is, told by the rows
+    // (`./Transcript.tsx`), and a press on the button the foot draws for it
+    // (`../agents/Fold.tsx`'s `Latest`) — a TICKET, for the reveal's reason.
+    away: awayReading(), latest: createSignal(0),
   }
 }
 export type ConversationUI = ReturnType<typeof createConversationUI>

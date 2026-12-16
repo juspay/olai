@@ -20,7 +20,7 @@
  */
 
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionStore } from "@olai/tests/agent/session-store.ts";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
@@ -40,6 +40,7 @@ import { NOTE_REMINDER, REMINDER } from "../../src/teaching.ts";
 import { oneLine, POLL_TIMEOUT, PROP_EDIT, PROP_EDIT_KEY, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
+import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps.ts";
 import { CHATS_ROSTER as ROSTER, CHATS_ROW as ROW, openAsleep, revealChat } from "../chats_rows.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
@@ -668,6 +669,47 @@ Then("the panel is in the working conversation {string}", async function (this: 
     return await panel.getAttribute("data-session-id") === id
       && await panel.getAttribute("data-status") === "thinking";
   }, `the panel to show the running conversation ${name}`);
+});
+
+/** THE HOLD IS ON THE FRESH START'S OWN OPEN: the agent takes the marker as it
+ *  reads it at `session/new`, and the first chat was opened before the marker
+ *  was armed, so the only open that can have taken it is the fresh start's. */
+Then("the fresh start's own open is held", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => !existsSync(join(this.scratch(), MARKER.holdOpen)),
+    "the fresh start's open to reach the agent and wait there");
+});
+
+/** WHAT THE HOLD SHOWS while a message waits for the conversation a fresh
+ *  start is opening: the old conversation reads as starting, with my message
+ *  on its way, and the line by the box says so in the words a boot has. A
+ *  check of what the old conversation holds waits on this first, so it reads
+ *  after the send has been dealt with rather than before. */
+Then("the old box says the agent is starting, with my message waiting", async function (this: OlaiWorld) {
+  const panel = this.chat(selector(PLUGIN_TESTID.chatPanel));
+  await this.waitUntil(async () => await panel.getAttribute("data-status") === "booting"
+    && Number(await panel.getAttribute("data-pending-sends")) > 0,
+  "the old conversation to read as starting, with a message waiting");
+  const busy = this.chat(selector(PLUGIN_TESTID.chatBusy)).first();
+  await busy.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.match(await busy.innerText(), /^Starting\b/, "what the line by the box says while a message waits");
+});
+
+/** WHAT THE OLD CONVERSATION HOLDS, read where it is: still on the page while
+ *  the fresh start is held, with no message of mine reading `text`. */
+Then("the conversation {string} holds no message {string}", async function (this: OlaiWorld, name: string, text: string) {
+  const id = notedSessions.get(this)?.get(name);
+  assert.ok(id, `no conversation remembered as ${name}`);
+  const panel = this.chat(selector(PLUGIN_TESTID.chatPanel));
+  assert.equal(await panel.getAttribute("data-session-id"), id, `${name} is no longer on the page`);
+  assert.equal(await panel.locator(selector(PLUGIN_TESTID.chatMine)).filter({ hasText: text }).count(), 0,
+    `${name} holds my message ${JSON.stringify(text)}`);
+});
+
+/** Two of my messages, the first above the second. */
+Then("my messages {string} and {string} stand in that order", async function (this: OlaiWorld, first: string, second: string) {
+  const said = await this.chat(selector(PLUGIN_TESTID.chatMine)).allInnerTexts();
+  const at = [first, second].map((text) => said.findIndex((row) => row.includes(text)));
+  assert.ok(at[0]! >= 0 && at[1]! > at[0]!, `my messages stand as ${JSON.stringify(said)}`);
 });
 
 Then("the panel has a different conversation from {string}", async function (this: OlaiWorld, name: string) {

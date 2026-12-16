@@ -29,6 +29,7 @@
  * ({@link ./Composer.tsx}'s `selection`). What is left here is the list: its
  * rows, their blocks, the highlight and the click.
  */
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { servedDirectory } from "../vault.ts"
 import type { Place } from "olai-plugin-search/ui/place.ts"
 import { PlaceLine } from "olai-plugin-search/ui/PlaceLine.tsx"
@@ -200,7 +201,7 @@ export function CompletionMenu(props: {
             <li>
               <button
                 type="button"
-                class={["block w-full truncate rounded-control px-2 py-1 text-left text-label",
+                class={["block w-full truncate rounded-control px-2 py-1 text-left text-label", TARGET, "md:min-h-0",
                   { "bg-rule": index === props.selected }]}
                 data-testid={TESTID.chatCompletionRow}
                 data-value={row().value}

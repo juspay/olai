@@ -124,9 +124,14 @@ export const TESTID = {
   /** One strip's place in that panel, `data-strip` as on its chip, `hidden`
    *  unless the panel is showing it. */
   chatBarStrip: "chat-bar-strip",
-  /** How the chat stands, at the right of the head. Read-only here: the page
-   *  IS the conversation, so there is nothing for a press to unfold. */
+  /** How the chat stands, at the right of the head. Read-only where the agent
+   *  line is the page's status bar; elsewhere a button that hangs that line
+   *  under the head ({@link chatPageLinePanel}), with `aria-expanded`. */
   chatPageStanding: "chat-page-standing",
+  /** The agent line, hung under a chat page's pinned name line by a press on
+   *  the mark beside the name — where the line is not the page's status bar
+   *  (`./browser/agents/ChatPage.tsx`'s `LineDoor`). */
+  chatPageLinePanel: "chat-page-line-panel",
   /** THE CHAT'S NAME IN ITS PAGE'S HEAD, which is the door to what the chat is
    *  about: the item into the pane on the left, this chat into the one on its
    *  right — on a phone, the item as the next tab. Where a pane already has the
@@ -171,6 +176,8 @@ export const TESTID = {
   agentRow: "agent-row",
   /** How many questions that chat is waiting on you to answer, on its row. */
   agentWaiting: "agent-waiting",
+  /** How long ago a chat's row last heard from it, at the row's right. */
+  agentAgo: "agent-ago",
   /** How long a working chat has been working, on its row. */
   agentWorkingFor: "agent-working-for",
   /** *2 need you* beside the heading — a press goes to the next chat that
@@ -377,6 +384,13 @@ export const TESTID = {
    *  header's `chatWorking` says the same fact in the chrome, and this says it
    *  where a person who has just pressed enter is looking. */
   chatBusy: "chat-busy",
+  /** A page's one status line above its box below `md`: the busy strip and
+   *  the composer's own notes together (`./browser/chat/Busy.tsx`'s
+   *  `FootLine`). */
+  chatFootLine: "chat-foot-line",
+  /** The way back to a conversation's newest words, drawn over its foot while
+   *  the reader is away from them; `data-arrived` once anything has come. */
+  chatLatest: "chat-latest",
   /** The header's SESSIONS pill: this node agent's own conversations, and the
    *  fresh one that ends the current one. Drawn only where the panel's
    *  conversation belongs to a node agent — the `chats` list that stood here
@@ -908,8 +922,16 @@ export const TESTID = {
    *  attribute the ids in the agent's own prose are marked with — one selector
    *  for every reference, however it got there (`./browser/chat/refs.ts`). */
   chatNodeRef: "chat-node-ref",
-  /** The file picker beside the input — a phone has no Ctrl+V. */
+  /** The file picker beside the input — a phone has no Ctrl+V. Below `md`,
+   *  where it opens a menu of every door (`aria-haspopup="menu"`), it is that
+   *  menu's "+" ({@link chatPlusMenu}). */
   chatAttachButton: "chat-attach",
+  /** What "+" opens below `md`: one row per door to what is attached or
+   *  inserted. The photo, video and commands rows wear the ids their buttons
+   *  wear from `md` up. */
+  chatPlusMenu: "chat-plus-menu",
+  /** The row of {@link chatPlusMenu} that opens the file picker. */
+  chatAttachFile: "chat-attach-file",
   /** The camera's door beside the `+` — the second entry a phone gets
    *  (`./browser/chat/camera.ts`). Its input carries `capture="environment"`, which is
    *  what makes a phone's browser open the camera itself. Drawn ONLY where

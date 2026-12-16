@@ -25,16 +25,39 @@
  * keeping: being yanked to the newest token while reading what the agent did
  * two turns ago is worse than a view that never scrolled at all.
  *
- * ITS OWN JUMP IS NOT THE READER, and a flag around the assignment cannot say
- * so: Chromium dispatches `scroll` asynchronously, at a rendering update, so a
- * boolean held across the write is already false when the handler runs. What
- * it remembers instead is the `scrollTop` it assigned. An event that lands on
- * that value is its jump — or growth that did not move the top — and if a
- * follow is still owed and the view is no longer at the end, the handler
- * jumps again rather than stamping following false. An event that lands
- * somewhere else is the reader.
+ * A HAND THAT MOVES UP LETS GO AT ONCE, whatever the distance. Being "near the
+ * end" is how a reader COMES BACK to following ({@link NEAR}), never how one
+ * stays: a slow thumb on a phone moves a few pixels an event, and while the
+ * first sixty of them still counted as following, every growth, every resize
+ * and every sliding browser bar put the reader back at the end before the
+ * hand could get away — the flicker a phone showed and a wheel never did.
+ *
+ * THREE MOVES UP ARE NOT A HAND, and each is told apart by what it leaves:
+ *
+ *   - **its own jump.** Chromium dispatches `scroll` asynchronously, at a
+ *     rendering update, so a flag held around the write is already false when
+ *     the handler runs. What it remembers instead is where the view stood once
+ *     it had jumped (`measure`), so the event of its own jump finds the top
+ *     where it left it.
+ *   - **the browser's anchoring**, which keeps the row under the reader's eye
+ *     still while something ABOVE it grows or shrinks, by moving the top by
+ *     exactly what the rows' start moved.
+ *   - **the browser lowering the top because the content got shorter or the
+ *     view got taller** — a turn leaving the top, a tool's detail folding
+ *     shut, a browser bar sliding away. After such a move the view is still
+ *     exactly at its end; after a hand's it is not. (Content that got shorter
+ *     is told by its height as well, for the frame where new words made it
+ *     taller again before the event ran.)
+ *
+ * AND NO WRITE AT THE END. A view already at its end, or past it — Safari
+ * reports a top past the end while it bounces — is not moved: a write there is
+ * at best nothing and at worst a fight with the browser's own bounce.
+ *
+ * WHETHER IT IS FOLLOWING IS A SIGNAL, for what draws from it — the button
+ * back to the newest words (`../agents/Fold.tsx`'s `Latest`). It is written
+ * only here, from events and observers, and never from inside a tracked scope.
  */
-import { createEffect, onCleanup, onSettled, untrack } from "solid-js"
+import { type Accessor, createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js"
 import { NEAR } from "./near.ts"
 
 /** What a follower is handed: where the view scrolls, where its rows are,
@@ -59,19 +82,28 @@ export interface FollowAt {
 }
 
 export interface Follower {
-  /** Whether new words pull the view down with them. */
-  readonly following: () => boolean
+  /** Whether new words pull the view down with them — a signal, for what is
+   *  drawn from it. */
+  readonly following: Accessor<boolean>
   /** A person arriving at the conversation — opening it, a press on its
-   *  banner: following again, wherever they had scrolled before, and at the
-   *  end now if the view is on screen. */
+   *  banner or on its way back to the newest words: following again,
+   *  wherever they had scrolled before, and at the end now if the view is on
+   *  screen. */
   readonly arrive: () => void
 }
 
 export const createFollower = (at: FollowAt): Follower => {
+  /** THE ANSWER, as a fact the handlers read and write at once — a signal's
+   *  value is only read back after a flush, and an event that set it and a
+   *  frame that ran before the flush would disagree — and the signal that
+   *  publishes it for what is drawn. Both are written only by {@link follow}. */
   let following = true
-  /** The `scrollTop` last assigned. A later `scroll` event that still sits
-   *  here is the jump, not the reader. */
-  let assignedTop = Number.NaN
+  const [published, publish] = createSignal(true)
+  const follow = (on: boolean): void => {
+    if (following === on) return
+    following = on
+    publish(on)
+  }
   /** WHERE THE ROWS BEGIN in the scroller's content, and where its scroll
    *  was, as of the last scroll handled or made — so a `scroll` event can be
    *  told from a hand. The browser's scroll anchoring keeps the row under the
@@ -107,13 +139,18 @@ export const createFollower = (at: FollowAt): Follower => {
     seenHeight = host.scrollHeight
     return moved
   }
-  const atEnd = (host: HTMLElement): boolean => host.scrollHeight - host.scrollTop - host.clientHeight < NEAR
+  /** How far the view's bottom is above the end of what it scrolls: nought at
+   *  the end, below nought past it (a bounce). */
+  const short = (host: HTMLElement): number => host.scrollHeight - host.scrollTop - host.clientHeight
+  /** TO THE END EXACTLY, not merely "near enough": a follower left within
+   *  {@link NEAR} of the end has the last line under whatever is pinned below
+   *  it. Not written when the view is already there or past it — under a
+   *  pixel short is the browser's rounding of a fractional layout. */
   const jump = (on: boolean): void => {
     if (!on) return
     const host = scrollerNow()
     if (host === undefined) return
-    host.scrollTop = host.scrollHeight
-    assignedTop = host.scrollTop
+    if (short(host) >= 1) host.scrollTop = host.scrollHeight
     measure(host)
   }
   const scrolled = (): void => {
@@ -121,26 +158,18 @@ export const createFollower = (at: FollowAt): Follower => {
     const host = scrollerNow()
     if (host === undefined) return
     const moved = measure(host)
-    // Browser anchoring can move the scroll forward before the observer sees
-    // new rows. While following, that forward move is not a reader scrolling
-    // away — and neither is a move, either way, of exactly what the rows'
-    // start moved by. A move that is neither is a hand, and an upward one
-    // releases following at once. Within two pixels, not one: `scrollTop` is
-    // the browser's rounding of a fractional layout.
-    const anchored = moved.above !== 0 && Math.abs(moved.top - moved.above) < 2
-    const ours = Number.isFinite(assignedTop) && Math.abs(host.scrollTop - assignedTop) < 1
-    if (following && (ours || (Number.isFinite(assignedTop) && (host.scrollTop > assignedTop || anchored)))) {
-      // TO THE END EXACTLY, not merely "near enough": a follower left within
-      // `NEAR` of the end by an anchoring move has the last line under
-      // whatever is pinned below it.
-      if (host.scrollTop !== assignedTop) jump(true)
+    if (!following) {
+      // COMING BACK: a move down that lands near the end follows again. Only
+      // down — a hand still going up through the last stretch is leaving,
+      // whatever the distance.
+      if (moved.top > 0 && short(host) < NEAR) follow(true)
       return
     }
-    // A FALL THE BROWSER MADE BECAUSE THE CONTENT GOT SHORTER is not the
-    // reader either. Rows leaving the top (the box's oldest turn, a tool's
-    // detail folding shut) lower the most the top can be, and the browser
-    // lowers the top to fit; content still shorter when its `scroll` event
-    // runs is the browser's move, and a follow still owed is honoured.
+    // Within two pixels, not one: `scrollTop` is the browser's rounding of a
+    // fractional layout.
+    const anchored = moved.above !== 0 && Math.abs(moved.top - moved.above) < 2
+    // THE BROWSER LOWERED THE TOP when the view is still at its end after the
+    // move, or the content got shorter in it.
     //
     // TWO LIMITS, chosen. A reader who scrolls up in the very event in which
     // the content got shorter cannot be told from the browser, and is pulled
@@ -151,13 +180,16 @@ export const createFollower = (at: FollowAt): Follower => {
     // streams, which costs every token a forced layout. No browser case is
     // known to need it; if one is shown, hear that shrink without reading
     // layout.
-    if (following && moved.top < 0 && moved.height < 0) {
+    const lowered = moved.top < 0 && (short(host) < 1 || moved.height < 0)
+    if (moved.top >= 0 || anchored || lowered) {
+      // Its own jump, a move down, the browser's anchoring, or the browser
+      // lowering the top because there is less to scroll: still following,
+      // and put at the end if that left it short.
       jump(true)
       return
     }
-    // A READER, then — or one who stopped following and has come back to
-    // the very top this last jumped to: either way, at the end is following.
-    following = atEnd(host)
+    // A HAND, going up: it lets go at once.
+    follow(false)
   }
   const grown = new ResizeObserver(() => { if (following) jump(shownNow()) })
 
@@ -219,7 +251,7 @@ export const createFollower = (at: FollowAt): Follower => {
     window.removeEventListener("resize", resized)
   })
   return {
-    following: () => following,
-    arrive: () => { following = true; jump(shownNow()) },
+    following: published,
+    arrive: () => { follow(true); jump(shownNow()) },
   }
 }

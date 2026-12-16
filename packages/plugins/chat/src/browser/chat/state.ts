@@ -90,7 +90,29 @@ export type Lifetime = { readonly scope: string } | { readonly why: string }
 
 /** Said only where no reason came with the refusal: the page went, or the
  *  open answered with a conversation still closed. */
-const DID_NOT_OPEN = "The chat didn't open."
+export const DID_NOT_OPEN = "The chat didn't open."
+
+/** A message as a fresh start carries it: the words and what they are about.
+ *  Files are not carried: they were uploaded under the replaced
+ *  conversation's lifetime, which ends with it (`../../attachments.ts`). */
+export interface Carried {
+  readonly text: string
+  readonly context: ReadonlyArray<string>
+}
+
+/**
+ * A FRESH START IN FLIGHT THAT REPLACES THIS CONVERSATION, as the
+ * conversation's own doors see it. The fact is the chat activation's
+ * (`../agents/fresh-starts.ts`); this is what a door does about it.
+ */
+export interface Replacing {
+  /** Hand a message to the start: `true` once nothing is left for the box to
+   *  keep (it went to the new conversation, or was kept there or for the
+   *  node), or why it was not sent, for the box to keep it. */
+  readonly carry: (message: Carried) => Promise<true | { readonly why: string }>
+  /** Answers once the start has ended, however it ended. */
+  readonly ended: () => Promise<void>
+}
 
 /** The upload lifetime a conversation is open under, or `null` while it is
  *  refused, closed, or not yet given one. */
@@ -147,6 +169,9 @@ export interface Chat {
   /** Sends whose acceptance has not arrived in this tab yet. The old idle
    * frame cannot make session controls usable while a send is in flight. */
   readonly pendingSends: Accessor<number>
+  /** Whether a fresh start in flight is replacing this conversation, read at
+   *  the moment a door acts. */
+  readonly replaced: () => boolean
   /** Say what a whole GESTURE refused, on the same line every other refusal is
    *  said on — or clear that line, when it refused nothing.
    *
@@ -347,7 +372,27 @@ const restartedUnderneath = (
 
 // A procedure can settle after the drawer that started it was remounted. Its
 // refusal belongs to this tab's gesture, not to that discarded panel instance.
-export const createChat = (conv: PanelAddress, options: { readonly ui?: ConversationUI; readonly expected?: Conversing | null; readonly visit?: (to: Conversing) => void } = {}): Chat => {  const ui = options.ui ?? createConversationUI()
+export const createChat = (conv: PanelAddress, options: {
+  readonly ui?: ConversationUI
+  readonly expected?: Conversing | null
+  readonly visit?: (to: Conversing) => void
+  /** The fresh start in flight that replaces `conv`, if one is. */
+  readonly replacing?: (conv: PanelAddress) => Replacing | undefined
+} = {}): Chat => {
+  const ui = options.ui ?? createConversationUI()
+  const replacing = () => options.replacing?.(conv)
+  /** NOTHING GOES ON THE WIRE for a conversation a fresh start is replacing:
+   *  a verb that is not a message waits for the start to end, and then goes
+   *  as it would have — the server's own guard answers it if the
+   *  conversation it names was replaced. A verb whose `Chat` was taken down
+   *  meanwhile does not go at all: the activation that ends every start as it
+   *  goes takes its `Chat`s down with it, so nothing is asked of a wire that
+   *  is no longer this activation's. */
+  const afterFresh = (go: () => void): void => {
+    const fresh = replacing()
+    if (fresh === undefined) go()
+    else void fresh.ended().then(() => { if (!disposed) go() })
+  }
   const { closePreview } = ui.previewing
   const [refused, setRefused] = ui.refused
   const { state: served, answered } = createChatState(conv, options.expected)
@@ -890,6 +935,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     ui,
     refused,
     pendingSends,
+    replaced: () => replacing() !== undefined,
     refuse: (reasons) =>
       setRefused(
         reasons.length === 0
@@ -900,6 +946,22 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
       setPendingSends(count => count + 1)
       try {
         setRefused(null)
+        // A MESSAGE FOR THE CONVERSATION A FRESH START IS REPLACING belongs to
+        // the new one: the start holds it and sends it there once it opens.
+        // While it waits the panel says what it says while a message waits
+        // for a boot (`state`'s `booting`).
+        const fresh = replacing()
+        if (fresh !== undefined) {
+          setStarting((held) => held + 1)
+          try {
+            const carried = await fresh.carry({ text, context })
+            if (carried === true) return true
+            setRefused(new UsageFailure({ reason: `${carried.why} Your message was kept.` }))
+            return false
+          } finally {
+            setStarting((held) => Math.max(0, held - 1))
+          }
+        }
         const opened = await sendingScope()
         if ("why" in opened) {
           setRefused(new UsageFailure({ reason: `${opened.why} Your message was kept.` }))
@@ -958,12 +1020,12 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
           )
         })
       }),
-    resend: (id) => {
+    resend: (id) => afterFresh(() => {
       void sendingScope().then((opened) => {
         if ("why" in opened) setRefused(new UsageFailure({ reason: opened.why }))
         else verb(chatWire().procedures.conversation.resend({ conv, scope: opened.scope, id }))
       })
-    },
+    }),
     signIn: (method) => verb(chatWire().procedures.conversation.signIn({ conv, scope: state().uploadScope, method })),
     signInInput: (text) => verb(chatWire().procedures.conversation.signInInput({ conv, scope: state().uploadScope, text })),
     signInCancel: () => verb(chatWire().procedures.conversation.signInCancel({ conv, scope: state().uploadScope })),
@@ -981,8 +1043,9 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
     scope: (agent, session, plugin, pick) =>
       chatWire().procedures.conversation.scope({ agent, session, plugin, pick }).pipe(Effect.asVoid, Effect.mapError(error => ({ reason: String(error) }))),
     reopen: () => opens(chatWire().procedures.conversation.reopen({ conv, scope: state().uploadScope })),
-    answer: (id, answers, done) =>
-      verb(chatWire().procedures.conversation.answer({ conv, scope: state().uploadScope, id, answers }), done),
-    decline: (id, done) => verb(chatWire().procedures.conversation.decline({ conv, scope: state().uploadScope, id }), done),
+    answer: (id, answers, done) => afterFresh(() =>
+      verb(chatWire().procedures.conversation.answer({ conv, scope: state().uploadScope, id, answers }), done)),
+    decline: (id, done) => afterFresh(() =>
+      verb(chatWire().procedures.conversation.decline({ conv, scope: state().uploadScope, id }), done)),
   }
 }

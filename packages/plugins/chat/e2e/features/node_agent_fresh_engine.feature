@@ -73,6 +73,24 @@ Feature: A fresh start may pick a different engine
     And I open the past session "cabinet first session"
     Then the panel is in the remembered conversation "first"
 
+  # The row menu's Fresh start is the same fresh start as the agent line's, so
+  # a message sent to the fold under the row while it opens is the new chat's.
+  Scenario: A message sent while the row menu's Fresh start opens goes to the new conversation
+    When the next agent boot will hang
+    And I open the node menu of "install"
+    And I open the node menu's "Fresh start" agents
+    And I pick "Claude Code" in the "Fresh start" submenu of the node menu
+    And I choose "Claude Code" from the node menu
+    Then the fresh start's own open is held
+    When I ask the agent "for the new chat"
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "first" holds no message "for the new chat"
+    When the agent is released
+    Then the panel has a different conversation from "first"
+    And the agent has answered "for the new chat" exactly once
+    And the chat input reads ""
+    And there should be no page errors
+
   Scenario: The row menu fresh-starts onto the other engine
     When I open the node menu of "install"
     Then chat's "Fresh start" in the node menu opens a submenu

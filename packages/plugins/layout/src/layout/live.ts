@@ -38,7 +38,10 @@ export const createLayoutState = () => {
   const [prefs, setPreferences] = createSignal<LayoutPreferences>()
   const [drawer, setDrawer] = createSignal(false)
   const [strips, setStrips] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
-  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips }
+  const [withoutThumbs, setWithoutThumbs] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
+  const [thumb, setThumb] = createSignal(false)
+  const [typing, setTyping] = createSignal(false)
+  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping }
 }
 const held = heldService<ReturnType<typeof createLayoutState>>()
 export const holdLayoutState = held.hold
@@ -90,6 +93,69 @@ export const phoneTabsClaim: Accessor<(draws: Accessor<boolean>) => () => void> 
     return () => {
       owner?.setStrips((all) => {
         const at = all.indexOf(draws)
+        return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
+      })
+    }
+  }
+}
+
+// ── the phone's thumb bar, and the pages drawn without it ─────────────────
+//
+// A PAGE MAY ASK FOR NO THUMB BAR while it is in front — the chat's own page,
+// whose foot is the box somebody types in and whose way out is the menu, the
+// chat's name and Back. The same list-of-claims shape as the strip above, for
+// its reason: a page registers WHETHER it is in front, once, for as long as it
+// is here, and the bar is a reading of every claim in the same flush as
+// whatever changed one.
+
+/** Does a page in front ask for no thumb bar? */
+const pageWithoutThumbs: Accessor<boolean> = () => (state()?.withoutThumbs() ?? []).some((front) => front())
+
+/** IS THIS A THUMB DEVICE — the primary pointer is coarse and cannot hover:
+ *  a phone, a tablet. Published by `./thumb-owner.ts` for the activation. */
+export const thumb: Accessor<boolean> = () => state()?.thumb() ?? false
+export const publishThumb = (value: boolean): void => { state()?.setThumb(value) }
+
+/** Is a field that takes text focused — a textarea, a text-like input, an
+ *  editable region? Published by `./thumb-owner.ts` for the activation. */
+export const publishTyping = (value: boolean): void => { state()?.setTyping(value) }
+
+/** A THUMB IS TYPING: on a thumb device a focused text field means the
+ *  on-screen keyboard is up, and a bar of buttons drawn over it is drawn in
+ *  the one strip left to read in. The bar's second reason to stand aside. */
+const thumbTyping: Accessor<boolean> = () => thumb() && (state()?.typing() ?? false)
+
+/**
+ * DOES THIS SCREEN HAVE A THUMB BAR AT ALL: a phone's, while any plugin put a
+ * door in it (`seated`; an empty bar is no bar). The frame keeps the bar, and
+ * every door in it, mounted for as long as this holds (`../Frame.tsx`), and
+ * {@link thumbBar} only shows or hides it: a keyboard going up and down, or a
+ * chat's page coming to the front, must not rebuild every plugin's door.
+ */
+export const thumbSeat = (seated: boolean): boolean => seated && !desktop()
+
+/**
+ * IS THE THUMB BAR DRAWN — ONE FACT, read by the frame that shows it
+ * (`../Frame.tsx`) and by what publishes its height (`./css.ts`), so the bar
+ * and the room every page keeps for it cannot disagree. Not while a page in
+ * front asks to be drawn without it, and not while a thumb is typing.
+ */
+export const thumbBar = (seated: boolean): boolean => thumbSeat(seated) && !pageWithoutThumbs() && !thumbTyping()
+
+/**
+ * A page saying it is drawn WITHOUT the thumb bar while it is in front.
+ *
+ * Two calls, for {@link phoneTabsClaim}'s reason: which layout state stands is
+ * read in a tracking scope, and the claim is the effect's own work, whose
+ * cleanup is the release.
+ */
+export const withoutThumbsClaim: Accessor<(front: Accessor<boolean>) => () => void> = () => {
+  const owner = state()
+  return (front) => {
+    owner?.setWithoutThumbs((all) => [...all, front])
+    return () => {
+      owner?.setWithoutThumbs((all) => {
+        const at = all.indexOf(front)
         return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
       })
     }

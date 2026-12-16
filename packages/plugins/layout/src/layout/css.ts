@@ -10,10 +10,11 @@
 
 import { createEffect,onCleanup } from "solid-js"
 
-import { desktop,phoneTabs,sidebarOpen,sidebarWidth } from "./live.ts"
+import { desktop,phoneTabs,sidebarOpen,sidebarWidth,thumbBar } from "./live.ts"
 
 /** Keep `--width-sidebar` in step with the preferences, `--height-bottom-chrome`
- *  in step with whether a phone's thumb bar is drawn (`thumbed`), and the
+ *  in step with whether a phone's thumb bar is drawn (`thumbBar`, of whether
+ *  anybody sits in it — `thumbed` — which is what `../Frame.tsx` reads), and the
  *  document's own `scroll-padding-top` in step with the chrome a phone pins
  *  over the page. */
 export const publishLayoutCss = (thumbed: () => boolean = () => false): void => {
@@ -28,8 +29,9 @@ export const publishLayoutCss = (thumbed: () => boolean = () => false): void => 
   createEffect(
     () => ({
       column: sidebarOpen() ? `${sidebarWidth()}px` : "var(--width-rail)",
-      // The thumb bar is the phone's: a desktop reserves nothing at its foot.
-      bottom: thumbed() && !desktop() ? "var(--height-thumbs)" : "0px",
+      // The thumb bar is the phone's: a desktop reserves nothing at its foot,
+      // and neither does a phone whose page in front is drawn without it.
+      bottom: thumbBar(thumbed()) ? "var(--height-thumbs)" : "0px",
       // WHAT AN IN-PAGE JUMP KEEPS CLEAR. On a phone the DOCUMENT is the
       // scrollport and the bar — with the strip of tabs under it while a lane
       // has one — is pinned over its top, so a `#heading` followed there landed

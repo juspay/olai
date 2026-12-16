@@ -11,7 +11,7 @@
 import * as assert from "node:assert";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 
-import { PHONE_WIDTH, SHORT_PHONE_HEIGHT } from "@olai/tests/harness/hooks.ts";
+import { PHONE_PAGES, PHONE_WIDTH, SHORT_PHONE_HEIGHT } from "@olai/tests/harness/hooks.ts";
 
 import {
   APP_HEADER,
@@ -117,6 +117,35 @@ Then("no row is in the air", async function (this: OlaiWorld) {
     async () => (await this.wholeWindow().locator('[data-carried="true"]').count()) === 0,
     "every row to be back on the page",
   );
+});
+
+/** THE PAGE A PHONE'S BROWSER GIVES, by what a person is holding
+ *  (`PHONE_PAGES`): the window is made that size and a frame is drawn at it,
+ *  so the next step reads the page the phone would show. */
+Given("the page is the size {string} gives", async function (this: OlaiWorld, phone: string) {
+  const page = PHONE_PAGES[phone];
+  assert.ok(page !== undefined, `no page size is known for ${phone}: ${Object.keys(PHONE_PAGES).join(", ")}`);
+  await this.sizeWindow(page.width, page.height);
+  await this.waitForFrame();
+});
+
+/** THE KEYBOARD GOES DOWN when the field it types into lets go of the caret —
+ *  which is what a person does before reaching for the bar of buttons, since
+ *  a thumb typing has no bar to reach for. */
+When("I put the keyboard down", async function (this: OlaiWorld) {
+  await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await this.waitForFrame();
+});
+
+/** WHAT THE PAGE KEEPS CLEAR FOR BARS is the home indicator alone: no room
+ *  for a bar of buttons. Read as the sums resolve (`--clearance-bars`, and
+ *  the inset itself), through boxes sized by them. */
+Then("the page keeps room for the home indicator alone", async function (this: OlaiWorld) {
+  const kept = {
+    bars: await this.lengthOf("var(--clearance-bars)"),
+    inset: await this.lengthOf("env(safe-area-inset-bottom,0px)"),
+  };
+  assert.ok(Math.abs(kept.bars - kept.inset) <= 1, `the page keeps ${JSON.stringify(kept)} for bars`);
 });
 
 /**

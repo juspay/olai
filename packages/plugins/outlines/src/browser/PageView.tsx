@@ -32,7 +32,6 @@ import { FilterBar } from "./filter/FilterBar.tsx"
 import { NarrowedProvider } from "./filter/narrowed.tsx"
 import { createNarrowing } from "./filter/narrowing.ts"
 import { tagPressed } from "@olai/markdown-ui/tag-contract.ts"
-import { desktop } from "./shell.ts"
 import { only } from "@olai/web/client/narrow.ts"
 import { useToday } from "./clock.ts"
 import { NodePage } from "./NodePage.tsx"
@@ -367,9 +366,11 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
       class={[
         "relative flex min-w-0 flex-1 flex-col overflow-x-clip",
         PAGE_INSET,
+        // WHAT THIS PAGE PADS AT ITS FOOT, said once as the property a foot
+        // pinned in it reaches through (`olai-plugin-layout/clearance`'s
+        // `PAGE_FOOT`): the clearance on a phone, a roomier `1.5rem` from `md`.
         CLEARANCE,
-        "md:pb-6",
-        { "pb-16": !desktop() },
+        "md:[--page-foot:1.5rem]",
       ]}
       data-testid={IDS_NAVIGATION.pane}
       data-pane={String(here())}

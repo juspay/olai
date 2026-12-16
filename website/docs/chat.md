@@ -128,7 +128,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^send]: The box never locks, and **Send** says the same thing the whole time. While a turn runs, **Cancel** sits beside **Send**, and on an agent that takes interruptions, **Interrupt** sits between them. What you send goes to the conversation on screen when you press. A browser tab that has moved to another row cannot send, interrupt, cancel or retry here, and the refused text, with the files and rows attached to it, goes back to the conversation it came from.
 
-[^grow]: The box grows as the message gets longer, up to just under half the height of the window, then scrolls. Sending the message takes it back to two lines.
+[^grow]: The box grows with the message, up to two fifths of the window you can see, then scrolls. Once sent, it is two lines again, or one on a phone.
 
 [^cancel]: Pressing **Cancel** stops the turn and nothing else. A message waiting behind it is answered next.
 
@@ -142,9 +142,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     *Not sent* means the message or interruption was refused, or the agent was not running, or you cancelled while it was on its way. **Send again** sends it as an ordinary message. After *no answer* olai offers no button, because sending again could deliver a second copy.
 
-[^scroll]: A conversation opens at its newest message, and **Earlier messages** sits above the transcript only when there are older ones. Pressing it fetches the messages before what is on screen, so you walk back through the conversation a page at a time, and the button goes once you reach the first message.
+[^scroll]: A conversation opens at its newest message. **Earlier messages**, above the transcript while older ones exist, fetches the page before what is on screen, and goes once you reach the first message.
 
-    New text follows along while you are at the bottom, and scrolling up keeps your place. Reconnecting never takes a message away, and a short break in the connection is invisible.
+    New text follows along while you are at the bottom. Scrolling up keeps your place, and **Latest ↓** over the box takes you back, with a dot once more has arrived. Reconnecting never takes a message away, and a short break in the connection is invisible.
 
 [^restart]: On starting again, olai reopens those conversations, most recently used first, before any browser asks for one. A reopened conversation is closed 48 hours after it was last used, however many restarts fall in that time, and one already older than that when olai starts is dropped. The entry for an agent whose plugin is off waits, so switching that plugin back on brings the conversation back.
 

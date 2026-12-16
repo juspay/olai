@@ -22,9 +22,10 @@ import { createEffect,createRoot,createSignal,Errored,runWithOwner,Show } from "
 import Frame from "./Frame.tsx"
 import { contentStatus,name,overlays,type Shell,sidebar,strip,thumbs,tools } from "./index.ts"
 import { trackDesktop } from "./layout/media-owner.ts"
+import { trackThumb, trackTyping } from "./layout/thumb-owner.ts"
 import {
   createLayoutState, holdLayoutState, desktop, resetSidebarWidth,
-  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, toggleSidebar,
+  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumb, withoutThumbsClaim, toggleSidebar,
 } from "./layout/live.ts"
 import { followLayout } from "./layout/prefs-owner.ts"
 
@@ -51,7 +52,7 @@ export default definePlugin({
     // contribution's `activate` below, on this same activation.
     yield* (yield* Offers).own("shell", (): Shell => ({
       desktop, sidebarOpen, setSidebarOpen, toggleSidebar, revealSidebar, sidebarWidth, setSidebarWidth,
-      resetSidebarWidth,
+      resetSidebarWidth, withoutThumbs: withoutThumbsClaim, thumb,
     }))
     // THE SHELL'S FAULT IS LATCHED, and the latch is the point.
     //
@@ -84,7 +85,7 @@ export default definePlugin({
     }>{(text) => <Fault text={text()} />}</Show>, {
       children: [sidebar, tools, contentStatus, overlays, strip, thumbs, content, paletteAdapters, ...Object.values(slotContracts), ...Object.values(navigationSlots)],
       activate: Effect.gen(function*() {
-        for (const start of [trackVisibleViewport, trackDesktop, followLayout]) {
+        for (const start of [trackVisibleViewport, trackDesktop, trackThumb, trackTyping, followLayout]) {
           yield* Effect.acquireRelease(Effect.sync(start), (stop) => Effect.sync(stop))
         }
         yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {

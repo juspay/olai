@@ -1783,6 +1783,21 @@ export class OlaiWorld extends World {
     );
   }
 
+  /** A CSS LENGTH AS THE PAGE RESOLVES IT, in pixels: a sum of `var()`s and
+   *  `env()` (`--clearance`, `--height-bottom-chrome`, the home indicator) is
+   *  text until something is sized by it, so it is measured through a box of
+   *  that height under the body, which is where the root's sums resolve. */
+  async lengthOf(css: string): Promise<number> {
+    return this.page.evaluate((height) => {
+      const probe = document.createElement("div");
+      probe.style.cssText = `position:absolute;visibility:hidden;height:${height}`;
+      document.body.append(probe);
+      const tall = probe.getBoundingClientRect().height;
+      probe.remove();
+      return tall;
+    }, css);
+  }
+
   /** Open the app and wait for it to commit to a shape.
    *
    *  One of those shapes is the client having thrown, and no scenario that
@@ -2690,6 +2705,25 @@ export class OlaiWorld extends World {
         x: at.x,
         y: at.y - (FLICK_PX * step) / FLICK_STEPS,
       });
+    }
+    await this.finger("touchEnd");
+    await this.waitForFrame();
+  }
+
+  /**
+   * A SLOW FINGER ON THE PAGE: down at `at`, moved `by` pixels (down is
+   * positive, which scrolls the page back towards its top), a few pixels a
+   * frame, and lifted. The pace is the FRAME's, not a clock's: each move is
+   * followed by a drawn frame, which is when the browser turns a moved touch
+   * into a scroll and dispatches its `scroll` event — the moment a page
+   * following its newest words decides whether a hand has taken it.
+   */
+  async drag(at: Point, by: number, perFrame = 3): Promise<void> {
+    await this.finger("touchStart", at);
+    const steps = Math.max(1, Math.ceil(Math.abs(by) / perFrame));
+    for (let step = 1; step <= steps; step++) {
+      await this.finger("touchMove", { x: at.x, y: at.y + (by * step) / steps });
+      await this.waitForFrame();
     }
     await this.finger("touchEnd");
     await this.waitForFrame();

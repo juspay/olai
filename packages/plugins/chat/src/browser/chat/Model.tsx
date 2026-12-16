@@ -1,4 +1,5 @@
 /** Model selection uses ACP configuration, including on adapters with no /model command. */
+import { TARGET, TARGET_BOX, THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { createEffect, createMemo, createSignal, flush, For, Show } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { agentIn } from "olai-plugin-chat/wire"
@@ -12,10 +13,9 @@ import type { Setting } from "@kolu/acp/wire"
 import type { Chat } from "./state.ts"
 import { type Hang, hangFrom } from "./hang.ts"
 
-/** `foot` is a line at the foot of the screen (a chat page's status bar,
- *  `../agents/AgentLine.tsx`): the list opens to whichever side has the room,
- *  cut to it (`./hang.ts`). */
-export function Model(props: { readonly chat: Chat; readonly name: string; readonly foot?: boolean }) {
+/** The model list hangs from its line to whichever side has the room, cut to
+ *  it (`./hang.ts`), wherever that line stands. */
+export function Model(props: { readonly chat: Chat; readonly name: string }) {
   const state = () => props.chat.state()
   const [pending, setPending] = createSignal(false)
   const [hang, setHang] = createSignal<Hang>()
@@ -114,7 +114,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
       <>
         <li>
           <input type="search" aria-label="Filter models" data-testid={TESTID.chatModelFilter}
-            class="block w-full rounded-control bg-transparent px-2 py-1 text-label text-ink outline-none placeholder:text-muted"
+            class={`block w-full rounded-control bg-transparent px-2 py-1 text-label text-ink outline-none placeholder:text-muted ${THUMB_FIELD_TEXT} ${TARGET} md:min-h-0`}
             placeholder="Filter"
             // Enter TAKES the model under the cursor and shuts the list
             // (`key`'s `"take"` arm, above), which is a choice being made
@@ -151,7 +151,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
             createEffect(() => selected(index()), here => { if (here) button?.scrollIntoView({ block: "nearest" }) })
             return <li>
               <button type="button" ref={button}
-                class={["block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule", { "bg-rule": selected(index()) }]}
+                class={["block w-full rounded-control px-2 py-1 text-left text-label hover:bg-rule", TARGET, "md:min-h-0", { "bg-rule": selected(index()) }]}
                 aria-selected={selected(index()) ? "true" : "false"}
                 onPointerEnter={() => cursor.to(index())}
                 onClick={() => pick(model)}>
@@ -175,9 +175,11 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
     <Show when={state().models.length > 0 || state().settings.length > 0}
       fallback={<span data-testid={TESTID.chatModel}>{props.name}</span>}>
       <button type="button" ref={picker.setTrigger} disabled={disabled()}
-        class="truncate text-left hover:text-accent disabled:cursor-default"
+        class={`truncate text-left hover:text-accent disabled:cursor-default ${TARGET_BOX} md:min-h-0 md:min-w-0`}
         aria-label="Change model" aria-expanded={picker.open() ? "true" : "false"} onClick={(event) => {
-          if (props.foot && !picker.open()) setHang(hangFrom(event.currentTarget.offsetParent ?? event.currentTarget))
+          // Hung from the line's box, to whichever side has the room, and cut
+          // to it (`./hang.ts`).
+          if (!picker.open()) setHang(hangFrom(event.currentTarget.offsetParent ?? event.currentTarget))
           picker.toggle()
         }}>
         <span data-testid={TESTID.chatModel}>{props.name}</span>
@@ -202,7 +204,10 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
           <For each={state().settings.filter((setting) => setting.kind !== "model")}>
             {(setting) => (
               <li class="border-t border-rule/60 px-2 py-2">
-                <label class="flex items-center justify-between gap-3 text-label">
+                {/* THE ROW IS THE FINGER'S TARGET, not a checkbox scaled to
+                    one: the label holds the setting's name and its control, so
+                    a tap anywhere along it reaches the control. */}
+                <label class={`flex items-center justify-between gap-3 text-label ${TARGET} md:min-h-0`}>
                   <span>{setting.name}</span>
                   <Show when={setting.kind === "choice" ? setting : undefined} fallback={
                     <input type="checkbox" aria-label={setting.name}
@@ -210,7 +215,7 @@ export function Model(props: { readonly chat: Chat; readonly name: string; reado
                       onChange={(event) => { const value = event.currentTarget.checked; event.currentTarget.checked = setting.value === "true"; choose(setting, value) }} />
                   }>
                     {(select) => <select aria-label={select().name} value={select().value ?? ""}
-                      disabled={disabled()} class="max-w-40 rounded-control border border-rule bg-panel px-1 py-1"
+                      disabled={disabled()} class={`max-w-40 rounded-control border border-rule bg-panel px-1 py-1 ${TARGET_BOX} md:min-h-0 md:min-w-0`}
                       onChange={(event) => { const value = event.currentTarget.value; event.currentTarget.value = select().value ?? ""; choose(setting, value) }}>
                       {/* THE ONE `title` THIS APP KEEPS, and it is kept
                           because an `<option>` can hold nothing else. A
