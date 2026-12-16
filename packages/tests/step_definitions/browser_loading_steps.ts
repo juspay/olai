@@ -1,7 +1,7 @@
 import { TESTID } from "@olai/bundle/testids"
 import * as assert from "node:assert";
 import { Given, Then, When } from "@cucumber/cucumber";
-import { BROWSER_MODULES_ID, selector } from "@olai/web/testlib"
+import { BOOT_NOTICE_NAME, BROWSER_MODULES_ID, selector } from "@olai/web/testlib"
 import type { OlaiWorld } from "../support/world.ts";
 
 const refused = new WeakMap<OlaiWorld, { url: string; requests: number }>();
@@ -47,7 +47,7 @@ const retryInPanel = (world: OlaiWorld) =>
 /** The host's own card when the renderer itself cannot start: `olai couldn't
  *  start`, the reason, and `Try again` (or `Reload page` once a retry cannot
  *  help). Plain DOM, drawn with no renderer at all (`host/boot-status.ts`). */
-const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: "olai couldn't start" });
+const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: BOOT_NOTICE_NAME });
 
 /** Where a retry still fails the offer becomes a reload: `Reload page` on the
  *  startup card, or `Reload` in the failed row's detail in the plugins panel. */
@@ -169,4 +169,12 @@ When("I reload using browser recovery", async function (this: OlaiWorld) {
     reloadOffer(this).click(),
   ]);
   await this.waitUntil(async () => record.requests > attempted, "a new document to refetch the previously failed dependency");
+});
+
+/** THE PAGE'S OWN ACCOUNT of why it has not opened — the same words a timed-out
+ *  `I open the app` adds to its error (`world.whatThePageHad`), asked
+ *  directly, so a scenario need not wait out the time limit to read them. */
+Then("the page's account of why it has not opened says {string}", async function (this: OlaiWorld, said: string) {
+  const account = await this.whatThePageHad();
+  assert.ok(account.includes(said), `the account does not say ${JSON.stringify(said)}:\n${account}`);
 });

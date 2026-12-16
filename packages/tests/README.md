@@ -57,16 +57,16 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 370 features and 2918 Gherkin `Scenario`/`Scenario Outline` entries, 70 of them outlines. It is 176 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 349 of the 370 and 161 of the 176, with 21 features and 15 step files left here as the app's own:
+This suite is 373 features and 2962 Gherkin `Scenario`/`Scenario Outline` entries, 74 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 352 of the 373 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
-| `chat` | 83 | 775 | | `plugin-inspector` | 4 | 33 |
-| `outlines` | 65 | 585 | | `search` | 9 | 32 |
+| `chat` | 84 | 782 | | `plugin-inspector` | 4 | 33 |
+| `outlines` | 65 | 597 | | `search` | 9 | 32 |
 | `navigation` | 16 | 192 | | `vault` | 5 | 31 |
 | `markdown` | 19 | 183 | | `codex` | 6 | 30 |
 | `journal` | 9 | 105 | | `agent-distro` | 8 | 25 |
-| *the app itself* | 21 | 98 | | `kolu` | 3 | 24 |
+| *the app itself* | 21 | 101 | | `kolu` | 3 | 24 |
 | `vault-plugins` | 11 | 81 | | `theme` | 4 | 24 |
 | `tabs` | 12 | 76 | | `trash` | 3 | 21 |
 | `google` | 10 | 74 | | `settings` | 4 | 18 |
@@ -390,6 +390,8 @@ OLAI_TEST_SLOW=20 bun run test packages/plugins/outlines/e2e/features/zoom_and_n
 
 **And a third question, which neither of those can ask: what does the PAGE lose when the page is slow?** `OLAI_TEST_SLOW` is Chromium's own CPU throttle, and it slows the renderer alone — the server, the harness and the wire keep full speed. That is what makes it a load *simulator* rather than a load test, and it is exactly the right instrument for a race between what the page does and what the page is asked about, because it widens that window and nothing else. It is also the only one of the three a REVIEWER can re-run: `BUSY=48` needs a box to spare and thirty runs to say anything, while the scroll-restore race this arrived with went 1/30 green at `=20` and 30/30 green after the fix, on the same laptop, in a quarter of an hour each way. A number a reviewer can reproduce is worth more than a number they have to believe.
 
+**And the hold that outlasts a connection check, without waiting for one.** A scenario that holds a tab's socket can run the tab's clock ahead instead of waiting out the check: `this browser tab's clock can be run ahead`, before the first page opens, puts the page's timers on Playwright's clock (still at real speed), and `the tab's connection check comes due` runs it one check interval ahead, waits until the route has seen the tab's next `system/live` request and its answer, then runs it past the check's deadline. Both numbers are the framework's own (`DEFAULT_HEARTBEAT_INTERVAL_MS`, `DEFAULT_HEARTBEAT_TIMEOUT_MS`). Under a hold of updates the check is answered and nothing happens; under a silent socket the tab gives up on it and dials again, and `the tab opens a new socket` waits for that from the route's side. `draft_handoff.feature` uses both, in about a second of real time each: under a hold of updates the save waiting for its answer is answered on the same socket; under a silent socket the save is cut by the reconnect, and the page makes it again, with the same press, on the new one.
+
 ## Fixture corpora
 
 Scenarios do not build their own outlines: they name a directory. A feature (or a scenario) carries a `@corpus:<name>` tag naming a directory under `fixtures/`, and `hooks.ts` starts a server on a copy of it the first time some scenario asks — then keeps it for the rest of the run. Untagged scenarios get `@corpus:good`.
@@ -599,7 +601,7 @@ The `ime_confirmation` feature uses Chromium’s `Input.imeSetComposition` and n
 
 ## Waiting, which is the whole of being honest under load
 
-This suite runs parallel, on machines that are also doing something else, so every assertion in it is a race unless it was written not to be. A run on a saturated box is the only way to find out — `sh underload.sh` is that run, and it counts what it dropped rather than leaving five logs to read — and there are exactly six ways to get it wrong. All six are green on an idle laptop.
+This suite runs parallel, on machines that are also doing something else, so every assertion in it is a race unless it was written not to be. A run on a saturated box is the only way to find out — `sh underload.sh` is that run, and it counts what it dropped rather than leaving five logs to read — and there are exactly seven ways to get it wrong. All seven are green on an idle laptop.
 
 **A value read on its way to its final one.** Most assertions here WAIT: they poll until the page or the file says the thing, and fail saying what they were waiting for. The ones that cannot are the NEGATIVES, and a negative is two different steps that read almost the same:
 
@@ -640,6 +642,14 @@ that actual affordance; `world.settle()` remains available to scenarios that
 intentionally inspect connecting or fault states. The held-reconnect case in
 `palette_startup.feature` checks that opening stays pending behind the dialog,
 then spends the first shortcut and verifies its command writes the file.
+
+A first paint that never comes fails on its time limit, and the locator it
+waited for is not the reason. So the error carries the page's own account
+(`world.whatThePageHad`): whether `#root` is empty, the host's "olai couldn't
+start" notice if it is up, the connection card if the frame is drawn, the
+requests still unanswered or refused, and the last browser connection-diary
+lines the server logged since the scenario began. `shell_rows.feature` asks for the same
+account directly from a page whose boot answer was refused.
 
 For cross-tab plugin changes, the controlling tab's switch is not a receipt
 that the editing tab has applied the change. `feature_plugin_lifetimes.feature`
@@ -688,7 +698,9 @@ Both were measured under load, and both failed fifteen seconds later on a file t
 
 **A search asserted before the query it typed has been answered.** The shortlist, the filter bar, the ⌘K palette and the `@` list all publish `data-asked` — which query the rows on screen answer. `support/shortlist.ts` waits on it. A negative (`the palette lists no document`) that held after one frame was reading the previous query's rows.
 
-None of the six mistakes is fixed by a longer timeout, and a step that needed one was asking the wrong question. This one is the sharpest case: the gesture was *lost*, so the fifteen seconds are the budget and not the latency, and a minute would fail the same way.
+**A hold that starved the connection check.** A scenario that holds a tab's updates means "the answers are late", and the tab is checking all the while whether the connection is there: a `Request` ending in `system/live` every fifteen seconds, given up on ten seconds after it goes unanswered (`@kolu/surface`'s `heartbeat.ts`). A hold that queued the answer to that check as well turned a late answer into a reconnect once the hold outlasted one check — which is exactly what a slow machine does to a hold — and every call in flight was cut: `draft_handoff.feature`'s save came back as *the connection this call was on went before the server answered it*, the caret went back to the old draft, and the text typed for the clicked row landed in the wrong one. `support/wire_hold.ts` is the one owner of the hold now, and it says which of two things a scenario means. `I hold incoming updates to the original browser tab` holds everything but the `Pong` and the answers to the check, so a hold of any length is a slow tab; `this tab's socket stops answering` holds everything, which is the half-open link `the_wire_recovers.feature` and `the_link_diary.feature` are about. Two narrower shapes take a predicate a row's own step supplies over the tab's `Request` frames (tag and payload): the answers to the requests it accepts wait for the release, by request id, while every other frame arrives when it does; or the next request it accepts is kept from the server altogether, which is a save the server never heard.
+
+None of the seven mistakes is fixed by a longer timeout, and a step that needed one was asking the wrong question. This one is the sharpest case: the gesture was *lost*, so the fifteen seconds are the budget and not the latency, and a minute would fail the same way.
 
 **What the first four were worth, measured** (2026-08-16, 32-core box, five suites at once, six rounds each — thirty full runs both sides; the fifth, a search asserted before `data-asked`, is this file's 2026-08-24 addition, and the sixth, a press rescued by a scroll, its 2026-08-25 one):
 

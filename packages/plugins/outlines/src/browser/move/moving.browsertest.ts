@@ -26,7 +26,7 @@ const bench = async (use: (at: {
     createEffect(() => request(), (value) => { requests.push(value) })
     return () => undefined
   } } } } as unknown as Client))
-  const releaseWrites = holdEdits({ ...NO_EDITS, write: () => Effect.promise(() => reply) })
+  const releaseWrites = holdEdits({ ...NO_EDITS, write: () => Effect.promise(() => reply) }, { epoch: () => 0, reachable: () => true })
   const releaseUndo = holdUndo(createUndo(async () => Result.succeed(await reply)))
   try {
     const at = createRoot(dispose => {

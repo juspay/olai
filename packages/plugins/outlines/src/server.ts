@@ -48,7 +48,7 @@ import { Effect } from "effect"
 import { inMemoryChannel, type ImplementSurfaceDeps, type SurfaceRuntime } from "@kolu/surface/server"
 import type { Reading } from "@olai/format"
 import type { Snapshot } from "@olai/store"
-import { applyEdit, runWrite } from "@olai/edit-intents/apply"
+import { applyEdit, editPresses, runWrite } from "@olai/edit-intents/apply"
 import { surface, faces, resources } from "./surface.ts"
 /** THIS ROW'S AGENT VERBS ({@link ./tools.ts}), handed to the host beside its
  *  faces. They were entries in `@olai/ops`' one closed table until #546, which
@@ -75,6 +75,9 @@ export default definePlugin({
   name, needs: [Directory, Ops, Vault, Surfaces],
   apply: Effect.gen(function*() {
     const gate = (yield* Ops).gate
+    /** This row's `edit.apply`: an edit sent again with its press is written
+     *  once and answered with the first answer, on this activation's scope. */
+    const applyPressed = yield* editPresses((edit) => applyEdit(gate, edit))
     const vault = yield* Vault
     let ctx: SurfaceRuntime<typeof surface.spec>["ctx"] | undefined
     let held: Projection<OutlineEntry> | undefined
@@ -158,7 +161,7 @@ export default definePlugin({
         moving: { read: input => Effect.runPromise(gate.moving(input)), install: (_input, onEvent) => revisions.consume({onEvent, onError: () => {}}), isEqual: sameMoving }
       },
       procedures: {
-        edit: { apply: ({ input }) => applyEdit(gate, input) },
+        edit: { apply: ({ input }) => applyPressed(input) },
         vocabulary: { tags: ({ input }) => gate.tags(input) },
         nodes: { named: ({ input }) => gate.named(input), homes: ({ input }) => gate.homes(input) },
         ops: { outlines: () => gate.outlines, node: ({ input }) => gate.node(input), subtree: ({ input }) => gate.subtree(input), run: ({ input }) => runWrite(gate, input) },

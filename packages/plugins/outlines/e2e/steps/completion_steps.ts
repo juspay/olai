@@ -32,6 +32,7 @@ import {
 } from "../selectors.ts";
 import { theListIsGone } from "@olai/tests/harness/caret.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts";
 
 const panel = (world: OlaiWorld) => world.wholeWindow().locator(COMPLETIONS);
 
@@ -206,3 +207,21 @@ Then(
     assert.strictEqual(await panel(this).getAttribute("aria-label"), name);
   },
 );
+
+/** THE TAG LIST'S ANSWERS HELD, by request id, until the release: the list is
+ *  asked for and its rows arrive late, as on a slowed renderer
+ *  (`@olai/tests/harness/wire_hold.ts`). Nothing else waits. */
+When("the answers to this tab's tag list requests are held", function (this: OlaiWorld) {
+  const hold = wireHoldOf(this);
+  assert.ok(hold, "this tab's socket was never routed through a hold");
+  hold.holdAnswersTo((tag) => tag === "surface/outlines/tagCompletions/get");
+});
+
+/** ...and released: they reach the page, and a frame later anything they
+ *  would draw is drawn. */
+When("the held tag list answers reach the page", async function (this: OlaiWorld) {
+  const hold = wireHoldOf(this);
+  assert.ok(hold, "this tab's socket was never routed through a hold");
+  hold.release();
+  await this.waitForFrame();
+});

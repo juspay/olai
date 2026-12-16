@@ -2050,8 +2050,16 @@ Before(
     // ONE listener, recording everything: which of those left this server, and
     // which arrived after a step started watching, are both questions asked of
     // the same list afterwards (see `world.offSite` / `world.watchRequests`).
+    this.unanswered = new Set();
+    // Where this scenario's lines in the server's log begin: a shared server's
+    // box holds every scenario's that borrowed it.
+    this.logFrom = { box: this.serverLog, at: this.serverLog.text.length };
     this.page.on("request", (request) => {
       this.requests.push(request.url());
+      this.unanswered.add(request);
+    });
+    this.page.on("requestfinished", (request) => {
+      this.unanswered.delete(request);
     });
     // …and a second recording of a different fact: which of them the browser
     // refused to make, and why it said so. A request is recorded above when a
@@ -2059,6 +2067,7 @@ Before(
     // so the two lists are what tell "asked and was stopped" apart from "asked
     // and was answered" (`world.refused`).
     this.page.on("requestfailed", (request) => {
+      this.unanswered.delete(request);
       this.refused.push({
         url: request.url(),
         why: request.failure()?.errorText ?? "no reason given",

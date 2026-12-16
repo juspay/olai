@@ -122,7 +122,9 @@ olai picks both up while it runs, with no restart.[^live]
     the foot of the sidebar drawer.
 
 [^cards]: The card says `Connection lost` and then `Reconnecting…`. Wait, and
-    the page starts working again on its own. The very first connection says
+    the page starts working again on its own. An edit still waiting for its
+    answer when the connection dropped is sent again once it is back, and
+    saved once. The very first connection says
     `Connecting…` instead. While a plugin is switched on or off, a card says
     `Updating plugins…` and `Keys and clicks wait until this is done.` A key
     or click made then is not taken, and the card says

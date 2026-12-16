@@ -24,12 +24,16 @@ const table = (said: string): EditWriters => ({
 })
 
 const sent = (writes: ReturnType<typeof heldWrites>) =>
-  Effect.runPromise(Effect.result(writes.writeEdit({ verb: "title", id: "a", title: "b" } as never)))
+  writes.writeEdit({ verb: "title", id: "a", title: "b" } as never)
+
+/** A connection that never moves: these cases are not about a reconnect
+ *  (`./writes.browsertest.ts` is). */
+const STILL = { epoch: () => 0, reachable: () => true }
 
 test("two rows get two holders, and one row's table is not another's", async () => {
   const mine = heldWrites()
   const theirs = heldWrites()
-  const stop = mine.holdEdits(table("mine"))
+  const stop = mine.holdEdits(table("mine"), STILL)
   const answer = await sent(mine)
   expect(Result.isFailure(answer) && (answer.failure as NotFoundFailure).message).toBe("mine")
   // The other row is holding nothing, whatever this one holds — and says so in
@@ -46,8 +50,8 @@ test("two rows get two holders, and one row's table is not another's", async () 
 
 test("a replacement is not cleared by the activation it replaced", async () => {
   const held = heldWrites()
-  const first = held.holdEdits(table("first"))
-  const second = held.holdEdits(table("second"))
+  const first = held.holdEdits(table("first"), STILL)
+  const second = held.holdEdits(table("second"), STILL)
   first()
   const answer = await sent(held)
   expect(Result.isFailure(answer) && (answer.failure as NotFoundFailure).message).toBe("second")
@@ -58,7 +62,7 @@ test("a pointer's write reserves its undo entry before the reply arrives", async
   const reply = Promise.withResolvers<void>()
   const inverse = [{ verb: "title", id: "a", title: "old" }]
   const { applied } = writingWith(() =>
-    Effect.promise(() => reply.promise).pipe(Effect.as({ undo: inverse } as never)))
+    reply.promise.then(() => Result.succeed({ undo: inverse } as never)))
   const recorded: Array<unknown> = []
   const done = applied({ verb: "title", id: "a", title: "b" } as never, (step) => void recorded.push(step))
   // The frame that redraws a write can land before its answer, and a ⌘Z in

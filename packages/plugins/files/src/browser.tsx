@@ -7,6 +7,7 @@ import { Edits, Wired, editApply } from "@olai/plugin-api"
 import { holdClient, type Client } from "./client.ts"
 import { dispatch } from "./surface.ts"
 import { holdEdits } from "./writes.ts"
+import { connection } from "@olai/web/client/wire.ts"
 import { fileAccess } from "olai-plugin-vault/contract"
 import { holdServed, servedDirectory } from "./vault.ts"
 import { shell as appShell } from "olai-plugin-layout/contract"
@@ -39,7 +40,7 @@ export default definePlugin({name:"files", needs: [Landings, Wired, Offers, Edit
   // beside it is how this row's faces spend the same table (`./writes.ts`).
   const edits = yield* Edits
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
-  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits, connection)), stop => Effect.sync(stop))
 
  // The minting box keeps a draft per activation; the CONTROLS themselves
  // travel on `files.state` below rather than in a signal on a declared door.
