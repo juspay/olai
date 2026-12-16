@@ -170,3 +170,11 @@ When("I reload using browser recovery", async function (this: OlaiWorld) {
   ]);
   await this.waitUntil(async () => record.requests > attempted, "a new document to refetch the previously failed dependency");
 });
+
+/** THE PAGE'S OWN ACCOUNT of why it has not opened — the same words a timed-out
+ *  `I open the app` adds to its error (`world.whatThePageHad`), asked
+ *  directly, so a scenario need not wait out the time limit to read them. */
+Then("the page's account of why it has not opened says {string}", async function (this: OlaiWorld, said: string) {
+  const account = await this.whatThePageHad();
+  assert.ok(account.includes(said), `the account does not say ${JSON.stringify(said)}:\n${account}`);
+});

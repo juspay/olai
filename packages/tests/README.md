@@ -57,7 +57,7 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 373 features and 2959 Gherkin `Scenario`/`Scenario Outline` entries, 74 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 352 of the 373 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
+This suite is 373 features and 2960 Gherkin `Scenario`/`Scenario Outline` entries, 74 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 352 of the 373 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
@@ -66,7 +66,7 @@ This suite is 373 features and 2959 Gherkin `Scenario`/`Scenario Outline` entrie
 | `navigation` | 16 | 192 | | `vault` | 5 | 31 |
 | `markdown` | 19 | 183 | | `codex` | 6 | 30 |
 | `journal` | 9 | 105 | | `agent-distro` | 8 | 25 |
-| *the app itself* | 21 | 98 | | `kolu` | 3 | 24 |
+| *the app itself* | 21 | 101 | | `kolu` | 3 | 24 |
 | `vault-plugins` | 11 | 81 | | `theme` | 4 | 24 |
 | `tabs` | 12 | 76 | | `trash` | 3 | 21 |
 | `google` | 10 | 74 | | `settings` | 4 | 18 |
@@ -642,6 +642,14 @@ that actual affordance; `world.settle()` remains available to scenarios that
 intentionally inspect connecting or fault states. The held-reconnect case in
 `palette_startup.feature` checks that opening stays pending behind the dialog,
 then spends the first shortcut and verifies its command writes the file.
+
+A first paint that never comes fails on its time limit, and the locator it
+waited for is not the reason. So the error carries the page's own account
+(`world.whatThePageHad`): whether `#root` is empty, the host's "olai couldn't
+start" notice if it is up, the connection card if the frame is drawn, the
+requests still unanswered or refused, and the last lines of this tab's
+connection diary from the server's log. `shell_rows.feature` asks for the same
+account directly from a page whose boot answer was refused.
 
 For cross-tab plugin changes, the controlling tab's switch is not a receipt
 that the editing tab has applied the change. `feature_plugin_lifetimes.feature`

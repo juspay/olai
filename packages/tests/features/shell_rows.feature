@@ -73,6 +73,16 @@ Feature: The renderer and layout are browser rows
     And the page has not reloaded
     And there should be no page errors
 
+  Scenario: A page that does not open says what it had
+    # A first paint that never comes fails on its time limit; the failure must
+    # say what the page was doing instead of only naming what never appeared.
+    Given the browser cannot obtain its initial selection
+    When I open the browser before an application can mount
+    Then browser startup reports its failure
+    And the page's account of why it has not opened says "#root is empty"
+    And the page's account of why it has not opened says "startup notice: olai couldn't start in this tab"
+    And the page's account of why it has not opened says "connection card: not drawn"
+
   Scenario: The sidebar can leave and return without replacing an active editor
     Given I open the outline "house.olai"
     And I mark the page
