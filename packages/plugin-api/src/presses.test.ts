@@ -59,3 +59,30 @@ test("a press whose work is still running is never forgotten", async () => {
   }))
   expect(runs).toBe(1)
 })
+
+test("a call cut while its press is being taken still leaves the press answered", async () => {
+  // THE GAP between remembering a press and forking its work is inside
+  // `detach`, which the caller supplies: this one stops there until told to
+  // go. A call cut in that gap must not leave a press nothing will answer.
+  let runs = 0
+  const atGap = Deferred.makeUnsafe<void>()
+  const go = Deferred.makeUnsafe<void>()
+  const pressed = pressMemory<number>(4, (work) =>
+    Effect.gen(function*() {
+      yield* Deferred.succeed(atGap, undefined)
+      yield* Deferred.await(go)
+      yield* Effect.forkDetach(work, { startImmediately: true })
+    }))
+  const work = Effect.sync(() => ++runs)
+  await Effect.runPromise(Effect.gen(function*() {
+    const call = yield* Effect.forkChild(pressed("p", work))
+    yield* Deferred.await(atGap)
+    // The cut is sent now, while the call stands in the gap.
+    const cut = yield* Effect.forkChild(Fiber.interrupt(call), { startImmediately: true })
+    yield* Deferred.succeed(go, undefined)
+    yield* Fiber.join(cut)
+    expect(runs).toBe(1)
+    expect(yield* pressed("p", work)).toBe(1)
+  }))
+  expect(runs).toBe(1)
+})
