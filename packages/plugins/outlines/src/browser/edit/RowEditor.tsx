@@ -109,12 +109,13 @@ export function TitleEditor(props: {
    * moved it re-reads it, and the value is the element's own answer rather than
    * this component's arithmetic about what the last key should have done.
    *
-   * WHICH MAKES THE ELEMENT THE ONE AUTHORITY, and everything that moves the
-   * caret has to tell this — including the two things in this file that move it
-   * themselves: {@link takeCaret}, which puts the caret back after a write
-   * redrew the row (hence the `then` below), and the completion's `rewrite`. A
-   * signal that only tracked EVENTS would go stale exactly when a widget was
-   * about to be armed from it.
+   * WHICH MAKES THE ELEMENT THE ONE AUTHORITY. Every move of the selection is
+   * heard from `selectionchange`; three places read sooner because they know
+   * sooner: an input (the text moved now), a focus, and the two things in this
+   * file that move the caret themselves — {@link takeCaret}, which puts it back
+   * after a write redrew the row (hence the `then` below), and the
+   * completion's `rewrite`. And a key offered to a list reads the field at
+   * that moment (`../complete/completing.tsx`).
    */
   const [caret, setCaret] = createSignal(0)
   const readCaret = (): void => {
@@ -267,6 +268,9 @@ export function TitleEditor(props: {
         autocomplete="off"
         spellcheck="false"
         onInput={(event) => {
+          // FIRST of the two that hear a typed character: `selectionchange`
+          // comes a task later, and the text moves now, so a trigger read
+          // between them would pair the new text with the old caret.
           readCaret()
           // Activation can wait on the previous row's write. Keep these
           // keystrokes with the clicked slot while that write settles.
@@ -286,17 +290,13 @@ export function TitleEditor(props: {
             event.stopPropagation()
             return
           }
+          // A caret this key moves, by the row's handler or by the browser's
+          // own default action, is heard from `selectionchange` (above).
           props.onKey(event)
-          // AFTER the row's own handler, so a caret the HANDLER moved is read
-          // as it left it. A caret the browser moves for the key (its default
-          // action) is not there yet one microtask later — measured: `Home`
-          // read the old offset here — and is read when `selectionchange`
-          // says it moved (above).
-          queueMicrotask(readCaret)
         }}
-        onClick={readCaret}
-        onSelect={readCaret}
         onFocus={() => {
+          // FIRST to hear where the caret is when the field takes the focus:
+          // `selectionchange` is read only while the field holds it.
           readCaret()
           if (props.active === false) props.onActivate?.()
         }}

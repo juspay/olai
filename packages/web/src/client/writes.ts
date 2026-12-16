@@ -209,28 +209,38 @@ export interface HeldWrites extends Writing {
 interface Holding {
   readonly edits: EditWriters
   readonly connection: Connection
-  /** The waits for a next connection this hold owns. */
-  readonly waits: Set<() => void>
-  /** Settles when the activation lets go of the table. */
-  readonly ended: Promise<void>
-  gone: boolean
+  /** Aborted when the activation lets go of the table: the one fact an edit
+   *  waiting through this hold reads, wherever it needs it. */
+  readonly ended: AbortSignal
 }
 
 /** The one cast this end makes: the structural table's answer, typed. */
 const sent = (edits: EditWriters, edit: PressedEdit) => edits.write(edit) as Effect.Effect<Applied, unknown>
 
+/** Settles once a connection newer than `epoch` stands, or once the hold has
+ *  ended, whichever is first. The wait's reactive root is disposed when the
+ *  hold ends ({@link nextConnection} owns it through `waits`). */
+const nextOrEnded = (holding: Holding, epoch: number): Promise<void> => {
+  if (holding.ended.aborted) return Promise.resolve()
+  const waits = new Set<() => void>()
+  const { promise: ended, resolve } = Promise.withResolvers<void>()
+  const stop = (): void => {
+    for (const dispose of waits) dispose()
+    resolve()
+  }
+  holding.ended.addEventListener("abort", stop, { once: true })
+  return Promise.race([nextConnection(holding.connection, epoch, waits), ended])
+    .finally(() => holding.ended.removeEventListener("abort", stop))
+}
+
 export const heldWrites = (): HeldWrites => {
   const table = heldService<Holding>()
   const holdEdits = (edits: EditWriters, connection: Connection): (() => void) => {
-    const { promise: ended, resolve: end } = Promise.withResolvers<void>()
-    const holding: Holding = { edits, connection, waits: new Set(), ended, gone: false }
-    const release = table.hold(holding)
+    const ending = new AbortController()
+    const release = table.hold({ edits, connection, ended: ending.signal })
     return () => {
-      holding.gone = true
       release()
-      for (const dispose of holding.waits) dispose()
-      holding.waits.clear()
-      end()
+      ending.abort()
     }
   }
   /**
@@ -257,8 +267,8 @@ export const heldWrites = (): HeldWrites => {
     const pressed: PressedEdit = { ...edit, press: randomUuid() }
     return quiescence.holding(throughDoor(
       holding.connection,
-      (epoch) => Promise.race([nextConnection(holding.connection, epoch, holding.waits), holding.ended]),
-      () => sent(holding.gone ? NO_EDITS : holding.edits, pressed),
+      (epoch) => nextOrEnded(holding, epoch),
+      () => sent(holding.ended.aborted ? NO_EDITS : holding.edits, pressed),
     ))
   }
   return { holdEdits, writeEdit, ...writingWith(writeEdit) }
