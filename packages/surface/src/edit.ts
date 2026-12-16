@@ -150,7 +150,7 @@
  */
 
 import { OpFailure, Status } from "@olai/format"
-import { Schema } from "effect"
+import { Schema, Tuple } from "effect"
 
 /** A node this edit is about — the record occupying a row, which for a text
  *  edit is the node the row SHOWS (a mirror has no title of its own) and for a
@@ -1044,6 +1044,20 @@ export const Applied = Schema.Struct({
 export type Applied = typeof Applied.Type
 
 /**
+ * AN EDIT AS A PAGE SENDS IT: the edit, and the PRESS it is — one id the page
+ * mints at its edit door (`@olai/web`'s `client/writes.ts`) and sends again,
+ * unchanged, when a replaced connection cut the call before its answer came
+ * back. The server answers a press it has already taken with that press's own
+ * answer and makes nothing twice (`@olai/edit-intents`' `editPresses`).
+ *
+ * OPTIONAL, because a press is the page's promise and not every caller makes
+ * one: an older page, the MCP door and an agent send the bare {@link Edit},
+ * and it is applied exactly as it always was.
+ */
+export const PressedEdit = Edit.mapMembers(Tuple.map(Schema.fieldsAssign({ press: Schema.optionalKey(Schema.String) })))
+export type PressedEdit = typeof PressedEdit.Type
+
+/**
  * The one procedure, and its failure channel is the half the editor is built
  * on: a refused write comes back as {@link OpFailure} — the validator's own
  * rows — so the draft it came from can be KEPT and the reason shown beside it.
@@ -1051,5 +1065,5 @@ export type Applied = typeof Applied.Type
  * silently lost.
  */
 export const editProcedures = {
-  apply: { input: Edit, output: Applied, error: OpFailure },
+  apply: { input: PressedEdit, output: Applied, error: OpFailure },
 } as const

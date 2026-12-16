@@ -57,12 +57,12 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 373 features and 2952 Gherkin `Scenario`/`Scenario Outline` entries, 74 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 352 of the 373 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
+This suite is 373 features and 2953 Gherkin `Scenario`/`Scenario Outline` entries, 74 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 352 of the 373 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
 | `chat` | 83 | 775 | | `plugin-inspector` | 4 | 33 |
-| `outlines` | 65 | 589 | | `search` | 9 | 32 |
+| `outlines` | 65 | 590 | | `search` | 9 | 32 |
 | `navigation` | 16 | 192 | | `vault` | 5 | 31 |
 | `markdown` | 19 | 183 | | `codex` | 6 | 30 |
 | `journal` | 9 | 105 | | `agent-distro` | 8 | 25 |
@@ -390,7 +390,7 @@ OLAI_TEST_SLOW=20 bun run test packages/plugins/outlines/e2e/features/zoom_and_n
 
 **And a third question, which neither of those can ask: what does the PAGE lose when the page is slow?** `OLAI_TEST_SLOW` is Chromium's own CPU throttle, and it slows the renderer alone — the server, the harness and the wire keep full speed. That is what makes it a load *simulator* rather than a load test, and it is exactly the right instrument for a race between what the page does and what the page is asked about, because it widens that window and nothing else. It is also the only one of the three a REVIEWER can re-run: `BUSY=48` needs a box to spare and thirty runs to say anything, while the scroll-restore race this arrived with went 1/30 green at `=20` and 30/30 green after the fix, on the same laptop, in a quarter of an hour each way. A number a reviewer can reproduce is worth more than a number they have to believe.
 
-**And the hold that outlasts a connection check, without waiting for one.** A scenario that holds a tab's socket can run the tab's clock ahead instead of waiting out the check: `this browser tab's clock can be run ahead`, before the first page opens, puts the page's timers on Playwright's clock (still at real speed), and `the tab's connection check comes due` runs it one check interval ahead, waits until the route has seen the tab's next `system/live` request and its answer, then runs it past the check's deadline. Both numbers are the framework's own (`DEFAULT_HEARTBEAT_INTERVAL_MS`, `DEFAULT_HEARTBEAT_TIMEOUT_MS`). Under a hold of updates the check is answered and nothing happens; under a silent socket the tab gives up on it and dials again, and `the tab opens a new socket` waits for that from the route's side. `draft_handoff.feature` runs it under a hold of updates, in about a second of real time.
+**And the hold that outlasts a connection check, without waiting for one.** A scenario that holds a tab's socket can run the tab's clock ahead instead of waiting out the check: `this browser tab's clock can be run ahead`, before the first page opens, puts the page's timers on Playwright's clock (still at real speed), and `the tab's connection check comes due` runs it one check interval ahead, waits until the route has seen the tab's next `system/live` request and its answer, then runs it past the check's deadline. Both numbers are the framework's own (`DEFAULT_HEARTBEAT_INTERVAL_MS`, `DEFAULT_HEARTBEAT_TIMEOUT_MS`). Under a hold of updates the check is answered and nothing happens; under a silent socket the tab gives up on it and dials again, and `the tab opens a new socket` waits for that from the route's side. `draft_handoff.feature` uses both, in about a second of real time each: under a hold of updates the save waiting for its answer is answered on the same socket; under a silent socket the save is cut by the reconnect, and the page makes it again, with the same press, on the new one.
 
 ## Fixture corpora
 

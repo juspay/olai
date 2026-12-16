@@ -586,6 +586,12 @@ Then("the nudge is announced politely", async function (this: OlaiWorld) {
   await announcedAs(this, EDIT_NUDGE, "politely", "nudge");
 });
 
+/** ...and the refusal alone, on every row: a write the server took must not
+ *  leave a reason under the draft it came from. */
+Then("no refusal is drawn under any row", async function (this: OlaiWorld) {
+  await saysNothing(this, [EDIT_REFUSAL], "no row to carry a refusal");
+});
+
 Then("nothing is being said about the row", async function (this: OlaiWorld) {
   await saysNothing(
     this,

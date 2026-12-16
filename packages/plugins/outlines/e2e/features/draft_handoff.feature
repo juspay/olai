@@ -59,3 +59,30 @@ Feature: A parked draft owns its input while becoming active
     Then the node titled "driveway entrance" comes before the node titled "garage"
     And the node titled "garage" comes before "kitchen"
     And there should be no page errors
+
+  Scenario: A save cut by a reconnect is made once, and the clicked draft keeps its text
+    # The socket goes silent while the save of "garage" waits for its answer;
+    # the tab gives up on it and dials again. The server had written the row,
+    # so the save is answered on the new socket, not refused and not repeated.
+    Given incoming updates to this browser tab can be held
+    And this browser tab's clock can be run ahead
+    And I open the outline "house.olai"
+    When I click the title of "kitchen"
+    And I put the caret at the start of the line
+    And I press "Enter"
+    And I press "Enter"
+    And I type "garage"
+    And this tab's socket stops answering
+    And I click the first new row
+    And I type "driveway"
+    Then "house.olai" holds a node titled "garage"
+    When the tab's connection check comes due
+    And the tab opens a new socket
+    And this tab's socket answers again
+    And I type " entrance"
+    And I press "Enter"
+    Then the node titled "driveway entrance" comes before the node titled "garage"
+    And the node titled "garage" comes before "kitchen"
+    And "house.olai" holds exactly 1 node titled "garage"
+    And no refusal is drawn under any row
+    And there should be no page errors

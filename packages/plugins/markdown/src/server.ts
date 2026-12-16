@@ -51,7 +51,7 @@ import { Effect } from "effect"
 import { inMemoryChannel, type ImplementSurfaceDeps, type SurfaceRuntime } from "@kolu/surface/server"
 import { type Reading, samePageReading } from "@olai/format"
 import type { Snapshot } from "@olai/store"
-import { applyEdit, runWrite } from "@olai/edit-intents/apply"
+import { applyEdit, editPresses, runWrite } from "@olai/edit-intents/apply"
 import { surface, faces, resources } from "./surface.ts"
 /** THIS ROW'S AGENT VERBS ({@link ./tools.ts}), handed to the host beside its
  *  faces. They were entries in `@olai/ops`' one closed table until #546, which
@@ -72,6 +72,9 @@ export default definePlugin({
     yield* (yield* FileKinds).register(claim)
     const store = (yield* Directory).store as Store
     const gate = (yield* Ops).gate
+    /** This row's `edit.apply`: an edit sent again with its press is written
+     *  once and answered with the first answer, on this activation's scope. */
+    const applyPressed = yield* editPresses((edit) => applyEdit(gate, edit))
     const vault = yield* Vault
     let ctx: SurfaceRuntime<typeof surface.spec>["ctx"] | undefined
     let held: Projection<DocumentEntry> | undefined
@@ -153,7 +156,7 @@ export default definePlugin({
 
       },
       procedures: {
-        edit: { apply: ({ input }) => applyEdit(gate, input) },
+        edit: { apply: ({ input }) => applyPressed(input) },
         ops: { documents: () => gate.documents, document: ({ input }) => gate.document(input), run: ({ input }) => runWrite(gate, input) },
       },
     }

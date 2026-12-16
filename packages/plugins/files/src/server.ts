@@ -4,7 +4,7 @@
 import { definePlugin, Ops, Surfaces } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
-import { applyEdit, runWrite } from "@olai/edit-intents/apply"
+import { applyEdit, editPresses, runWrite } from "@olai/edit-intents/apply"
 import { surface, faces } from "./surface.ts"
 /** THIS ROW'S AGENT VERBS ({@link ./tools.ts}), handed to the host beside its
  *  faces. They were entries in `@olai/ops`' one closed table until #546, which
@@ -19,9 +19,12 @@ export default definePlugin({
   name, needs: [Ops, Surfaces],
   apply: Effect.gen(function*() {
     const gate = (yield* Ops).gate
+    /** This row's `edit.apply`: an edit sent again with its press is written
+     *  once and answered with the first answer, on this activation's scope. */
+    const applyPressed = yield* editPresses((edit) => applyEdit(gate, edit))
     const deps: ImplementSurfaceDeps<typeof surface.spec> = {
       procedures: {
-        edit: { apply: ({ input }) => applyEdit(gate, input) },
+        edit: { apply: ({ input }) => applyPressed(input) },
         ops: { paths: () => gate.paths, run: ({ input }) => runWrite(gate, input) },
       },
     }

@@ -64,7 +64,6 @@ import { datePick } from "../date/pick.ts"
 import { setFolded } from "../fold/memory.ts"
 import { foldIdOf, foldOf } from "../fold/rows.ts"
 import type { Caret, EditAction } from "@olai/web/client/keys.ts"
-import { runAsync } from "@olai/web/client/run.ts"
 import type { Moving } from "../move/moving.tsx"
 import { parentKeyOf } from "../select/range.ts"
 import type { Selection } from "../select/selection.ts"
@@ -671,7 +670,7 @@ export const createEditor = (
    * above makes that rare and this makes it impossible.
    */
   const send = async (edit: Edit, from: Slot): Promise<Landed | null> => {
-    const pending = runAsync(writeEdit(edit))
+    const pending = writeEdit(edit)
     // A blur can leave focus on the page before this reply arrives. Reserve
     // its place now so Undo pressed there follows this write, including when
     // there are older edits already on the stack.

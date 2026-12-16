@@ -31,25 +31,31 @@
  * is the same shape the row editor uses one level down.
  */
 
-import type { Applied, Edit } from "@olai/surface"
+import type { Applied, Edit, PressedEdit } from "@olai/surface"
 import type { OpFailure } from "@olai/format"
 import { type Effect, Result } from "effect"
 
 import { NO_EDITS, type EditWriters } from "@olai/plugin-api"
 import { heldService } from "@olai/ui-primitives/held.ts"
 
+import { type Connection, nextConnection, throughDoor } from "./again.ts"
+import { quiescence } from "./quiescence.ts"
 import { runAsync } from "./run.ts"
+import { randomUuid } from "./uuid.ts"
 import type { Undo } from "@olai/edit-history/undoing.ts"
 
 /**
- * HOW AN EDIT REACHES ITS ROW, with the real types on it.
+ * HOW AN EDIT REACHES ITS ROW, with the real types on it: sent, and answered
+ * with what landed or why it did not. A promise rather than an Effect because
+ * it is the edit DOOR, not one call: an edit cut with its connection is made
+ * again behind it ({@link heldWrites}), and what comes back is the final
+ * answer.
  *
  * `Edits` is spelled structurally in `@olai/plugin-api` because that package
  * may not import `@olai/surface` (which names it), so the `unknown` is cast
- * once at each end. This is the reading end: everything below is typed, and a
- * caller binds the service's `write` to this alias in one line.
+ * once at each end. This is the reading end.
  */
-export type EditWriter = (edit: Edit) => Effect.Effect<Applied, unknown>
+export type EditDoor = (edit: Edit) => Promise<Result.Result<Applied, OpFailure>>
 
 /** What a verb has to say afterwards, in the two moods a write has: `alarm`
  *  for a refusal, which is why nothing happened, and `aside` for a remark
@@ -90,7 +96,7 @@ export interface Writing {
   ) => Promise<Result.Result<Applied, OpFailure>>
 }
 
-export const writingWith = (write: EditWriter): Writing => {
+export const writingWith = (write: EditDoor): Writing => {
 const applying = async (
   edit: Edit,
   record: Undo["record"],
@@ -150,7 +156,7 @@ const applied = async (
   edit: Edit,
   record: Undo["record"],
 ): Promise<Result.Result<Applied, OpFailure>> => {
-  const pending = runAsync(write(edit))
+  const pending = write(edit)
   // Reserved BEFORE the reply, as the editor's `send` does: the frame that
   // redraws the write can arrive ahead of its answer, and a ⌘Z pressed in that
   // gap must wait for this inverse rather than spend an older one or say there
@@ -189,16 +195,71 @@ const applied = async (
  * structurally in `@olai/plugin-api`, which may not name `@olai/surface`.
  */
 export interface HeldWrites extends Writing {
-  /** Told by the row's `apply`, for that activation. */
-  readonly holdEdits: (table: EditWriters) => () => void
-  /** The raw send, for the one caller that needs the promise before it is
+  /** Told by the row's `apply`, for that activation, with the connection its
+   *  edits wait on when one is cut. The release ends every edit still waiting
+   *  for a connection through this hold. */
+  readonly holdEdits: (table: EditWriters, connection: Connection) => () => void
+  /** The door itself, for the one caller that needs the promise before it is
    *  awaited: the row editor reserves its place on the undo stack while the
    *  write is still in flight. */
-  readonly writeEdit: EditWriter
+  readonly writeEdit: EditDoor
 }
 
+/** One activation's hold on the edit table, and what its edits wait with. */
+interface Holding {
+  readonly edits: EditWriters
+  readonly connection: Connection
+  /** The waits for a next connection this hold owns. */
+  readonly waits: Set<() => void>
+  /** Settles when the activation lets go of the table. */
+  readonly ended: Promise<void>
+  gone: boolean
+}
+
+/** The one cast this end makes: the structural table's answer, typed. */
+const sent = (edits: EditWriters, edit: PressedEdit) => edits.write(edit) as Effect.Effect<Applied, unknown>
+
 export const heldWrites = (): HeldWrites => {
-  const table = heldService<EditWriters>()
-  const writeEdit = ((edit) => (table.read() ?? NO_EDITS).write(edit)) as EditWriter
-  return { holdEdits: table.hold, writeEdit, ...writingWith(writeEdit) }
+  const table = heldService<Holding>()
+  const holdEdits = (edits: EditWriters, connection: Connection): (() => void) => {
+    const { promise: ended, resolve: end } = Promise.withResolvers<void>()
+    const holding: Holding = { edits, connection, waits: new Set(), ended, gone: false }
+    const release = table.hold(holding)
+    return () => {
+      holding.gone = true
+      release()
+      for (const dispose of holding.waits) dispose()
+      holding.waits.clear()
+      end()
+    }
+  }
+  /**
+   * THE EDIT DOOR. The press is minted here, once per edit, and every time the
+   * edit is sent it carries the same one: an edit cut with its connection
+   * (`cutWithConnection`) is made again once the next connection stands, on
+   * the wire's own facts and never a timer (`./again.ts`), and the server
+   * answers a press it has taken with its own answer instead of writing it
+   * twice (`@olai/edit-intents`' `editPresses`). Every other failure is handed
+   * back, and nothing is made again.
+   *
+   * THE WAIT BELONGS TO THE HOLD the edit was sent through. An edit still
+   * waiting when its row lets go of the table ends there, answered in the
+   * words this door gives an edit nothing is holding — it is not sent through
+   * a table some later activation holds, which never saw it.
+   *
+   * A KEY IS NOT FINISHED WHILE ITS EDIT WAITS: the whole door is one hold on
+   * `./quiescence.ts`, so `data-keys-settling` is not `"0"` until the final
+   * answer.
+   */
+  const writeEdit: EditDoor = (edit) => {
+    const holding = table.read()
+    if (holding === undefined) return runAsync(sent(NO_EDITS, edit))
+    const pressed: PressedEdit = { ...edit, press: randomUuid() }
+    return quiescence.holding(throughDoor(
+      holding.connection,
+      (epoch) => Promise.race([nextConnection(holding.connection, epoch, holding.waits), holding.ended]),
+      () => sent(holding.gone ? NO_EDITS : holding.edits, pressed),
+    ))
+  }
+  return { holdEdits, writeEdit, ...writingWith(writeEdit) }
 }

@@ -48,7 +48,7 @@ export { surface } from "./core.ts"
 /** What a keyboard may do — one tagged union, and what a write that landed
  *  says. See {@link ./edit.ts}. The union is what makes the server's mapping
  *  onto ops requests total. */
-export { type Applied, Anchor, Edit } from "./edit.ts"
+export { type Applied, Anchor, Edit, PressedEdit } from "./edit.ts"
 
 /** What a reader meant by a press, and which links are not the app's — one
  *  rule, shared by the app's listener and shipped into the sealed frame. */
