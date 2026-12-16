@@ -41,7 +41,7 @@ Feature: Retrying a refused session belongs to the node shown by that tab
       """
     And I open the outline "lanes.olai"
     When the agent refuses to load a conversation
-    And this tab's updates are held from when it asks for the chat of the node "install"
+    And the answers to this tab's request for the chat of the node "install" are held
     And I press the agent "install"
     Then the panel says the conversation could not be opened
     And the refusal still offers a retry

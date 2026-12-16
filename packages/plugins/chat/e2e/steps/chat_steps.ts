@@ -3477,22 +3477,22 @@ When("I try to open it again", async function (this: OlaiWorld) {
   await again.click();
 });
 
-/** THE TAB'S UPDATES HELD FROM THE MOMENT IT ASKS FOR A NODE'S OWN CHAT: the
- *  state reading addressed to the node (`chat/state/get` with `{ node }`),
- *  which is what a view asks for once the roster says the node's bound session
- *  was refused. That answer, and everything after it, waits for the release;
- *  the connection's keep-alive does not (`@olai/tests/harness/wire_hold.ts`).
+/** THE ANSWER TO ONE QUESTION HELD: the tab's state reading addressed to the
+ *  node itself (`chat/state/get` with `{ node }`), which is what a view asks
+ *  for once the roster says the node's bound session was refused. Only that
+ *  request's answers wait for the release, by request id; the refusal on the
+ *  session's own reading, the roster and the keep-alive arrive when they do,
+ *  in whatever order the server sends them (`@olai/tests/harness/wire_hold.ts`).
  *  The harness knows nothing of chat's wire: this predicate is chat's. */
 When(
-  "this tab's updates are held from when it asks for the chat of the node {string}",
+  "the answers to this tab's request for the chat of the node {string} are held",
   function (this: OlaiWorld, node: string) {
     const hold = wireHoldOf(this);
     assert.ok(hold, "this tab's socket was never routed through a hold");
-    hold.holdFrom(
+    hold.holdAnswersTo(
       (tag, payload) =>
         tag === "surface/chat/state/get" && typeof payload === "object" && payload !== null &&
         "node" in payload && payload.node === node,
-      "updates",
     );
   },
 );

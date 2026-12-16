@@ -1,8 +1,10 @@
 /**
- * ONE OWNER FOR HOLDING A TAB'S SOCKET, and the three things holding can mean.
+ * THE OWNER OF HOLDING A TAB'S UPDATES, and the things holding can mean.
  *
- * A step that holds what the server sends a tab is asking one of two
- * questions, and for a long time one phrase asked both:
+ * Other step files route this socket for questions of their own (a throttled
+ * link, a socket that blinks, one feature's held page answers); none of them
+ * holds everything, so none starves the connection check. This module is the
+ * one that holds, and it says which of these a scenario means:
  *
  *   - "this tab's UPDATES are late" — a slow link, a busy server: the answers
  *     the page is waiting for have not arrived, but the connection is fine. A
@@ -18,11 +20,13 @@
  *   - "this tab's SOCKET has gone silent" — the half-open link a laptop sleep
  *     leaves behind. Everything is held, the keep-alive included, and the
  *     tab's watchdog is what the scenario is about.
- *
- * And a third shape, for a scenario about a moment rather than a step: the
- * hold that BEGINS at a request, the instant the tab asks a given question,
- * so that question's answer and everything after it waits. The caller supplies
- * the question (tag and payload); this module learns no plugin's wire.
+ *   - "the answer to ONE QUESTION is late" — the answers to the requests a
+ *     caller's predicate accepts (tag and payload) wait, by request id, and
+ *     every other frame arrives when it does. The caller supplies the
+ *     question; this module learns no plugin's wire.
+ *   - "a request NEVER REACHED THE SERVER" — the next request a predicate
+ *     accepts is kept from the server: the page sent it and the server never
+ *     hears of it.
  *
  * The judging is pure ({@link passesHold}, {@link WireHold}) and has its own
  * unit test (`wire_hold.test.ts`); {@link routeHold} is the one place it meets
@@ -30,6 +34,9 @@
  * the world, so the state ends with the scenario that made it.
  */
 
+// The framework's defaults, which are the tab's own timing because the wire
+// (`@olai/web`'s `client/wire.ts`) passes none. If the wire ever tunes its
+// heartbeat, the clock steps must take the numbers from there instead.
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, DEFAULT_HEARTBEAT_TIMEOUT_MS } from "@kolu/surface/heartbeat";
 import type { Page } from "playwright";
 
@@ -79,12 +86,14 @@ export interface PageEnd {
   send(line: string): void;
 }
 
-/** A question a caller wants the hold to begin at. */
+/** A question a caller names: a request's tag and payload. */
 export type Asks = (tag: string, payload: unknown) => boolean;
 
 interface Socket {
   readonly end: PageEnd;
   readonly liveness: Set<string>;
+  /** Requests on this socket whose answers wait for the release. */
+  readonly asked: Set<string>;
   closed: boolean;
 }
 
@@ -104,7 +113,10 @@ export interface Mark {
 
 export class WireHold {
   #holding: Holding = "nothing";
-  #asks: { readonly asks: Asks; readonly holding: Exclude<Holding, "nothing"> } | undefined;
+  /** The question whose answers wait, until the release. */
+  #asks: Asks | undefined;
+  /** The next request kept from the server; spent once it is. */
+  #keep: Asks | undefined;
   readonly #queue: Array<{ readonly socket: Socket; readonly line: string }> = [];
   readonly #sockets: Array<Socket> = [];
   readonly #checks: Array<Check> = [];
@@ -112,6 +124,16 @@ export class WireHold {
 
   get holding(): Holding {
     return this.#holding;
+  }
+
+  /** Whether a request {@link keepNext} named is still to come. */
+  get keeping(): boolean {
+    return this.#keep !== undefined;
+  }
+
+  /** Whether the tab has asked a question whose answers are held. */
+  get asked(): boolean {
+    return this.#sockets.some((socket) => socket.asked.size > 0);
   }
 
   /** How many frames are waiting for release. */
@@ -122,13 +144,18 @@ export class WireHold {
   /** Begin holding, now. */
   hold(what: Exclude<Holding, "nothing">): void {
     this.#holding = what;
-    this.#asks = undefined;
   }
 
-  /** Begin holding `what` at the first request the tab sends that `asks`
-   *  accepts — that request's answers are held with everything after it. */
-  holdFrom(asks: Asks, what: Exclude<Holding, "nothing">): void {
-    this.#asks = { asks, holding: what };
+  /** Hold the answers to every request the tab sends from now on that `asks`
+   *  accepts, by request id, until the release. Nothing else waits. */
+  holdAnswersTo(asks: Asks): void {
+    this.#asks = asks;
+  }
+
+  /** Keep the next request the tab sends that `asks` accepts from the server:
+   *  it never arrives there. Spent on that one request. */
+  keepNext(asks: Asks): void {
+    this.#keep = asks;
   }
 
   /** Stop holding, and send what was held in the order it arrived. A frame
@@ -137,6 +164,7 @@ export class WireHold {
   release(): void {
     this.#holding = "nothing";
     this.#asks = undefined;
+    for (const socket of this.#sockets) socket.asked.clear();
     for (const { socket, line } of this.#queue.splice(0)) {
       if (!socket.closed) socket.end.send(`${line}\n`);
     }
@@ -144,7 +172,7 @@ export class WireHold {
 
   /** A socket opened. The returned handle is what its traffic is told to. */
   opened(end: PageEnd): Socket {
-    const socket: Socket = { end, liveness: new Set(), closed: false };
+    const socket: Socket = { end, liveness: new Set(), asked: new Set(), closed: false };
     this.#sockets.push(socket);
     this.#changed();
     return socket;
@@ -155,22 +183,35 @@ export class WireHold {
     this.#changed();
   }
 
-  /** The page sent `message`. Nothing the page sends is held; this only
-   *  learns which requests are liveness checks, and arms a hold that begins
-   *  at a request. */
-  fromPage(socket: Socket, message: string | Buffer): void {
+  /** The page sent `message`; answers what goes on to the server. This
+   *  learns which requests are liveness checks and which are asked about, and
+   *  keeps from the server the one request {@link keepNext} names. A message
+   *  with nothing kept goes on exactly as it came. */
+  fromPage(socket: Socket, message: string | Buffer): string | Buffer {
+    let kept = false;
+    const onward: Array<string> = [];
     for (const line of linesOf(message)) {
       const frame = JSON.parse(line) as Frame;
-      if (frame._tag !== "Request") continue;
+      const tag = frame._tag === "Request" && typeof frame.tag === "string" ? frame.tag : undefined;
+      if (tag !== undefined && this.#keep?.(tag, frame.payload) === true) {
+        this.#keep = undefined;
+        kept = true;
+        this.#changed();
+        continue;
+      }
+      onward.push(line);
+      if (tag === undefined) continue;
       if (isLivenessRequest(frame)) {
         const id = String(frame.id);
         socket.liveness.add(id);
         this.#checks.push({ socket, id, answered: false });
         this.#changed();
-      } else if (this.#asks !== undefined && typeof frame.tag === "string" && this.#asks.asks(frame.tag, frame.payload)) {
-        this.hold(this.#asks.holding);
+      } else if (this.#asks?.(tag, frame.payload) === true) {
+        socket.asked.add(String(frame.id));
+        this.#changed();
       }
     }
+    return kept ? onward.map((line) => `${line}\n`).join("") : message;
   }
 
   /** The server sent `message` to `socket`: pass each line on, or queue it. */
@@ -183,7 +224,8 @@ export class WireHold {
         if (check !== undefined) check.answered = true;
         if (frame._tag === "Exit") socket.liveness.delete(String(frame.requestId));
       }
-      const waits = this.#holding === "everything" || (this.#holding === "updates" && !live);
+      const asked = (frame._tag === "Chunk" || frame._tag === "Exit") && socket.asked.has(String(frame.requestId));
+      const waits = asked || this.#holding === "everything" || (this.#holding === "updates" && !live);
       if (waits) this.#queue.push({ socket, line });
       else socket.end.send(`${line}\n`);
       if (live) this.#changed();
@@ -201,18 +243,14 @@ export class WireHold {
     return this.#checks.slice(since.checks).some((one) => one.answered);
   }
 
-  /** Whether the tab sent a liveness check after `since` at all. */
-  checkSentSince(since: Mark): boolean {
-    return this.#checks.length > since.checks;
-  }
 
   /** Whether the tab opened a socket after `since`. */
   openedSince(since: Mark): boolean {
     return this.#sockets.length > since.sockets;
   }
 
-  /** Resolve once `check` holds, re-asked at every socket and liveness event
-   *  this hold sees; fail after `timeout` saying what was waited for. */
+  /** Resolve once `check` holds, re-asked at every socket, liveness, asked
+   *  and kept request event this hold sees; fail after `timeout` saying what was waited for. */
   until(check: () => boolean, describe: string, timeout: number): Promise<void> {
     if (check()) return Promise.resolve();
     const { promise, resolve, reject } = Promise.withResolvers<void>();
@@ -246,8 +284,8 @@ export const routeHold = (page: Page, hold: WireHold): Promise<void> =>
     const server = client.connectToServer();
     const socket = hold.opened({ send: (line) => client.send(line) });
     client.onMessage((message) => {
-      hold.fromPage(socket, message);
-      server.send(message);
+      const onward = hold.fromPage(socket, message);
+      if (onward.length > 0) server.send(onward);
     });
     server.onMessage((message) => hold.fromServer(socket, message));
     client.onClose((code, reason) => {

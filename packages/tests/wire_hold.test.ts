@@ -104,26 +104,45 @@ test("release keeps arrival order and drops what a closed socket was owed", () =
   expect(second.got.length).toBe(3);
 });
 
-test("a hold that begins at a request holds that request's answer and what follows", () => {
+test("only the answers to an asked request are held, and every other frame arrives when it does", () => {
   const hold = new WireHold();
   const end = pageEnd();
   const socket = hold.opened(end);
-  hold.holdFrom(
+  hold.holdAnswersTo(
     (tag, payload) =>
       tag === "surface/chat/state/get" && typeof payload === "object" && payload !== null &&
       "node" in payload && payload.node === "install",
-    "updates",
   );
-  hold.fromPage(socket, line({ _tag: "Request", id: "1", tag: "surface/chat/state/get", payload: { session: "s" } }));
-  hold.fromServer(socket, line({ _tag: "Chunk", requestId: "1", values: [] }));
-  expect(end.got.length).toBe(1);
-  hold.fromPage(socket, line({ _tag: "Request", id: "2", tag: "surface/chat/state/get", payload: { node: "install" } }));
-  hold.fromServer(socket, line({ _tag: "Chunk", requestId: "1", values: [] }));
-  hold.fromServer(socket, line({ _tag: "Chunk", requestId: "2", values: [] }));
-  expect(end.got.length).toBe(1);
+  hold.fromPage(socket, [
+    line({ _tag: "Request", id: "1", tag: "surface/chat/state/get", payload: { session: "s" } }),
+    line({ _tag: "Request", id: "2", tag: "surface/chat/state/get", payload: { node: "install" } }),
+  ].join("\n"));
+  hold.fromServer(socket, line({ _tag: "Chunk", requestId: "2", values: ["held"] }));
+  hold.fromServer(socket, line({ _tag: "Chunk", requestId: "1", values: ["passes"] }));
+  hold.fromServer(socket, line({ _tag: "Exit", requestId: "2", exit: {} }));
+  hold.fromServer(socket, line({ _tag: "Pong" }));
+  expect(end.got.map((one) => JSON.parse(one)._tag)).toEqual(["Chunk", "Pong"]);
   expect(hold.queued).toBe(2);
   hold.release();
-  expect(end.got.length).toBe(3);
+  expect(end.got.map((one) => JSON.parse(one).requestId)).toEqual(["1", undefined, "2", "2"]);
+});
+
+test("the next request a predicate accepts is kept from the server, and only that one", () => {
+  const hold = new WireHold();
+  const socket = hold.opened(pageEnd());
+  const save = line({ _tag: "Request", id: "5", tag: "surface/outlines/edit/apply", payload: { verb: "add" } });
+  const other = line({ _tag: "Request", id: "6", tag: "surface/outlines/page/get", payload: {} });
+  hold.keepNext((tag) => tag.endsWith("/edit/apply"));
+  // Nothing the predicate accepts: the message goes as it came.
+  const first = `${other}\n`;
+  expect(hold.fromPage(socket, first)).toBe(first);
+  expect(hold.keeping).toBe(true);
+  // The save is kept; the frame beside it in the same message still goes.
+  expect(hold.fromPage(socket, `${save}\n${other}\n`)).toBe(`${other}\n`);
+  expect(hold.keeping).toBe(false);
+  // The same save made again on the next socket reaches the server.
+  const next = hold.opened(pageEnd());
+  expect(hold.fromPage(next, `${save}\n`)).toBe(`${save}\n`);
 });
 
 test("a wait resolves on the event it waits for", async () => {
@@ -132,7 +151,7 @@ test("a wait resolves on the event it waits for", async () => {
   const opened = hold.until(() => hold.openedSince(since), "a socket opened", 1_000);
   hold.opened(pageEnd());
   await opened;
-  await expect(hold.until(() => hold.checkSentSince(since), "a check was sent", 10)).rejects.toThrow(
-    "timed out after 10ms waiting until a check was sent",
+  await expect(hold.until(() => hold.checkAnsweredSince(since), "a check was answered", 10)).rejects.toThrow(
+    "timed out after 10ms waiting until a check was answered",
   );
 });

@@ -63,6 +63,7 @@ import {
   START_LINE,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts";
 
 // ── opening an editor ──────────────────────────────────────────────────
 
@@ -593,6 +594,15 @@ Then("the refusal is announced at once", async function (this: OlaiWorld) {
 
 Then("the nudge is announced politely", async function (this: OlaiWorld) {
   await announcedAs(this, EDIT_NUDGE, "politely", "nudge");
+});
+
+/** A SAVE THE SERVER NEVER HEARD: the next edit this tab sends is kept from
+ *  the server (`@olai/tests/harness/wire_hold.ts`), so the page waits for an
+ *  answer to a call that was never made. */
+When("this tab's next save of a row is kept from the server", function (this: OlaiWorld) {
+  const hold = wireHoldOf(this);
+  assert.ok(hold, "this tab's socket was never routed through a hold");
+  hold.keepNext((tag) => tag === "surface/outlines/edit/apply");
 });
 
 /** ...and the refusal alone, on every row: a write the server took must not

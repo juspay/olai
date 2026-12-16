@@ -1,5 +1,5 @@
 import * as assert from "node:assert";
-import { Given, When } from "@cucumber/cucumber";
+import { Given, Then, When } from "@cucumber/cucumber";
 import type { Page } from "playwright";
 import type { OlaiWorld } from "../support/world.ts";
 import { PANE, NOTHING, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "../support/world.ts";
@@ -77,6 +77,28 @@ When("the tab's connection check comes due", async function (this: OlaiWorld) {
     POLL_TIMEOUT,
   );
   await page.clock.fastForward(DEFAULT_HEARTBEAT_TIMEOUT_MS);
+});
+
+/** ...and the claim a hold of UPDATES makes: the check was answered, so the
+ *  socket the tab had is the socket it still has. */
+Then("the tab has opened no new socket since the connection check came due", function (this: OlaiWorld) {
+  const since = dueFrom.get(this);
+  assert.ok(since, "no connection check has come due in this scenario");
+  assert.ok(!heldWire(this).openedSince(since), "the tab dialled again after the connection check came due");
+});
+
+/** A row's step named a question whose answers are held
+ *  (`WireHold.holdAnswersTo`), and the tab has asked it. */
+When("the tab has asked the question whose answers are held", async function (this: OlaiWorld) {
+  const hold = heldWire(this);
+  await hold.until(() => hold.asked, "the tab asked the question whose answers are held", POLL_TIMEOUT);
+});
+
+/** The request a row's step named for keeping (`WireHold.keepNext`) has been
+ *  sent, and kept: the server never heard it. */
+When("the tab has sent the request kept from the server", async function (this: OlaiWorld) {
+  const hold = heldWire(this);
+  await hold.until(() => !hold.keeping, "the tab sent the request kept from the server", POLL_TIMEOUT);
 });
 
 When("the tab opens a new socket", async function (this: OlaiWorld) {

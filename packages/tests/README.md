@@ -57,12 +57,12 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 373 features and 2960 Gherkin `Scenario`/`Scenario Outline` entries, 74 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 352 of the 373 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
+This suite is 373 features and 2962 Gherkin `Scenario`/`Scenario Outline` entries, 74 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 352 of the 373 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
 | `chat` | 84 | 782 | | `plugin-inspector` | 4 | 33 |
-| `outlines` | 65 | 595 | | `search` | 9 | 32 |
+| `outlines` | 65 | 597 | | `search` | 9 | 32 |
 | `navigation` | 16 | 192 | | `vault` | 5 | 31 |
 | `markdown` | 19 | 183 | | `codex` | 6 | 30 |
 | `journal` | 9 | 105 | | `agent-distro` | 8 | 25 |
@@ -647,8 +647,8 @@ A first paint that never comes fails on its time limit, and the locator it
 waited for is not the reason. So the error carries the page's own account
 (`world.whatThePageHad`): whether `#root` is empty, the host's "olai couldn't
 start" notice if it is up, the connection card if the frame is drawn, the
-requests still unanswered or refused, and the last lines of this tab's
-connection diary from the server's log. `shell_rows.feature` asks for the same
+requests still unanswered or refused, and the last browser connection-diary
+lines the server logged since the scenario began. `shell_rows.feature` asks for the same
 account directly from a page whose boot answer was refused.
 
 For cross-tab plugin changes, the controlling tab's switch is not a receipt
@@ -698,7 +698,7 @@ Both were measured under load, and both failed fifteen seconds later on a file t
 
 **A search asserted before the query it typed has been answered.** The shortlist, the filter bar, the ⌘K palette and the `@` list all publish `data-asked` — which query the rows on screen answer. `support/shortlist.ts` waits on it. A negative (`the palette lists no document`) that held after one frame was reading the previous query's rows.
 
-**A hold that starved the connection check.** A scenario that holds a tab's updates means "the answers are late", and the tab is checking all the while whether the connection is there: a `Request` ending in `system/live` every fifteen seconds, given up on ten seconds after it goes unanswered (`@kolu/surface`'s `heartbeat.ts`). A hold that queued the answer to that check as well turned a late answer into a reconnect once the hold outlasted one check — which is exactly what a slow machine does to a hold — and every call in flight was cut: `draft_handoff.feature`'s save came back as *the connection this call was on went before the server answered it*, the caret went back to the old draft, and the text typed for the clicked row landed in the wrong one. `support/wire_hold.ts` is the one owner of the hold now, and it says which of two things a scenario means. `I hold incoming updates to the original browser tab` holds everything but the `Pong` and the answers to the check, so a hold of any length is a slow tab; `this tab's socket stops answering` holds everything, which is the half-open link `the_wire_recovers.feature` and `the_link_diary.feature` are about. A third shape begins at a request: a row's own step hands the hold a predicate over the tab's next `Request` (tag and payload), and that request's answer and everything after it wait from there.
+**A hold that starved the connection check.** A scenario that holds a tab's updates means "the answers are late", and the tab is checking all the while whether the connection is there: a `Request` ending in `system/live` every fifteen seconds, given up on ten seconds after it goes unanswered (`@kolu/surface`'s `heartbeat.ts`). A hold that queued the answer to that check as well turned a late answer into a reconnect once the hold outlasted one check — which is exactly what a slow machine does to a hold — and every call in flight was cut: `draft_handoff.feature`'s save came back as *the connection this call was on went before the server answered it*, the caret went back to the old draft, and the text typed for the clicked row landed in the wrong one. `support/wire_hold.ts` is the one owner of the hold now, and it says which of two things a scenario means. `I hold incoming updates to the original browser tab` holds everything but the `Pong` and the answers to the check, so a hold of any length is a slow tab; `this tab's socket stops answering` holds everything, which is the half-open link `the_wire_recovers.feature` and `the_link_diary.feature` are about. Two narrower shapes take a predicate a row's own step supplies over the tab's `Request` frames (tag and payload): the answers to the requests it accepts wait for the release, by request id, while every other frame arrives when it does; or the next request it accepts is kept from the server altogether, which is a save the server never heard.
 
 None of the seven mistakes is fixed by a longer timeout, and a step that needed one was asking the wrong question. This one is the sharpest case: the gesture was *lost*, so the fifteen seconds are the budget and not the latency, and a minute would fail the same way.
 
