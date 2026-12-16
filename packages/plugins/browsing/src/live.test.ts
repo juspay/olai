@@ -26,25 +26,46 @@ test("CDP calls frame with or without a session; answers, refusals and events de
 })
 
 /** A browser double: a launch the test settles, and a CDP connection that
- *  records every call and lets the test speak events. */
+ *  records every call and lets the test speak events.
+ *
+ *  It keeps Chromium's one screencast rule: a session runs at most one, so a
+ *  second `Page.startScreencast` before a stop is refused the way Chromium
+ *  refuses it. `holdAnswer` keeps the next call of a method waiting for its
+ *  answer — the browser has done it, olai has not heard — until the test
+ *  lets it go. */
 const double = () => {
   const calls: Array<{ method: string; params: Record<string, unknown>; sessionId?: string }> = []
+  const casting = new Set<string | undefined>()
+  const holds = new Map<string, Deferred.Deferred<void>>()
   const listeners = new Set<(event: CdpEvent) => void>()
   const launches: Array<{ exited: Deferred.Deferred<string>; released: boolean }> = []
   let gate: Deferred.Deferred<void> | null = null
   let failNext: string | null = null
   let targets: Array<Record<string, unknown>> = [{ targetId: "T1", type: "page", title: "blank", url: "about:blank" }]
   const retitled = new Map<string, Record<string, unknown>>()
+  const answer = (method: string, params: Record<string, unknown>, sessionId: string | undefined): Effect.Effect<Record<string, unknown>, CdpFailure> => {
+    if (method === "Page.startScreencast") {
+      if (casting.has(sessionId)) return Effect.fail(new CdpFailure({ why: "Screencast is already active" }))
+      casting.add(sessionId)
+    }
+    if (method === "Page.stopScreencast") casting.delete(sessionId)
+    if (method === "Target.getTargets") return Effect.succeed({ targetInfos: targets })
+    if (method === "Target.attachToTarget") return Effect.succeed({ sessionId: `S-${String(params["targetId"])}` })
+    if (method === "Target.createTarget") return Effect.succeed({ targetId: "T9" })
+    if (method === "Target.getTargetInfo") return Effect.succeed({ targetInfo: { ...targets.find((one) => one["targetId"] === params["targetId"]), ...retitled.get(String(params["targetId"])) } })
+    if (method === "Page.navigate" && params["url"] === "https://refused.example") return Effect.succeed({ errorText: "net::ERR_NAME_NOT_RESOLVED" })
+    if (method === "Target.closeTarget" && params["targetId"] === "gone") return Effect.fail(new CdpFailure({ why: "No target with given id found" }))
+    return Effect.succeed({})
+  }
   const cdp: Cdp = {
     send: (method, params = {}, sessionId) => Effect.suspend(() => {
       calls.push({ method, params, ...(sessionId === undefined ? {} : { sessionId }) })
-      if (method === "Target.getTargets") return Effect.succeed({ targetInfos: targets })
-      if (method === "Target.attachToTarget") return Effect.succeed({ sessionId: `S-${String(params["targetId"])}` })
-      if (method === "Target.createTarget") return Effect.succeed({ targetId: "T9" })
-      if (method === "Target.getTargetInfo") return Effect.succeed({ targetInfo: { ...targets.find((one) => one["targetId"] === params["targetId"]), ...retitled.get(String(params["targetId"])) } })
-      if (method === "Page.navigate" && params["url"] === "https://refused.example") return Effect.succeed({ errorText: "net::ERR_NAME_NOT_RESOLVED" })
-      if (method === "Target.closeTarget" && params["targetId"] === "gone") return Effect.fail(new CdpFailure({ why: "No target with given id found" }))
-      return Effect.succeed({})
+      // The browser acts on the call as it arrives; only its answer is held.
+      const answered = answer(method, params, sessionId)
+      const held = holds.get(method)
+      if (held === undefined) return answered
+      holds.delete(method)
+      return Effect.andThen(Deferred.await(held), answered)
     }),
     listen: (listener) => Effect.acquireRelease(Effect.sync(() => { listeners.add(listener) }), () => Effect.sync(() => { listeners.delete(listener) })),
     closed: Effect.never,
@@ -66,6 +87,8 @@ const double = () => {
         }
         const held = { exited: Deferred.makeUnsafe<string>(), released: false }
         launches.push(held)
+        // A new process runs no screencast yet.
+        casting.clear()
         yield* Effect.addFinalizer(() => Effect.sync(() => { held.released = true }))
         return { pid: 4000 + launches.length, endpoint: `ws://127.0.0.1:1/devtools/browser/${launches.length}`, pipe: undefined as never, exited: Deferred.await(held.exited) }
       }),
@@ -82,6 +105,8 @@ const double = () => {
     setTargets: (next: Array<Record<string, unknown>>) => { targets = next },
     retitle: (targetId: string, title: string) => { retitled.set(targetId, { title }) },
     listening: () => listeners.size,
+    holdAnswer: (method: string) => { const gate = Deferred.makeUnsafe<void>(); holds.set(method, gate); return gate },
+    casting: () => [...casting],
   }
 }
 
@@ -436,6 +461,33 @@ test("a pane joining after a resize is handed a picture of the viewport this tab
   browser.emit(frame("S-T1", 4, { width: 640, height: 400 }))
   const seen = [...(yield* Fiber.join(watching))].map((got) => got._tag === "frame" ? got.jpeg : got.says)
   expect(seen).toEqual(["JPEG1", "JPEG2", "JPEG3", "JPEG4"])
+})))
+
+test("a resize's restart racing the last pane's leaving leaves no screencast that nothing tracks", () => run(Effect.gen(function*() {
+  const browser = double()
+  const live = yield* openLive(browser.options())
+  yield* live.start
+  const ask = { targetId: "T1", quality: 60 }
+  const leaving = yield* Effect.forkChild(Stream.runDrain(live.screencast(ask)))
+  yield* Effect.sleep("10 millis")
+  // A resize stops the screencast to restart it at the new size, and the
+  // stop's answer is late...
+  const late = browser.holdAnswer("Page.stopScreencast")
+  const resizing = yield* Effect.forkChild(live.resize("T1", { width: 640, height: 400 }))
+  yield* Effect.sleep("10 millis")
+  // ...when the last pane on the tab leaves, which stops it too.
+  const left = yield* Effect.forkChild(Fiber.interrupt(leaving))
+  yield* Effect.sleep("10 millis")
+  yield* Deferred.succeed(late, undefined)
+  yield* Fiber.join(resizing)
+  yield* Fiber.join(left)
+  // Nobody watches the tab, so nothing runs on it...
+  expect(browser.casting()).toEqual([])
+  // ...and the next pane to watch it is shown its pictures, not refused.
+  const next = yield* Effect.forkChild(Stream.runHead(live.screencast(ask)))
+  yield* Effect.sleep("10 millis")
+  browser.emit(frame("S-T1", 1, { width: 640, height: 400 }))
+  expect(Option.map(yield* Fiber.join(next), (got) => got._tag === "frame" ? got.jpeg : got.says)).toEqual(Option.some("JPEG1"))
 })))
 
 test("a sized tab is sized again once each of its own new pages has loaded, which a navigation's screencast drops", () => run(Effect.gen(function*() {

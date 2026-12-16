@@ -12,7 +12,7 @@
  * press would be a different gesture. A refusal is shown in the pane's own
  * words line and is never thrown.
  */
-import { Effect, Fiber, Stream } from "effect"
+import { Effect, Fiber } from "effect"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { useGo, useShown } from "olai-plugin-navigation/routing"
 import type { Route } from "olai-plugin-navigation/routes"
@@ -21,6 +21,7 @@ import { TESTID } from "../testids.ts"
 import { clampViewport, type FrameMeta, type InputEvent, type Standing } from "../wire.ts"
 import type { Browsing } from "./client.ts"
 import { addressOf, keptByPane, keyOf, mouseOf, pagePoint } from "./gestures.ts"
+import { sayOf, watchPictures } from "./pictures.ts"
 
 export interface Shown {
   readonly targetId: string | null
@@ -52,12 +53,6 @@ const pictureOf = (base64: string): string => {
   const bytes = new Uint8Array(text.length)
   for (let at = 0; at < text.length; at++) bytes[at] = text.charCodeAt(at)
   return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }))
-}
-
-const sayOf = (failure: unknown): string => {
-  const says = (failure as { readonly says?: unknown } | null)?.says
-  if (typeof says === "string") return says
-  return failure instanceof Error ? failure.message : String(failure)
 }
 
 export function BrowserPage(props: {
@@ -108,8 +103,8 @@ export function BrowserPage(props: {
   createEffect(() => [shown(), up(), present(), visible()] as const, ([targetId, pid, open, seen], before) => {
     if (before === undefined || before[0] !== targetId || before[1] !== pid || before[2] !== open) show(null)
     if (!seen || targetId === null || pid === null || !open) return
-    const fiber = Effect.runFork(Stream.runForEach(props.browsing.watch({ targetId, ...ASK }), (got) => Effect.sync(() => {
-      if (got._tag === "frame") {
+    const fiber = Effect.runFork(watchPictures(props.browsing.watch({ targetId, ...ASK }), {
+      draw: (got) => {
         show({ src: pictureOf(got.jpeg), meta: got.meta })
         // The first frame AT THE SIZE ASKED, once the row has answered, is the
         // new layout. Not merely the first one after the answer: frames the
@@ -119,9 +114,9 @@ export function BrowserPage(props: {
           awaiting = null
           setSettled(want)
         }
-      }
-      else say(got.says)
-    })).pipe(Effect.catchCause(() => Effect.void)))
+      },
+      say,
+    }))
     return () => { void Effect.runPromise(Fiber.interrupt(fiber)) }
   })
 
