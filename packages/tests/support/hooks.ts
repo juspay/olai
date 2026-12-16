@@ -2031,6 +2031,9 @@ Before(
     // which arrived after a step started watching, are both questions asked of
     // the same list afterwards (see `world.offSite` / `world.watchRequests`).
     this.unanswered = new Set();
+    // Where this scenario's lines in the server's log begin: a shared server's
+    // box holds every scenario's that borrowed it.
+    this.logFrom = { box: this.serverLog, at: this.serverLog.text.length };
     this.page.on("request", (request) => {
       this.requests.push(request.url());
       this.unanswered.add(request);

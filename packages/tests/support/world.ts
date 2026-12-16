@@ -41,7 +41,7 @@ import type { Server } from "node:net";
 import * as path from "node:path";
 import * as os from "node:os";
 
-import { LONG_PRESS_MS, selector } from "@olai/web/testlib"
+import { BOOT_NOTICE_NAME, LONG_PRESS_MS, selector } from "@olai/web/testlib"
 // ...and the PLUGINS' half of the same table, which is where the bulk of this
 // file's selectors now come from. The ids split by RENDERER — a scenario
 // asserting on the padi pill is asserting on `olai-plugin-kolu`'s output, not
@@ -167,7 +167,7 @@ export const addressOf = (url: URL): string =>
 
 export const POLL_TIMEOUT = 15_000;
 
-/** How many of this tab's connection-diary lines a page's account quotes
+/** How many browser connection-diary lines a page's account quotes
  *  ({@link OlaiWorld.whatThePageHad}): the last dial, its answer and what
  *  became of it, with room for a redial. */
 const DIARY_LINES = 8;
@@ -1756,6 +1756,10 @@ export class OlaiWorld extends World {
    *  dropped the stale-tab line when it arrived in the gap between "serving"
    *  and the new listener — the restart flake under load. */
   serverLog: { text: string } = { text: "" };
+  /** Where this scenario began in {@link serverLog}'s box: a shared server's
+   *  log holds every scenario's lines that borrowed it. A box replaced since
+   *  (a restarted server) is this scenario's from its start. */
+  logFrom: { readonly box: { text: string }; readonly at: number } = { box: this.serverLog, at: 0 };
   /** How many listing asks the agents had been through when a scenario
    *  noted it — `null` until one does, so comparing is a sentence about
    *  noted-and-now, never about a zero the scenario forgot to set. */
@@ -1843,16 +1847,16 @@ export class OlaiWorld extends World {
    * `host/boot-status.ts`), a page whose root is empty, a plugin chunk that
    * never arrived, a socket that never answered. So this says what there was
    * instead — the root, the notice, the connection card if the frame is drawn,
-   * the requests still unanswered or refused, and the last lines of this tab's
-   * connection diary in the server's log. {@link settle}'s timeout adds it to
+   * the requests still unanswered or refused, and the last browser
+   * connection-diary lines the server logged since this scenario began. {@link settle}'s timeout adds it to
    * its error; a scenario asks it directly.
    */
   async whatThePageHad(): Promise<string> {
     const lines = ["what the page had:"];
     try {
-      const seen = await this.page.evaluate(({ offline, health }) => {
+      const seen = await this.page.evaluate(({ offline, health, noticeName }) => {
         const root = document.getElementById("root");
-        const notice = document.querySelector('[role="alert"][aria-label="olai couldn\'t start"]');
+        const notice = [...document.querySelectorAll('[role="alert"]')].find((one) => one.getAttribute("aria-label") === noticeName) ?? null;
         const card = document.querySelector(offline);
         const dot = document.querySelector(health);
         return {
@@ -1863,7 +1867,7 @@ export class OlaiWorld extends World {
           card: card === null ? null : card.getAttribute("data-connection"),
           health: dot === null ? null : dot.getAttribute("aria-label"),
         };
-      }, { offline: OFFLINE, health: HEALTH });
+      }, { offline: OFFLINE, health: HEALTH, noticeName: BOOT_NOTICE_NAME });
       lines.push(
         `  root: ${seen.root}`,
         `  startup notice: ${seen.notice ?? "none"}`,
@@ -1880,8 +1884,12 @@ export class OlaiWorld extends World {
     const waiting = [...this.unanswered].map((request) => `${request.method()} ${asked(request.url())}`);
     lines.push(`  requests still unanswered: ${waiting.length === 0 ? "none" : waiting.join(", ")}`);
     lines.push(`  requests refused: ${this.refused.length === 0 ? "none" : this.refused.map((one) => `${asked(one.url)} (${one.why})`).join(", ")}`);
-    const diary = this.serverLog.text.split("\n").filter((line) => line.includes("side=browser")).slice(-DIARY_LINES);
-    lines.push(`  connection diary, last ${DIARY_LINES} lines: ${diary.length === 0 ? "none" : ""}`, ...diary.map((line) => `    ${line}`));
+    const log = this.logFrom.box === this.serverLog ? this.serverLog.text.slice(this.logFrom.at) : this.serverLog.text;
+    const diary = log.split("\n").filter((line) => line.includes("side=browser")).slice(-DIARY_LINES);
+    lines.push(
+      `  browser connection diary since this scenario began, last ${DIARY_LINES} lines: ${diary.length === 0 ? "none" : ""}`,
+      ...diary.map((line) => `    ${line}`),
+    );
     return lines.join("\n");
   }
 

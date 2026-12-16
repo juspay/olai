@@ -1,7 +1,7 @@
 import { TESTID } from "@olai/bundle/testids"
 import * as assert from "node:assert";
 import { Given, Then, When } from "@cucumber/cucumber";
-import { BROWSER_MODULES_ID, selector } from "@olai/web/testlib"
+import { BOOT_NOTICE_NAME, BROWSER_MODULES_ID, selector } from "@olai/web/testlib"
 import type { OlaiWorld } from "../support/world.ts";
 
 const refused = new WeakMap<OlaiWorld, { url: string; requests: number }>();
@@ -47,7 +47,7 @@ const retryInPanel = (world: OlaiWorld) =>
 /** The host's own card when the renderer itself cannot start: `olai couldn't
  *  start`, the reason, and `Try again` (or `Reload page` once a retry cannot
  *  help). Plain DOM, drawn with no renderer at all (`host/boot-status.ts`). */
-const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: "olai couldn't start" });
+const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: BOOT_NOTICE_NAME });
 
 /** Where a retry still fails the offer becomes a reload: `Reload page` on the
  *  startup card, or `Reload` in the failed row's detail in the plugins panel. */
