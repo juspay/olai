@@ -1,5 +1,6 @@
-import { createMemo, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, untrack, type Accessor } from "solid-js"
 import { useMaybeRouter } from "olai-plugin-navigation/routing"
+import type { Conversing } from "../../sessions.ts"
 import type { PanelAddress } from "../../wire/session.ts"
 import type { Chat } from "../chat/state.ts"
 import { isPast } from "./past.ts"
@@ -23,6 +24,26 @@ export const useFront = (shown: Accessor<boolean>): Accessor<boolean> => useMayb
  *  `shown` is whether this view is drawn (a folded fold is not); `front` is
  *  whether the tab it stands in is the one in front. The two together decide
  *  the seat ({@link claim}). */
+/** One reading a view belongs to: the shared conversation, the node it is
+ *  for, and how it was asked for — what a second lease on it asks by. */
+type Belonging = {
+  readonly shared: Chat
+  readonly node: string
+  /** The past session the node is being read at, as `agent/session`, or
+   *  `null` while it is read at its current chat. */
+  readonly visit: string | null
+  readonly held: AgentReadings
+  readonly at: PanelAddress
+  /** The bound pair asked for, or `null` where the node itself is. */
+  readonly to: Conversing | null
+}
+const sameBelonging = (a: Belonging | null, b: Belonging | null): boolean =>
+  a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node)
+/** Whether two readings are one chat asked for two ways: the same node, at
+ *  the same visit, once by its bound session and once by the node itself. */
+const oneChat = (a: Belonging, b: Belonging): boolean =>
+  a.node === b.node && a.visit === b.visit && (a.to === null) !== (b.to === null)
+
 export const createConversation = (
   reading: Accessor<AgentReadings | undefined>,
   node: Accessor<string>,
@@ -65,7 +86,7 @@ export const createConversation = (
    * picker) remounted under an open list. The pair below is what those
    * observers are actually about, so it is what the memo compares.
    */
-  const belonging = createMemo(() => {
+  const belonging = createMemo<Belonging | null>(() => {
     const held = reading()
     if (!held || !hasPanel()) return null
     const to = pair()
@@ -77,12 +98,53 @@ export const createConversation = (
     // activation already holds for an awake chat (`./reading.ts`), so the page
     // is handed rows it has; the page's own claim to be reading is {@link claim}.
     const at = to === null ? address() : following() ? keptAddress(to) : to
-    return untrack(() => ({ shared: held.conversation(at, to), node: node() }))
-  }, {
-    equals: (a, b) => a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node),
+    const visited = held.visiting(node())
+    const visit = visited === undefined ? null : `${visited.agent}/${visited.session}`
+    return untrack(() => ({ shared: held.conversation(at, to), node: node(), visit, held, at, to }))
+  }, { equals: sameBelonging })
+  /**
+   * THE READING THE VIEW DRAWS, which is the one it asks for ({@link
+   * belonging}) once that one has answered — and until then, the one it was
+   * drawing. The rule the outline reader keeps (`olai-plugin-outlines`'
+   * `browser/reading.tsx`): the last answer STANDS while the next one is in
+   * flight. A reading with no frame yet is `CHAT_OFF`, which the panel draws
+   * as a chat that is not set up; moving to it at once drew that over a chat
+   * whose bound session had just been refused, the moment the roster said so
+   * and the view moved to the node's own reading, for as long as that reading
+   * took to answer.
+   *
+   * ONLY FOR ONE CHAT ASKED FOR TWO WAYS: the node's current chat, read once
+   * by its bound session and once by the node itself, which is the move the
+   * roster makes when it learns the session was refused, and back. Another
+   * node's chat is never drawn under this one; neither is another
+   * CONVERSATION — a past session the person opened, or a session the node was
+   * bound to afresh — whose composer would take what is typed into the wrong
+   * chat. A view with nothing drawn yet starts on what it asks for. Whatever
+   * the new reading answers with — opened, another refusal, a wait for a seat
+   * — is drawn the moment it arrives.
+   *
+   * A derivation over its own last value, not a copy: nothing is written.
+   */
+  const drawn = createMemo<Belonging | null>((prev) => {
+    const next = belonging()
+    if (next === null || prev == null || prev.shared === next.shared || !oneChat(prev, next)) return next
+    return next.shared.answered() ? next : prev
+  }, { equals: sameBelonging })
+  /**
+   * THE DRAWN READING'S LEASE, so the reading still on screen stays alive and
+   * usable — its Try again included — after {@link belonging} has let it go.
+   * Taken when the view starts drawing a reading (while `belonging` still
+   * holds it, so the same reading is leased rather than a new one made), and
+   * given back when the view draws another or goes: this computation's
+   * owner is the view's.
+   */
+  const drawnLease = createMemo(() => {
+    const current = drawn()
+    if (current !== null) untrack(() => current.held.conversation(current.at, current.to))
   })
+  createEffect(drawnLease, () => {}, { name: "chat.drawnLease" })
   const chat = createMemo<Chat | null>(() => {
-    const current = belonging()
+    const current = drawn()
     if (current === null) return null
     const held = reading()
     if (held === undefined) return null
@@ -112,6 +174,8 @@ export const createConversation = (
     equals: (a, b) => a === b || (a !== null && b !== null && "session" in a && "session" in b && a.agent === b.agent && a.session === b.session),
   })
   chatWire().streams.state.use(claim)
-  joinConversation(reading, node, chat, shown)
+  // The view names the reading it is moving to beside the one it draws, so
+  // what is said about this node's chat reaches both (`./reading.ts`).
+  joinConversation(reading, node, chat, shown, () => belonging()?.shared ?? null)
   return { pair, chat }
 }

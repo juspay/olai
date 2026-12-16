@@ -20,7 +20,10 @@ export const createAgentReadings = (agents: Roster) => {
   const newChat = createNewChat()
   const page = createPageOwners<PageSession>()
   const previews = createPreviews()
-  type View = { node: () => string; chat: () => Chat | null; shown: () => boolean }
+  /** One view of a node: the reading it draws, and the one it is moving to —
+   *  the same reading, except while the one it moves to has not answered yet
+   *  (`./conversation-reading.ts`). */
+  type View = { node: () => string; chat: () => Chat | null; asked: () => Chat | null; shown: () => boolean }
   const [views, setViews] = createSignal<readonly View[]>([])
   const isShown = (chat: Chat) => views().some(view => view.chat() === chat && view.shown())
   /** THE CONVERSATION OF A NODE AGENT THAT THE PAGE IS SHOWING, if any: the
@@ -122,15 +125,19 @@ export const createAgentReadings = (agents: Roster) => {
     return () => { if (held) { held = false; releaseUI(value) } }
   }
 
+  /** EVERY READING A VIEW OF A NODE DRAWS, OR IS MOVING TO: what is said
+   *  about the node's chat as it stands after a gesture (a fresh start's
+   *  refusal) must be on the reading drawn now and on the one about to be. */
   const readings = createMemo(() => {
     const result = new Map<string, Set<Chat>>()
     for (const view of views()) {
-      const chat = view.chat()
-      if (!chat) continue
       const node = view.node()
-      const members = result.get(node) ?? new Set<Chat>()
-      members.add(chat)
-      result.set(node, members)
+      for (const chat of [view.chat(), view.asked()]) {
+        if (!chat) continue
+        const members = result.get(node) ?? new Set<Chat>()
+        members.add(chat)
+        result.set(node, members)
+      }
     }
     return result
   }, { name: "agents.readings" })
@@ -212,7 +219,7 @@ export const createAgentReadings = (agents: Roster) => {
     /** One view of a node's conversation, for as long as it is drawn — and the
      *  answer takes it out again ({@link joinConversation}, which owns the
      *  lifetime so that the readings this view belongs to is a tracked read). */
-    addView: (view: { node: () => string; chat: () => Chat | null; shown: () => boolean }) => {
+    addView: (view: View) => {
       setViews(all => [...all, view])
       return () => setViews(all => all.filter(one => one !== view))
     },
@@ -240,8 +247,9 @@ export const joinConversation = (
   node: () => string,
   chat: () => Chat | null,
   visible: () => boolean,
+  asked: () => Chat | null = chat,
 ): void => {
-  const view = { node, chat, shown: visible }
+  const view = { node, chat, asked, shown: visible }
   createEffect(() => readings(), held => {
     if (held === undefined) return
     const withdraw = held.addView(view)
