@@ -46,6 +46,26 @@ Feature: A node's page holds its memory and conversation
     And the agent has answered "queued on the page" exactly once
     And there should be no page errors
 
+  # Until the fresh start's open is released, the old conversation is still on
+  # the page with its box live. A message sent there belongs to the new chat.
+  Scenario: A message sent while Fresh start opens goes to the new conversation
+    Given the harness keeps distinct sessions on disk
+    And I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When I ask the agent "for the new chat"
+    Then the conversation "before" holds no message "for the new chat"
+    When the agent is released
+    Then the panel has a different conversation from "before"
+    And the agent has answered "for the new chat" exactly once
+    And the chat input reads ""
+    And there should be no page errors
+
   @codex
   Scenario: A plain page uses the chosen engine
     Given I open the plain node composer for "install"

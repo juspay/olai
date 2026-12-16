@@ -20,7 +20,7 @@
  */
 
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sessionStore } from "@olai/tests/agent/session-store.ts";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
@@ -40,6 +40,7 @@ import { NOTE_REMINDER, REMINDER } from "../../src/teaching.ts";
 import { oneLine, POLL_TIMEOUT, PROP_EDIT, PROP_EDIT_KEY, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
+import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps.ts";
 import { CHATS_ROSTER as ROSTER, CHATS_ROW as ROW, openAsleep, revealChat } from "../chats_rows.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
@@ -668,6 +669,25 @@ Then("the panel is in the working conversation {string}", async function (this: 
     return await panel.getAttribute("data-session-id") === id
       && await panel.getAttribute("data-status") === "thinking";
   }, `the panel to show the running conversation ${name}`);
+});
+
+/** THE HOLD IS ON THE FRESH START'S OWN OPEN: the agent takes the marker as it
+ *  reads it at `session/new`, and the first chat was opened before the marker
+ *  was armed, so the only open that can have taken it is the fresh start's. */
+Then("the fresh start's own open is held", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => !existsSync(join(this.scratch(), MARKER.holdOpen)),
+    "the fresh start's open to reach the agent and wait there");
+});
+
+/** WHAT THE OLD CONVERSATION HOLDS, read where it is: still on the page while
+ *  the fresh start is held, with no message of mine reading `text`. */
+Then("the conversation {string} holds no message {string}", async function (this: OlaiWorld, name: string, text: string) {
+  const id = notedSessions.get(this)?.get(name);
+  assert.ok(id, `no conversation remembered as ${name}`);
+  const panel = this.chat(selector(PLUGIN_TESTID.chatPanel));
+  assert.equal(await panel.getAttribute("data-session-id"), id, `${name} is no longer on the page`);
+  assert.equal(await panel.locator(selector(PLUGIN_TESTID.chatMine)).filter({ hasText: text }).count(), 0,
+    `${name} holds my message ${JSON.stringify(text)}`);
 });
 
 Then("the panel has a different conversation from {string}", async function (this: OlaiWorld, name: string) {
