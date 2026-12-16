@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,872 entries in 355 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,962 entries in 373 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,872 entries as about 3,000 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,962 entries as about 3,100 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -104,7 +104,7 @@ One row per group of feature files.
 | --- | --- | --- |
 | Serving a directory | 35 | A directory of outlines, one with none, one whose first outline is broken, and a page read over plain HTTP from another machine. |
 | Making files, and capture | 64 | New outlines and documents from each entry point, name collisions, deletion, quick capture, and the names olai gives its own files. |
-| Typing an outline | 198 | Keys, parked rows, the caret and the selection, fast typing, paste, IME composition, and a save held back mid-edit. |
+| Typing an outline | 207 | Keys, parked rows, the caret and the selection, fast typing, paste, IME composition, and a save held back mid-edit. |
 | Moving rows about | 111 | Split and merge, indent, duplicate, move to another file, multi-selection, and drag between panes. |
 | Undo and redo | 32 | Text, structure and notes undone in turn, history across a plugin rebuild, and history cleared on navigation. |
 | Marks and the Trash | 34 | Marking work, refusing to complete a parent, trashing and restoring, and a confirmation that arrives late. |
@@ -128,14 +128,14 @@ One row per group of feature files.
 | Drafts, completions and context | 83 | Completion in the composer, node chips, rows, files and transcript lines dropped in, and context across a remount. |
 | Attachments | 24 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
 | Questions and attention | 30 | A question with choices or free text, drafts kept per node, unread conversations and the **Asleep** line's count of them, and what rings and what does not. |
-| Node agents | 315 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
+| Node agents | 316 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
 | Tool servers | 15 | Which servers a conversation names, one that fails to start, a chat that may read only the directory and the lists' read tools, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
 | Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
 | Plugins, settings and transports | 66 | Plugins switched off and on, settings files and their policy, transports, and failures. |
 | A plugin the directory defines | 83 | Asking for one and watching it built, its page in every state, turning it on, trusting and deleting it, its environment variables, the sidebar section and what rings. |
 | Preferences, theme and identity | 74 | The three headings, theme and font, promoted plugin settings, forced colours, and who the proxy says you are. |
-| The shell, on a desk and on a phone | 67 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
+| The shell, on a desk and on a phone | 68 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
 | Staying live | 24 | Going offline and reconnecting, writes from outside, a half-open socket, drafts that survive an outage, and what the server's log says about each way a connection drops. |
 | Link previews | 45 | The hover card for a node, a document and a conversation link, a hover that wakes no sleeping chat, and the kinds that offer none. |
 | The Now page | 78 | The front page before an agent is picked, what its agent is handed, recorded widgets, the timer, a failed update, its chat that changes in your own turn, and a plugin with two lists. |
