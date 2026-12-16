@@ -281,20 +281,75 @@ export const addressesIn = (set: OutlineSet): ReadonlyArray<Address> => {
   return found
 }
 
-/** …and the same list capped, for a vault read off disk: `website/docs/` claims
- *  thousands of ids and hundreds of headings, and asking the WALK about every
- *  one of them at every revision is the cost this whole node is about, paid
- *  by the test rather than by the app. Every DOCUMENT path is kept whichever
- *  way — it is the arm a page asks — and the ELEMENT arms are sampled evenly
- *  so the sample is a fixture rather than the first `n` of a directory
- *  walk. */
+/** …and the same list with its ELEMENTS capped at a fixed number per revision:
+ *  asking the WALK about every heading, node and row at every revision is the
+ *  cost this whole node is about, paid by the test rather than by the app, and
+ *  it grows with the directory. Every DOCUMENT path is kept whichever way — it
+ *  is the arm a page asks — and `elements` of the rest are taken evenly, so
+ *  the sample is a fixture rather than the first `n` of a directory walk. The
+ *  STARTING POINT MOVES with `turn`, the revision's place in its stream, so
+ *  over any run of revisions as long as the stride every element is asked. */
 export const sampledAddresses = (
   set: OutlineSet,
-  every: number,
+  elements: number,
+  turn: number,
 ): ReadonlyArray<Address> => {
   const all = addressesIn(set)
-  return all.filter((address, at) => address.kind === "document" || at % every === 0)
+  const rest = all.filter((address) => address.kind !== "document")
+  if (rest.length <= elements) return all
+  const stride = rest.length / elements
+  const start = turn % Math.ceil(stride)
+  return [
+    ...all.filter((address) => address.kind === "document"),
+    ...Array.from({ length: elements }, (_, at) => rest[(start + Math.floor(at * stride)) % rest.length] as Address),
+  ]
 }
+
+/** How many files and bytes of a directory the docs differential reads, and
+ *  how many element addresses it asks about per revision. Both sizes, because
+ *  the decode and the rebuild cost by the byte and the walk by the file. */
+export const DOCS_FILES = 24
+export const DOCS_BYTES = 120_000
+export const DOCS_ELEMENTS = 8
+
+/** The seed of the docs sample — apart from the stream's, so a change to how
+ *  many edits the stream makes does not change which files it edits. */
+const DOCS_SEED = 20260827
+
+/**
+ * THE DOCS DIRECTORY, AS THE DIFFERENTIAL READS IT: a fixed-size seeded sample.
+ *
+ * The directory is this repository's own and grows with every change that
+ * documents something, so a differential over all of it pays more each month
+ * for the same claim. The paths are SORTED and put in a SEEDED ORDER, and files
+ * are taken in that order while there are fewer than {@link DOCS_FILES} of
+ * them; a file that would take the text past {@link DOCS_BYTES} is passed over
+ * rather than ending the sample, so one long page does not decide how few the
+ * rest are. The same directory gives the same sample.
+ */
+export const docsCorpus = (directory: Revision): Revision => {
+  const random = seeded(DOCS_SEED)
+  const order = [...directory.keys()].sort()
+  for (let at = order.length - 1; at > 0; at--) {
+    const other = Math.floor(random() * (at + 1))
+    ;[order[at], order[other]] = [order[other] as string, order[at] as string]
+  }
+  const taken: Array<string> = []
+  let bytes = 0
+  for (const path of order) {
+    if (taken.length === DOCS_FILES) break
+    const size = Buffer.byteLength(directory.get(path) as string)
+    if (bytes + size > DOCS_BYTES) continue
+    taken.push(path)
+    bytes += size
+  }
+  return new Map(taken.sort().map((path) => [path, directory.get(path) as string]))
+}
+
+/** What a revision of the docs directory is asked about: every document and
+ *  {@link DOCS_ELEMENTS} of the rest. */
+export const docsAddresses = (set: OutlineSet, turn: number): ReadonlyArray<Address> =>
+  sampledAddresses(set, DOCS_ELEMENTS, turn)
 
 /** Which files a corpus holds as OUTLINES — the half a rename has to keep
  *  spelled the way the registry spells it. */
