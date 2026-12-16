@@ -100,6 +100,10 @@ export { customProperty } from "@olai/appearance/css.ts"
 
 export { BROWSER_MODULES_ID } from "@olai/plugin-api/mount"
 
+// ...and the name the host's own startup notice is announced by, which is how
+// a scenario finds it when the renderer never mounted (`host/boot-status.ts`).
+export { BOOT_NOTICE_NAME } from "./host/boot-status.ts"
+
 // ── HOW SOLID'S DIAGNOSTICS ARE JUDGED ─────────────────────────────────────
 //
 // The global the development client hands Solid's diagnostics channel to the

@@ -70,7 +70,7 @@ import { OutlinePageView } from "./browser/PageView.tsx"
 import { clearEditorMemory } from "./browser/edit/memory.ts"
 import { PreferenceRows } from "./browser/PreferenceRows.tsx"
 import { runAsync } from "@olai/web/client/run.ts"
-import { connectionReachable } from "@olai/web/client/wire.ts"
+import { connectionReachable, connection } from "@olai/web/client/wire.ts"
 import { client } from "./client.ts"
 
 /**
@@ -110,7 +110,7 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
   // beside it is how this row's faces spend the same table (`./browser/writes.ts`).
   const edits = yield* Edits
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
-  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits, connection)), stop => Effect.sync(stop))
 
   for (const start of [followDensity, followDonePrefs, followFolds]) {
     yield* Effect.acquireRelease(Effect.sync(start), stop => Effect.sync(stop))
@@ -121,7 +121,7 @@ export default definePlugin({ name, needs: [Landings, Wired, Offers, Edits, Slot
     const made = runWithOwner(null, () => createRoot(dispose => {
       const owned = {
         dispose,
-        undo: createUndo(edit => runAsync(writeEdit(edit))),
+        undo: createUndo(writeEdit),
         readings: createReadings(),
         fields: createFields(),
         air: createAir(),

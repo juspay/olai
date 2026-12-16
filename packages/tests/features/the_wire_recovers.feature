@@ -28,8 +28,8 @@ Feature: A blink is not an outage, and a silent socket is brought back
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"
     And the connection is "live"
-    When I hold incoming updates to the original browser tab
+    When this tab's socket stops answering
     Then the connection is "reconnecting"
-    When I release incoming updates to the original browser tab
+    When this tab's socket answers again
     Then the connection is "live"
     And the overlay is gone

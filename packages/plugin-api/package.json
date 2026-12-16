@@ -21,7 +21,8 @@
     "./file-kinds": "./src/file-kinds.ts",
     "./tool-names": "./src/tool-names.ts",
     "./carry": "./src/carry.ts",
-    "./file-wakes": "./src/file-wakes.ts"
+    "./file-wakes": "./src/file-wakes.ts",
+    "./presses": "./src/presses.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
