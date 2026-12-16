@@ -222,7 +222,7 @@ test("a node's new session waits for its matching draft owner while auth refusal
   }, () => true) }))
   const activation = Scope.makeUnsafe()
   await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
-  const first = createRoot(dispose => ({ dispose, state: createChatState({ node: "one" }, { agent: "alpha", session: "first" }) }))
+  const first = createRoot(dispose => ({ dispose, state: createChatState({ node: "one" }, { agent: "alpha", session: "first" }).state }))
   let closeNext = () => {}
   try {
     await settle()
@@ -235,7 +235,7 @@ test("a node's new session waits for its matching draft owner while auth refusal
     expect(first.state().status).toBe("off")
     const next = createRoot(dispose => {
       closeNext = dispose
-      return createChatState({ node: "one" }, { agent: "alpha", session: "next" })
+      return createChatState({ node: "one" }, { agent: "alpha", session: "next" }).state
     })
     await settle()
     expect(next().session?.id).toBe("next")

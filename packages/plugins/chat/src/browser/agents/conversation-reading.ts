@@ -15,6 +15,37 @@ import { chatWire } from "../wire.ts"
  *  {@link createConversation} as its `front`. */
 export const useFront = (shown: Accessor<boolean>): Accessor<boolean> => useMaybeRouter()?.shown ?? shown
 
+/** One reading a view belongs to: the shared conversation, the node it is
+ *  for, and how it was asked for — what a second lease on it asks by. */
+type Belonging = {
+  readonly shared: Chat
+  readonly node: string
+  /** The past session the node is being read at, as `agent/session`, or
+   *  `null` while it is read at its current chat. */
+  readonly visit: string | null
+  /** The roster's binding for the node, as `engine/session`, or `null`. */
+  readonly bound: string | null
+  /** The readings it was asked of: a replaced activation's are disposed. */
+  readonly held: AgentReadings
+  readonly at: PanelAddress
+  /** The bound pair asked for, or `null` where the node itself is. */
+  readonly to: Conversing | null
+}
+/** The same conversation drawn for the same node: what the drawing, and the
+ *  lease on what is drawn, are about. */
+const sameBelonging = (a: Belonging | null, b: Belonging | null): boolean =>
+  a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node)
+/** ...and under the same binding: what {@link oneChat} compares, so a
+ *  binding that moves is seen even where the conversation asked for does not. */
+const sameReading = (a: Belonging | null, b: Belonging | null): boolean =>
+  sameBelonging(a, b) && (a === b || a?.bound === b?.bound)
+/** Whether two readings are one chat asked for two ways: the same node, at the
+ *  same visit, bound by the roster to the same session, of the same readings,
+ *  once by its bound session and once by the node itself. */
+const oneChat = (a: Belonging, b: Belonging): boolean =>
+  a.node === b.node && a.visit === b.visit && a.bound === b.bound && a.held === b.held &&
+  (a.to === null) !== (b.to === null)
+
 /** A page's lease follows its live binding or its explicit history visit, and
  *  its address says which: a pair the node is bound to is asked for as the
  *  node's CURRENT chat, which the server serves only while it still is — so a
@@ -24,26 +55,6 @@ export const useFront = (shown: Accessor<boolean>): Accessor<boolean> => useMayb
  *  `shown` is whether this view is drawn (a folded fold is not); `front` is
  *  whether the tab it stands in is the one in front. The two together decide
  *  the seat ({@link claim}). */
-/** One reading a view belongs to: the shared conversation, the node it is
- *  for, and how it was asked for — what a second lease on it asks by. */
-type Belonging = {
-  readonly shared: Chat
-  readonly node: string
-  /** The past session the node is being read at, as `agent/session`, or
-   *  `null` while it is read at its current chat. */
-  readonly visit: string | null
-  readonly held: AgentReadings
-  readonly at: PanelAddress
-  /** The bound pair asked for, or `null` where the node itself is. */
-  readonly to: Conversing | null
-}
-const sameBelonging = (a: Belonging | null, b: Belonging | null): boolean =>
-  a === b || (a !== null && b !== null && a.shared === b.shared && a.node === b.node)
-/** Whether two readings are one chat asked for two ways: the same node, at
- *  the same visit, once by its bound session and once by the node itself. */
-const oneChat = (a: Belonging, b: Belonging): boolean =>
-  a.node === b.node && a.visit === b.visit && (a.to === null) !== (b.to === null)
-
 export const createConversation = (
   reading: Accessor<AgentReadings | undefined>,
   node: Accessor<string>,
@@ -100,8 +111,10 @@ export const createConversation = (
     const at = to === null ? address() : following() ? keptAddress(to) : to
     const visited = held.visiting(node())
     const visit = visited === undefined ? null : `${visited.agent}/${visited.session}`
-    return untrack(() => ({ shared: held.conversation(at, to), node: node(), visit, held, at, to }))
-  }, { equals: sameBelonging })
+    const row = held.agents.at(node())
+    const bound = row?.session == null ? null : `${row.engine}/${row.session}`
+    return untrack(() => ({ shared: held.conversation(at, to), node: node(), visit, bound, held, at, to }))
+  }, { equals: sameReading })
   /**
    * THE READING THE VIEW DRAWS, which is the one it asks for ({@link
    * belonging}) once that one has answered — and until then, the one it was
@@ -114,12 +127,13 @@ export const createConversation = (
    * took to answer.
    *
    * ONLY FOR ONE CHAT ASKED FOR TWO WAYS: the node's current chat, read once
-   * by its bound session and once by the node itself, which is the move the
-   * roster makes when it learns the session was refused, and back. Another
-   * node's chat is never drawn under this one; neither is another
-   * CONVERSATION — a past session the person opened, or a session the node was
-   * bound to afresh — whose composer would take what is typed into the wrong
-   * chat. A view with nothing drawn yet starts on what it asks for. Whatever
+   * by its bound session and once by the node itself, while the roster binds
+   * the node to that same session — which is the move the roster makes when
+   * it learns the session was refused, and back when the refusal is lifted.
+   * Another node's chat is never drawn under this one; neither is another
+   * CONVERSATION — a past session the person opened, or a session the node
+   * was bound to since, refused or not — whose composer would take what is
+   * typed into the wrong chat; nor a reading of a replaced activation. A view with nothing drawn yet starts on what it asks for. Whatever
    * the new reading answers with — opened, another refusal, a wait for a seat
    * — is drawn the moment it arrives.
    *
@@ -129,7 +143,10 @@ export const createConversation = (
     const next = belonging()
     if (next === null || prev == null || prev.shared === next.shared || !oneChat(prev, next)) return next
     return next.shared.answered() ? next : prev
-  }, { equals: sameBelonging })
+  }, { equals: sameReading })
+  /** What {@link drawn} puts on screen, without the binding beside it: a
+   *  binding that moves under the same conversation redraws nothing. */
+  const onScreen = createMemo(drawn, { equals: sameBelonging })
   /**
    * THE DRAWN READING'S LEASE, so the reading still on screen stays alive and
    * usable — its Try again included — after {@link belonging} has let it go.
@@ -139,12 +156,12 @@ export const createConversation = (
    * owner is the view's.
    */
   const drawnLease = createMemo(() => {
-    const current = drawn()
+    const current = onScreen()
     if (current !== null) untrack(() => current.held.conversation(current.at, current.to))
   })
   createEffect(drawnLease, () => {}, { name: "chat.drawnLease" })
   const chat = createMemo<Chat | null>(() => {
-    const current = drawn()
+    const current = onScreen()
     if (current === null) return null
     const held = reading()
     if (held === undefined) return null

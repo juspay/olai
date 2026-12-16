@@ -295,7 +295,7 @@ export interface Chat {
 export const createChatState = (
   conv: PanelAddress,
   expected?: Conversing | null,
-): Accessor<ChatState> & { readonly answered: Accessor<boolean> } => {
+): { readonly state: Accessor<ChatState>; readonly answered: Accessor<boolean> } => {
   const cell = chatWire().streams.state.use(() => conv)
   // The cell always has a value: the spec declares a default, and the framework
   // seeds the subscription with it — so `off` is what a page reads before the
@@ -307,7 +307,7 @@ export const createChatState = (
   // Surface cells reconcile in place, so keeping the previous object would
   // still expose its changed session. Show the opening state until the draft
   // owner matches instead of retaining that mutable reading.
-  const served = createMemo<ChatState>(() => {
+  const state = createMemo<ChatState>(() => {
     const next = cell() ?? CHAT_OFF
     if (expected !== undefined && next.session !== null
       && (expected === null || next.session.id !== expected.session || agentIn(next)?.id !== expected.agent)) return CHAT_OFF
@@ -316,7 +316,7 @@ export const createChatState = (
   // WHETHER THE SERVER HAS SAID ANYTHING YET: the framework's own answer for
   // a subscription with no frame (`pending`), so a reader can tell the
   // default above from a frame that says the same.
-  return Object.assign(served, { answered: () => !cell.pending() })
+  return { state, answered: () => !cell.pending() }
 }
 
 /**
@@ -350,7 +350,7 @@ const restartedUnderneath = (
 export const createChat = (conv: PanelAddress, options: { readonly ui?: ConversationUI; readonly expected?: Conversing | null; readonly visit?: (to: Conversing) => void } = {}): Chat => {  const ui = options.ui ?? createConversationUI()
   const { closePreview } = ui.previewing
   const [refused, setRefused] = ui.refused
-  const served = createChatState(conv, options.expected)
+  const { state: served, answered } = createChatState(conv, options.expected)
   const transcript = chatWire().streams.transcript.useCollection(conv, transcriptRows)
   // THE ROW STILL BEING SAID, in pieces. A second subscription rather than a
   // second delivery of the first, and the reason a streaming answer costs the
@@ -880,7 +880,7 @@ export const createChat = (conv: PanelAddress, options: { readonly ui?: Conversa
 
   return {
     state,
-    answered: served.answered,
+    answered,
     rows,
     lanes,
     entry,

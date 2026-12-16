@@ -140,7 +140,7 @@ test("a past session the person opens is drawn at once, answered or not", async 
         Queue.offerUnsafe(queue, {
           ...CHAT_OFF, status: "idle",
           session: { id: "install-session", title: null, updatedAt: null },
-          talking: { kind: "agent", id: "claude", name: "Claude", steers: false, queues: false },
+          talking: CLAUDE,
         })
       }
     })),
@@ -164,4 +164,102 @@ test("a past session the person opens is drawn at once, answered or not", async 
     view.dispose(); owner.dispose(); wire.dispose()
     await Effect.runPromise(Scope.close(activation, Exit.void))
   }
+})
+
+/** One node, "install", whose state readings the test answers: a state at
+ *  once, or `later`, held by address until the test says. */
+const scene = async (answer: (to: PanelAddress) => ChatState | "later", first: Row) => {
+  const waiting = new Map<string, Queue.Queue<unknown, Cause.Done>>()
+  // The page's rows are the KEPT reading of a session (`./reading.ts`'s
+  // `keptAddress`); its claim to be reading is a second address of the same
+  // session, and is told apart here so the answer goes to the rows.
+  const keyOf = (to: PanelAddress) =>
+    "node" in to ? `node:${to.node}` : `${to.kept === true ? "session" : "claim"}:${to.session}`
+  const wire = createRoot(dispose => ({ dispose, client: buildSurfaceClient(surface, {
+    unary: () => Effect.void,
+    stream: (tag, input) => Stream.callback<unknown>(queue => Effect.sync(() => {
+      const to = input as PanelAddress
+      if (tag.split("/").at(-2) !== "state") { Queue.offerUnsafe(queue, { kind: "snapshot", entries: [] }); return }
+      const now = answer(to)
+      if (now === "later") waiting.set(keyOf(to), queue)
+      else Queue.offerUnsafe(queue, now)
+    })),
+  }, () => true) }))
+  const activation = Scope.makeUnsafe()
+  await Effect.runPromise(holdChatWire(() => wire.client).pipe(Effect.provideService(Scope.Scope, activation)))
+  const [rows, setRows] = createSignal<ReadonlyArray<Row>>([first])
+  const roster = { rows, at: (key: string) => rows().find(one => one.id === key), chats: () => null } as unknown as Roster
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster) }))
+  const view = createRoot(dispose => ({
+    dispose,
+    conversation: createConversation(() => owner.reading, () => "install", () => true, () => true),
+  }))
+  return {
+    drawn: () => view.conversation.chat()?.state(),
+    bind: (row: Row) => setRows([row]),
+    answer: (key: string, state: ChatState) => {
+      const queue = waiting.get(key)
+      if (queue === undefined) throw new Error(`nothing asked for ${key}`)
+      Queue.offerUnsafe(queue, state)
+    },
+    asked: (key: string) => waiting.has(key),
+    dispose: async () => {
+      view.dispose(); owner.dispose(); wire.dispose()
+      await Effect.runPromise(Scope.close(activation, Exit.void))
+    },
+  }
+}
+
+const bound = (session: string, unopened: boolean) =>
+  ({ id: "install", engine: "claude", session, standing: "idle", unopened, unread: false }) as unknown as Row
+/** The agent a session is with, as far as the reading's guard reads it (the
+ *  engine's id); the rest of an agent's facts are no part of these cases. */
+const CLAUDE = { kind: "agent", id: "claude", name: "Claude", steers: false, queues: false } as unknown as ChatState["talking"]
+const opened = (session: string): ChatState => ({
+  ...CHAT_OFF, status: "idle",
+  session: { id: session, title: null, updatedAt: null },
+  talking: CLAUDE,
+})
+
+test("an open chat is not drawn over the refusal of a session the node was bound to since", async () => {
+  // What is typed into a composer drawn here goes to the chat it belongs to,
+  // so the old session's composer must not stand in for another session.
+  const at = await scene((to) => "session" in to ? opened(to.session) : "later", bound("one", false))
+  try {
+    await settle()
+    expect(at.drawn()?.session?.id).toBe("one")
+    at.bind(bound("two", true))
+    await settle()
+    expect(at.asked("node:install")).toBe(true)
+    expect(at.drawn()?.session).toBeNull()
+  } finally { await at.dispose() }
+})
+
+test("a refusal is not drawn over a session the node was bound to afresh", async () => {
+  const at = await scene((to) => "node" in to ? NODE_REFUSED : "later", bound("one", true))
+  try {
+    await settle()
+    expect(at.drawn()?.unopened?.why).toBe("the conversation store is away")
+    at.bind(bound("two", false))
+    await settle()
+    expect(at.asked("session:two")).toBe(true)
+    expect(at.drawn()?.unopened).toBeNull()
+  } finally { await at.dispose() }
+})
+
+test("a refusal that is solved stays drawn until the session's reading opens, then the view follows it", async () => {
+  const at = await scene((to) => "node" in to ? NODE_REFUSED : "later", bound("one", true))
+  try {
+    await settle()
+    expect(at.drawn()?.unopened?.why).toBe("the conversation store is away")
+    // The same binding, its refusal lifted: the view asks for the session.
+    at.bind(bound("one", false))
+    await settle()
+    expect(at.asked("session:one")).toBe(true)
+    expect(at.drawn()?.unopened?.why).toBe("the conversation store is away")
+    at.answer("session:one", opened("one"))
+    await settle()
+    expect(at.drawn()?.session?.id).toBe("one")
+    expect(at.drawn()?.unopened).toBeNull()
+  } finally { await at.dispose() }
 })
