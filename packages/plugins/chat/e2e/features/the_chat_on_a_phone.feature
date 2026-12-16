@@ -497,6 +497,31 @@ Feature: The chat on a phone
     And the agent line under the chat's name is shut
     And there should be no page errors
 
+  # Fresh start is two taps from the box here, so a message can follow it
+  # before the new conversation has opened. It is for the new chat.
+  @phone
+  Scenario: On a phone a message sent while Fresh start opens goes to the new chat
+    Given the harness keeps distinct sessions on disk
+    And the vault holds "notes/plan.md" saying "# Plan"
+    When I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    And I ask from the chat page "what is left to decide"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    And the agent is idle
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I tap the mark beside the chat's name
+    And I start fresh from the line under the chat's name
+    Then the fresh start's own open is held
+    When I ask the agent "for the new chat"
+    Then the conversation "before" holds no message "for the new chat"
+    When the agent is released
+    Then the panel has a different conversation from "before"
+    And the agent has answered "for the new chat" exactly once
+    And the chat input reads ""
+    And there should be no page errors
+
   @phone
   Scenario: On a phone Close from the line under the name closes the chat, and the line goes with it
     Given the vault holds "notes/plan.md" saying "# Plan"

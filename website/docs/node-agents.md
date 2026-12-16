@@ -16,7 +16,7 @@ Each row says how its agent is doing.[^standings][^above] The sidebar's **Chats*
 
 ## Keep, close or replace a conversation
 
-A conversation's buttons are **Fresh start**, **Close**, **Put to sleep**, **Sleep when idle**, **Tidy memory** and **Open the agent above**.[^verbs][^earlier] Eight agents can be awake at once; a ninth is refused until one sleeps.[^seats][^waiting]
+A conversation's buttons are **Fresh start**, **Close**, **Put to sleep**, **Sleep when idle**, **Tidy memory** and **Open the agent above**.[^verbs][^meanwhile][^earlier] Eight agents can be awake at once; a ninth is refused until one sleeps.[^seats][^waiting]
 
 ## What the agent is told
 
@@ -72,9 +72,11 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
     The trail of parent rows drawn above a row, on a day's row and in the place line of a search result marks every parent that has an agent, and each mark opens that agent's conversation. Where two rows above you have agents, the button names the nearest one and both marks are drawn.
 
-[^verbs]: Replacing a conversation asks you to confirm first, and the question says that the memory is the rows under this one, and that the transcript stays in the earlier chats. What each button does, where it is, and which two a document's chat refuses, are in the closed block at the foot of this page.
+[^verbs]: Replacing a conversation asks you to confirm first; the question says the memory is the rows under this one and the transcript stays in the earlier chats. What each button does, where it is, and which two a document's chat refuses, are in the closed block at this page's foot.
 
     Where several agents can start, the **Fresh start** menu puts this row's current agent first, and picking another moves the row onto that agent. On a chat that could not be opened there is nothing to replace, so the press goes straight through.
+
+[^meanwhile]: A message sent or words typed after you confirm a fresh start, before the new chat opens, go to the new chat. A refused start leaves them in your box.
 
 [^earlier]: The conversation line's **Earlier chats ↑** lists those chats with the counts and dates its agent supplies. Choosing one opens it in the same fold or page and puts **Back to current chat ↩** on the line. An earlier chat stays writable, and opening it changes neither which chat the item has nor the current conversation. Pi lists at most its newest fifty conversations.
 

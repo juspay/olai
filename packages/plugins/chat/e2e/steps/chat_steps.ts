@@ -5001,11 +5001,6 @@ Then("the list-asks have grown", async function (this: OlaiWorld) {
   await this.waitUntil(async () => listAsks(this.scratch()) > this.notedListAsks!, "the running engine to answer a new listing request");
 });
 
-When("I send the recovered draft again", async function (this: OlaiWorld) {
-  const button = this.chat(CHAT_SEND);
-  await button.filter({ hasText: "Send again" }).click();
-});
-
 Then("the active chat completion is {string}", async function(this: OlaiWorld, value: string) {
   await this.waitUntil(async () => await this.chat(`${CHAT_COMPLETION_ROW}[data-active="true"]`).getAttribute("data-value") === value, `the completion cursor to name ${value}`);
 });

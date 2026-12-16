@@ -690,6 +690,13 @@ Then("the conversation {string} holds no message {string}", async function (this
     `${name} holds my message ${JSON.stringify(text)}`);
 });
 
+/** Two of my messages, the first above the second. */
+Then("my messages {string} and {string} stand in that order", async function (this: OlaiWorld, first: string, second: string) {
+  const said = await this.chat(selector(PLUGIN_TESTID.chatMine)).allInnerTexts();
+  const at = [first, second].map((text) => said.findIndex((row) => row.includes(text)));
+  assert.ok(at[0]! >= 0 && at[1]! > at[0]!, `my messages stand as ${JSON.stringify(said)}`);
+});
+
 Then("the panel has a different conversation from {string}", async function (this: OlaiWorld, name: string) {
   const id = notedSessions.get(this)?.get(name);
   assert.ok(id, `no conversation remembered as ${name}`);

@@ -66,6 +66,61 @@ Feature: A node's page holds its memory and conversation
     And the chat input reads ""
     And there should be no page errors
 
+  Scenario: Two messages sent while Fresh start opens reach the new conversation in order, once each
+    Given the harness keeps distinct sessions on disk
+    And I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When I ask the agent "first for the new chat"
+    And I ask the agent "second for the new chat"
+    Then the conversation "before" holds no message "first for the new chat"
+    And the conversation "before" holds no message "second for the new chat"
+    When the agent is released
+    Then the panel has a different conversation from "before"
+    And the agent has answered "first for the new chat" exactly once
+    And the agent has answered "second for the new chat" exactly once
+    And my messages "first for the new chat" and "second for the new chat" stand in that order
+    And there should be no page errors
+
+  Scenario: Words typed while Fresh start opens are in the new conversation's box
+    Given the harness keeps distinct sessions on disk
+    And I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When I type "still deciding the handles" into the chat
+    And the agent is released
+    Then the panel has a different conversation from "before"
+    And the chat input reads "still deciding the handles"
+    And there should be no page errors
+
+  Scenario: A Fresh start refused while it opens sends nothing and leaves the words in the box
+    Given the harness keeps distinct sessions on disk
+    And I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When the agent refuses to new a conversation
+    And I ask the agent "for a chat that never opens"
+    And the agent is released
+    Then the panel is in the remembered conversation "before"
+    And the chat input reads "for a chat that never opens"
+    And the conversation "before" holds no message "for a chat that never opens"
+    And there should be no page errors
+
   @codex
   Scenario: A plain page uses the chosen engine
     Given I open the plain node composer for "install"

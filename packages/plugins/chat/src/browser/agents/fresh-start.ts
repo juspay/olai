@@ -36,6 +36,12 @@ export const freshStartQuestion = (title: string): string =>
  * and keeps the node-scoped panel available for the sign-in the caller's
  * success arm leaves on screen.
  *
+ * FROM THE PRESS UNTIL THE ANSWER the start is a fact the chat activation
+ * keeps (`./fresh-starts.ts`): a message sent to the conversation it replaces
+ * is held there and goes to the new one. It is begun here and ended here, on
+ * every way out — opened, refused, a sign-in — so neither face keeps a copy.
+ * An activation replaced meanwhile settled its own starts as it went.
+ *
  * Answers the refusal, or `null`. The caller says it: the agent line has a
  * said-line, the refused-chat body has the refusal line it already draws for a
  * refused *Try again*, and neither is this module's to pick.
@@ -46,6 +52,7 @@ export const startFreshChat = async (
   resumeTo: () => Conversing | null,
 ): Promise<OpFailure | null> => {
   const reading = agentReadings()
+  const end = reading?.fresh.begin(node, resumeTo())
   reading?.visit(node)
   const outcome = await runAsync(chatWire().procedures.conversation.startAgentSession({ node, agent: engine }))
   // A chat activation that was replaced while this was in flight owns none of
@@ -54,8 +61,11 @@ export const startFreshChat = async (
   if (Result.isFailure(outcome)) {
     const previous = mine ? resumeTo() : null
     if (previous !== null) reading?.resume(node, previous)
+    // After the resume: the held words go back to the box the reader is on.
+    end?.({ refused: outcome.failure.message })
     return outcome.failure
   }
   if (mine) reading?.visit(node)
+  end?.(outcome.success === null ? { none: true } : { opened: outcome.success })
   return null
 }
