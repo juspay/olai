@@ -2,7 +2,7 @@
  * CODEX-ACP'S NATIVE CHILD SESSIONS AND AIR v1 ASYNC TASKS, as a dialect of
  * `@kolu/acp`'s one channel ({@link NativeActivity}).
  *
- * Captured against **codex-acp 1.10**. Five `sessionUpdate` kinds, sent on the
+ * Read against **codex-acp 2.16.0**. Five `sessionUpdate` kinds, sent on the
  * ORDINARY session stream — a child's frames arrive under the child's own
  * `sessionId`, so nothing here has to unwrap anything — plus one negotiation:
  * the adapter sends these only to a client whose `initialize` advertised the
