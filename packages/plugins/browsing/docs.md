@@ -42,7 +42,7 @@ Treat every web page as untrusted: it can carry instructions aimed at your agent
 
 [^keys]: Type a URL in **Address** and press `Enter` to go there. While your keystrokes go to the page, the line under it reads `Keys go to the page. Press Esc to give them back.`, and pasting sends the clipboard's text. `Esc` gives the keys back to olai. In the strip, **New tab** opens a page and goes to it, and the close control shuts one.
 
-[^banner]: The banner reads `The browser is not running.`, `Starting the browser…`, or the reason it stopped. A tab that has closed while you were looking at it reads `This tab is no longer open.`
+[^banner]: The banner reads `The browser is not running.`, `Starting the browser…`, or the reason it stopped. A tab that has closed while you were looking at it reads `This tab is no longer open.` When a picture cannot come, the line under the page says why: `The browser would not show this tab:` or `The picture stopped:`, followed by the reason.
 
 [^size]: The browser starts at 1280×800, and from then on the page is laid out to fit the pane it is drawn in, within 320×240 and 3840×2160 CSS pixels. Resizing a split or turning a phone lays the page out again at the new size, so the picture fills the pane one to one.
 
