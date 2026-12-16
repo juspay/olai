@@ -192,7 +192,13 @@ function SayBody(props: { readonly agents: Roster; readonly at: string; readonly
     const talking = held === null ? null : agentIn(held.state())
     const meaning = sayMeaning(row?.standing, talking ?? null)
     return sayLine(meaning, nameOf(props.agents, props.at), talking?.name ?? row?.engine ?? "The agent")
-  }, { name: "say.line" })
+  }, {
+    name: "say.line",
+    // THE SAME LINE IS NOT NEWS. The chat's state is read whole here, and a
+    // fresh start under the box moves it frame after frame (a message held
+    // for it says *starting*) while the line it means stays the same.
+    equals: (a, b) => a.meaning === b.meaning && a.chat === b.chat && a.before === b.before && a.after === b.after && a.loud === b.loud,
+  })
   return <div class="flex min-h-0 flex-1 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
     <Show when={chat()} keyed>{(held) => <Turns chat={held} open={() => openChat(props.agents, props.at)} />}</Show>
     {/* ANNOUNCED WHEN IT CHANGES (`role="status"`, polite): a reader who
