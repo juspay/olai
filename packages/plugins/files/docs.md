@@ -74,7 +74,7 @@ A file kind can say that its files are listed somewhere other than the **Files**
 | `files.types` | a kind of file that can be made: its item in the `+` menu, the path box it opens, and the write the palette row shares. Remove the last one and the heading has no `+` |
 | `files.kinds` | a kind's glyph, noun, article and test ids, keyed by the id of the plugin that claims it or by what it holds. The plugin's id is preferred |
 
-`files.state` carries the two controls this plugin draws for another plugin's page: the path box, and the delete that asks first. Its `open(kind)` opens the path box for one kind and brings the **Files** list into view: on a desktop the list column shows, and on a phone `/files` opens. A page that names `files.state` on a component of its own is whole without this plugin: no delete, no path box.
+`files.state` carries the two controls this plugin draws for another plugin's page: the path box, and the delete that asks first. Its `open(kind)` opens the path box for one kind and brings the **Files** list into view: the list column shows where one is drawn, and `/files` opens when no list is on screen. A page that names `files.state` on a component of its own is whole without this plugin: no delete, no path box.
 
 Switching `files` off removes the list and those two controls, and leaves an open editor and its file untouched.
 

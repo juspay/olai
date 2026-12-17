@@ -24,7 +24,7 @@ Type the rows of an outline, move them, give them dates and to-do marks, and fin
 | [Typing an outline](editing.md) | The keys for writing an outline: new rows, to-do marks, splitting and joining rows, a note under a row, and undo. |
 | [Moving rows about, and the Trash](organising.md) | Dragging rows, picking several at once, dates and repeating tasks, the Trash, and deleting a file. |
 | [Marks, days and repeating](dates-and-status.md) | The to-do marks (**To do**, **Doing**, **Done**, **Cancelled**), dates on rows, and tasks that repeat. |
-| [Now, Files, Chats and the palette](getting-around.md) | The three room words, the list beside a page, panes, the command palette, and quick capture into the inbox. |
+| [Now, Files, Chats and the palette](getting-around.md) | The three words in the header, the list beside a page, panes, the command palette, and quick capture into the inbox. |
 | [Search](search.md) | How to write a search: every operator, what it matches, and what each result shows. |
 | [Filtering a page](filtering.md) | Hiding the rows on the current page that don't match, and sending the filtered page to someone as a link. |
 
@@ -120,7 +120,7 @@ The parts of the page you see and use.
 | Page | What it covers |
 | --- | --- |
 | [UI renderer: starting the browser app and its named places](plugins/ui-renderer.md) | Draws the browser app with Solid, and lets plugins add parts to named places on the page. |
-| [Layout](plugins/layout.md) | The page's frame: the header and its room words, the list column, the phone's bar, the health dot, and the places where file viewers sit. |
+| [Layout](plugins/layout.md) | The page's frame: the header and its three words, the list column, the phone's bar, the health dot, and the places where file viewers sit. |
 | [Addresses, panes and the command palette](plugins/navigation.md) | Page addresses, Back and Forward, which pane has focus, and the command palette. |
 | [Now: the page olai opens on](plugins/now.md) | The front page: what is waiting on you, gathered from your plugins, and the chat that updates it. |
 | [Files](plugins/sidebar.md) | The **Files** list and its page at `/files`, and the places plugins can add to them. |

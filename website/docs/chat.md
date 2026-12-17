@@ -106,7 +106,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^where]: The top line holds the row or document's name, how the chat stands, and the path — beside the name on a desktop window taller than 540 pixels, under it otherwise. It stays in view as you scroll. Open a chat from **Chats**, a document's top line, or a row with an agent.
 
-    Pressing the name puts the row or document in the pane you are in and moves the conversation to a pane on its right, or goes to the pane already showing it. On a phone it opens that row or document in the next tab along ([node agents](node-agents.md)).
+    Pressing the name puts the row or document in the pane you are in, or goes to the pane already showing it. On a phone it opens that row or document in the next tab along ([node agents](node-agents.md)).
 
 [^line]: The agent line carries the agent's icon and name, and one of these states: **Starting…**, **Working…**, **Waiting on you**, **Ready**, **Not running** or **Not set up**. Its buttons sit at the right: **Fresh start** and **Close**. **Close** unties the chat from the row or document, and olai then shows that conversation nowhere ([node agents](node-agents.md)).
 

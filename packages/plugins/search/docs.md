@@ -33,4 +33,4 @@ Switching the plugin off gives that memory back. Switching it on builds a fresh 
 
 [^filter]: Narrowing a page: the filter bar over an outline, a day, the agenda or the Trash reads the page the tab already holds, and goes on working with search off.
 
-[^button]: The **Search** button sits between the room words and the status dot. Click it, or put the keyboard on it and press `Enter` or `Space`, and it opens the same palette `Cmd` + `K` or `/` opens, with the caret in its box. A screen reader reads it as **Search** and announces both keys. `/` opens the palette only when the caret is in no field and the palette is shut.
+[^button]: The **Search** button sits between the three words and the status dot. Click it, or put the keyboard on it and press `Enter` or `Space`, and it opens the same palette `Cmd` + `K` or `/` opens, with the caret in its box. A screen reader reads it as **Search** and announces both keys. `/` opens the palette only when the caret is in no field and the palette is shut.

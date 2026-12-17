@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,962 entries in 373 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,978 entries in 370 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,962 entries as about 3,100 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 2,978 entries as about 3,100 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -114,7 +114,7 @@ One row per group of feature files.
 | Search and filtering | 68 | Queries through the real boxes, results that change while the query is open, and narrowing a page in place. |
 | The palette | 73 | Levels and crumbs, value levels, validation, a refused second submit, a step with no second way, modality, a refusal over a full list, and a write whose answer is late. |
 | Panes and the lists | 133 | A second pane with its own navigation, resizing, and where a press in a list, the palette, a plugin's key or a notification lands. |
-| Addresses and links | 74 | What a click, a modifier click and the link menu do with every kind of link, missing targets, and plugin routes in history. |
+| Addresses and links | 74 | What a click and a modifier click do with every kind of link, missing targets, and plugin routes in history. |
 | Documents | 197 | Editing markdown, headings and fragments, wikilinks, drafts across a plugin rebuild, dead links, and a document that will not read. |
 | Saved pages | 50 | A `.html` file drawn in a locked-down frame: what it may load, what its own scripts do, how it is sized, and what an unreadable file says. |
 | Pictures, PDF, CSV and the plugins that claim them | 20 | Each kind's page, when a picture is fetched, a table wider than the column it is drawn in, and a kind switched off. |

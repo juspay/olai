@@ -98,8 +98,8 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | Place | What chat draws there |
 | --- | --- |
 | inside a row | The conversation, agent line and box, or one **Shown in the margin** line while the margin holds it. |
-| a node's page | The agent line under the title, and the conversation and box after the rows, or in the right margin when wide. |
-| a page's right margin | On a wide page, the conversation for the row in front, or one **Shown beside** line while a pane holds it. |
+| a node's page | The agent line under the title, and the conversation and box in the right margin when wide, or after the rows on a narrow page. |
+| a page's right margin | When wide, the conversation for the row in front, its standing line while asleep, or one **Shown beside** line while a pane holds it. |
 | the chat's own page | The whole conversation, headed by the name of its row or document; on a desktop the folded agent line sits on the box. |
 | the line at the top of a document | How that document's chat stands, **Chat about this page** and **Open beside ›**, or the box that starts a chat. |
 | the Now page | The conversation of `_olai/Now.md` in a card under the board, or one **Shown beside** line while a pane holds it. |
@@ -108,9 +108,8 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | the breadcrumbs | A mark on an ancestor with an agent, on a trail, day or search result. |
 | the **Chats** list | Every seated chat in groups with counts, its agent's last words, a `+` on the page, and **Say** on each awake row. |
 | the palette | Every agent, **New chat**, **Chat about this page** and **Say to a chat**, while an engine can start. |
-| a phone's bottom bar | The **Chats** button, with its need-you count. It opens `/chats`. |
 
-Where a pane holds it, the fold, the row's page and the Now card take you there. On a wide page the margin holds it; the fold says **Shown in the margin**.
+Where a pane holds it, the fold and the row's page take you there. On a wide page the margin holds it; other places say where it is, and the fold says **Shown in the margin**.
 
 On a phone the chat page fills the screen ([the chat on a phone](../chat-on-a-phone.md)).
 

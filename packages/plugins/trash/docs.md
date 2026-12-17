@@ -6,9 +6,9 @@ Trash is where a deleted row, which is one line of an outline, waits until you p
 
 A row goes to Trash through **Move to Trash**, which sits on a row's menu and on the bar that appears when you select several rows. It asks before it writes, and the question names what goes with the row:[^counts]
 
-- one row with nothing under it: `Move “Kitchen” to Trash? You can put it back from Trash in the sidebar.`
-- one row with rows under it: `Move “Kitchen” and the 3 rows under it to Trash? You can put them back from Trash in the sidebar.`
-- several rows you selected: `Move these 4 rows to Trash? You can put them back from Trash in the sidebar.`
+- one row with nothing under it: `Move “Kitchen” to Trash? You can put it back from Trash.`
+- one row with rows under it: `Move “Kitchen” and the 3 rows under it to Trash? You can put them back from Trash.`
+- several rows you selected: `Move these 4 rows to Trash? You can put them back from Trash.`
 
 ## Put a row back
 

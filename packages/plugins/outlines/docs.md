@@ -34,11 +34,11 @@ Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one ro
 
 [^rowlinks]: A link inside a row, which means the bullet, a link in the title, or a reference written under it, is handled by [navigation.md](navigation.md). These behave the same on an outline page, on a day page and on the Agenda.
 
-    Clicking one never also starts editing the title or changes which row is selected, even with `Ctrl` or `Cmd` held. A right-click, or a held finger, on a link opens the link menu, while the rest of the row opens the row menu.
+    Clicking one never also starts editing the title or changes which row is selected, even with `Ctrl` or `Cmd` held. `Alt` + click opens it in the pane to the right, while the rest of the row's menu opens from its `•••` or a right-click.
 
-[^title]: An outline file's page draws its file crumb and, under it, the file's name without its suffix as a serif heading.
+[^title]: An outline file's page draws its file crumb and `•••`, and, under them, the file's name without its suffix as a serif heading.
 
-[^margin]: A narrow pane or a phone draws no margin: the conversation stays under its row, and a row's own page draws what links to it at the foot. A document's page uses the same margin for its chat and its referrers.
+[^margin]: A narrow pane or a phone draws no margin: the conversation stays under its row, and a zoomed row's page or a document draws what links to it at the foot. A wide zoomed row's page or document draws the same under **Linked from** in the margin, only when something links there. An outline's own page has no **Linked from**.
 
 [^spoken]: olai gives every mark words as well as a shape, so a screen reader reads them aloud. The glyph beside a row reads `Done, zoom in`, `Doing, zoom in`, `blocked by …, zoom in`, or plain `Zoom in` where the row has no mark. `⇢` before a title says the row is a mirror of a row that lives elsewhere.
 

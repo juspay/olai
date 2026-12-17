@@ -10,7 +10,7 @@ The page opens with the date, the agent line and when it was last updated. With 
 | --- | --- |
 | a widget | the headline, day ribbon, number tiles or timeline the agent placed[^widgets] |
 | **Needs you** | each line the agent placed, its mark, words and source; a row of your own outline has **Done**[^marks] |
-| **In motion** | every awake chat, how it stands and the last thing its agent said[^motion] |
+| **In motion** | each chat working, waking or waiting on you, how it stands and the last thing its agent said[^motion] |
 | **Quiet counts** | each list's other lines, the Inbox's and the asleep chats' counts[^frame] |
 | the **Agenda** | the journal's line of time you unfold and filter[^part] |
 
@@ -25,7 +25,7 @@ A line that arrives or leaves starts an update within two minutes[^soon][^beat],
 
 ## Reach Now, or switch it off
 
-The **Now** room word in the header is at `/`, where **Go home** lands.[^entry][^off]
+The **Now** word in the header is at `/`, where **Go home** lands.[^entry][^off]
 
 ## Read the page from another program
 
@@ -43,7 +43,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^layout]: A wide page measures itself, not the window: the briefing is on the left, and **In motion**, **Quiet counts**, the timeline and the Now chat are on the right. A narrow page or a phone puts the parts in one column, in the table's order, with the Agenda last.
 
-[^motion]: Each chat holding a seat is listed under **In motion**, with its agent's mark and name, how it stands in the **Chats** list's words, and the last thing its agent said. A chat waiting on your answer is a link to its chat page; nothing on Now answers it. With no awake chat it is not drawn.
+[^motion]: Each chat that is working, waking or waiting on your answer is listed under **In motion**, with its agent's mark and name, how it stands in the **Chats** list's words, and the last thing its agent said. Idle chats belong to **Chats**, and the page's own chat is not listed. A chat waiting on your answer is a link to its chat page; nothing on Now answers it. With none, **In motion** is not drawn.
 
 [^noagent]: With no agent picked, olai reads no plugin's list for Now: it asks Google nothing for the page, and `now read` reports no widget line and no count, and still the Agenda's part. **In motion** and any count another plugin adds still draw. **Update this page** reads every list, reading `Reading your lists…` meanwhile, and then updates the page.
 
@@ -67,9 +67,9 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
-[^entry]: Closing the last pane lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. The **Chats** room word carries how many chats wait on you; **In motion** lists every awake chat and links to one waiting on you. On a phone, the **Now** button carries the agenda's number.
+[^entry]: Closing the last pane lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. The **Chats** word carries how many chats wait on you; **In motion** lists chats in motion and links to one waiting on you. On a phone, the **Now** button carries the agenda's number.
 
-[^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the **Now** room word goes. Switch it on and both come back.
+[^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the **Now** word goes. Switch it on and both come back.
 
 [^read]: The same answer an agent gets by calling the tool `now_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 

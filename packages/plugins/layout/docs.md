@@ -1,6 +1,6 @@
 # Layout
 
-The `layout` plugin draws the frame around every page: the header, the list column, the pages in the middle, and a phone's bar of buttons.[^seats]
+The `layout` plugin draws the frame around every page: the top bar, the list column, the pages in the middle, and a phone's bar of buttons.[^seats]
 
 ## The header
 
@@ -20,7 +20,7 @@ One dot is always drawn, green, amber or red: the worst colour among the connect
 
 ## The list column
 
-On a desktop, a 14rem column stands beside a page of a room with a list: the **Files** or **Chats** list. It is absent on **Now**; on `/files` and `/chats` the list is the page.[^list]
+On a desktop, a 14rem column stands beside a page of a place with a list: the **Files** or **Chats** list. It is absent on **Now**; on `/files` and `/chats` the list is the page.[^list]
 
 The header is the only band above a page on a desktop.[^narrow] In a split, each pane has one quiet line with its page's name, and the pane you are in has an accent line along its top.[^pane][^inset]
 
@@ -53,7 +53,7 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 [^foot]: The last line above the foot is quiet and does not affect the dot's colour: `Running for 2h`, with `Running since <instant>` in its tip and in what a screen reader reads. Choosing **Preferences** or **Plugins** closes the list and opens that panel under the dot. `Escape` closes the panel and puts the keyboard focus back on the dot.
 
-[^list]: The list column does not resize. The command **Go to `/files`** and the room words reach the lists without a list column.
+[^list]: The list column does not resize. The command **Go to Files** and the words in the header reach the lists without a list column.
 
 [^narrow]: On a phone there are no columns: one pane is on screen at a time, and a split is a strip of tabs pinned under the header while the page scrolls. The tab in front looks like a desktop tab, on the page's own paper. So a conversation in one tab and the document it is about in the next are always one tap apart ([chat.md](chat.md)).
 
@@ -61,9 +61,9 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 [^inset]: Pages start their first line on the same edge: `1rem` in on a phone, and on a wider screen `2.5rem` at the sides and `2rem` at the top. Walking from an outline to a day, the Agenda, the Trash or a document does not move the first line sideways. A plugin's own page keeps its narrower centred column and takes the same top. A conversation keeps its own head and inset.
 
-[^thumb]: Each button is an icon above a word, a finger's height, lit in the accent colour while you are on its page, with room for one badge at the icon's top corner. Every page leaves room under its last line, and under a composer fixed to the bottom, so nothing is hidden behind the bar. A desktop draws no such bar: the room words and the command palette are how you reach those pages there.
+[^thumb]: Each button is an icon above a word, a finger's height, lit in the accent colour while you are on its page, with room for one badge at the icon's top corner. Every page leaves room under its last line, and under a composer fixed to the bottom, so nothing is hidden behind the bar. A desktop draws no such bar: the three words and the command palette are how you reach those pages there.
 
-[^nobar]: The bar of buttons is left off while a page that asks for that is in front, and a chat's own page asks. It is left off too while a finger types in a field, because the keyboard is up. The room every page keeps for the bar goes with it, and both come back ([the chat on a phone](../chat-on-a-phone.md)).
+[^nobar]: The bar of buttons is left off while a page that asks for that is in front, and a chat's own page asks. It is left off too while a finger types in a field, because the keyboard is up. The space every page keeps for the bar goes with it, and both come back ([the chat on a phone](../chat-on-a-phone.md)).
 
 [^fault]: The whole frame is drawn inside a fault boundary, which catches an error instead of letting it blank the window. The page also offers a **Reload** button and a **Go home** link. The technical error text sits word for word inside a closed **Details** block, for you to copy into a bug report.
 
@@ -72,17 +72,17 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 | Place | Takes |
 | --- | --- |
-| `layout.rooms` | a room: its id, order, label, home, list, glyph and count; layout draws the header words and the phone's bar from them |
+| `layout.rooms` | a place: its id, order, label, home, list, glyph and count; layout draws the header words and the phone's bar from them |
 | `layout.tools` | a control, with its own order and desktop place: `header` (the top bar) or `health` (the foot of the health dot's list) |
 | `layout.thumbs` | a button for the phone's bar: `{ order, body }`, drawn left to right by `order` |
 | `layout.overlays` | something drawn over the page, such as the command palette |
 | `layout.content-status` | a message about the whole page, and whether its content is ready |
-| `app.header` | a place in the top bar (`place: "lead"`, or `"centre"` between the room words and the status dot) or a reading in the health dot's list (`place: "cluster"`), with `status` of `tone`, `label` and `detail` |
+| `app.header` | a place in the top bar (`place: "lead"`, or `"centre"` between the three words and the status dot) or a reading in the health dot's list (`place: "cluster"`), with `status` of `tone`, `label` and `detail` |
 | `app.banner` | a banner under the header |
 | `app.viewer` | one occupant: who is signed in |
 | `app.mount` | a provider wrapped around the frame |
 
-`layout.shell` carries what the frame knows: the screen size, whether this is a thumb device, how to reveal a room's list, and a page's claim to hide the phone's bar. The claim ends when whatever drew the page lets it go. Name `layout.shell` on a component of your own. With no frame mounted, its readings answer as for a phone-width window, and its presses do nothing.
+`layout.shell` carries what the frame knows: the screen size, whether this is a thumb device, how to reveal a place's list, and a page's claim to hide the phone's bar. The claim ends when whatever drew the page lets it go. Name `layout.shell` on a component of your own. With no frame mounted, its readings answer as for a phone-width window, and its presses do nothing.
 
 `layout.deployment` carries the name of this olai server and when it started; the header shows that name once the server has given it.
 

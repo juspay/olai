@@ -1,6 +1,6 @@
 # Files
 
-The `sidebar` plugin draws the **Files** list and its page at `/files`.[^holds]
+The `sidebar` plugin records the **Files** place with the frame; the `files` plugin draws the **Files** list and its page at `/files`.[^holds]
 
 Using the list day to day is [../getting-around.md](../getting-around.md).
 
@@ -26,7 +26,7 @@ Every heading in the list is drawn the same way.[^case] Some headings carry a bu
 
 A plugin that adds something asks for a named place, such as `foot`. **Trash** sits at the bottom because the trash plugin asked for `foot`.[^waiting] The named places are listed in the block at the foot of this page.
 
-Switching `sidebar` off removes the Files list and `/files`, and leaves every other page as it is. It registers the **Files** room with the app frame ([layout.md](layout.md)).
+Switching `sidebar` off removes the Files list and `/files`, and leaves every other page as it is. It registers **Files** with the app frame ([layout.md](layout.md)).
 
 [^holds]: The sidebar plugin has no files and no data of its own. Every entry, heading and section in the list comes from another plugin, and it decides where each one stands.
 

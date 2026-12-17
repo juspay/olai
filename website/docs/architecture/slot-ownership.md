@@ -97,7 +97,7 @@ A contribution is `{ heading, order, scope, body }`.
 
 A contribution is `{ place, body, status? }`.
 
-- `place` is `lead`, a place in the bar itself, or `cluster`, a row of the health popover on a desktop.
+- `place` is `lead`, a place in the bar itself, `centre` (between the three words and the status dot), or `cluster`, a row of the health popover on a desktop.
 - `status` is a `{ tone, label, detail? }` that updates itself, read from state the contributing plugin owns while it is mounted, so it goes away with the registration.
 - `tone` is `healthy`, `quiet`, `notice` or `alarm`. Each row paints its own dot from one shared table, and the health dot in the bar shows the worst tone present, so a dot that is not green always has a row of its colour under it.
 

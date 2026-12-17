@@ -4,7 +4,7 @@ On a phone, a chat's page gives the screen to the conversation and the box you t
 
 ## What the page draws
 
-- The line with the chat's name stays at the top while you scroll.[^head]
+- The line with the chat's name stays at the top while you scroll, with **‹ Chats** before it.[^head]
 - The box you type in stays at the bottom, one line tall while it is empty.[^box]
 - No bar of buttons is drawn under the box.[^bar]
 - Every button is at least a finger's size.[^size]
@@ -33,6 +33,7 @@ Tap the mark beside the chat's name. The agent line opens under the name, over t
 | To go to | Tap |
 | --- | --- |
 | the row or document the chat is about | the chat's name at the top, or the space beside it[^name] |
+| the **Chats** list | **‹ Chats** at the head of the page |
 | the page you came from | Back |
 | Now, Files, Chats or a file | the magnifier, then search or a **Go to** row in the palette |
 | a quick capture into the inbox | the magnifier, then type `+ ` and your line[^capture] |

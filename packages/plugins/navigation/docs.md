@@ -27,7 +27,7 @@ A link to a row is `/#<id>`; the bullet and **Zoom in** open `/zoom/#<id>`.[^rev
 | Gesture | Where the page opens |
 | --- | --- |
 | a link inside a page | in the pane it is drawn in[^pane][^chat] |
-| a word in the header | the whole window, in that room |
+| a word in the header | the whole window, in that place |
 | a press in a list, the palette, a notification or a plugin's key | in the pane with the caret[^places] |
 | `Alt` and a click | in a pane on the right |
 | `Alt` + `Shift` and a click | in a new pane beside this one |
@@ -57,16 +57,13 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^front]: The front page is the first outline found, unless a plugin draws it through `navigation.front-page`, which takes one plugin at a time. Such a plugin draws the bare `/` only: `/?q=…` is still the first outline narrowed, and `/#<id>` still selects the row. Switch that plugin off and `/` is the first outline again, with no reload.
 
-[^places]: A pane already showing the page takes the focus instead of opening it twice. A press on a room's word in the header replaces the whole window, even from a split, and a press on the word of the room in front goes to that room's home. A list and the palette mark their links so a page opens in the pane with the caret; a conversation opens its two panes beside its subject.
+[^places]: A pane already showing the page takes the focus instead of opening it twice. A press on a word in the header replaces the whole window with that place, even from a split; the word of the place in front goes to its home, and another word goes to the page it last showed. A list and the palette mark their links so a page opens in the pane with the caret; a conversation opens its own page alone.
 
 [^pane]: Anything outside every pane, such as the header, acts on the pane you last used. A link to a place on the page you are already on stays with the content that drew it, and so do `download` links and links aimed at another window.
 
+[^chat]: A plain press on a link inside a chat's page opens it in the same pane. `Alt` + click opens it in the pane to its right, keeping the conversation on screen. **Open beside ›**, on the chat's own page and wherever chat names a conversation, is the same arrangement made by hand ([chat.md](chat.md)).
 
-[^chat]: A pane drawing a conversation keeps it: a link pressed there opens in the pane to its left, or in one opened to its right where there is nothing on the left. So an agent's answer stays on screen while you read what it points at. **Open beside ›**, on the chat's own page and wherever chat names a conversation, is the same arrangement made by hand ([chat.md](chat.md)).
-
-[^back]: A step that meets another list's entry keeps going the same way without drawing anything, and returns to where it started when this list has nothing further. Nothing on screen changes while it travels.
-
-    History belongs to the loaded document: after a reload every earlier entry is dead, and each browser tab starts with an empty history. Bringing a layout to the front is not a history step.
+[^back]: Back and Forward walk the history of the loaded document: after a reload there is no earlier entry to return to, and each browser tab starts with empty history. Bringing a layout to the front is not a history step.
 
 [^answering]: A pane keeps showing the page it has until the next one answers, with `Loading…` as the sign. Links, Back and search stay usable meanwhile, so you can leave a request that failed or is being held. The closed block below lists the refusals.
 

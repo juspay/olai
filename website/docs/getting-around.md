@@ -1,8 +1,8 @@
 # Now, Files, Chats and the palette
 
-The header names **Now**, **Files** and **Chats**. A list sits beside a page, and the palette runs commands.
+The header names **Now**, **Files** and **Chats**; a list sits beside a page, the palette runs commands.
 
-`Cmd` is the modifier on a Mac; press `Ctrl` elsewhere.
+`Cmd` on a Mac; `Ctrl` elsewhere.
 
 ## The three words
 
@@ -12,35 +12,37 @@ The header names **Now**, **Files** and **Chats**. A list sits beside a page, an
 | **Files** | `/files` | Every file olai serves |
 | **Chats** | `/chats` | Every conversation |
 
-A press on a word replaces the whole window with that room, even from a split. The word of the room in front goes to its home.[^rooms]
+A word replaces the whole window with that place, even from a split. The word in front goes to its home; any other goes to the page it last showed, and its home the first time.[^rooms]
+
+`Cmd` + `Shift` + `.` and `,` step through the three at each place's remembered page.
 
 ## The list beside a page
 
-On a desktop a column sits beside a page of a room that has a list. It draws the **Files** list beside a file, and the **Chats** list beside a conversation.[^list]
+On a desktop a column sits beside a list's place: the **Files** list beside a file, the **Chats** list beside a conversation.[^list]
 
-On `/files` and `/chats` the list is the page; **Now** has none. On a phone the list is its own page, and the foot bar opens **Now**, **Files**, **Chats** and capture's `+`.[^bar]
+On `/files` and `/chats` the list is the page; **Now** has none. On a phone the list is its own page; the foot bar opens **Now**, **Files**, **Chats** and capture's `+`.[^bar]
 
-The **Files** list carries Today, the inbox, the files and **Plugins**, with **Trash** at its foot.[^files] The **Chats** list holds every chat with a seat, and folds the rest under **Asleep**.[^chats]
+The **Files** list carries Today, the inbox, the files and **Plugins**, with **Trash** at its foot.[^files] The **Chats** list holds every chat with a seat; the rest fold under **Asleep**.[^chats]
 
 ## Panes
 
-A second pane opens only with `Alt` + click or `Alt` + `Shift` + click; a plain press on a chat opens its own page here.[^panes][^chatpane][^chatlink][^margin]
+A second pane opens only with `Alt` + click or `Alt` + `Shift` + click; a plain press on a chat opens its own page.[^panes][^chatpane][^chatlink][^margin]
 
 ## The palette and capture
 
 `Cmd` + `K` opens the palette, and `/` opens it when the caret is in no field: search, commands, pages and saying something to a chat without opening it.[^palette][^say]
 
-Type a line[^capturerow], or `+` and a line, press `Enter`, and it goes to the inbox while you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
+Type a line[^capturerow], or `+` and a line, press `Enter`: it goes to the inbox without leaving the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
 
-[^rooms]: The directory is **Files**, the conversations are **Chats**, and **Now** is the front page a plugin draws at `/`. The room in front is read from the address: `/` and `/now/…` are **Now**, `/chat/…` and `/chats` are **Chats**, and every file, day, Trash and plugin page is **Files**. The list column sits beside a page, never beside that room's own list.
+[^rooms]: The directory is **Files**, the conversations are **Chats**, and **Now** is the front page a plugin draws at `/`. The place in front is read from the address: `/` and `/now/…` are **Now**, `/chat/…` and `/chats` are **Chats**, and every file, day, Trash and plugin page is **Files**. The list column never sits beside a place's own list.
 
-[^list]: The list column is drawn on a desktop only, beside a page of a room that has a list. On `/files` and `/chats` the list itself is the page. Back and Forward walk the window's history, and what you pressed is what Back returns from.
+[^list]: The list column is drawn on a desktop only, beside a page of a place that has a list. On `/files` and `/chats` the list itself is the page. Back and Forward walk the window's history, and what you pressed is what Back returns from.
 
 [^bar]: A phone's bar is named **Main**. It holds **Now**, **Files**, **Chats**, capture's `+` and anything another plugin adds. It stands aside while a finger types, and on a conversation's own page.
 
 [^files]: A row's glyph says its kind. Top-level rows sit under **Outlines**, **Documents**, **Folders** and **Other files**, each by name; a folder holds every kind together. Folders start collapsed and empty ones are left out. The **Inbox** entry counts rows marked **To do** or **Doing**, and opens whichever inbox file the directory has. The `_olai/` files sit under **olai**, drawn when that folder has files in it. The **Files** `+` holds **New outline** and **New document**.
 
-[^chats]: A chat holding a seat stands in the top group, by its row's name. Everything else is folded under **Asleep**, newest speech first. The count beside the heading counts chats waiting on an answer; pressing it, or `Cmd` + `J`, goes to the next chat that needs you after the one in front ([node agents](node-agents.md)). A press opens that chat's own page alone in the pane with the caret; **Alt** + click or **Open beside** puts it to the right.
+[^chats]: A chat holding a seat stands under **Needs you**, **Working** or **Idle**, by name; the heading carries how many chats wait on an answer. Everything else is folded under **Asleep**, newest speech first. Pressing that count, or `Cmd` + `J`, goes to the next chat that needs you after the one in front ([node agents](node-agents.md)). A press opens that chat's own page alone in the pane with the caret; **Alt** + click or **Open beside** puts it to the right.
 
 [^panes]: The pane you are in has an accent line along its top. The layout plugin's page says what else a pane draws ([plugins/layout.md](plugins/layout.md)).
 
@@ -48,15 +50,15 @@ Type a line[^capturerow], or `+` and a line, press `Enter`, and it goes to the i
 
 [^chatpane]: A conversation is a page of its own address, so a press opens it in the pane with the caret and a reload restores it ([node agents](node-agents.md)). A chat's page opens alone; **Alt** + click on its row or **Open beside** puts it in the pane to the right. On the chat page, pressing the chat's name opens the row or document in this pane, Back returns to the chat, and **Alt** + click opens it beside.
 
-[^chatlink]: A click on a link inside a chat's pane opens in the pane to its left, or in a new one to its right when there is nothing there, so the conversation stays. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
+[^chatlink]: A plain click on a link inside a chat's page opens it in that pane. `Alt` + click opens it in the pane to its right. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
 
-[^margin]: On a wide page, a right margin follows the row in front: it holds chat's conversation and, on a row's or document's own page, what links there. On a document's page the margin lists its referrers under **Linked from**. A narrow pane or a phone draws no margin: the conversation stays under its row or on its page, and the referrers stay at the foot.
+[^margin]: On a wide page, a right margin follows the row in front: it holds chat's conversation and, on a zoomed row's page or a document's page, what links there under **Linked from**, when at least one thing links there. An outline's own page has no **Linked from**. A narrow pane or a phone draws no margin: the conversation stays under its row or on its page, and the referrers stay at the foot.
 
 [^palette]: A page you choose in the palette opens as a press in a list does. An untouched palette has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type chooses, and `↓` is the other way in. At the root rows stand under **Commands**, **Chats**, **Rows** and **Files**, with a typed line's **Capture** row last.
 
     The palette's **Keyboard shortcuts** row lists every key the app answers. What the palette offers on a zoomed row, and how its levels and refusals work, are in the closed block at the foot of this page.
 
-[^capturerow]: A typed line with no `+` offers **Capture to the Inbox: <the line>** last under **Capture**. Choosing it, or pressing `Enter` on it once the search has answered, captures. Inside a step, a question or a prefixed line it is not offered, and `Enter` before the search answers captures nothing.
+[^capturerow]: A typed line with no `+` offers **Capture to the Inbox: <the line>** last under **Capture**, when the search has answered and nothing else is coming. Choosing it captures, and pressing `Enter` captures only when that row is lit. Inside a step, a question or a prefixed line it is not offered, and `Enter` before the search answers captures nothing.
 
 [^capture]: A capture moves you nowhere: the page, scroll position and address stay as they were, the line becomes a row, and the box empties for the next line. The palette says which line landed, and `Cmd` + `Z` takes a capture back. The **Capture to the Inbox** row types the `+` and leaves the caret after it.
 
@@ -75,8 +77,9 @@ Type a line[^capturerow], or `+` and a line, press `Enter`, and it goes to the i
 | `Alt` + `Shift` + click | Opens it in a new pane to the right |
 | `Alt` + `←` / `Alt` + `→` | Moves focus to the neighbouring pane, when you are not typing |
 | `Cmd` + `Shift` + `W` | Closes the focused pane |
+| `Cmd` + `Shift` + `.` / `Cmd` + `Shift` + `,` | Goes to the next / previous of **Now**, **Files** and **Chats**, at its remembered page |
 | `Cmd` + click, middle-click, `Shift` + click | The browser's own: a new browser tab or window |
-| A plain click inside a chat's pane | Opens it in the pane to the left, or in one opened to the right |
+| `Alt` + click a link inside a chat's page | Opens it in the pane to the right, keeping the conversation |
 
 </details>
 

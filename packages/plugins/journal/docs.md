@@ -53,7 +53,7 @@ Another plugin, including one [your own directory defines](../dynamic-plugins.md
 
     An agenda with nothing owed says `Nothing due`.
 
-[^badge]: The badge is on the **Now** room word in the header and on **Now** in the phone's bar. Its tooltip, and the name a screen reader reads out, say the badge's number in words, such as `Now — 1 due today` or `Now — 2 overdue, 3 due today`. While anything is late the word **Now** turns red. The number is what is late, or, with nothing late, what is due today; nothing is shown at zero. It is never narrowed by a filter.
+[^badge]: The badge is on the **Now** word in the header and on **Now** in the phone's bar. Its tooltip, and the name a screen reader reads out, say the badge's number in words, such as `Now — 1 due today` or `Now — 2 overdue, 3 due today`. While anything is late the word **Now** turns red. The number is what is late, or, with nothing late, what is due today; nothing is shown at zero. It is never narrowed by a filter.
 
 [^today]: The **Today** row is the word and the date, such as `Sep 28`, linking to today's page. The chevron beside it opens the month calendar in place. Whether the month is open is remembered in this browser under `olai.sidebar.calendar`, shared across its tabs, and it starts closed.
 
