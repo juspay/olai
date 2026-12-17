@@ -53,7 +53,7 @@ Tap the mark beside the chat's name. The agent line opens under the name, over t
 
 [^line]: The line also says when a file is being attached, and **Messages wait their turn** for an agent that keeps what you send while it works. **Waiting on your answer** is said there once. The buttons under the box stay on one row: **Cancel** and **Interrupt** stand beside **Send** while a turn runs.
 
-[^mark]: The line closes when you tap the mark again, tap outside it or press `Escape`, and once another model, a fresh start or a close has taken effect. Opening it moves nothing under it. On a screen wide and tall enough, this line sits on the box you type in instead, and the mark is not a button.
+[^mark]: The line closes when you tap the mark again, tap outside it or press `Escape`, and once another model, a fresh start or a close has taken effect. Opening it moves nothing under it. On a desktop-sized window the line is folded on the box you type in instead, with one **Model & controls** button that opens the same controls in a panel, and the mark is not a button.
 
 [^name]: The row or document opens in the next pane along, and the conversation stays in its own pane.
 

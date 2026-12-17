@@ -4773,7 +4773,8 @@ When("I reopen the agent fold during a turn", async function (this: OlaiWorld) {
 });
 
 When("I choose the chat model {string}", async function (this: OlaiWorld, name: string) {
-  await this.chatLine().getByRole("button", { name: "Change model", exact: true }).click();
+  const model = await this.uncover(this.chatLine().getByRole("button", { name: "Change model", exact: true }));
+  await model.click();
   await this.chatLine().getByRole("list", { name: "Models", exact: true })
     .getByRole("button", { name, exact: true }).click();
 });
@@ -4907,11 +4908,13 @@ Given("the signed-in account may not use the model {string}", async function (th
 });
 
 Then("the model picker is disabled", async function (this: OlaiWorld) {
-  assert.strictEqual(await this.chatLine().getByRole("button", { name: "Change model", exact: true }).isDisabled(), true);
+  const model = await this.uncover(this.chatLine().getByRole("button", { name: "Change model", exact: true }));
+  assert.strictEqual(await model.isDisabled(), true);
 });
 
 When("I open the session settings", async function (this: OlaiWorld) {
-  await this.chatLine().getByRole("button", { name: "Change model", exact: true }).click();
+  const model = await this.uncover(this.chatLine().getByRole("button", { name: "Change model", exact: true }));
+  await model.click();
 });
 When("I set session setting {string} to {string}", async function (this: OlaiWorld, name: string, value: string) {
   await this.chatLine().getByRole("combobox", { name, exact: true }).selectOption(value);

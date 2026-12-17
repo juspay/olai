@@ -18,7 +18,7 @@ import { ChatBeside, useBeside } from "./ChatBeside.tsx"
 import { type Chat } from "../chat/state.ts"
 import { TESTID } from "../../testids.ts"
 import { History } from "./History.tsx"
-import { AgentLine } from "./AgentLine.tsx"
+import { AgentLine, type AgentLineControls } from "./AgentLine.tsx"
 import { Strips } from "../chat/Strips.tsx"
 import { Transcript } from "../chat/Transcript.tsx"
 import { Preview } from "../chat/Preview.tsx"
@@ -108,10 +108,18 @@ function Latest(props: { readonly chat: Chat }) {
  * uncapped, the composer pins to the bottom, and the standing strips are drawn
  * in the page's pinned head instead of here.
  *
- * `bar` is a chat page on a desktop (`./ChatPage.tsx`): the agent line, with
- * its strips as chips, is pinned on the composer as the page's status bar, in
- * the Busy strip's place — it says the same *Working…*, beside the controls. */
-export function Conversation(props: { readonly chat: Chat; readonly page?: boolean; readonly bar?: boolean; readonly node: string }) {
+ * `bar` is a chat page on a desktop (`./ChatPage.tsx`): the folded agent line
+ * is pinned on the composer as the page's status bar, in the Busy strip's
+ * place — it says the same *Working…*, beside the one **Model & controls**
+ * button whose panel holds the rest. */
+export function Conversation(props: {
+  readonly chat: Chat
+  readonly page?: boolean
+  readonly bar?: boolean
+  readonly folded?: boolean
+  readonly controls?: AgentLineControls
+  readonly node: string
+}) {
   let box: HTMLDivElement | undefined
   let insert: ((text: Insertion) => void) | undefined
   const [carrying, setCarrying] = createSignal<string | null>(null)
@@ -161,14 +169,14 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
         <Latest chat={props.chat} />
         {/* A PAGE'S FOOT BELOW `md` SAYS IT ON ONE LINE: the strip and the
             composer's own notes share it (`../chat/Busy.tsx`'s `FootLine`). */}
-        <Show when={props.bar} fallback={<Show when={oneLine()} fallback={<Busy chat={props.chat} />}><FootLine chat={props.chat} holding={holding} /></Show>}><AgentLine chat={props.chat} node={props.node} page own foot /></Show>
+        <Show when={props.bar} fallback={<Show when={oneLine()} fallback={<Busy chat={props.chat} />}><FootLine chat={props.chat} holding={holding} /></Show>}><AgentLine chat={props.chat} node={props.node} page own foot folded={props.folded} controls={props.controls} /></Show>
         <Composer chat={props.chat} holding={holding} notesInFoot={oneLine()} onInsert={write => { insert = write; return () => { if (insert === write) insert = undefined } }} />
       </div>
     </DropTarget>}>{unopened => <>
       <Unopened chat={props.chat} unopened={unopened()} node={props.node} />
       {/* A CONVERSATION THAT DID NOT OPEN still has its agent line — its
           *Fresh start* and *Close* are the ways out of a refusal. */}
-      <Show when={props.bar}><div class={FOOT}><AgentLine chat={props.chat} node={props.node} page own foot /></div></Show>
+      <Show when={props.bar}><div class={FOOT}><AgentLine chat={props.chat} node={props.node} page own foot folded={props.folded} controls={props.controls} /></div></Show>
     </>}</Show>
   </div>
 }

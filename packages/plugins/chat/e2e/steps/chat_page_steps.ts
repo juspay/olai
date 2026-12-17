@@ -567,6 +567,12 @@ Then("the chat page's status bar shows no Fresh start, Close, model, sign-in or 
   ] as const) assert.strictEqual(await bar.locator(one).count(), 0, `the status bar draws ${name}`);
 });
 
+Then("the model and controls panel shows what is running", async function (this: OlaiWorld) {
+  const panel = controlsPanel(this);
+  await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await panel.locator(selector(TESTID.chatWatching)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
 Then("the model and controls panel shows the model, the sign-in, the plan, the tools, sleep, Fresh start and Close", async function (this: OlaiWorld) {
   const panel = controlsPanel(this);
   await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });

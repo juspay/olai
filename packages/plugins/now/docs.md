@@ -4,21 +4,22 @@ The **Now** page is olai's front page: what is waiting on you, gathered from you
 
 ## What the page shows
 
-Until you pick an agent, the page shows the line asking you to pick one, and the journal's **Agenda**, a line of time you unfold and filter.[^part] It shows no other list.[^noagent]
-
-With an agent picked, the page draws:
+The page opens with the date, the agent line and when it was last updated. With no agent picked, it asks you to pick one.[^noagent][^layout]
 
 | Part | What you see |
 | --- | --- |
-| a widget | the lines the agent placed, each a mark, its words and quieter words beside them[^marks] |
-| **Also waiting** | per list, how many other lines wait and how many are new[^frame] |
+| a widget | the headline, day ribbon, number tiles or timeline the agent placed[^widgets] |
+| **Needs you** | each line the agent placed, its mark, words and source; a row of your own outline has **Done**[^marks] |
+| **In motion** | every awake chat, how it stands and the last thing its agent said[^motion] |
+| **Quiet counts** | each list's other lines, the Inbox's and the asleep chats' counts[^frame] |
+| the **Agenda** | the journal's line of time you unfold and filter[^part] |
 
 
 ## Let an agent update the page
 
 1. Under the heading, pick an agent and press **Update this page**.
-2. That is an update: the agent reads what is waiting and your note `_olai/Now.md`, then sends a few widgets: a headline, today as a strip of hours, a line drawn large, boxes of lines, a timeline, number tiles.[^widgets]
-3. olai draws them as cards, the day across the top and a timeline down the side, and counts the rest per list.[^frame]
+2. That is an update: the agent reads what is waiting and your note `_olai/Now.md`, then sends widgets.[^widgets]
+3. olai draws them on the page and counts the rest under **Quiet counts**.[^frame]
 
 A line that arrives or leaves starts an update within two minutes[^soon][^beat], any other change every 15 minutes, even with the page closed. **Refresh** updates the page now: it asks every list first, reading `Reading your lists…` with its buttons off, then has the agent compose it again[^ended][^endupdate]; **Open chat ›** opens its conversation, and the page draws it too.[^when][^settings][^chat][^chatlife][^chatplace][^updates]
 
@@ -36,13 +37,21 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^front]: The front page is the page at `/`. Its title is `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
 
-[^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text. A line has no buttons.
+[^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text.
 
-[^noagent]: With no agent picked, olai reads no plugin's list for Now: it asks Google nothing for the page, and `now read` reports no widget line and no count, and still the Agenda's part. **Update this page** reads every list, reading `Reading your lists…` meanwhile, and then updates the page.
+    A line that is a row of your own outline has **Done**, which marks the row done in its file; undo takes the mark back. No other line has a button, and nothing on Now answers an agent.
 
-[^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A sentence carrying an address or a long number is refused. The site draws each widget: [olai.page/widgets](https://olai.page/widgets/).
+[^layout]: A wide page measures itself, not the window: the briefing is on the left, and **In motion**, **Quiet counts**, the timeline and the Now chat are on the right. A narrow page or a phone puts the parts in one column, in the table's order, with the Agenda last.
 
-[^frame]: A line is drawn only where a widget puts it, even before a first update ends. After the widgets, **Also waiting** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list, such as Gmail's unread mail in a new tab. New means the last update was not given it. A line whose day is ahead is in no count. Now reads at most fifty lines of each list. With nothing waiting, it says `Nothing needs you right now.`
+[^motion]: Each chat holding a seat is listed under **In motion**, with its agent's mark and name, how it stands in the **Chats** list's words, and the last thing its agent said. A chat waiting on your answer is a link to its chat page; nothing on Now answers it. With no awake chat it is not drawn.
+
+[^noagent]: With no agent picked, olai reads no plugin's list for Now: it asks Google nothing for the page, and `now read` reports no widget line and no count, and still the Agenda's part. **In motion** and any count another plugin adds still draw. **Update this page** reads every list, reading `Reading your lists…` meanwhile, and then updates the page.
+
+[^widgets]: The agent chooses which widgets, their order, full or half width, which lines go in each, and its own short sentences: the headline, titles, tile captions and reasons. Everything else in a widget is olai's, drawn from the line itself: its words, mark, source, time, link and every count. A focus or list widget's lines are drawn under **Needs you**. A sentence carrying an address or a long number is refused. The site draws each widget: [olai.page/widgets](https://olai.page/widgets/).
+
+[^frame]: A line is drawn only where the agent places it, even before a first update ends. **Quiet counts** counts each list's other lines, such as `17 waiting, 3 new`, and opens the list, such as Gmail's unread mail in a new tab. Other plugins add their own counts: captured lines in the Inbox, and chats asleep with how many are unread. A count at zero is not drawn.
+
+    New means the last update was not given it. A line whose day is ahead is in no count. Now reads at most fifty lines of each list. With nothing waiting, the page says `Nothing needs you right now.`
 
 [^soon]: The setting `soon`: a duration such as `2m`, the default, or `off`. A line the agent has not seen, or one that left, starts an update that long after the last began. A failed `soon` update waits for a list to change. With `every` off, nothing starts on its own.
 
@@ -58,7 +67,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
-[^entry]: Closing the last pane lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. Chats are not on Now: the **Chats** list has the ones waiting on you. On a phone, the **Now** button carries the same number.
+[^entry]: Closing the last pane lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. The **Chats** room word carries how many chats wait on you; **In motion** lists every awake chat and links to one waiting on you. On a phone, the **Now** button carries the agenda's number.
 
 [^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the **Now** room word goes. Switch it on and both come back.
 
@@ -70,7 +79,7 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^chatlife]: Every update is a turn in this one conversation, which only lengthens; **Fresh start** begins another. One agent and one model do both jobs, and while the agent waits on your answer the page is not updated.
 
-[^chatplace]: The **Open beside ›** button puts the chat in a pane, where the page draws one **Shown beside** line instead. From 1,152 pixels of the page's width it is a 360-pixel right column, with the board and the Agenda on the left. Beside the chat, the board's timeline stays under the other cards until the page is 1,510 pixels wide. Narrower, the order is board, chat, Agenda. It scrolls inside itself and is not pinned; **Close** unpicks the agent.
+[^chatplace]: The Now chat is the card at the foot of the right column on a wide page, and under the briefing on a narrow one. When a pane holds the conversation, the page draws one **Shown beside** line in its place. **Close** unpicks the agent.
 
 [^updates]: An update is one line, such as `Update the Now page: 11 items at 09:39.`, with `and 3 earlier` between your messages. Press it to read them.
 

@@ -358,7 +358,9 @@ Then("the Chats groups read {string}", async function (this: OlaiWorld, groups: 
   const want = groups.split(",").map((one) => one.trim());
   let seen: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    seen = (await this.wholeWindow().locator(`${CHATS_ROSTER} ${selector(TESTID.agentGroup)}`).allInnerTexts()).map(oneLine);
+    // `textContent`, not `innerText`: the heading is drawn in capitals by CSS
+    // (`REGION_LABEL`), and what it SAYS is the words in the source.
+    seen = (await this.wholeWindow().locator(`${CHATS_ROSTER} ${selector(TESTID.agentGroup)}`).allTextContents()).map(oneLine);
     return JSON.stringify(seen) === JSON.stringify(want);
   }, `the Chats groups to read ${groups}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; they read ${JSON.stringify(seen)}`);

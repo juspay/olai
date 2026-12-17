@@ -241,7 +241,7 @@ Then("the palette's active row is {string}", async function (this: OlaiWorld, la
     async () => (await rows.count()) === 1 &&
       (await rows.first().innerText()).replace(/\s+/g, " ").includes(label),
     `the palette's active row to read ${JSON.stringify(label)}, and it reads ${
-      JSON.stringify(await rows.evaluateAll((all) => all.map((row) => row.innerText)))
+      JSON.stringify(await rows.evaluateAll((all) => all.map((row) => (row as HTMLElement).innerText)))
     }`,
   )
 })
@@ -254,7 +254,7 @@ Then("the palette draws {string} under {string}", async function (this: OlaiWorl
       const heading = row.querySelector(sectionSelector)
       if (heading !== null) section = heading.textContent?.trim() ?? null
       const item = row.querySelector(itemSelector)
-      const label = item?.querySelector("span span")?.textContent?.trim() ?? item?.innerText?.split("\n")[0]?.trim()
+      const label = item?.querySelector("span span")?.textContent?.trim() ?? (item as HTMLElement | null)?.innerText?.split("\n")[0]?.trim()
       if (label === want) found.push(section)
     }
     return found

@@ -46,9 +46,9 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     Nothing else in the chat waits with it: another agent picked while it downloads starts at once.
 
-[^page]: A chat's page is headed by one line that stays in view: the name of the row or document it is about, how the chat stands, and the path. A window under 540 pixels tall moves the path to a line of its own. With no chat yet, a box reading **Ask about <name>…** stands in the conversation's place.
+[^page]: A chat's page is headed by one line that stays in view: the name of its row or document, how the chat stands, and the path. A short window moves the path to a line of its own. With no chat yet, a box reading **Ask about <name>…** stands in the conversation's place.
 
-    The box you type in is pinned at the foot. On a desktop the agent line is pinned on it, with chips for the plan, the tools, running tasks and sleep.
+    The box you type in is pinned at the foot. On a desktop the agent line is pinned on it, folded to the agent's mark and name, the turn words, the context usage and **Model & controls**. It opens the rest in a panel above the box; `Escape` closes it.
 
 [^drawnonce]: The **Open beside ›** button opens the conversation in a new pane to the right, taking no pane already open. Pressing the item's name on a chat page puts the item in a pane beside the conversation, or goes to the pane already showing it; a deleted document leaves that name as plain text. Where a pane already holds a conversation, every other place reads **Shown beside** and takes you to that pane.
 
@@ -60,7 +60,9 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^links]: Every row a conversation names is a link you can click. A reference an author wrote, the result of a write, and an id in backticks all select that row in whichever outline is showing it. A **Chats** row and an agent in the palette open the chat with its row or document beside it instead, so that you can read the whole chat.
 
-[^list]: The **Chats** list is the page at `/chats` and the column beside a conversation. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press opens the chat with its row or document beside it; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
+[^list]: The **Chats** list is the page at `/chats` and the column beside a chat's page. Its seated rows come in **Needs you**, **Working** and **Idle** groups, in that order, by name inside each. Each group has a heading and count; an empty group has none.
+
+    A row shows its agent's last words under its name; an outline chat names its file beside it. The rest sit under **Asleep**. A press opens the chat with its row beside it; `Alt` + click and **Open beside** put it in the pane to the right ([node agents](../node-agents.md)).
 
 [^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go. What keeps an agent awake, and what wakes a sleeping one, is on [node agents](../node-agents.md).
 
@@ -80,7 +82,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^listed]: A conversation is listed only where a row or a document names it. **Close the chat** takes that key off and leaves the conversation listed nowhere, as is one you started outside olai ([node agents](../node-agents.md)).
 
-[^sleepline]: The switch reads **On** or **Off**. The row menu's **Sleep when idle** and **Stop sleeping when idle** write the same property, and the palette offers the same choice for the conversation on screen. Asking for a pass while `sleep` is off is refused with `sleep is off in this directory's settings`. The closed blocks below list everything that line can say, and the settings behind it.
+[^sleepline]: The agent line carries **Sleep**, with a switch, and **Tidy memory**, which tidies now. The switch reads **On** or **Off**. The row menu's **Sleep when idle** and **Stop sleeping when idle** write the same property, and the palette offers the same choice for the conversation on screen. Asking for a pass while `sleep` is off is refused with `sleep is off in this directory's settings`. The closed blocks below list what it can say.
 
 [^notesleep]: Asking olai to tidy a document's chat, or to put that chat to sleep, is refused with `a note's chat keeps its memory in the note itself, so olai never tidies it or puts it to sleep`.
 
@@ -95,13 +97,13 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | --- | --- |
 | inside a row | The conversation, the line naming the agent, and the box you type in. |
 | a node's page | The agent line under the title, and the conversation and the box after the rows. |
-| the chat's own page | The whole conversation, headed by the name of the row or document it is about, with the agent line on its box on a desktop. |
+| the chat's own page | The whole conversation, headed by the name of the row or document it is about; on a desktop its box carries the folded agent line. |
 | the line at the top of a document | How that document's chat stands, **Chat about this page** and **Open beside ›**, or the box that starts a chat. |
 | the Now page | The conversation of `_olai/Now.md` in a card under the board, or one **Shown beside** line while a pane holds it. |
 | beside a row | What the row's agent is doing, or a button to start an agent while one is available. |
 | a row's menu | **Start an agent** on a plain row; **Fresh start**, **Close the chat** and the sleep entries on a row that has one. |
 | the breadcrumbs | A mark on an ancestor row that has an agent, on a trail, a day's row and a search result. |
-| the **Chats** list | Every chat holding a seat, with a `+` on the page for **New chat**, a **Said** line or state on each row, and **Say** on each awake chat's row. |
+| the **Chats** list | Every chat holding a seat, in groups with counts, the last thing its agent said under its name, a `+` on the page, and **Say** on each awake row. |
 | the palette | Every agent, the **New chat** row, **Chat about this page** and **Say to a chat**, while an engine can start. |
 | a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens `/chats`. |
 

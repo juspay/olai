@@ -1,19 +1,19 @@
 /**
- * THE CHATS LIST'S ORDER, as pure functions over the roster — the sidebar's
- * **Chats** (`./Agents.tsx`), the folded strip's marks, and `Cmd`/`Ctrl` + `J`
- * with the "needs you" notification's press
- * all read the same answer, so a person who learns where a chat sits in one
- * finds it there in the others.
+ * THE CHATS LIST'S ORDER, as pure functions over the roster — the Chats list
+ * (`./Agents.tsx`), Now's In motion and `Cmd`/`Ctrl` + `J` with the "needs
+ * you" notification's press all read the same answer, so a person who learns
+ * where a chat sits in one finds it there in the others.
  *
- * ## The rows holding a seat, by name, and nothing moves
+ * ## The rows holding a seat, grouped by standing, by name inside a group
  *
- * The top of the list is every chat holding a seat — awake, or `gone` (its
- * process died while its seat is still held, `./roster.ts`'s `seated`) — all
- * of them, never cut: at most eight agents are awake at once. They are in the
- * order of the name each row shows, case-folded, and NOT by standing or by
- * recency: a list a person switches between with a pointer must not move a
- * row out from under the pointer because an agent started or stopped working.
- * The state is the row's dot and its right-hand words, never its place.
+ * Every chat holding a seat — awake, or `gone` (its process died while its
+ * seat is still held, `./roster.ts`'s `seated`) — is drawn in one of three
+ * groups, in this order: **Needs you** (`needs-you`), **Working** (`working`
+ * and `waking`) and **Idle** (`idle`, `gone`, and any other seated standing).
+ * Inside a group the rows are ordered by the name each shows, case-folded,
+ * with the id breaking a tie. A change of standing moves a chat to its group.
+ * A group holding no row is not listed. `seated` is the same rows as one flat
+ * list in that order.
  *
  * ## The rest, folded, by recency
  *
@@ -23,13 +23,33 @@
  */
 import { newestFirst } from "./activity-order.ts"
 import type { Roster } from "./answered.tsx"
-import { lastHeard, seated, type Row } from "./roster.ts"
+import { lastHeard, seated, type Row, type Standing } from "./roster.ts"
 
 /** How many of the rows that hold no seat the fold draws. */
 export const ASLEEP_DRAWN = 10
 
+export type ChatGroupKey = "needs-you" | "working" | "idle"
+export interface ChatGroup {
+  readonly key: ChatGroupKey
+  readonly said: "Needs you" | "Working" | "Idle"
+  readonly rows: ReadonlyArray<Row>
+}
+
+const GROUPS: ReadonlyArray<{
+  readonly key: ChatGroupKey
+  readonly said: ChatGroup["said"]
+  readonly holds: (standing: Standing) => boolean
+}> = [
+  { key: "needs-you", said: "Needs you", holds: (standing) => standing === "needs-you" },
+  { key: "working", said: "Working", holds: (standing) => standing === "working" || standing === "waking" },
+  { key: "idle", said: "Idle", holds: (standing) => standing !== "needs-you" && standing !== "working" && standing !== "waking" },
+]
+
 export interface ChatsList {
-  /** Every row holding a seat, by the name it shows. */
+  /** The seated rows, grouped by standing in order; a group with no row is
+   *  not listed. */
+  readonly groups: ReadonlyArray<ChatGroup>
+  /** Every row holding a seat, in group order. */
   readonly seated: ReadonlyArray<Row>
   /** The most recent of the rest, newest first, {@link ASLEEP_DRAWN} at most. */
   readonly asleep: ReadonlyArray<Row>
@@ -46,10 +66,14 @@ export const chatsList = (rows: ReadonlyArray<Row>, nameOf: (row: Row) => string
   const held = rows.filter((row) => seated(row.standing))
     // THE ID BREAKS A TIE, so two chats with one name keep one order.
     .toSorted((a, b) => folded(a).localeCompare(folded(b)) || a.id.localeCompare(b.id))
+  const groups = GROUPS
+    .map((group) => ({ key: group.key, said: group.said, rows: held.filter((row) => group.holds(row.standing)) }))
+    .filter((group) => group.rows.length > 0)
   const rest = rows.filter((row) => !seated(row.standing))
     .toSorted((a, b) => newestFirst(lastHeard(a), lastHeard(b)))
   return {
-    seated: held,
+    groups,
+    seated: groups.flatMap((group) => group.rows),
     asleep: rest.slice(0, ASLEEP_DRAWN),
     asleepCount: rest.length,
     asleepUnread: rest.filter((row) => row.unread).length,

@@ -120,9 +120,6 @@ export const TESTID = {
   /** The panel that button opens above the box: the model, the sign-in, the
    *  standing strips, *Fresh start* and *Close*. */
   chatControlsPanel: "chat-controls-panel",
-  chatBarChip: "chat-bar-chip",
-  chatBarPanel: "chat-bar-panel",
-  chatBarStrip: "chat-bar-strip",
   /** How the chat stands, at the right of the head. Read-only where the agent
    *  line is the page's status bar; elsewhere a button that hangs that line
    *  under the head ({@link chatPageLinePanel}), with `aria-expanded`. */

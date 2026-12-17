@@ -30,11 +30,11 @@ A plugin's message sits in the left column, as prose.[^machine] It shows one lin
 
 [^chime]: The chime is one short sound, two notes long.
 
-[^count]: The **Chats** page counts the waiting chats too. Beside its heading a count reads **1 needs you**, or **2 need you**. Pressing it goes to the next waiting chat, as `Cmd` + `J` on a Mac and `Ctrl` + `J` elsewhere do ([node agents](node-agents.md)).
+[^count]: The **Chats** list counts the waiting chats too. They stand together under the **Needs you** heading, by name, and a count beside the list's heading reads **1 needs you**, or **2 need you**. Pressing it goes to the next waiting chat, as `Cmd` + `J` on a Mac and `Ctrl` + `J` elsewhere do ([node agents](node-agents.md)).
 
     Each chat whose agent holds a seat wears a dot on its row as well, coloured for what that agent is doing. A chat that is not running is waiting for nothing, so the count leaves it out.
 
-[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and does what `Cmd`/`Ctrl` + `J` does. The next chat waiting on your answer, in the **Chats** list's order after the one in front, opens at the question with its row or document beside it. With several waiting, that may be another chat than the one the notification names. With nothing waiting, it opens nothing.
+[^notification]: The notification names the conversation and the question. Clicking it brings olai forward and does what `Cmd`/`Ctrl` + `J` does. The next chat waiting on your answer, in the **Needs you** group's order after the one in front, opens at the question with its row or document beside it. With several waiting, that may be another chat than the one the notification names. With nothing waiting, it opens nothing.
 
 [^icon]: The mark on olai's icon carries how many agents are waiting. A browser tab that is not an installed olai marks its name and its icon instead, because only an installed olai can mark the icon in your dock.
 
@@ -48,7 +48,7 @@ A plugin's message sits in the left column, as prose.[^machine] It shows one lin
 
 [^mark]: The unread mark is left by an agent that answered while you were not looking at its conversation, and you meet it when you next look. It is bookkeeping rather than an alert: nothing chimes, nothing is notified and olai's icon says nothing.
 
-[^places]: The conversation's row in **Chats** is drawn in bold and reads *Unread* to a screen reader, and its age line still says when the agent spoke. The **Asleep** line says how many of the sleeping chats are unread, as **1 unread** in bold, whether that line is folded or open. The browser tab holding that conversation wears a faint dot, quieter than the dot a waiting question draws. Where both apply, the question's dot is the one drawn.
+[^places]: The conversation's row in **Chats** is drawn in bold and reads *Unread* to a screen reader, and the last thing its agent said is drawn under its name. The **Asleep** line says how many of the sleeping chats are unread, as **1 unread** in bold, whether that line is folded or open. The browser tab holding that conversation wears a faint dot, quieter than the dot a waiting question draws. Where both apply, the question's dot is the one drawn.
 
 [^clears]: The moment the conversation is on screen in a focused window, the mark comes off in every tab of this olai at once, and stays off across a reload, because the server records that you saw it. A conversation you are already reading never shows the mark.
 

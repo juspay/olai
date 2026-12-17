@@ -34,7 +34,7 @@ One answer, shortened to one widget and one count:
 | Entry | What it holds |
 | --- | --- |
 | [Every top-level field](#every-top-level-field) | The page, the agent line, the lines and the lists. |
-| [The line's state](#the-lines-state) | What the page says under the heading, in each of six states. |
+| [The line's state](#the-lines-state) | What the agent line says, in each of six states. |
 | [Waiting](#waiting) | The lines each list has that no widget shows. |
 
 <details>

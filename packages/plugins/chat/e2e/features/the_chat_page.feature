@@ -109,11 +109,16 @@ Feature: A chat is a page of its own
     When I press Model & controls on the chat page
     Then the model and controls panel opens above the box
     And the model and controls panel shows the model, the sign-in, the plan, the tools, sleep, Fresh start and Close
-    When I ask the agent "subagent slow"
-    Then the strip lists 1 agents still out
     When I press "Escape"
     Then the model and controls panel is shut
     And the caret is back on Model & controls
+    When the agent is released
+    Then the agent is idle
+    When I ask the agent "subagent slow"
+    And I press Model & controls on the chat page
+    Then the model and controls panel opens above the box
+    And the model and controls panel shows what is running
+    And the strip lists 1 agents still out
     When the agent is released
     Then the agent is idle
     And there should be no page errors

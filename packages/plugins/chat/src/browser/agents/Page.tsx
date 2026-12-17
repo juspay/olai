@@ -16,7 +16,7 @@ import { useAgents } from "./answered.tsx"
 import { agentReadings } from "./reading.ts"
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { createConversation, useFront } from "./conversation-reading.ts"
-import { AgentLine } from "./AgentLine.tsx"
+import { AgentLine, type AgentLineControls } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
 import { Strips } from "../chat/Strips.tsx"
 import { Conversation, FOOT } from "./Fold.tsx"
@@ -221,12 +221,12 @@ function PageAgentLine(props: { readonly node: string; readonly own?: boolean; r
  *  else: with a pane on this chat the head carries the whole of what this
  *  page says about it, so there is no second line here to press. `bar` puts
  *  the agent line on its composer (`PageHead`'s `bar`). */
-export function PageFoot(props: { readonly node: string; readonly bar?: boolean }) {
+export function PageFoot(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean; readonly controls?: AgentLineControls }) {
   const beside = useBeside(() => props.node)
-  return <Show when={beside() === null}><PageConversation node={props.node} bar={props.bar} /></Show>
+  return <Show when={beside() === null}><PageConversation node={props.node} bar={props.bar} folded={props.folded} controls={props.controls} /></Show>
 }
 
-function PageConversation(props: { readonly node: string; readonly bar?: boolean }) {
+function PageConversation(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean; readonly controls?: AgentLineControls }) {
   const page = usePage(() => props.node)
   return <Show when={page()}>{owner =>
     // THE PINNED BOX REACHES THROUGH THE PAGE'S PADDING ONLY WHILE THIS IS THE
@@ -237,7 +237,7 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
     // and touches nothing that is not its own.
     <div class="mt-6 [&:not(:last-child)]:[--page-foot:0px]" data-testid={TESTID.agentPageFoot} data-agent={props.node}>
       <Show when={owner().chat()} keyed fallback={<PlainComposer node={props.node} page={owner()} />}>{chat =>
-        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} /></AroundRows>
+        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} folded={props.folded} controls={props.controls} /></AroundRows>
       }</Show>
     </div>
   }</Show>

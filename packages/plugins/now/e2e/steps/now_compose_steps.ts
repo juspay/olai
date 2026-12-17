@@ -306,7 +306,7 @@ When("I press Done on the Needs-you line {string}", async function (this: OlaiWo
 
 Then("the row {string} in {string} is marked done", async function (this: OlaiWorld, id: string, file: string) {
   let node: Record<string, unknown> | undefined;
-  await this.waitUntil(() => {
+  await this.waitUntil(async () => {
     node = this.servedNodes(file).find((one) => one["id"] === id);
     return node !== undefined && node["done"] !== undefined && node["done"] !== false;
   }, `the row ${JSON.stringify(id)} in ${JSON.stringify(file)} to be marked done`).catch(() => {
@@ -316,7 +316,7 @@ Then("the row {string} in {string} is marked done", async function (this: OlaiWo
 
 Then("the row {string} in {string} is not marked done", async function (this: OlaiWorld, id: string, file: string) {
   let node: Record<string, unknown> | undefined;
-  await this.waitUntil(() => {
+  await this.waitUntil(async () => {
     node = this.servedNodes(file).find((one) => one["id"] === id);
     return node !== undefined && (node["done"] === undefined || node["done"] === false);
   }, `the row ${JSON.stringify(id)} in ${JSON.stringify(file)} not to be marked done`).catch(() => {

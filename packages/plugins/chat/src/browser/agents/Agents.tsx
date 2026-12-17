@@ -1,11 +1,13 @@
 /**
- * THE SIDEBAR'S **CHATS** — the first list in the column, and the way a
- * person running several conversations moves between them.
+ * THE CHATS LIST — the list beside a chat's page and the page at `/chats`, and
+ * the way a person running several conversations moves between them.
  *
- * Every chat holding a seat is in it (awake, or not running), by the name it
- * shows, in an order no change of state moves (`./chats-order.ts`). Each row
+ * Every chat holding a seat is in it (awake, or not running), grouped **Needs
+ * you**, **Working** and **Idle**, by the name it shows inside a group
+ * (`./chats-order.ts`); a group holding no chat draws no heading. Each row
  * says how its chat stands: the dot, the name in bold while something it said
- * is unread, and on the right what matters for that standing. Under them one
+ * is unread, a muted line under the name with the last thing its agent said,
+ * and for an outline row the file's name beside its name. Under the groups one
  * folded line, **Asleep**, holds the rest. Beside the heading, a count of the
  * chats that need you is the door to the next one.
  *
@@ -48,7 +50,8 @@ import { lastHeard, LOOK, seated, sendable, type Row } from "./roster.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
 import { chatsOf, needingYou } from "./chats-order.ts"
 import { asleepFolded, setAsleepFolded } from "./asleep-fold.ts"
-import { itemOf } from "@olai/format"
+import { itemOf, nameOf } from "@olai/format"
+import { servedDirectory } from "../vault.ts"
 
 /** THE ROW IN FRONT, decided once per navigation for the whole list: the chats
  *  whose page the front pane shows, compared by membership so a navigation
@@ -114,6 +117,13 @@ function ChatRow(props: {
    *  tab opened from this row must land with the caret on the conversation,
    *  as a plain press does. */
   const href = () => hrefOfWorkspace(pairOf(itemOf(props.row.id)))
+  /** THE FILE AN OUTLINE CHAT'S ROW IS IN, its suffix dropped: named beside
+   *  the chat's name so a person knows which outline the row belongs to. */
+  const fileOf = () => {
+    if (props.row.kind !== "node") return undefined
+    const claims = servedDirectory()?.claims()
+    return claims === undefined ? undefined : nameOf(claims, props.row.file)
+  }
   // WHERE NOTHING HOVERS, THE ROW KEEPS ROOM FOR ITS CONTROLS. Say (and the
   // `•••` where it is drawn) are on all the time there (`SHOWN_WITHOUT_HOVER`),
   // and laid over the row's right end they covered how long ago the chat last
@@ -136,8 +146,16 @@ function ChatRow(props: {
       <Show when={seated(props.row.standing)}>
         <span class={`${DOT} ${LOOK[props.row.standing].dot}`} role="img" aria-label={LOOK[props.row.standing].label} />
       </Show>
-      <ChatName row={props.row} class={["min-w-0 flex-1 truncate", { "font-semibold": props.row.unread }]} />
-      <Show when={props.row.unread}><span class="sr-only"> Unread</span></Show>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="flex min-w-0 items-baseline gap-1.5">
+          <ChatName row={props.row} class={["min-w-0 truncate", { "font-semibold": props.row.unread }]} />
+          <Show when={fileOf()}>{(file) =>
+            <span class="shrink-0 text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
+          <Show when={props.row.unread}><span class="sr-only"> Unread</span></Show>
+        </span>
+        <Show when={props.row.said}>{(said) =>
+          <span class="truncate text-caption text-muted" data-testid={TESTID.agentRowSaid}>{said().text}</span>}</Show>
+      </span>
       <RowState row={props.row} ago={props.ago} ticking={props.ticking} />
     </a>
     </Tip>
@@ -194,8 +212,15 @@ export function Chats() {
       <NewChat />
     </div>
     <NewChatSaid />
-    <ul class="m-0 list-none p-0"><For each={list().seated} keyed={row => row.id}>{row =>
-      <ChatRow row={row()} current={current.has(row().id)} ago={ago} ticking={ticking} />}</For></ul>
+    <For each={list().groups} keyed={(group) => group.key}>{group =>
+      <div>
+        <h3 class={REGION_LABEL} data-testid={TESTID.agentGroup} data-group={group().key}>
+          {group().said} <span class="tabular-nums">{group().rows.length}</span>
+        </h3>
+        <ul class="m-0 list-none p-0"><For each={group().rows} keyed={(row) => row.id}>{row =>
+          <ChatRow row={row()} current={current.has(row().id)} ago={ago} ticking={ticking} />}</For></ul>
+      </div>
+    }</For>
     <Show when={list().asleepCount > 0}>
       {/* ONE FOLDED LINE for every chat holding no seat, remembered per
           browser (`./asleep-fold.ts`).

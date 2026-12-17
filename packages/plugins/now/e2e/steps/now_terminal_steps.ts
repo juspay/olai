@@ -190,7 +190,7 @@ Then("the terminal was given each widget's own reasons", async function (this: O
     .filter((widget) => widget.kind !== "focus" && widget.kind !== "list")
     .map((widget) => widget.placed.flatMap((one) => one.why === undefined ? [] : [one.why]));
   const seenIds = new Set<string>();
-  const wantNeeds: ReadonlyArray<string> = [];
+  const wantNeeds: Array<string> = [];
   for (const widget of reading.widgets) {
     if (widget.kind !== "focus" && widget.kind !== "list") continue;
     for (const placed of widget.placed) {
@@ -249,7 +249,7 @@ Then("the terminal's widgets stand where the page's do", async function (this: O
     .filter((widget) => widget.kind !== "focus" && widget.kind !== "list")
     .map((widget) => ({ kind: widget.kind, width: widget.width, seat: widget.seat }));
   const seenIds = new Set<string>();
-  const wantNeeds: ReadonlyArray<string> = [];
+  const wantNeeds: Array<string> = [];
   for (const widget of reading.widgets) {
     if (widget.kind !== "focus" && widget.kind !== "list") continue;
     for (const placed of widget.placed) {

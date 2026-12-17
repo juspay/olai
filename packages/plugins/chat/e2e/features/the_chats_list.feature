@@ -57,6 +57,7 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     # WORKING AND IDLE, with nobody waiting: no Needs you heading is drawn.
     Then the Chats groups read "Working 1, Idle 1"
+    When I go back
     When I open the "claude" agent on node "hinges"
     And the node agent's fold is ready
     And I ask the agent "ask"
@@ -219,19 +220,19 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     And I ask the agent "ask"
     Then the chat shows a question
-    # NEEDS YOU IS BY NAME: *pick the hinges* stands before *install the cabinets*.
-    And Chats lists "hinges install"
+    # NEEDS YOU IS BY NAME: *install the cabinets* stands before *pick the hinges*.
+    And Chats lists "install hinges"
     And the Chats count reads "2 need you"
     # NOTHING THAT IS LISTED IS IN FRONT — this outline holds neither of them
     # — so the press takes the first that is waiting, in the list's order.
     When I open the outline "yard.olai"
     And I press the Chats count
-    Then the Chats row "hinges" is current
-    When I press the Chats count
     Then the Chats row "install" is current
+    When I press the Chats count
+    Then the Chats row "hinges" is current
     # ...AND IT WRAPS, which is what makes it a walk rather than a jump.
     When I press the Chats count
-    Then the Chats row "hinges" is current
+    Then the Chats row "install" is current
     And there should be no page errors
 
   Scenario: The key does the same, and does it while somebody is typing in a row
@@ -245,19 +246,19 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     And I ask the agent "ask"
     Then the chat shows a question
-    And Chats lists "hinges install"
+    And Chats lists "install hinges"
     When I open the outline "yard.olai"
     And I press "ControlOrMeta+j"
-    Then the Chats row "hinges" is current
-    When I press "ControlOrMeta+j"
     Then the Chats row "install" is current
+    When I press "ControlOrMeta+j"
+    Then the Chats row "hinges" is current
     # WHILE TYPING, which is the half most chords give up: a person who is
     # writing a row is exactly the person an agent interrupts.
     When I go back
     And I go back
     And I click the title of "gate"
     And I press "ControlOrMeta+j"
-    Then the Chats row "hinges" is current
+    Then the Chats row "install" is current
     # ...AND THE ROW KEEPS ITS WORDS: the key went to a chat rather than into
     # the line somebody was writing, which is read where they would read it —
     # the row itself, where Back puts the reader again.
@@ -276,15 +277,15 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     And I ask the agent "ask"
     Then the chat shows a question
-    # NEEDS YOU IS BY NAME: *pick the hinges* stands before *install the cabinets*.
-    And Chats lists "hinges install"
+    # NEEDS YOU IS BY NAME: *install the cabinets* stands before *pick the hinges*.
+    And Chats lists "install hinges"
     When I open the outline "yard.olai"
     And I press "ControlOrMeta+j"
-    Then the Chats row "hinges" is current
-    When I press "ControlOrMeta+j"
     Then the Chats row "install" is current
     When I press "ControlOrMeta+j"
     Then the Chats row "hinges" is current
+    When I press "ControlOrMeta+j"
+    Then the Chats row "install" is current
     And there should be no page errors
 
   Scenario: The palette offers the same walk in words

@@ -72,8 +72,9 @@ import { lostOf } from "./lost.ts"
 import { LostNote } from "./Lost.tsx"
 import { SubjectDoor } from "./SubjectDoor.tsx"
 import { PageFoot, PageHead, usePage } from "./Page.tsx"
-import { AgentLine } from "./AgentLine.tsx"
+import { AgentLine, AgentLineActions, AgentLineSettings, type AgentLineControls } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
+import { Strips } from "../chat/Strips.tsx"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { createRemembered } from "./remembering.ts"
@@ -255,6 +256,34 @@ export function ChatPage(props: { readonly item: AgentItem }) {
     was: was(),
   }))
   const roomy = createRoomy()
+  /** THE FOLDED BAR'S ONE BUTTON: **Model & controls**. The panel its press
+   *  opens is built here with the same `createInlinePicker` wiring the phone's
+   *  line door uses (`LineDoor`), so Escape puts the caret back on the button
+   *  and a change of session or model shuts it. */
+  const page = usePage(() => key())
+  const chat = () => page()?.chat() ?? null
+  const at = () => ({ session: chat()?.state().session?.id, model: chat()?.state().model })
+  const controls = createInlinePicker({
+    opening: at,
+    stale: (was) => { const is = at(); return is.session !== was.session || is.model !== was.model },
+  })
+  const controlsPanel: AgentLineControls = {
+    open: controls.open,
+    toggle: controls.toggle,
+    setTrigger: controls.setTrigger,
+    listRef: controls.listRef,
+    Panel: () => (
+      <Show when={chat()} fallback={<AgentAbove node={key()} line />}>{(held) =>
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <AgentLineSettings chat={held()} />
+            <AgentLineActions chat={held()} node={key()} page own />
+          </div>
+          <Strips chat={held()} />
+        </div>
+      }</Show>
+    ),
+  }
   // NO THUMB BAR WHILE THIS PAGE IS IN FRONT, in every state it draws — the
   // door, the conversation, a lost note. Its foot is the box somebody types
   // in; the way out is the menu, the chat's name and Back. The claim is the
@@ -319,7 +348,7 @@ export function ChatPage(props: { readonly item: AgentItem }) {
           being read, is not a page to start a chat on (`./lost.ts`). */}
       <Show when={lost()} fallback={
         <Show when={open()} fallback={<AboutBox where="page" item={() => props.item} name={name} />}>
-          <PageFoot node={key()} bar={roomy()} />
+          <PageFoot node={key()} bar={roomy()} folded={roomy()} controls={controlsPanel} />
         </Show>
       }>{(what) => <LostNote lost={what()} name={name()} />}</Show>
     </main>

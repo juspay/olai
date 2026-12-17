@@ -8,11 +8,11 @@ Hover or focus a row with no agent and **Start an agent** appears beside it.[^st
 
 ## Read a chat's own page
 
-The page is headed by the row or document the chat belongs to, with its path.[^page] Pressing that name takes you to the row or document, beside the conversation.[^beside][^doorsays]
+The page is headed by the row or document the chat belongs to, with its path.[^page][^desktopbar] Pressing that name takes you to the row or document, beside the conversation.[^beside][^doorsays]
 
 ## Find a chat again
 
-Each row says how its agent is doing.[^standings][^above] The **Chats** page lists every chat holding a seat, by name, with a folded **Asleep** line under it,[^chats][^asleep][^beyond] and a count beside the heading goes to the next chat waiting on you.[^count] A press goes to that chat.[^opening][^menu]
+Each row says how its agent is doing.[^standings][^above] The **Chats** list groups every chat holding a seat by state, with a folded **Asleep** line under it,[^chats][^rowlines][^asleep][^beyond] and a count beside the heading goes to the next chat waiting on you.[^count] A press goes to that chat.[^opening][^menu]
 
 ## Keep, close or replace a conversation
 
@@ -34,7 +34,9 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^page]: The top line carries the row's title, or the document's name with its file mark, and how the chat stands. It stays in view as you scroll. The path sits beside the name on a desktop window taller than 540 pixels, and under the name on any smaller screen.
 
-    The box you type in stays at the foot. On a desktop the agent line sits on it; on a phone it scrolls away under the top line. The page draws no trail of the pages above it. With no chat yet, an **Ask about plan…** box stands in the conversation's place.
+    The box you type in stays at the foot. On a phone the agent line scrolls away under the top line. The page draws no trail of the pages above it. With no chat yet, an **Ask about plan…** box stands in the conversation's place.
+
+[^desktopbar]: On a desktop chat page the agent line is folded on the box you type in: the agent, what it is doing, the context usage and **Model & controls**, which opens the rest in a panel above the box.
 
 [^beside]: Pressing **Open beside ›** opens the conversation in the pane to the right. On a chat's own page, pressing the name puts the row or document in the pane you are in and moves the conversation to a new pane on its right. Where a pane already shows that row or document, nothing is opened: the press goes to that pane.
 
@@ -48,11 +50,13 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^chats]: The **Chats** list holds every chat whose agent holds a seat, awake or not running, each named by the thing it belongs to: a row's title, or a document's name with its file mark. A `README` is named after its folder, so the chat of `plugins/swatch/README.md` is `swatch`.
 
-    The rows stand in the order of the names they show, and a change of standing never moves one. A seated row wears its state's dot, and a bold title means it has spoken since you last read it ([attention.md](attention.md)).
+    Seated rows come in three groups: **Needs you**, **Working** and **Idle**, in that order and by the name each shows inside a group. Each group has a heading with its count, and an empty group draws no heading.
+
+[^rowlines]: A seated row shows the last thing its agent said under its name, and an outline chat names its file beside its name. It wears a dot for its state, and a bold title means it has spoken since you last read it ([attention.md](attention.md)).
 
 [^asleep]: The folded line under the list reads **Asleep**, with the number of chats holding no seat beside it. It counts the unread ones too ([attention.md](attention.md)). Opening it draws the ten of those that spoke most recently, newest first; the palette reaches the rest. Whether the line is open is remembered in this browser.
 
-[^count]: The count beside the **Chats** heading reads **1 needs you**, or **2 need you**, while at least one chat waits on your answer. Pressing it goes to the next waiting chat after the one in front, in the list's order, wrapping round at the end.
+[^count]: The count beside the **Chats** heading reads **1 needs you**, or **2 need you**, while at least one chat waits on your answer. Pressing it goes to the next waiting chat after the one in front, in the **Needs you** group's order, wrapping round at the end.
 
     `Cmd` + `J` on a Mac, `Ctrl` + `J` elsewhere, does the same while you are typing, and so does **Go to the next chat that needs you** in the palette. A chat that is not running waits for nothing, so it is not counted.
 

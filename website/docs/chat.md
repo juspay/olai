@@ -59,7 +59,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 - the model, which you can change[^model]
 - how full the model's context is, such as `22k/1M`[^context][^compact]
 - **Working…**, **Waiting on you** or **Ready**
-- chips for the plan, tools, running tasks and sleep[^chips]
+- on a desktop chat's page, **Model & controls**, which opens the rest[^chips]
 
 ![Session settings](images/acp/acp-session-settings.png)
 
@@ -110,7 +110,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^line]: The agent line carries the agent's icon and name, and one of these states: **Starting…**, **Working…**, **Waiting on you**, **Ready**, **Not running** or **Not set up**. Its buttons sit at the right: **Fresh start** and **Close**. **Close** unties the chat from the row or document, and olai then shows that conversation nowhere ([node agents](node-agents.md)).
 
-    On a desktop chat page it stays just above the box you type in; on a phone it scrolls away under the top line. Under a row, or on a row's page, it starts with **Open beside ›** and **Show in outline ›**.
+    On a desktop chat page it is folded above the box you type in, with **Model & controls** for the rest. Under a row, or on a row's page, it starts with **Open beside ›** and **Show in outline ›**.
 
 [^account]: The account reads `Claude Max · you@example.com` for a subscription, `Anthropic API key · apiKeyHelper` for an API key or a gateway, and `Not signed in` when the agent looked and found nobody. The organization, the plan and the rest of the detail are in the tip that hovering shows, and pressing the account opens the sign-in chooser. An agent that reports no account shows none, which is not the same as being signed out. Pi, Oh My Pi and OpenCode report no account.
 
@@ -124,7 +124,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^compact]: olai tells a Claude Code conversation where to compact only when you choose a size in the chat plugin's `compact-at` setting. By default it sends none, and Claude Code's own settings decide. `auto-compact` at `no` stops olai sending a size and removing the variables that would override those settings ([Claude Code](plugins/claude.md), [chat](plugins/chat.md)).
 
-[^chips]: Each chip is there only while it has something to show: **Plan 2/5**, **✓ 4 tools** (a **×** when one did not connect), **2 running** and **Sleep · On**, which reads **Alert** for a chat that does not sleep. Clicking a chip opens that list over the conversation, with its own buttons, such as **Tidy memory** and the switches. Click it again or press `Escape` to close it. On a phone the lists sit under the agent line instead.
+[^chips]: On a desktop chat page **Model & controls** opens the model, sign-in, plan, tools, running and sleep lines, **Fresh start** and **Close** in a panel above the box. `Escape` closes it and puts the caret back on the button.
+
+    On a fold, a node's page or a phone the line shows the account and model. The lists sit under it: **Plan 2/5**, **✓ 4 tools** (a **×** when one did not connect), **2 running** and **Sleep · On**, which reads **Alert** for a chat that does not sleep.
 
 [^send]: The box never locks, and **Send** says the same thing the whole time. While a turn runs, **Cancel** sits beside **Send**, and on an agent that takes interruptions, **Interrupt** sits between them. What you send goes to the conversation on screen when you press. A browser tab that has moved to another row cannot send, interrupt, cancel or retry here, and the refused text, with the files and rows attached to it, goes back to the conversation it came from.
 

@@ -11,7 +11,7 @@ The journal plugin is on by default.[^owns]
 | `/today` | Your current local day. |
 | `/d/YYYY-MM-DD` | One named day, such as `/d/2026-08-12`. |
 
-The agenda itself is one part of your [Now page](now.md), drawn as a line of time.[^part][^nowread] The address `/agenda` opens it,[^agenda] as does **Go to Agenda** in the command palette.[^claims] The rows on all of these are the dated rows of your outlines.[^rows] A day with nothing on it offers to create that day's note.[^empty]
+The agenda itself is one part of your [Now page](now.md), drawn as a line of time.[^part][^nowread] The address `/agenda` opens it,[^agenda] as does **Go to Agenda** in the command palette.[^claims] The rows on all of these are the dated rows of your outlines.[^rows] A day with nothing on it offers to create that day's note.[^empty] A line of your outline that stands under **Needs you** on Now carries **Done**, which marks that row done.
 
 ## What the journal adds to the Files list
 
@@ -29,7 +29,7 @@ Set `on: no` on the `journal` node in `_olai/Settings.olai`, or use the switch i
 
 Another plugin, including one [your own directory defines](../dynamic-plugins.md), can read the same answers through the service `journal.agenda`.[^service] [Two plugins, start to finish](../dynamic-plugins-examples.md) works through an example.
 
-[^owns]: The journal adds two pages, the agenda on Now, the **Today** entry in the **Files** list and the count beside **Now**, and the one notification olai raises without being asked for it.
+[^owns]: The journal adds two pages, the agenda on Now, the **Done** button on a Now line, the **Today** entry in the **Files** list and the count beside **Now**, and the one notification olai raises without being asked for it.
 
 [^claims]: The three addresses belong to this plugin alone. No other plugin may use them, and a page that claims an address already taken is dropped, with a diagnostic message naming both of them.
 

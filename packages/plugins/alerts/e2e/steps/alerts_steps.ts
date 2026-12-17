@@ -191,11 +191,11 @@ Then("the tab says nothing is waiting", async function (this: OlaiWorld) {
     POLL_TIMEOUT,
   );
   const mark = await tabMark(this);
-  // The deployment's word for itself: `olai [box]`, the machine the server
-  // answers for (`the_app_is_named.feature` pins the crossing). Which box is
-  // not this step's business — that the mark came OFF and left the name
-  // standing is.
-  assert.match(mark.title, /^olai \[.+\]$/);
+  // The page's own title stands in the tab, or the deployment's word where a
+  // page names none (`the_app_is_named.feature` pins that crossing). Which
+  // name is not this step's business — that the mark came OFF and left a
+  // name standing is.
+  assert.ok(mark.title.trim() !== "" && !mark.title.startsWith("●"), `the tab title is ${JSON.stringify(mark.title)}`);
   assert.ok(!mark.dotted, "the tab's icon still carries a dot");
 });
 
