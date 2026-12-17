@@ -58,7 +58,6 @@ export const phoneTabs: Accessor<boolean> = () => (state()?.strips() ?? []).some
 
 /** Add a claim to a layout state's list and return its withdrawal. */
 const claimIn = <T,>(
-  owner: LayoutState | undefined,
   set: ((update: (all: readonly T[]) => readonly T[]) => void) | undefined,
 ) => (value: T) => {
   set?.((all) => [...all, value])
@@ -82,7 +81,7 @@ const claimIn = <T,>(
  */
 export const phoneTabsClaim: Accessor<(draws: Accessor<boolean>) => () => void> = () => {
   const owner = state()
-  return claimIn(owner, owner?.setStrips)
+  return claimIn(owner?.setStrips)
 }
 
 // ── the phone's thumb bar, and the pages drawn without it ─────────────────
@@ -137,5 +136,5 @@ export const thumbBar = (seated: boolean): boolean => thumbSeat(seated) && !page
  */
 export const withoutThumbsClaim: Accessor<(front: Accessor<boolean>) => () => void> = () => {
   const owner = state()
-  return claimIn(owner, owner?.setWithoutThumbs)
+  return claimIn(owner?.setWithoutThumbs)
 }

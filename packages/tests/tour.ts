@@ -80,9 +80,10 @@ const stills = async (): Promise<void> => {
 
   await page.goto(`${base}/house.olai`)
   await page.locator('[data-testid="file-list"]').waitFor()
+  const captured = "Call the glazier about the porch light"
   await page.keyboard.press("Control+k")
-  await page.locator('[data-testid="palette-input"]').fill("capture")
-  await page.getByText("Capture to the Inbox").first().waitFor()
+  await page.locator('[data-testid="palette-input"]').fill(captured)
+  await page.getByText(`Capture to the Inbox: ${captured}`).first().waitFor()
   await shoot(page, out, "capture.png")
   await page.keyboard.press("Escape")
 
@@ -100,8 +101,9 @@ const stills = async (): Promise<void> => {
   await shoot(page, out, "outline-and-document.png")
 
   await page.goto(`${base}/notes/cabinets.md`)
-  await page.getByText("Linked from").first().click()
-  await page.getByText("Order the new cabinets").last().waitFor()
+  const margin = page.locator('[data-testid="page-margin"]')
+  await margin.locator('[data-testid="document-referrers-summary"]').click()
+  await margin.locator('[data-testid="document-referrer"]', { hasText: "Order the new cabinets" }).waitFor()
   await shoot(page, out, "document.png")
 
   await page.goto(`${base}/notes/quote.html`)

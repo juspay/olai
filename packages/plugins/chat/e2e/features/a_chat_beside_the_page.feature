@@ -100,7 +100,11 @@ Feature: A chat opens in the pane beside what it is about
   Scenario: A plain link in a chat page goes in place
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the address "/chat/notes/plan.md"
+    And I open the outline "house.olai"
+    When I press the Chats row "plan-chat"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
+    And I mark the page
     When I ask the agent "links"
     Then the agent's answer mentions "the cabinets note"
     When I follow the link "the cabinets note" in the agent's answer
