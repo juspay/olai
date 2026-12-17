@@ -30,7 +30,7 @@ After a refusal the page also offers **Empty anyway**.[^force]
 
 With the `outline-olai` plugin off, which is the plugin that reads and writes `.olai` files, the page reads `the outline-olai row is off.`
 
-[^where]: Where Trash appears: a quiet **Trash** entry at the foot of the sidebar, a trash icon at the foot of the collapsed strip of icons, and its own page at `/trash`.
+[^where]: Where Trash appears: a quiet **Trash** entry at the foot of the **Files** list, and its own page at `/trash`.
 
 [^counts]: What the question counts: when you have selected several rows it counts them rather than naming them, and the rows nested under the ones you are moving are counted as well.
 

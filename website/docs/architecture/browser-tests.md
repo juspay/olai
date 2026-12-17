@@ -39,7 +39,7 @@ Cucumber runs those 2,962 entries as about 3,100 cases.[^count] What each group 
 
 [^judge]: Solid's problem reports are judged per scenario: one the allowance list in `packages/web/src/solid-diagnostics.ts` does not name fails the scenario, with each report's place, owner and stack. The list names a few reports from inside Kobalte's own components, each with its upstream issue. Each scenario first checks that the page's code is the Solid build `OLAI_E2E_SOLID` names, and fails if it is not.
 
-[^shipped]: The `@shipped-build` features cover one path each through the outline, a document, editing, the row menu, a plugin the directory defines and a conversation. They run with no retry, so the minified production build is shown working end to end. `tabs/switch_benchmark.feature` prints switch times. `chat/switching_is_instant.feature` fails on this build only when, at the 19th of 20 presses, a switch between chats with tabs is over 100 ms or a press that draws a chat's page is over 175 ms.[^alone]
+[^shipped]: The `@shipped-build` features cover one path each through the outline, a document, editing, the row menu, a plugin the directory defines and a conversation. They run with no retry, so the minified production build is shown working end to end.[^alone]
 
 [^alone]: Both timing features are tagged `@alone`: such a scenario is started only when no other scenario is running, and none is started beside it, so the time it measures is the app's own (`packages/tests/support/alone.ts`). A run that does not set `OLAI_E2E_SOLID` fails these timings rather than judging nothing.
 
@@ -113,8 +113,7 @@ One row per group of feature files.
 | The row menu | 45 | The `•••` groups and submenus by mouse, keyboard and touch, and the order in which overlays dismiss. |
 | Search and filtering | 68 | Queries through the real boxes, results that change while the query is open, and narrowing a page in place. |
 | The palette | 73 | Levels and crumbs, value levels, validation, a refused second submit, a step with no second way, modality, a refusal over a full list, and a write whose answer is late. |
-| Tabs | 82 | Opening, closing, reordering, sticky headers, per-tab history and scroll, phones, and panes retained across a switch. |
-| Panes and the sidebar | 133 | A second pane with its own navigation, resizing, and where a press in the sidebar, the palette, a plugin's key or a notification lands. |
+| Panes and the lists | 133 | A second pane with its own navigation, resizing, and where a press in a list, the palette, a plugin's key or a notification lands. |
 | Addresses and links | 74 | What a click, a modifier click and the link menu do with every kind of link, missing targets, and plugin routes in history. |
 | Documents | 197 | Editing markdown, headings and fragments, wikilinks, drafts across a plugin rebuild, dead links, and a document that will not read. |
 | Saved pages | 50 | A `.html` file drawn in a locked-down frame: what it may load, what its own scripts do, how it is sized, and what an unreadable file says. |
@@ -128,12 +127,12 @@ One row per group of feature files.
 | Drafts, completions and context | 83 | Completion in the composer, node chips, rows, files and transcript lines dropped in, and context across a remount. |
 | Attachments | 24 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
 | Questions and attention | 30 | A question with choices or free text, drafts kept per node, unread conversations and the **Asleep** line's count of them, and what rings and what does not. |
-| Node agents | 316 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
+| Node agents | 316 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
 | Tool servers | 15 | Which servers a conversation names, one that fails to start, a chat that may read only the directory and the lists' read tools, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
 | Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
 | Plugins, settings and transports | 66 | Plugins switched off and on, settings files and their policy, transports, and failures. |
-| A plugin the directory defines | 83 | Asking for one and watching it built, its page in every state, turning it on, trusting and deleting it, its environment variables, the sidebar section and what rings. |
+| A plugin the directory defines | 83 | Asking for one and watching it built, its page in every state, turning it on, trusting and deleting it, its environment variables, the **Plugins** section and what rings. |
 | Preferences, theme and identity | 74 | The three headings, theme and font, promoted plugin settings, forced colours, and who the proxy says you are. |
 | The shell, on a desk and on a phone | 68 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
 | Staying live | 24 | Going offline and reconnecting, writes from outside, a half-open socket, drafts that survive an outage, and what the server's log says about each way a connection drops. |
@@ -149,15 +148,13 @@ A scenario has to be worth a browser: grammar, meaning and pure logic belong in 
 
 | What the unit tests cover | What the browser adds |
 | --- | --- |
-| Shared readings and page lease lifetimes | Two tabs and several folds, a plugin rebuild, a server restart, and one reader leaving while another stays. |
-| Idle and capacity eviction | The refusal shown in the row menu, where the conversation shows in the sidebar's **Chats** list, clicking to resume, and prompts after it recovers. |
+| Shared readings and page lease lifetimes | Two browser tabs and several folds, a plugin rebuild, a server restart, and one reader leaving while another stays. |
+| Idle and capacity eviction | The refusal shown in the row menu, where the conversation shows in the **Chats** list, clicking to resume, and prompts after it recovers. |
 | Session succession and agent boundaries | Real distinct sessions, choosing a fresh, historical or current one, and the identity on the agent line. |
 | Attachment chunking and the cumulative cap | The real picker and drop, asynchronous reads, previews and drafts surviving, and the bytes the agent reads back. |
-| Unique question ids, and late answers refused | Draft answers staying apart across node selection, a drawer remount and an agent restart. |
+| Unique question ids, and late answers refused | Draft answers staying apart across node selection, a pane remount and an agent restart. |
 | Pending undo entries and failed replay | The real order of blur-save and key events, retained text, and Undo and Redo pressed in the browser. |
 | Title and property preconditions on a write | The browser sending the baseline it read, the refusal staying visible, and the draft staying correctable. |
-| Navigation lanes: apply, seek and bounce | An asynchronous `history.go`, a popstate landing on another tab's entry, and Back after a reload. |
-| The tab store, its list operations and saving it | The tab strip's gestures in the real app frame, real `localStorage` across a reload, and the address winning over the tab that was saved as frontmost. |
 | Deriving the selected files for a commit | The prepared state surviving a plugin rebuild, and the commit holding exactly the reviewed files. |
 
 Similar wording is not a reason to delete a scenario. Removing a drag's source against removing its destination, phone against desktop entry points, and a reload against a server restart each drive different data, handlers or lifetimes.

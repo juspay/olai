@@ -29,11 +29,11 @@ what is waiting on you.
 
 Press `Cmd` + `K` (`Ctrl` + `K` if you are not on a Mac) to open the palette,
 the box for searching commands. Pick **Capture to the Inbox**, type a line
-after the `+` and press `Enter`. olai saves your line as a row, one line of an
-outline, in the file `_olai/Inbox.olai`.[^inbox]
+after the `+` and press `Enter`. olai saves the line as a row, one line of an
+outline, in `_olai/Inbox.olai`.[^inbox]
 
-Open that file from the sidebar, the list of files down the left, and keep
-typing.[^keys] The page follows the files on disk: edit one in another program
+Open that file from the **Files** list, which the **Files** word in the header
+opens, and keep typing.[^keys] The page follows the files on disk: edit one in another program
 and the page shows your change at once, with no reload.
 
 ## 4. Let git record it

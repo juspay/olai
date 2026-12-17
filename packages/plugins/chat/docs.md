@@ -10,7 +10,7 @@ One engine plugin, the plugin that runs one agent program: [claude](claude.md), 
 
 ## Where a conversation is drawn
 
-Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter] A read-only chat says so.[^readonly][^nowreadonly]
+Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The **Chats** list holds every chat with a seat.[^list][^loaded] Chat adds no tools, only instructions.[^charter] A read-only chat says so.[^readonly][^nowreadonly]
 
 ## Give a row or a document a chat
 
@@ -22,7 +22,7 @@ A row with its own agent is called a node agent: a property whose kind is `chat-
 | `chat-agent-slept` | When olai last shortened that memory. Only olai's own pass writes it. |
 | `chat-agent-sleep` | `on` lets olai shorten that memory on a schedule; absent or `off` does not. |
 
-The `+` beside **Chats** and the palette's **New chat** ask which node or document a chat is for.[^newchat][^named][^listed]
+The `+` on the **Chats** page and the palette's **New chat** ask what the chat is for.[^newchat][^named][^listed]
 
 ## Let olai shorten a node agent's memory
 
@@ -58,9 +58,9 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
     Without a chat about that document, the line holds a box reading **Ask about plan…** where `Enter` sends, and an agent picker where more than one agent can start.
 
-[^links]: Every row a conversation names is a link you can click. A reference an author wrote, the result of a write, and an id in backticks all select that row in whichever outline is showing it. A **Chats** row and an agent in the palette go to the chat's own tab instead, so that you can read the whole chat.
+[^links]: Every row a conversation names is a link you can click. A reference an author wrote, the result of a write, and an id in backticks all select that row in whichever outline is showing it. A **Chats** row and an agent in the palette open the chat with its row or document beside it instead, so that you can read the whole chat.
 
-[^list]: The **Chats** section stands above the files. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press goes to the chat's own tab; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
+[^list]: The **Chats** list is the page at `/chats` and the column beside a conversation. Its rows are the chats whose agents hold a seat, by the name each shows, and the rest sit under a folded **Asleep** line. A press opens the chat with its row or document beside it; `Alt` + click, and **Open beside** in the row's **•••**, put it in the pane to the right ([node agents](../node-agents.md)).
 
 [^loaded]: A chat whose agent is awake keeps its conversation loaded for as long as this plugin is on, drawn or not, so going to it draws the messages it already had. A chat that sleeps or is closed lets its conversation go. What keeps an agent awake, and what wakes a sleeping one, is on [node agents](../node-agents.md).
 
@@ -72,7 +72,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^notekeys]: A document's chat lives in the `---` block at the top of the file. `chat-agent-session` says which conversation the document is having. olai refuses a write by an agent that changes or drops it, so an agent rewriting the file through olai keeps that block as it is. A `chat-opens` key is yours: olai neither reads nor writes it, and an agent may change or remove it.
 
-[^outside]: A program editing the file outside olai is outside that fence. A `git pull` can restore the `---` block without the key. The chat page then says `plan no longer names this conversation`, that the conversation is untouched, and offers **Tie it to plan again**, which writes the key back. That offer stands while the pane stays open: a reload takes it away, and so does **Close the chat** in this tab. A second tab holding that page keeps it.
+[^outside]: A program editing the file outside olai is outside that fence. A `git pull` can restore the `---` block without the key. The chat page then says `plan no longer names this conversation`, that the conversation is untouched, and offers **Tie it to plan again**, which writes the key back. That offer stands while the pane stays open: a reload takes it away, and so does **Close the chat** there. A second page holding that conversation keeps it.
 
 [^newchat]: The first step lists **Here**, the chats you were last in under **Recent**, and every matching node and document under **Nodes** and **Notes** once you type. Nothing is created but the chat itself: it belongs to the node or the document you choose. An item that already has a chat reads `has a chat`, and choosing it opens that conversation. The second step takes your first message, and the agent to start where more than one can.
 
@@ -86,7 +86,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^off]: To stop using one agent, switch that engine's own plugin off instead. Turn chat off when a deployment asks for it, or when this serve should not be a chat for a while.
 
-    Switching it off removes the conversations, the chat pages, the sidebar sections, the palette rows, the line at the top of a document and everything in the closed block below, including any **New chat** step you had open. Every page is then whole, outline and document editors already on screen keep working, and switching chat back on restores what it draws.
+    Switching it off removes the conversations, the chat pages, the **Chats** list, the palette rows, the line at the top of a document and everything in the closed block below, including any **New chat** step you had open. Every page is then whole, outline and document editors already on screen keep working, and switching chat back on restores what it draws.
 
 <details>
 <summary>What chat draws, place by place</summary>
@@ -101,9 +101,9 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | beside a row | What the row's agent is doing, or a button to start an agent while one is available. |
 | a row's menu | **Start an agent** on a plain row; **Fresh start**, **Close the chat** and the sleep entries on a row that has one. |
 | the breadcrumbs | A mark on an ancestor row that has an agent, on a trail, a day's row and a search result. |
-| the sidebar | **Chats** above the files, with a `+` beside its heading for **New chat**, a **Say** button on each awake chat's row, and one mark per seated chat on the folded strip of icons. |
+| the **Chats** list | Every chat holding a seat, with a `+` on the page for **New chat**, a **Said** line or state on each row, and **Say** on each awake chat's row. |
 | the palette | Every agent, the **New chat** row, **Chat about this page** and **Say to a chat**, while an engine can start. |
-| a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens the drawer and puts the caret on the **Chats** list. |
+| a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens `/chats`. |
 
 Where a pane already holds a conversation, the fold under its row, that row's page and the Now page's card take you to it.
 
@@ -126,9 +126,9 @@ With a chat about the document, the line says how that chat stands: the agent's 
 
 | Where a document's chat is named | What you read |
 | --- | --- |
-| the sidebar's **Chats** | the document's name, with its file's own kind mark |
+| the **Chats** list | the document's name, with its file's own kind mark |
 | the palette | that name, with the document's path on the second line, `Agents · notes/plan.md` |
-| a pane's header, a tab and the phone's strip | that name and the word chat, `plan · chat`, so the chat's column is not the document's column |
+| a pane's header and the phone's strip of pane tabs | that name and the word chat, `plan · chat`, so the chat's column is not the document's column |
 
 What the agent is told about the document it belongs to, and what a chat on a row is told about the rows under it, are on [node agents](../node-agents.md).
 
@@ -197,7 +197,7 @@ Changing a setting other than `on` restarts chat. A chat open under a row closes
 <details>
 <summary>What chat refuses to do</summary>
 
-Eight node agents are awake at once. Opening a ninth is refused in its own conversation with `All 8 agents are awake — put one to sleep in Chats.`, and that refusal offers no retry button, because the thing to press is **Put to sleep** on another chat. The attempt waits and is retried the moment a place frees up; closing the tab drops it. Sending to a chat put to sleep wakes it.
+Eight node agents are awake at once. Opening a ninth is refused in its own conversation with `All 8 agents are awake — put one to sleep in Chats.`, and that refusal offers no retry button, because the thing to press is **Put to sleep** on another chat. The attempt waits and is retried the moment a place frees up; closing the pane drops it. Sending to a chat put to sleep wakes it.
 
 A conversation the engine cannot load is a different refusal. It names the machine, shows the engine's own sentence in a muted line, and offers one button to start a session. It does not heal on its own, and it never waits for a place.
 

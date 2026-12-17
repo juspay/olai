@@ -34,7 +34,7 @@ Each outline plugin claims a suffix and reads and writes those files; the Olai p
 
 [^stages]: The first pass asks only what one line can answer by itself. That is the JSON, the fields, how the id is spelled, that dates are ISO, that the row carries at most one mark, and that a `repeat` rule has a `date` under it. The second pass asks everything that needs to know what else exists: that ids are unique, that references resolve, that nothing loops, and that property values fit their declarations.
 
-[^cost]: A file is read whole or not at all, and a problem takes out the files it is about and no others. A file named in an error is still published, with its contents held back: it keeps its place in the sidebar, its own page lists the errors where its rows would be, and it refuses writes. Every other file in the directory is loaded, drawn and writable as usual.
+[^cost]: A file is read whole or not at all, and a problem takes out the files it is about and no others. A file named in an error is still published, with its contents held back: it keeps its place in the **Files** list, its own page lists the errors where its rows would be, and it refuses writes. Every other file in the directory is loaded, drawn and writable as usual.
 
 [^two]: An error naming two files takes out both, because "which file is broken" has no single answer for a duplicate id or for a mirror across files. The rules always run over every file, and only the answer is poorer.
 
@@ -153,7 +153,7 @@ One code for the two ways one line can be wrong, and the message says which.
 
 ### `unreadable-file`
 
-A file in the directory will not open. olai draws the rest of the directory around the hole: the sidebar still lists the file, its own page says what happened, and nobody else's page moves.
+A file in the directory will not open. olai draws the rest of the directory around the hole: the **Files** list still lists the file, its own page says what happened, and nobody else's page moves.
 
 ```
 EACCES: permission denied, open 'house.olai' — this file is in the directory and will not open.

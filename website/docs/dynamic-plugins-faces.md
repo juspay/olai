@@ -8,7 +8,7 @@ A plugin in your directory draws the same places a built-in plugin does, and its
 | --- | --- |
 | a row of an outline | a chip, a pane or a block for one of the plugin's properties, or a verb on the row's **•••** menu |
 | an outline's page | something above or below the rows |
-| the sidebar | a section of its own, or an entry among the app's |
+| the **Files** list | a section of its own, or an entry among the app's |
 | the palette | a row that opens an address, or one that runs something |
 | the keyboard | a shortcut that does what the plugin says |
 | a page of its own | a whole page at `/plugins/<name>/app`, and any address under it |
@@ -48,7 +48,7 @@ A browser file draws by registering a face in a slot with `Slots.register`. `vau
 | `outline.row.aside`, `outline.row.fold`, `outline.crumb.aside` | a component handed a row's id and file, drawn beside it, under it, or in a breadcrumb |
 | `outline.page.head`, `outline.page.foot` | a component handed the id of a row, drawn at the top or foot of that row's own page; a whole file's page draws none |
 | `outline.row.action` | the plugin's verbs on a row's **•••** menu |
-| `sidebar.section`, `sidebar.entry` | a section of the sidebar, or an entry among the app's own |
+| `sidebar.section`, `sidebar.entry` | a section of the **Files** list, or an entry among the app's own |
 | `app.keys` | a keyboard shortcut, `Cmd` and a key (`Ctrl` elsewhere) |
 | `app.palette` | a palette row that opens an address |
 | `app.command` | a palette row that runs a function, and a key that runs it too |
@@ -78,7 +78,7 @@ The Now page is no slot at all: a list there is handed in by the plugin's server
 - `/plugins/<word>` is always the page where the plugin is read and turned on, and `/plugins/<word>/<file>` opens that page at one of the folder's files. A path under `app/` that names a code file, such as `app/review.ts`, is that file.
 - While the plugin is not running, its addresses under `app` say so and link to `/plugins/<word>`.
 
-The reading companion's review is its own page, opened from the palette, a key and the sidebar:
+The reading companion's review is its own page, opened from the palette, a key and the **Files** list:
 
 ```tsx
 yield* slots.register("plugin.page", Own)
@@ -110,7 +110,7 @@ yield* (yield* FileKinds).register({
 - The kind is named after the plugin, so the claim and the face need nothing more to find each other.
 - `kept: true` keeps the file's text where the gate reads the vault: `(yield* gate.read).set.documents` holds it as `body`. `opaque: true` keeps search and the list of notes out of it.
 - The face is handed `{ file, revision }`. `revision` changes when the file does, so the face reads the text again through its own server file.
-- The sidebar lists such a file under **Files**, with the plain file mark: a plugin in your directory cannot give its kind a mark of its own.
+- The **Files** list draws such a file under **Files**, with the plain file mark: a plugin in your directory cannot give its kind a mark of its own.
 - Switched off, the plugin's claim goes with it, and the file's address says olai cannot open that suffix.
 
 `document.page.head` and `document.page.foot` are lists on a Markdown note's page, above its text and under the list of what links to it. Each face is handed `{ file }`.
@@ -126,7 +126,7 @@ yield* slots.register("document.block", Block)
 - Only a note's own page draws it. Anywhere else, the plugin's page among them, the block is code, and so it is while the plugin is off.
 - A plugin's name is its fence language, so a plugin named after a language olai highlights, such as `json`, draws every `json` block on a note's page while it runs.
 
-### A sidebar section, a key and a palette row
+### A Files list section, a key and a palette row
 
 The reading companion in [dynamic-plugins-examples.md](dynamic-plugins-examples.md) registers all three from its browser file:
 
@@ -149,7 +149,7 @@ yield* slots.register("app.palette", {
 
 - A section stands with **Chats**, above the files. Add `place: "bottom"` to stand it after the files, beside **Plugins**.
 - A link in a face is an ordinary `<a href>`. olai follows a link to one of its own addresses inside the app, with no reload.
-- A key's `press` and a command's `run` get nothing, so they open an address with `Navigate`, navigation's own verb: name it in `needs` and call `(yield* Navigate).open(address)`. It goes to that page as a click in the sidebar does, and where such a click lands is navigation's own page ([navigation](plugins/navigation.md)). `Cmd` + `Shift` + `Y` opens the vocabulary, and `whileEditing: false` leaves the key alone while the caret is in a text field.
+- A key's `press` and a command's `run` get nothing, so they open an address with `Navigate`, navigation's own verb: name it in `needs` and call `(yield* Navigate).open(address)`. It goes to that page as a press in a list does, and where such a press lands is navigation's own page ([navigation](plugins/navigation.md)). `Cmd` + `Shift` + `Y` opens the vocabulary, and `whileEditing: false` leaves the key alone while the caret is in a text field.
 - A palette row opens its `href` the same way when you choose it, and is found by the words in its `search`.
 - Switch the plugin off and the section, the key and the palette row go together.
 

@@ -31,7 +31,7 @@ The sandbox survives a navigation and the policy does not, so olai brings the fr
 
 ## Links inside the page
 
-A link to another file in your directory opens that file's page in olai, the way clicking the file in the sidebar does.[^click] Two other things can happen:
+A link to another file in your directory opens that file's page in olai, the way clicking the file in the **Files** list does.[^click] Two other things can happen:
 
 - a link to a file your directory does not serve opens nothing, and the page says `That link points to a file that isn't in this folder.`;
 - if the page sends the frame to another site, olai brings the frame back three times, and after that empties the frame.[^away]

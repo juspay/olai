@@ -1,48 +1,46 @@
-# The sidebar, tabs and the palette
+# Now, Files, Chats and the palette
 
-The sidebar lists the files olai serves, tabs keep several pages open, and the palette runs commands.
+The header names **Now**, **Files** and **Chats**. A list sits beside a page, and the palette runs commands.
 
 `Cmd` is the modifier on a Mac; press `Ctrl` elsewhere.
 
-## Read the sidebar
+## The three words
 
-| Section | What it lists |
-| --- | --- |
-| **Now** | What is waiting on you, and what is owed ([Now](plugins/now.md)) |
-| **Today**, **Inbox** | Today, captured lines[^inbox] |
-| **Chats** | Every chat whose agent is awake, by name, with the rest folded under **Asleep**[^chats] |
-| **Files** | Every file olai serves, outlines and the rest together, by name[^plus][^files] |
-| **olai** | Files olai keeps for itself, in `_olai/`[^olai] |
-| **Plugins** | The plugins this directory has |
-| **Trash** | Rows you put away |
+| Word | Home | What it holds |
+| --- | --- | --- |
+| **Now** | `/` | What waits on you, and what is owed ([Now](plugins/now.md)) |
+| **Files** | `/files` | Every file olai serves |
+| **Chats** | `/chats` | Every conversation |
 
-`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings its tab forward.[^places]
+A press on a word replaces the whole window with that room, even from a split. The word of the room in front goes to its home.[^rooms]
 
-## Move between panes
+## The list beside a page
 
-A pane is one page beside another. `Alt` + click a link opens it in the pane to the right.[^panes] A chat is a pane too.[^chatpane]
+On a desktop a column sits beside a page of a room that has a list. It draws the **Files** list beside a file, and the **Chats** list beside a conversation.[^list]
 
-## Keep several pages open
+On `/files` and `/chats` the list is the page. **Now** has no list beside it. On a phone the list is its own page, and the bar at the foot opens **Now**, **Files**, **Chats** and capture's `+`.[^bar]
 
-On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
+The **Files** list carries Today, the inbox, the files and **Plugins**, with **Trash** at its foot.[^files] The **Chats** list holds every chat with a seat, and folds the rest under **Asleep**.[^chats]
 
-## Use the palette, and capture a line
+## Panes
 
-`Cmd` + `K` opens the palette, a search box with commands under it. It opens pages, searches the directory, runs commands on the row you are zoomed into, and says something to a chat without opening it ([search.md](search.md)).[^palette][^say] Type `+` and a line, press `Enter`, and it goes to the directory's inbox; you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
+A pane is one page beside another. `Alt` + click opens a link in the pane to the right, and `Alt` + `Shift` + click opens a new pane beside this one.[^panes][^chatpane]
 
-[^chats]: An awake agent holds one of the eight places olai keeps for running agents, and the top of the list is every chat holding one. A press on a chat goes to that chat's own tab. The pane already showing it takes the caret, or the tab holding it comes to the front, or a new tab opens with the row or document on the left and the conversation on the right.
+## The palette and capture
 
-    A phone, which draws no strip of tabs, opens that pair in place. `Cmd` + `J` goes to the next chat that needs you ([node agents](node-agents.md)).
+`Cmd` + `K` opens the palette: search, commands, pages and saying something to a chat without opening it.[^palette][^say]
 
-[^plus]: The `+` on the **Files** heading holds **New outline** and **New document** ([editing.md](editing.md)). Every `+` and arrow in the column appears when you point at the column or reach it with `Tab`, and stays drawn on a touch screen.
+Type `+` and a line, press `Enter`, and it goes to the inbox while you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
 
-[^files]: Each row's glyph says what kind of file it is. Folders and files share one order by name, and a folder holding outlines and documents appears once, with both inside. Folders start collapsed and empty ones are left out. Opening a file opens the folders leading to it and marks its row, and the folders you open yourself are remembered in this browser.
+[^rooms]: The directory is **Files**, the conversations are **Chats**, and **Now** is the front page a plugin draws at `/`. The room in front is read from the address: `/` and `/now/…` are **Now**, `/chat/…` and `/chats` are **Chats**, and every file, day, Trash and plugin page is **Files**. The list column sits beside a page, never beside that room's own list.
 
-[^olai]: The **olai** section is drawn only when the `_olai/` folder has files in it. Those files are part of the directory either way: search finds them, an agent lists them, and git records them. What changes is only whether this list of rows is drawn. An outline olai cannot read shows a ⚠ here, as it does everywhere else.
+[^list]: The list column is drawn on a desktop only, beside a page of a room that has a list. On `/files` and `/chats` the list itself is the page. Back and Forward walk the window's history, and what you pressed is what Back returns from.
 
-[^inbox]: The inbox is an ordinary outline that captured lines land in, and you can type into it. The **Inbox** badge counts the rows in it marked **To do** or **Doing**, at any depth. A row marked done or cancelled leaves the count, a row with no mark was never in it, and the badge is hidden when the count is zero.
+[^bar]: A phone's bar is named **Main**. It holds **Now**, **Files**, **Chats**, capture's `+` and anything another plugin adds. It stands aside while a finger types, and on a conversation's own page.
 
-[^places]: A page already in the tab in front only takes the focus, and a tab that shows it beside other pages comes to the front with that pane focused. Nothing in a tab you leave is replaced. `Alt` + click and `Alt` + `Shift` + click add a pane to the tab in front instead. A phone, or the tabs plugin switched off, opens the page in place. The folded column's icons do the same as its entries.
+[^files]: Each row's glyph says what kind of file it is. Folders and files share one order by name, and a folder holding outlines and documents appears once, with both inside. Folders start collapsed and empty ones are left out. The **Inbox** entry counts rows marked **To do** or **Doing**, and opens whichever inbox file the directory has. The `_olai/` files sit under **olai**, drawn when that folder has files in it. The **Files** `+` holds **New outline** and **New document**.
+
+[^chats]: A chat holding a seat stands in the top group, by the name each row shows. Everything else is folded under **Asleep**, newest speech first. The count beside the heading counts chats waiting on an answer; pressing it, or pressing `Cmd` + `J`, goes to the next chat that needs you after the one in front ([node agents](node-agents.md)). A press on a row opens that chat's page beside its subject, or brings the pane already showing it into focus.
 
 [^panes]: The pane you are in has an accent line along its top. The layout plugin's page says what else a pane draws ([plugins/layout.md](plugins/layout.md)).
 
@@ -52,28 +50,20 @@ On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] 
 
     A click on a link inside a chat's pane opens in the pane to its left, or in a new one to its right when there is nothing there, so the conversation stays. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
 
-[^tabs]: The other ways to open a tab are a click in the sidebar or the palette on a page no tab shows, the `+` at the end of the strip, and **Open in new tab** from a link's menu.
-
-    `Cmd` + `Shift` + `.` and `Cmd` + `Shift` + `,` move to the next and previous tab, and `Cmd` + `Shift` + `X` closes the tab in front, as do its `×` and a middle-click. Right-click a tab for **Duplicate tab** and **Close other tabs**, and drag a tab along the strip to reorder it.
-
-[^tabstate]: The tab in front is the one the address bar, Back and every pane gesture act on, while the sidebar and the palette are shared by every tab. A tab opened from a link opens behind the one in front, and closing the last tab leaves one tab on the front page. Back and Forward move within the tab in front, and closing a tab takes its pages out of them.
-
-[^tabsback]: The open tabs are remembered in this browser, so a reload brings them back, though each tab's Back history starts fresh.
-
-[^palette]: A page you choose in the palette opens as a click in the sidebar does. A palette you have just opened has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type is what chooses, and `↓` is the other way in.
+[^palette]: A page you choose in the palette opens as a press in a list does. A palette you have just opened has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type is what chooses, and `↓` is the other way in.
 
     The palette's **Keyboard shortcuts** row lists every key the app answers. What the palette offers on a zoomed row, and how its levels and refusals work, are in the closed block at the foot of this page.
 
 [^capture]: A capture moves you nowhere: the page you were reading, your scroll position and the address stay as they were, the line becomes a row, and the box empties for the next line. The palette says afterwards which line landed, and `Cmd` + `Z` takes a capture back. The **Capture to the Inbox** row in the palette does the same thing: it types the `+` and leaves the caret after it.
 
-[^inboxfile]: The line lands at the top level of the `Inbox.olai` the directory already has, wherever that file sits, or in a new `_olai/Inbox.olai` if there is none. Creating that file is part of the same operation as writing the line, so a capture that is refused leaves no file behind. The **Inbox** entry in the sidebar opens whichever file that is.
+[^inboxfile]: The line lands at the top level of the `Inbox.olai` the directory already has, wherever that file sits, or in a new `_olai/Inbox.olai` if there is none. Creating that file is part of the same operation as writing the line, so a capture that is refused leaves no file behind. The **Inbox** entry in the **Files** list opens whichever file that is.
 
-[^terminal]: `olai surface capture` sends a line from outside the browser: from a shell, from a Raycast script pointed at Mail.app, or from a cron job that noticed something ([connecting-agents.md](connecting-agents.md)). It writes to the same inbox, and the **Inbox** entry in the sidebar lights up for it. What it can carry that a palette capture cannot is in the closed block at the foot of this page.
+[^terminal]: `olai surface capture` sends a line from outside the browser: from a shell, from a Raycast script pointed at Mail.app, or from a cron job that noticed something ([connecting-agents.md](connecting-agents.md)). It writes to the same inbox, and the **Inbox** entry in the **Files** list lights up for it. What it can carry that a palette capture cannot is in the closed block at the foot of this page.
 
 [^say]: The palette's **Say to a chat** row opens a box aimed at one awake chat: `Enter` sends and leaves you where you are, and `Cmd` + `Enter` sends and opens that chat. `Cmd` + `U` opens the same step while you are typing, as **Say** on a chat's row in **Chats** does aimed at that chat ([giving an agent work](giving-an-agent-work.md)).
 
 <details>
-<summary>Every key for panes and tabs</summary>
+<summary>Every key for panes and navigation</summary>
 
 | Key or click | What it does |
 | --- | --- |
@@ -83,14 +73,6 @@ On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] 
 | `Cmd` + `Shift` + `W` | Closes the focused pane |
 | `Cmd` + click, middle-click, `Shift` + click | The browser's own: a new browser tab or window |
 | A plain click inside a chat's pane | Opens it in the pane to the left, or in one opened to the right |
-
-| What you want | How |
-| --- | --- |
-| A new tab | A click in the sidebar on a page no tab shows, `Cmd` + `Shift` + `O`, the `+` at the end of the strip, or **Open in new tab** from a link's menu |
-| The next or previous tab | `Cmd` + `Shift` + `.` and `Cmd` + `Shift` + `,`, or click one |
-| Close the tab in front | `Cmd` + `Shift` + `X`, the `×` on it, or a middle-click |
-| A copy of a tab, or only this one | Right-click a tab for **Duplicate tab** and **Close other tabs** |
-| Reorder them | Drag a tab along the strip |
 
 </details>
 
@@ -103,7 +85,7 @@ On a zoomed row's page, the palette lists what that row can take: `Mark: To do`,
 
 The palette asks **Move to Trash**'s question in its own box, with the same sentence and count the row's menu uses. The question takes the caret while it is up, so `Enter` answers it, `Tab` moves between its two ways out, and `Escape` or **Cancel** backs out.
 
-The palette also holds **New outline** and **New document**: choosing one asks for a path in its own box, under the same rules as the sidebar's `+`, and opens the file it makes ([files](plugins/files.md)).
+The palette also holds **New outline** and **New document**: choosing one asks for a path in its own box, under the same rules as the list's `+`, and opens the file it makes ([files](plugins/files.md)).
 
 Some rows open a level of their own, marked `›`: choosing one replaces the list with that row's choices and puts its name in front of the box as a crumb. `Backspace` in an empty box goes back a level, clicking the crumb goes back to the list before it, and `Escape` closes the palette, which opens at the top level next time.
 

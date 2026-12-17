@@ -70,6 +70,6 @@ Anything that said its state in a colour alone says it again in the system's col
 | What is off | What you get |
 | --- | --- |
 | theme | no **Appearance** rows and no tab mark; the rest of the preferences panel stands |
-| preferences, the sidebar or the layout | the palette, typeface and size keep working and keep following what is stored |
+| preferences, the Files list or the layout | the palette, typeface and size keep working and keep following what is stored |
 
 </details>

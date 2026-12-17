@@ -13,9 +13,9 @@ The journal plugin is on by default.[^owns]
 
 The agenda itself is one part of your [Now page](now.md), drawn as a line of time.[^part][^nowread] The address `/agenda` opens it,[^agenda] as does **Go to Agenda** in the command palette.[^claims] The rows on all of these are the dated rows of your outlines.[^rows] A day with nothing on it offers to create that day's note.[^empty]
 
-## What the journal adds to the sidebar
+## What the journal adds to the Files list
 
-The sidebar is the left column of files. The journal adds a **Today** row that opens the month calendar.[^today] What is owed is a badge on the **Now** entry above it,[^badge] and while any row is late or due today the arrow beside **Now** unfolds those rows under it,[^owed] five at a time.[^five]
+The journal adds a **Today** row to the **Files** list that opens the month calendar.[^today] What is owed is a count beside **Now** in the header.[^badge]
 
 ## The one notification olai sends
 
@@ -29,7 +29,7 @@ Set `on: no` on the `journal` node in `_olai/Settings.olai`, or use the switch i
 
 Another plugin, including one [your own directory defines](../dynamic-plugins.md), can read the same answers through the service `journal.agenda`.[^service] [Two plugins, start to finish](../dynamic-plugins-examples.md) works through an example.
 
-[^owns]: The journal adds two pages, the agenda on Now, the **Today** entry in the sidebar and the badge on the **Now** entry above it, and the one notification olai raises without being asked for it.
+[^owns]: The journal adds two pages, the agenda on Now, the **Today** entry in the **Files** list and the count beside **Now**, and the one notification olai raises without being asked for it.
 
 [^claims]: The three addresses belong to this plugin alone. No other plugin may use them, and a page that claims an address already taken is dropped, with a diagnostic message naming both of them.
 
@@ -53,17 +53,11 @@ Another plugin, including one [your own directory defines](../dynamic-plugins.md
 
     An agenda with nothing owed says `Nothing due`.
 
-[^badge]: The badge is on the **Now** entry, which is the first entry in the sidebar. Its tooltip, and the name a screen reader reads out, say the badge's number in words, such as `Now — 1 due today` or `Now — 2 overdue, 3 due today`. While anything is late the word **Now** turns red. The number is what is late, or, with nothing late, what is due today; nothing is shown at zero. It is never narrowed by a filter.
+[^badge]: The badge is on the **Now** room word in the header and on **Now** in the phone's bar. Its tooltip, and the name a screen reader reads out, say the badge's number in words, such as `Now — 1 due today` or `Now — 2 overdue, 3 due today`. While anything is late the word **Now** turns red. The number is what is late, or, with nothing late, what is due today; nothing is shown at zero. It is never narrowed by a filter.
 
 [^today]: The **Today** row is the word and the date, such as `Sep 28`, linking to today's page. The chevron beside it opens the month calendar in place. Whether the month is open is remembered in this browser under `olai.sidebar.calendar`, shared across its tabs, and it starts closed.
 
-    When the sidebar is collapsed to its narrow rail, the journal puts a small Today button on that rail; on a phone it puts the same one in the thumb bar ([layout](layout.md)). The agenda's own door on both is the **Now** button beside it, carrying the same number.
 
-[^owed]: The list shows late work first, oldest day first, and then work due today. A late row shows a filled alarm dot, the row's title, and how long ago its day was, such as `Yesterday` or `5 days ago`. A row due today shows a grey ring and its title. Each row links to the node where it lives.
-
-[^five]: Five owed rows are listed. Anything left over is one grey line, `N more on the agenda`, which opens the agenda on Now. The list and the badge come from the same reading, so the count is right even when the list is folded.
-
-    The list starts folded, and whether it is folded is remembered in this browser under `olai.sidebar.agenda-rows`. Folding does not stop the reading, and the list is not drawn while Now is the page in front of you.
 
 [^notify]: This notification is the only thing olai says without being asked. It is raised by the first reading that finds work owed. Its title is this deployment's name, and its body is the agenda's own count: `Agenda: 2 overdue, 3 due today`. Clicking it opens the agenda, or that day's page with Now off.
 
@@ -79,7 +73,7 @@ Another plugin, including one [your own directory defines](../dynamic-plugins.md
 
     Nothing is scheduled. A date or a repeat on a row is a value olai reads, no time of day is added to it, and nothing fires at a chosen time.
 
-[^off]: The choice survives a restart. A serve with the journal off has no calendar, no Agenda entry, no owed badge, no **Go to today** palette item, and none of the three pages. Your files do not change: `date`, `repeat`, stamped marks and daily-note filenames stay ordinary parts of the [file format](../format.md), and switching the journal back on reads the same values again.
+[^off]: The choice survives a restart. A serve with the journal off has no calendar, no **Today** row, no owed count, no **Go to today** palette item, and none of the three pages. Your files do not change: `date`, `repeat`, stamped marks and daily-note filenames stay ordinary parts of the [file format](../format.md), and switching the journal back on reads the same values again.
 
 [^tools]: The journal reads no environment variables, and it gives an agent no tools of its own: an agent reads and searches the same dated rows through olai's core tools for the directory. The journal's one setting is `on`, on the `journal` node in `_olai/Settings.olai`.
 

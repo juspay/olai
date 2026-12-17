@@ -164,7 +164,7 @@ A read answers with the same map a write would produce, so a key with no value i
 
 This is the one exception, and it is a type the chat plugin declares rather than a key olai itself reads. A row carrying a property of that type is a node agent: an agent that lives on a row. A Markdown document carrying the same key in its front matter is a document with a chat of its own.
 
-The row's title is the agent's name, the note under it is the agent's instructions, and the rows beneath it are its memory. A document is itself the memory of its chat. The list of chats in the sidebar is every row and document carrying this key ([node-agents.md](node-agents.md)). The chat plugin contributes the type, so a serve running without chat does not read it ([live-properties.md](live-properties.md)).
+The row's title is the agent's name, the note under it is the agent's instructions, and the rows beneath it are its memory. A document is itself the memory of its chat. The **Chats** list is every row and document carrying this key ([node-agents.md](node-agents.md)). The chat plugin contributes the type, so a serve running without chat does not read it ([live-properties.md](live-properties.md)).
 
 One key holds two things, which engine the agent runs on and which conversation it is talking through, split at the first colon:
 
@@ -179,7 +179,7 @@ An agent writing through olai cannot set this key, take it off, or change it, on
 
 ### `chat-opens`
 
-`chat-opens` is a key olai has no meaning for. A press on a chat goes to that chat's own tab, whatever a document's front matter says. A line sitting in one of your documents is carried through every write olai makes: nothing writes it, nothing takes it off, and you can edit or delete it yourself whenever you like. An agent writing through olai can change it or remove it, like any other key of your own.
+`chat-opens` is a key olai has no meaning for. A press on a chat goes to that chat's own page, whatever a document's front matter says. A line sitting in one of your documents is carried through every write olai makes: nothing writes it, nothing takes it off, and you can edit or delete it yourself whenever you like. An agent writing through olai can change it or remove it, like any other key of your own.
 
 A directory is free to declare the type on a key of its own name:
 

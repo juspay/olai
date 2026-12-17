@@ -36,7 +36,7 @@ In a title, four openers bring up a list under the line. `!` offers a day writte
 
 [^chord]: Zooming is the one shortcut that differs: `Cmd` + `.` on a Mac, `Alt` + `.` elsewhere, as the app's own shortcut list shows.
 
-[^keys]: `Alt` + `Shift` + `↑` / `↓` move a row among the rows beside it. `Shift` + `Enter` opens the note, the text under a row's title. Inside a note, `Enter` starts a new line, `Shift` + `Enter` finishes the note, and `Escape` throws away what you typed. `Cmd` + `\` shows or hides the sidebar, the column of files on the left. The table at the foot of this page lists every key.
+[^keys]: `Alt` + `Shift` + `↑` / `↓` move a row among the rows beside it. `Shift` + `Enter` opens the note, the text under a row's title. Inside a note, `Enter` starts a new line, `Shift` + `Enter` finishes the note, and `Escape` throws away what you typed. The table at the foot of this page lists every key.
 
 [^draft]: A row is written to the file as soon as it has a title, so a key you press by accident writes nothing. Several blank rows you have started but not titled can sit on the page at once; click one and the caret is back in it.
 
@@ -92,7 +92,6 @@ In a title, four openers bring up a list under the line. `!` offers a day writte
 | `Cmd` + `.` (`Alt` + `.`) | Zoom into this row |
 | `Cmd` + `,` (`Alt` + `,`) | Zoom out, to the parent's page or one zoom up |
 | `Cmd` + `O` | Show or hide finished items on this page |
-| `Cmd` + `\` | Show or hide the sidebar |
 
 | On a blank row | What happens |
 | --- | --- |
@@ -142,7 +141,7 @@ Under **More** sit **Copy link**, **Copy as text**, **Expand all**, **Collapse a
 
 The `•••` opened by keyboard puts the caret on the first entry: `Enter`, `Space` or `↓` on the button, and `↑` for the last entry. A mouse leaves the caret on the menu itself. The arrow keys move through it, `→` or `Enter` opens a submenu, `←` goes back to the entry that opened it, and `Escape` closes it and puts the caret back on the `•••`.
 
-A link inside a row has its own menu, with **Open in new tab** in it. A row on the agenda or on a day's page has the same menu, without the entries that need the rows around it.
+A row on the agenda or on a day's page has the same menu, without the entries that need the rows around it.
 
 </details>
 
@@ -187,7 +186,7 @@ A row's own page also draws **blocked by**, which is separate from `after`: that
 
 ## Start a new outline
 
-1. Choose **New outline** in the palette, or click the `+` on the sidebar's **Files** heading and pick it there.
+1. Choose **New outline** in the palette, or click the `+` on the **Files** list and pick it there.
 2. Type a path, relative to the directory olai serves. `Enter` creates the file and `Escape` closes the box.
 3. Write the first line on the page it opens.
 
@@ -215,6 +214,6 @@ Nothing saves on a timer, and leaving the page throws the draft away, including 
 
 > Edit the same document in vim while the editor is open and olai says so the moment the file on disk changes. A **Save** after that is refused, with your text kept where you typed it, and **Overwrite anyway** appears beside **Cancel**.
 
-Two controls create a document. **New document**, in the sidebar's `+` menu or in the palette, and **+ day note** on a day's page both open the new document's editor. **+ day note** files that day's note in the folder the newest existing daily note sits in. A `.html`, `.csv`, picture or `.pdf` file has a page and no **Edit** control.
+Two controls create a document. **New document**, in the **Files** list's `+` menu or in the palette, opens the new document's editor. So does **+ day note** on a day's page. **+ day note** files that day's note in the folder the newest existing daily note sits in. A `.html`, `.csv`, picture or `.pdf` file has a page and no **Edit** control.
 
 </details>

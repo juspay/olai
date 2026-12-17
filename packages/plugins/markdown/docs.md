@@ -57,7 +57,7 @@ Switching `markdown` off takes away document pages and the read and write proced
 
 [^missing]: An address naming no such file says `Page not found`, with the detail `There is no document named notes/plan.md.`
 
-[^new]: To make a document, use **New document** in the sidebar's `+` menu ([files.md](files.md)). A document you have just made opens with its editor already open.
+[^new]: To make a document, use **New document** in the **Files** list's `+` menu ([files.md](files.md)). A document you have just made opens with its editor already open.
 
 [^cmd]: `Cmd` is the modifier on a Mac and `Ctrl` elsewhere.
 
@@ -75,7 +75,7 @@ Switching `markdown` off takes away document pages and the read and write proced
 
     A title the author wrote, `[x](y "…")`, is still rendered as the document's own tooltip. Code spans, code fences and frontmatter never raise the warning. A query or a fragment is taken off before the file is looked for: `[q](finishes.md?v=1)` is checked as `finishes.md`.
 
-[^off]: Outline editing, the sidebar and open outline pages are untouched, and outline notes and chat messages keep rendering markdown text, which a renderer that is always loaded draws, not this plugin. Switching it back on reads the files as they are now, with its editor state reset, and an address you kept can draw its page again.
+[^off]: Outline editing, the **Files** list and open outline pages are untouched, and outline notes and chat messages keep rendering markdown text, which a renderer that is always loaded draws, not this plugin. Switching it back on reads the files as they are now, with its editor state reset, and an address you kept can draw its page again.
 
 [^reverse]: A document page and its editor stand without those plugins, because the directory supplies access to the file and the navigation plugin supplies the address.
 

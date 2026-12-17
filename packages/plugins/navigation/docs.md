@@ -9,6 +9,8 @@ A pane is one column of the main area, showing one page.
 | Address | The page |
 | --- | --- |
 | `/` | the front page[^front] |
+| `/files` | the Files list as a page |
+| `/chats` | the Chats list as a page |
 | `/notes/plan.olai` | a file |
 | `/notes/plan.olai#<id>` | that outline, with the row selected |
 | `/README.md#install` | a document, at that heading |
@@ -18,14 +20,15 @@ A pane is one column of the main area, showing one page.
 | `/s/…` | a saved layout of panes |
 | `?q=…` | the page you are on, narrowed |
 
-A link to a row is `/#<id>`; the bullet and **Zoom in** open `/zoom/#<id>`.[^reveal] A plugin's own page picks its address.[^addresses] An address outlives the plugin that drew it.[^leaving]
+A link to a row is `/#<id>`; the bullet and **Zoom in** open `/zoom/#<id>`.[^reveal][^addresses][^leaving]
 
 ## What a click does
 
 | Gesture | Where the page opens |
 | --- | --- |
 | a link inside a page | in the pane it is drawn in[^pane][^chat] |
-| a click in the sidebar, palette or notification, a plugin's key | its tab comes forward, or a new tab opens[^places] |
+| a word in the header | the whole window, in that room |
+| a press in a list, the palette, a notification or a plugin's key | in the pane with the caret[^places] |
 | `Alt` and a click | in a pane on the right |
 | `Alt` + `Shift` and a click | in a new pane beside this one |
 | `Ctrl`, `Cmd`, `Shift` or a middle-click | the browser's own, untouched |
@@ -38,11 +41,11 @@ A pane says `Loading…` while the directory is read, and `Finding…` while ola
 
 ## The command palette
 
-`Cmd` + `K` opens the palette, a box labelled **Command palette**; `Cmd` is the key on a Mac and `Ctrl` elsewhere. Typing filters the rows.[^rows] The empty box names the prefixes it takes.[^prefix] A row can open a further step.[^levels]
+`Cmd` + `K` opens the palette, a box labelled **Command palette**; `Cmd` is the key on a Mac and `Ctrl` elsewhere. Typing filters the rows.[^rows][^prefix][^levels]
 
 ## What other plugins add
 
-A plugin can add a page, a palette row, a prefix, a link preview or a keyboard shortcut.[^locations] Navigation offers three services.[^services][^tabdoors][^lanes]
+A plugin can add a page, a palette row, a prefix, a link preview or a keyboard shortcut.[^locations] Navigation offers three services.[^services]
 
 [^anchor]: Every link in olai is an ordinary HTML anchor, and this plugin answers the click on it.
 
@@ -54,7 +57,7 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^front]: The front page is the first outline found, unless a plugin draws it through `navigation.front-page`, which takes one plugin at a time. Such a plugin draws the bare `/` only: `/?q=…` is still the first outline narrowed, and `/#<id>` still selects the row. Switch that plugin off and `/` is the first outline again, with no reload.
 
-[^places]: A tab already showing the page counts when the page is one of several panes in it, and that pane takes the focus. A page already in the tab in front only takes the focus. Where no strip of tabs is drawn (on a phone, or with the tabs plugin off) the page opens in place instead. The sidebar marks its whole column for this, so a section another plugin adds to it behaves the same way.
+[^places]: A pane already showing the page takes the focus instead of opening it twice. A press on a room's word in the header replaces the whole window, even from a split, and a press on the word of the room in front goes to that room's home. A list and the palette mark their links so a page opens in the pane with the caret; a conversation opens its two panes beside its subject.
 
 [^pane]: Anything outside every pane, such as the header, acts on the pane you last used. A link to a place on the page you are already on stays with the content that drew it, and so do `download` links and links aimed at another window.
 
@@ -71,21 +74,13 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^prefix]: The empty box says `Jump`, `toggle`, and each plugin's own prefix. A prefix is a single character that takes the rest of the line, such as capture's `+`. Switch that plugin off and the character is ordinary text again. Where two plugins ask for one character, the first keeps it and olai reports the clash.
 
-[^rows]: Typing filters the rows this browser tab already holds, and the rows and documents a search finds arrive under them, so a late answer never pushes a row out from under the cursor. Six rows are navigation's own: **Go home**, **Go to Trash**, **Toggle sidebar**, **Keyboard shortcuts**, **Reset sidebar width** and **Close pane**, with their hints in the closed block below. Other plugins add rows of their own.
+[^rows]: Typing filters the rows this browser tab already holds, and the rows and documents a search finds arrive under them, so a late answer never pushes a row out from under the cursor. Four rows are navigation's own: **Go home**, **Go to Trash**, **Keyboard shortcuts** and **Close pane**, with their hints in the closed block below. Other plugins add rows of their own.
 
 [^levels]: A further step replaces the list, puts a breadcrumb for itself before the box, and empties the box. A step is either a group of ordinary rows or a box you type a value into. The closed block below holds both kinds, the keys that move through them, how a plugin declares one, and what happens when its plugin is switched off.
 
 [^locations]: The ten places a plugin can add to are `app.route`, `navigation.pages`, `file.page`, `navigation.content`, `navigation.front-page`, `navigation.palette-adapters`, `navigation.link-previews`, `app.keys`, `app.palette` and `app.command`. The closed block below says what each takes, and how a keyboard shortcut is registered.
 
-[^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` goes to an address the way a click in the sidebar does. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
-
-[^tabdoors]: The plugin that keeps several tabs hands navigation two functions of its own, `offerTabs({ open, bringForward })`, and takes them back with the answer it gets; one owner at a time, and a second offer throws. Navigation is their one caller. Any plugin asks navigation instead: `goTo(found, open?)` goes to `found`, which is a page or a whole layout, the way a click in the sidebar does, and opens `open` where no tab shows `found` yet.
-
-[^lanes]: `open` and `bringForward` answer whether they did it: `false` from an owner whose tabs no strip is drawing. That answer, or no owner at all, tells `goTo` no strip is drawn.
-
-    A lane is one tab's own line of Back and Forward entries, kept apart in the browser's single history.
-
-    `warmLane(lane, workspace)` makes a lane holding `workspace` and builds its pages off screen, so a later switch to that tab finds them ready. It is allowed only while another lane is in force, and the lane goes when its tab closes, through `forgetLane`, or when the tabs plugin takes its functions back.
+[^services]: `navigation.state` writes a plugin's address, reads one, says which plugin is behind an address, and says whether a page takes a filter. `navigation.open` goes to an address the way a press in a list does. `navigation.palette` is what another plugin may do to the box: open it, open it at a step, ask a question in it, or close it. `navigation.gestures` ignores the extra click a touch browser sends after a long press. The runtime these sit on is [../architecture/plugin-system.md](../architecture/plugin-system.md).
 
 <details>
 <summary>What a pane says when it cannot open a page</summary>
@@ -111,11 +106,9 @@ Every one of them but `Loading…` offers **Go home**.
 
 | Row | Hint |
 | --- | --- |
-| **Go home** | `Open Now` while the Now plugin draws the front page, otherwise `Open the first outline` |
+| **Go home** | `Open the first outline` |
 | **Go to Trash** | `Deleted items` |
-| **Toggle sidebar** | `Cmd` + `\` |
 | **Keyboard shortcuts** | `All keys` |
-| **Reset sidebar width** | `Back to default` |
 | **Close pane** | `Cmd` + `Shift` + `W` |
 
 </details>
@@ -182,7 +175,7 @@ The palette's steps are tested end to end against the maintained fixture in [tes
 | `app.route` | a plugin's own page: its `claims`, `parse`, `href`, `breadcrumb` and `narrowable`, plus what draws it. A page over rows hands over a reading of rows, which outlines draws; a page a plugin draws itself is drawn inside navigation |
 | `navigation.pages` | the page for a kind of file, keyed by the claiming plugin's id or by what the file holds |
 | `navigation.content` | a handler for a computed address |
-| `navigation.front-page` | the page the bare `/` draws, with the title its tab and **Go home** read; one plugin at a time, and a second is refused by name |
+| `navigation.front-page` | the page the bare `/` draws, with the title **Go home** reads; one plugin at a time, and a second is refused by name |
 | `navigation.palette-adapters` | palette rows and prefixes that depend on where you are |
 | `navigation.link-previews` | a preview of where a link goes |
 | `app.keys` | a keyboard shortcut |
@@ -190,7 +183,7 @@ The palette's steps are tested end to end against the maintained fixture in [tes
 | `app.command` | a row that runs a function, and optionally a shortcut that runs it too |
 | `file.page` | the page for files of the kind the registering plugin claimed, one face per plugin, handed the file's path and revision; it is chosen over a page for what such a file holds |
 
-Each address carries which of the two kinds it is, so tabs, pane labels, breadcrumbs, link intents and the palette all treat both kinds alike. The plugin drawing them can still tell its own addresses apart after another plugin has been switched off. A pane still holding a departed plugin's address draws `Page not found` with **Go home**, whichever kind it was.
+Each address carries which of the two kinds it is, so pane labels, breadcrumbs, link intents and the palette all treat both kinds alike. The plugin drawing them can still tell its own addresses apart after another plugin has been switched off. A pane still holding a departed plugin's address draws `Page not found` with **Go home**, whichever kind it was.
 
 `app.keys` takes a shortcut, dispatched after olai's own table and by the same rule: `Cmd` on Apple and `Ctrl` elsewhere, no `Alt`, and `Shift` matched exactly. With `Shift` held, `.` and `,` match by the key they sit on.
 
@@ -207,6 +200,6 @@ Chat registers one in `app.keys` too: `Cmd` + `U` on a Mac and `Ctrl` + `U` else
 
 `Routing.label(route)` is a page's short name: `Home`, `Trash`, a row's id, a file's path, or a plugin page's breadcrumb.
 
-`Routing.name(route)` is what a whole document goes by: the name without its suffix for a kind the directory keeps, `garden` for `garden.olai`, and the filename with its suffix for anything else, `q3.pdf`. It answers nothing for a page that is not a file. The tab strip and a pane header both read `name` and fall back to `label`.
+`Routing.name(route)` is what a whole document goes by: the name without its suffix for a kind the directory keeps, `garden` for `garden.olai`, and the filename with its suffix for anything else, `q3.pdf`. It answers nothing for a page that is not a file. A pane header reads `name` and falls back to `label`.
 
 </details>

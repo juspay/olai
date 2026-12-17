@@ -8,7 +8,7 @@
 | --- | --- |
 | the folders | `plugins/<name>/`, holding `README.md`, `server.ts`, `browser.tsx` and any other `.ts` or `.tsx` files |
 | the files it claims | `.ts` and `.tsx` files under `plugins/`, shown on the plugin's page, not in **Files** |
-| the pages | `/plugins/<name>`, the chat about each,[^builder] the sidebar's **Plugins** section below the files, and `/plugins/<name>/app`, drawn by the plugin |
+| the pages | `/plugins/<name>`, the chat about each,[^builder] the **Plugins** section in the **Files** list below the files, and `/plugins/<name>/app`, drawn by the plugin |
 | the palette | **New plugin**, its two steps, and the `+` on the section's heading |
 | the tools | `vault-plugins_guide`, `_inspect`, `_write`, `_run` and `_stop` |
 
@@ -20,7 +20,7 @@ The folder's name is the plugin's name.[^readme] A version is a hash of every co
 
 ## What turns it off
 
-This plugin needs the vault, which opens the directory olai serves, and runs in the `web` and `surface` profiles. Set `on: no` on the `vault-plugins` row in `_olai/Settings.olai`, or use its switch, **Vault plugins** under **Notes** in the plugins panel ([../settings.md](../settings.md)).
+This plugin needs the vault and runs in the `web` and `surface` profiles. Set `on: no` on the `vault-plugins` row in `_olai/Settings.olai`, or use its switch, **Vault plugins** under **Notes** in the plugins panel ([../settings.md](../settings.md)).
 
 With it off, every plugin your directory defines stops.[^off] This plugin takes no settings of its own.
 
@@ -40,7 +40,7 @@ A plugin from your directory runs with the same powers as olai's server, so only
 
 [^reserved]: A plugin whose `Config` declares one of the three reserved names fails to start, and the `plugins.configure` call refuses to write one.
 
-[^off]: With this plugin off, the approval steps and the `vault-plugins_*` tools go away, the plugin pages and the sidebar section go with them, and `.ts` and `.tsx` files under `plugins/` stop being claimed. The plugins compiled into this build of olai keep running. Switching it on reads the folders that are there now and checks them again.
+[^off]: With this plugin off, the approval steps and the `vault-plugins_*` tools go away, the plugin pages and the **Plugins** section go with them, and `.ts` and `.tsx` files under `plugins/` stop being claimed. The plugins compiled into this build of olai keep running. Switching it on reads the folders that are there now and checks them again.
 
 <details>
 <summary>What it offers other plugins</summary>

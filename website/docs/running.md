@@ -114,12 +114,15 @@ olai picks both up while it runs, with no restart.[^live]
 [^amber]: The dot turns amber when writes are waiting to be committed, when a
     watcher has gone quiet, or when a connection is re-dialling.
 
-[^popover]: Click the dot, or press `Tab` until you reach it and press `Enter`.
-    The worst lines come first, red down to quiet, and the last two lines are
-    how long the server has been running and a **Plugins** row. A plugin that
-    is switched off has no line. On a phone the header has no dot: a banner
-    under the bar carries the news, and the Preferences and Plugins rows sit at
-    the foot of the sidebar drawer.
+[^popover]: Click the dot, or press `Tab` until you reach it and press
+    `Enter`. The worst lines come first, red down to quiet, and the last two
+    lines are how long the server has been running and a **Plugins** row. A
+    plugin that is switched off has no line.
+
+    On a phone the dot is in the header too, and its list holds the same news
+    and the same **Preferences** and **Plugins** rows. News about the
+    connection and git also appears as a banner under the header when there is
+    news.
 
 [^cards]: The card says `Connection lost` and then `Reconnecting…`. Wait, and
     the page starts working again on its own. An edit still waiting for its

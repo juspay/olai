@@ -83,6 +83,6 @@ Every page but a document filters the same way: same query language, address, co
 - A day's note is not drawn while a filter is on, since prose can never be a match. Clearing the box brings the day back whole.
 - The trash searches within what it shows, so a word typed there finds what was put away without `is:trashed`. Trashed rows are drawn on the trash page and nowhere else ([organising.md](organising.md)).
 - A page's own sentence for being empty is not the filter's. **Nothing due today**, **Nothing is on 2026-08-12.** and **Trash is empty** are claims about the page; `No matches of 57` is the claim about your query. A filtered page says one or the other, never both.
-- The count beside **Now** in the sidebar counts the unfiltered agenda: what is late is a fact about the directory, not about the page you are on. The box over the agenda narrows the agenda alone — the widgets beside it, the other lists on Now and every count stand still.
+- The count beside **Now** in the header counts the unfiltered agenda: what is late is a fact about the directory, not about the page you are on. The box over the agenda narrows the agenda alone — the widgets beside it, the other lists on Now and every count stand still.
 
 </details>

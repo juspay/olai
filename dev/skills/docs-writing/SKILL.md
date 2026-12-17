@@ -87,7 +87,7 @@ A reader gives a page a few seconds to a minute. The **main flow** is what they 
 | a node | a row, where an address, a tool or a property names one | "a record", which is the format's word for the stored shape |
 | a page | what one file draws in the browser | "a view", "a screen" |
 | a document | a `.md` file | "a note" for the file: a note is the text under a row |
-| the sidebar | the left column of files, and the rail beside it | "the tree", "the left panel" |
+| the list | the column beside a page: the Files list or the Chats list | "the sidebar", "the tree", "the left panel" |
 | the palette | what `Cmd` + `K` opens, labelled **Command palette** | "the command bar", "the launcher" |
 | a conversation | one chat with one agent, drawn on its chat page, which a pane shows | "the dock", "a thread", "a session" outside an agent's own page |
 | an agent | Claude Code, Codex, opencode, pi, Oh My Pi or Antigravity CLI | "an engine", which is the plugin that runs one |

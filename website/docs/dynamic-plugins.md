@@ -16,7 +16,7 @@ All three are there before you have any plugin at all.[^sidebar]
 | What you click | Where it is |
 | --- | --- |
 | **New plugin** in the command palette | `Cmd` + `K`, then search for it by name |
-| The `+` on the **Plugins** heading | the sidebar, the left column of files |
+| The `+` on the **Plugins** heading | the **Files** list |
 | **New plugin** at the top of the **Plugins** panel | the health dot, then **Plugins** |
 
 ## Read the plugin, then turn it on
@@ -37,7 +37,7 @@ Two plugins written out in full are in [dynamic-plugins-examples.md](dynamic-plu
 
 [^watch]: The button opens the plugin's own page, with the conversation building it opened in the pane beside, and the page lists each file as the agent writes it. That conversation is an ordinary one under **Chats**: close the pane, come back tomorrow, and an alert tells you when the agent needs you.
 
-[^sidebar]: The **Plugins** section of the sidebar lists one row per plugin, and a single row reading **Ask for your first plugin…** while you have none. A row carries a mark only when it needs something from you: `Review` for a version nobody has read, `Problem` for one that will not start, and a moving dot while an agent is still writing its files. A plugin switched off is drawn dim.
+[^sidebar]: The **Plugins** section of the **Files** list lists one row per plugin, and a single row reading **Ask for your first plugin…** while you have none. A row carries a mark only when it needs something from you: `Review` for a version nobody has read, `Problem` for one that will not start, and a moving dot while an agent is still writing its files. A plugin switched off is drawn dim.
 
     All three ask the same two questions: what the plugin should do, and what to call it.
 
@@ -77,7 +77,7 @@ approve source nobody has read. Look again, read what it says, and approve that.
 <details>
 <summary>When olai notifies you, and when it stays quiet</summary>
 
-You ask for a plugin and go do something else, so three events reach you: as a system notification, a mark on the plugin's row in the sidebar, and on its page.
+You ask for a plugin and go do something else, so three events reach you: as a system notification, a mark on the plugin's row in the **Files** list, and on its page.
 
 | Event | What has happened |
 | --- | --- |
@@ -85,7 +85,7 @@ You ask for a plugin and go do something else, so three events reach you: as a s
 | **Paused** | a plugin that was running stopped, because its code changed |
 | **Couldn't start** | the plugin's `apply` threw an error, or one of its code files will not compile |
 
-Nothing else notifies you. A plugin starting is not news, because you pressed the button, and one being built is not news, because you asked for it. Clicking a notification opens the plugin's page as a sidebar click does.
+Nothing else notifies you. A plugin starting is not news, because you pressed the button, and one being built is not news, because you asked for it. Clicking a notification opens the plugin's page as a press in a list does.
 
 </details>
 
@@ -135,7 +135,7 @@ The plugin's page shows every code file, and its version is a hash of all of the
 
 olai treats these files as a plugin only under `plugins/`, so a code checkout somebody keeps beside their notes is untouched. They stay plain text: stored like any other file, recorded in the ledger, and listed by path in the commit panel, where you commit changes.
 
-They are not rows in the sidebar's **Files** tree, because you read them on the plugin's page. A file's path is an address too: `/plugins/reader/lib/sm2.ts` opens the plugin at that file.
+They are not rows in the **Files** list, because you read them on the plugin's page. A file's path is an address too: `/plugins/reader/lib/sm2.ts` opens the plugin at that file.
 
 ## What each file may import
 

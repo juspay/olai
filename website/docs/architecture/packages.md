@@ -75,7 +75,7 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | `image` | Picture files: claiming those file kinds, and serving them under `/media/`. |
 | `journal` | The calendar, the page for one day, the agenda of dated work, and reminders. |
 | `kolu` | Working with kolu: its terminals, the live pane, the feed of events, and sending those events into a conversation. |
-| `layout` | The app frame: the sidebar column, the header and its health dot, banners and the places a file viewer draws in. |
+| `layout` | The app frame: the rooms, the header and its health dot, the list column, banners and the places a file viewer draws in. |
 | `link-preview` | A read-only preview of a link that points at something in the served directory. |
 | `google` | Working with Google: connecting an account once, and the calendar, mail and files an agent reads and changes through Google's tool servers. |
 | `markdown` | Documents: editing them, their frontmatter and their headings. |
@@ -92,8 +92,7 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | `preferences` | The preferences panel, and the section other plugins add their own controls to. |
 | `search` | What search runs on: a trigram index in `bun:sqlite`, kept level with the store's revisions. |
 | `settings` | Policy for the served directory, read from one `Settings.olai` file. |
-| `sidebar` | The column of files on the left, and the strip of icons beside it. |
-| `tabs` | Several pages open as tabs in the header, each tab with its own Back and Forward. |
+| `sidebar` | The **Files** list beside a page, its page at `/files`, and the places plugins add to it. |
 | `theme` | The palette, typeface and page size, stored per browser. |
 | `trash` | Browsing trashed rows, restoring them, and emptying Trash. |
 | `ui-renderer` | The SolidJS renderer, and the slots whose contents are owned by a scope. |

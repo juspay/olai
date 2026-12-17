@@ -150,7 +150,7 @@ prop:merge=auto is:todo             a ref matched by its id
 - A bare duration is the range it opens: `created:1h` is `created:1h..`.
 - There are no month or year units. `created:1mo` and `created:1y` are refused, and capitals are ignored in a value, so `created:1M` is one minute.
 - `1d` is a rolling day, where `today` means since midnight, and `changed:1w` is the last seven days, where `changed:this-week` starts on Monday.
-- A week runs Monday to Sunday, which is how the sidebar's calendar lays its columns out.
+- A week runs Monday to Sunday, which is how the calendar lays its columns out.
 - Comparison is over text at each bound's width. A day bound reads the ten characters in front of the `T`; a duration bound reads the time of day too, which is what lets `changed:30m` reach the seconds in a timestamp.
 - A bare day sorts before every moment on that day, so `date:1h` selects work finished inside the hour rather than that day's plans.
 - A duration subtracts wall-clock time, carrying the timestamp's own offset, so it is out by the difference where a timestamp was written in another time zone.
@@ -220,7 +220,7 @@ The palette carries a selector under its box: **All**, **Rows** for rows, and **
 
 When everything found is on screen the palette says nothing at all, and **Files** with `is:done` says `0 matches`.
 
-`Enter` opens the result the list has selected, and a click opens the one clicked. Either way the result opens as a click in the sidebar does: the tab already showing its page comes to the front, or the page opens in a new tab ([getting-around.md](getting-around.md)).
+`Enter` opens the result the list has selected, and a click opens the one clicked. Either way the result opens as a press in a list does: in the pane with the caret, or in the pane already showing its page ([getting-around.md](getting-around.md)).
 
 A search waits a fifth of a second before it asks, and `Enter` inside that gap does nothing rather than opening what the query before last found; a click is never held back. In chat, a query with a space in it needs you to pick a result with the arrow keys first, or `Enter` sends the message as you typed it.
 

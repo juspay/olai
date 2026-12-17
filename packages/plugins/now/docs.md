@@ -24,7 +24,7 @@ A line that arrives or leaves starts an update within two minutes[^soon][^beat],
 
 ## Reach Now, or switch it off
 
-The sidebar's first entry is **Now**, where **Go home** and a new tab land.[^entry][^off]
+The **Now** room word in the header is at `/`, where **Go home** lands.[^entry][^off]
 
 ## Read the page from another program
 
@@ -34,7 +34,7 @@ olai surface now read
 
 This prints the page as JSON for a status bar or script.[^read][^ontimer][^told] Every field is on [now-read.md](../now-read.md).
 
-[^front]: The front page is the page at `/`. Its tab reads `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
+[^front]: The front page is the page at `/`. Its title is `Now`. `/?q=…` still narrows the first outline and `/#<id>` still selects a row ([navigation.md](navigation.md)).
 
 [^marks]: The mark before a line: a filled dot for something late, a dot in the colour of a row marked **Doing** for something to notice, a ring for something quiet, and nothing for a line with no tone. An address inside olai opens in olai, an `https://` address opens in a new browser tab, and a line with neither is plain text. A line has no buttons.
 
@@ -58,9 +58,9 @@ This prints the page as JSON for a status bar or script.[^read][^ontimer][^told]
 
 [^part]: `/now/agenda` opens Now with the Agenda unfolded and in view, and `/now/agenda?q=is%3Atodo` narrows it. **Go to Agenda**, a reminder's press and an old `/agenda` link all go there. The filter narrows the Agenda alone, never the widgets or a count ([../plugins/journal.md](journal.md)).
 
-[^entry]: Closing the last tab lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. Chats are not on Now: the sidebar's **Chats** list has the ones waiting on you. Under the entry, while another page is in front, are up to five of those rows and `N more on the agenda`, which opens the Agenda. On a phone, the **Now** button carries the same number.
+[^entry]: Closing the last pane lands on Now. The number is the agenda's: work late on an earlier day, else work due today, and nothing at zero. It is red when work is late. Chats are not on Now: the **Chats** list has the ones waiting on you. On a phone, the **Now** button carries the same number.
 
-[^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the sidebar entry goes. Switch it on and both come back.
+[^off]: Switch **Now** off in the **Plugins** panel and `/` is the first outline again, with no reload, and the **Now** room word goes. Switch it on and both come back.
 
 [^read]: The same answer an agent gets by calling the tool `now_read` over MCP ([../connecting-agents.md](../connecting-agents.md)). On this machine it needs no token; from another machine it needs the server's, like every other call. There is no web address for it and nothing to subscribe to: a program compares `revision`, which changes when any other field does and at no other time. Reading it counts as nobody opening the page.
 

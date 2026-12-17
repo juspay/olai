@@ -22,7 +22,7 @@ On a phone the bar at the bottom carries a **Capture** `+` button: one tap opens
 
 A capture is added as a new top-level row of `_olai/Inbox.olai`, marked **To do**. If the directory has no inbox file, the capture creates one.[^undo] Deciding where the line really belongs is something you do afterwards, in the app.
 
-## The Inbox entry in the sidebar
+## The Inbox entry in the Files list
 
 The entry opens `_olai/Inbox.olai` and carries a count of what is waiting there.[^chip]
 
@@ -33,7 +33,7 @@ The entry opens `_olai/Inbox.olai` and carries a count of what is waiting there.
 | the `outline-olai` plugin, which reads and writes `.olai` files | `Inbox needs outline-olai, which is turned off.` where the entry was |
 | capture | no **Inbox** entry, no `+` prefix in the palette and no capture command; the inbox file stays as it is |
 
-[^inbox]: The inbox is the file `_olai/Inbox.olai`, and capture gives it an **Inbox** entry in the sidebar with a count of what is waiting in it.
+[^inbox]: The inbox is the file `_olai/Inbox.olai`, and capture gives it an **Inbox** entry in the **Files** list with a count of what is waiting in it.
 
 [^undo]: Undoing a capture takes the row straight back out. An inbox file the capture created is left standing, so you delete it yourself if you want it gone.
 

@@ -261,7 +261,7 @@ Read the files on the plugin's page and press **Turn on**. The browser file's co
 
 `reader` is a companion for reading a book in French. Each sentence of the book is a row of `book.olai` whose `reader-pair` property holds the French, ` | `, and the English, and the plugin draws the two side by side under the row. Each French word is a button that adds it to `vocabulary.olai`, and the page of the vocabulary's top row asks you, at its foot, the word that has been due longest.
 
-It also adds a **Reading** section to the sidebar, a key that opens the vocabulary, and a palette row that opens the book, as [dynamic-plugins-faces.md](dynamic-plugins-faces.md) shows.
+It also adds a **Reading** section to the **Files** list, a key that opens the vocabulary, and a palette row that opens the book, as [dynamic-plugins-faces.md](dynamic-plugins-faces.md) shows.
 
 ### 1. Make the folder
 
@@ -785,7 +785,7 @@ export default definePlugin({
 - `export { surface }` is what connects the tab to the plugin's server file. Without it `clientOf` answers `null`, so no call is made and nothing is written.
 - `pairs.ts`, `types.ts` and `words.ts` are imported by both entries. Each entry builds its own copy, so in each it reaches the services of the entry that imported it.
 - `outline.page.foot` is drawn at the foot of every row's own page, the page you open by zooming into a row, and not on a whole file's page. So `Foot` checks `props.node` and draws the review only on the page of the row whose id is `vocabulary`.
-- `Own` is the plugin's own page, drawn at `/plugins/reader/app` and handed what follows it, so `/plugins/reader/app/review` is the review. **Start review** in the palette, `Cmd` + `Shift` + `E` and the sidebar's **Review** link all open it.
+- `Own` is the plugin's own page, drawn at `/plugins/reader/app` and handed what follows it, so `/plugins/reader/app/review` is the review. **Start review** in the palette, `Cmd` + `Shift` + `E` and the **Review** link in the **Files** list all open it.
 - `Block` is drawn in place of each fenced block in a Markdown note whose language is `reader`, handed the block's text as written. On the plugin's own page, and anywhere else that is not the note's page, such a block is code.
 
 ### 5. Turn it on, and click a word

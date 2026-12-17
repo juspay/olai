@@ -34,7 +34,7 @@ A setting the plugin marks as a preference is drawn in the Preferences panel ins
 
 The **Plugins** entry, the panel and its switches go.[^serve]
 
-[^door]: On a desktop, choosing the **Plugins** entry closes the health dot's list and opens the panel under the dot, and `Escape` puts the keyboard focus back on the dot. On a phone the same entry is in the sidebar drawer.
+[^door]: Choosing the **Plugins** entry closes the health dot's list and opens the panel under the dot, on every width, and `Escape` puts the keyboard focus back on the dot.
 
 [^header]: The panel's header reads **Plugins**, and its link to the settings file is labelled **Open in Settings.olai**.
 

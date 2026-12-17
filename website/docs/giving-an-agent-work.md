@@ -10,7 +10,7 @@ olai gives an agent no access to your files, only a fixed set of tools.[^tools] 
 
 - Drag a row onto a conversation to attach it to your next message.[^chip]
 - Drag a conversation line by its grip to quote its words.[^quote]
-- Drag a file from the sidebar onto a conversation to write its path in.
+- Drag a file from the **Files** list onto a conversation to write its path in.
 
 Dropping fills the message in but does not send it.[^touch]
 
@@ -89,7 +89,7 @@ An agent that ends its turn for your message, or that has not said what it does,
 
 | Gesture | What it does |
 | --- | --- |
-| `Enter`, or **Send to cabinets, stay here** | Sends, empties the line and stays aimed. The page, the tab in front and the pane you were in do not change, and the chat's row says **Sent** for a moment. |
+| `Enter`, or **Send to cabinets, stay here** | Sends, empties the line and stays aimed. The page and the pane you were in do not change, and the chat's row says **Sent** for a moment. |
 | `Cmd` + `Enter`, or **Send and open cabinets** | Sends, closes the palette and goes where a press on that chat's row goes. With nothing typed it opens the chat and sends nothing. |
 | A press on a choice | Answers a question the chat is waiting on, and the box stays open and aimed. |
 | **Open this chat ›** | Goes where a press on the chat's row goes. |

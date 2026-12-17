@@ -64,9 +64,9 @@ The last entry in a row's menu, **Move to Trash**, moves that row and everything
 
 [^repeat]: The pill beside the date opens the repeat picker and reads the rule in the file's own words, such as `↻ every week on monday`. The menu entry is **Set repeat…**, or **Change repeat…** on a row that already repeats, and it is offered only on a row with a date. The whole grammar, and what completing a repeating row does, are in the closed block at the foot of this page.
 
-[^question]: A question says how much is going: *Move “Fit the cabinets” and the 3 rows under it to Trash? You can put them back from Trash in the sidebar.*
+[^question]: A question says how much is going: *Move “Fit the cabinets” and the 3 rows under it to Trash? You can put them back from Trash.*
 
-[^trashed]: Putting a row in the Trash deletes no file on disk: the rows move into `_olai/Trash.olai`, which the **Trash** entry at the foot of the sidebar opens. You can read that file but not edit it, and each branch is drawn under the outline it came from.
+[^trashed]: Putting a row in the Trash deletes no file on disk: the rows move into `_olai/Trash.olai`, which the **Trash** entry at the foot of the **Files** list opens. You can read that file but not edit it, and each branch is drawn under the outline it came from.
 
     A row in the Trash is off its day, out of the calendar's dots and off the agenda, even if it was overdue. It keeps its dates and its mark, and `is:trashed` finds it from any search box ([search.md](search.md)).
 
@@ -176,7 +176,7 @@ That refusal also offers **Empty anyway**. It deletes the rows, drops the links,
 The **Delete…** control sits beside **Edit** on a document page's header, and beside the *write the first line* an emptied outline offers.
 
 1. Press **Delete…**. The question names the path: *Delete cabinets.md? olai can't bring it back. Only what git has already saved can be recovered.*
-2. Press **Delete file**. The file goes from the directory, the sidebar and every open tab. **Cancel** writes nothing.
+2. Press **Delete file**. The file goes from the directory, every list and every open page. **Cancel** writes nothing.
 
 There is no trash for whole files, and `Cmd` + `Z` does not reach a delete: taking it back means a git command, which olai does not run for you.
 

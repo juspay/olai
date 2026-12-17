@@ -1,6 +1,6 @@
-# The file list in the sidebar
+# The Files list
 
-The `files` plugin draws the list of files in the sidebar, olai's left column. It is also where you make a file and where you delete one.[^browse]
+The `files` plugin draws the **Files** list beside a file's page and as the page at `/files`. It is also where you make a file and where you delete one.[^browse]
 
 ## What the list shows
 
@@ -11,7 +11,7 @@ The directory olai serves, in two sections:
 | **Files** | every file olai knows the kind of, outlines and the rest together, in one tree by name[^claimed] |
 | `olai` | the `_olai/` files — Settings, the Inbox — grouped under one entry[^olai] |
 
-Every line of the list shows where its file is, not only its name.[^paths] When the sidebar is collapsed to its narrow rail, the list becomes one icon, `Files`, named `Open files`.
+Every line of the list shows where its file is, not only its name.[^paths]
 
 ## Make a file
 
@@ -57,7 +57,7 @@ Folders start collapsed. Opening a folder is remembered in this browser, and col
 <details>
 <summary>Files a plugin's own page draws</summary>
 
-A file kind can say that its files are listed somewhere other than the sidebar, and one kind does. The two code files of a plugin your own directory defines are in neither list, because that plugin's own page shows them ([vault-plugins.md](vault-plugins.md)). They are files of the directory all the same, recorded by git and listed by path in the commit panel, and the address of one opens that page at that file.
+A file kind can say that its files are listed somewhere other than the **Files** list, and one kind does. The two code files of a plugin your own directory defines are in neither list, because that plugin's own page shows them ([vault-plugins.md](vault-plugins.md)). They are files of the directory all the same, recorded by git and listed by path in the commit panel, and the address of one opens that page at that file.
 
 </details>
 
@@ -69,7 +69,7 @@ A file kind can say that its files are listed somewhere other than the sidebar, 
 | `files.types` | a kind of file that can be made: its item in the `+` menu, the path box it opens, and the write the palette row shares. Remove the last one and the heading has no `+` |
 | `files.kinds` | a kind's glyph, noun, article and test ids, keyed by the id of the plugin that claims it or by what it holds. The plugin's id is preferred |
 
-`files.state` carries the two controls this plugin draws for another plugin's page: the path box, and the delete that asks first. Its `open(kind)` opens the path box for one kind and brings the sidebar into view: on a desktop the column comes out of its rail, and on a phone the drawer opens. A page that names `files.state` on a component of its own is whole without this plugin: no delete, no path box.
+`files.state` carries the two controls this plugin draws for another plugin's page: the path box, and the delete that asks first. Its `open(kind)` opens the path box for one kind and brings the **Files** list into view: on a desktop the list column shows, and on a phone `/files` opens. A page that names `files.state` on a component of its own is whole without this plugin: no delete, no path box.
 
 Switching `files` off removes the list and those two controls, and leaves an open editor and its file untouched.
 

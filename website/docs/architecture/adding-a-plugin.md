@@ -93,7 +93,7 @@ Only if the plugin draws something. Same shape: `name` and `surface` re-exported
 
 ## 5. The page: `packages/plugins/<name>/docs.md`
 
-Write the plugin's page there, symlink it at `website/docs/plugins/<name>.md`, and add a row for it to `website/docs/index.md`, under the group its sidebar entry belongs in. `packages/tests/plugin_docs.test.ts` fails if you skip either.
+Write the plugin's page there, symlink it at `website/docs/plugins/<name>.md`, and add a row for it to `website/docs/index.md`, under the group its page belongs in. `packages/tests/plugin_docs.test.ts` fails if you skip either.
 
 ## 6. The row in `packages/bundle/olai.yml`
 

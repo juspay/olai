@@ -88,7 +88,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
     A `.html` page, a picture and a `.pdf` are served from `/media/`; a `.csv` is sent as text, the way a document's body is, which the `/media/` route will not do.
 
-[^frame]: The sidebar lists a `.html` file under the folder it lives in, with a mark of its own. The page runs the file's own JavaScript in a frame sandboxed without `allow-same-origin`, so the page belongs to no site: no `document.cookie`, no `localStorage`, no reading the page around it and no reach into olai. An inline script and an old-style `<script src>` run; a module script and `fetch` do not, because both are requests from a page that belongs to no site.
+[^frame]: The **Files** list shows a `.html` file under its folder, with a mark of its own. The page runs the file's JavaScript in a frame sandboxed without `allow-same-origin`, so the page belongs to no site: no `document.cookie`, no `localStorage`, no reading the page around it and no reach into olai. An inline script and an old-style `<script src>` run; a module script and `fetch` do not, because both are requests from a page that belongs to no site.
 
 [^height]: The frame is as tall as the page inside it, between `6rem` and two screens, and `70dvh` tall when the page reports no height. The height the page reports comes from a page olai does not trust, so olai holds it to those limits rather than believing it ([plugins/hypertext.md](plugins/hypertext.md)).
 

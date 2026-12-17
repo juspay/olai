@@ -61,7 +61,7 @@ You set the two separately.[^git]
 A plugin that is off does nothing, and that is not a fault: the dot in the
 header stays green.[^off][^door]
 
-[^parts]: olai's plugins include the outliner, the sidebar, git, the journal,
+[^parts]: olai's plugins include the outliner, the Files list, git, the journal,
     search, chat and the integrations beside them. The served directory can
     also define plugins of its own: the closed block at the foot of this page
     says what the panel does with one, and
@@ -90,8 +90,8 @@ header stays green.[^off][^door]
     example above shortens the time chat waits before it calls a conversation
     idle, from the default 48 hours (`172800000` ms) to 20 minutes.
 
-[^panel]: On a phone, the **Plugins** row is at the foot of the sidebar drawer
-    instead. The panel is a list of groups you can fold, each heading carrying
+[^panel]: On a phone, open the health dot's list and choose **Plugins**, the
+    same as on a desktop. The panel is a list of groups you can fold, each heading carrying
     a count. **Needs attention** comes first and is open whenever a row needs a
     person; then come the groups this build names, then **Your plugins**, then
     **Server**. Every group other than **Needs attention** starts folded.

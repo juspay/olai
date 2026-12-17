@@ -218,7 +218,7 @@ An error kind is a schema the error travels in: it crosses the wire, decodes as 
 
 - Every validation error names a `file:line`. A refused write carries the verdict as structured data, and its rows explain the broken file.
 - Validation runs in two stages, and the stage is part of the error. A file either decodes whole or not at all, and then the rules spanning the whole set run over the outlines that did parse.
-- An error belongs to one file, at boot and while running alike. That file keeps its place in the sidebar, shows its errors where its outline would be, and refuses writes, while every other outline stays readable and writable.
+- An error belongs to one file, at boot and while running alike. That file keeps its place in the **Files** list, shows its errors where its outline would be, and refuses writes, while every other outline stays readable and writable.
 - A finding naming two files belongs to both, because a duplicate id has no single culprit. When the directory cannot be read at all, that failure belongs to no file, and the codec turns it into a banner over the last tree that loaded.
 - olai does not guess. While any outline is unreadable, a `mirror`, `after`, `blocks` or `see` target that resolves to nothing is not reported, because the line declaring it may be the line that failed to parse.
 - Not every failure is one of the four kinds. A git command that refuses is not a validation failure, so it travels as two ordinary values: `why` on the write's reply, and the `git` cell the header draws. Never ignore an error silently.

@@ -36,7 +36,7 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 
     Each description carries its owner's sentence saying what a component there is handed, which `vault-plugins_inspect` lists. The server reads a browser-only plugin's descriptions off its `/slots` subpath and never imports its browser code.
 
-[^owners]: The owners are these plugins: outlines, navigation, layout, the sidebar, chat, markdown, files, preferences, search, the plugins panel and the renderer. The files plugin also owns the `files.state` service, which is a service rather than a slot.
+[^owners]: The owners are these plugins: outlines, navigation, layout, sidebar (the **Files** list), chat, markdown, files, preferences, search, the plugins panel and the renderer. The files plugin also owns the `files.state` service, which is a service rather than a slot.
 
 [^list]: A slot keyed by nothing is a list, and it refuses nothing, because there is no key for two components to collide on. Where a collision in a list does matter, such as two plugins claiming one keyboard chord, the plugin that reads the list refuses it.
 
@@ -68,8 +68,8 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 | Navigation | `app.route`, `app.keys`, `app.palette` |
 | Navigation | `navigation.content`, `navigation.front-page`, `navigation.pages`, `navigation.palette-adapters`, `navigation.link-previews` |
 | Layout | `app.header`, `app.banner`, `app.viewer`, `app.mount` |
-| Layout | `layout.sidebar`, `layout.tools`, `layout.thumbs`, `layout.overlays`, `layout.content-status` |
-| Sidebar | `sidebar.entry`, `sidebar.section`, `sidebar.regions`, `sidebar.rail` |
+| Layout | `layout.rooms`, `layout.tools`, `layout.thumbs`, `layout.overlays`, `layout.content-status` |
+| Sidebar | `sidebar.entry`, `sidebar.section`, `sidebar.regions` |
 | Chat | `conversation.wake`, `delivery.mark`, `tool.reply` |
 | Markdown | `markdown.body`, `markdown.properties`, `markdown.note-line` |
 | Files | `files.types`, `files.kinds`, and the `files.state` service |
@@ -102,21 +102,20 @@ A contribution is `{ place, body, status? }`.
 
 ### `layout.tools`
 
-A contribution is `{ body, headerOrder, closetOrder, mobileWithoutSidebar?, desktop? }`.
+A contribution is `{ body, headerOrder, desktop? }`.
 
-- `desktop` picks where it goes on a desktop, `header` or `health`, and `body` is told where it is being drawn: `header`, `health` or `closet`.
+- `desktop` picks where it goes on a desktop, `header` or `health`, and `body` is told where it is being drawn: `header` or `health`.
 - A button placed at `health` is drawn beside the health dot and gives the popover a row of its own. Clicking that row closes the popover and opens the button's panel, anchored to the dot. Preferences and Plugins both ask for `health`, so no door of olai's own stands in the bar.
-- Rows at `health` stand in `headerOrder`: Preferences, then Plugins, the order the phone drawer's foot uses.
+- Rows at `health` stand in `headerOrder`: Preferences, then Plugins, on every width.
 - A button whose open or closed state is kept outside the app frame, as the plugins panel keeps its own inside the plugin inspector, is drawn again by that button when the frame is rebuilt.
 
 ### `sidebar.entry` and `sidebar.section`
 
-An entry is `{ place, body, rail? }` and a section is `{ said, body, place? }`.
+An entry is `{ place, body }` and a section is `{ said, body, place? }`.
 
-- An entry's `place` is `top`, the first entries in the column, `bottom`, after the sections placed `top`, or `foot`, pinned under the scrolling list where it stays in view however long the list gets.
-- A `foot` entry's icon sinks to the bottom of the strip of icons, which is where Trash sits.
+- An entry's `place` is `top`, the first entries in the **Files** list, `bottom`, after the sections placed `top`, or `foot`, pinned under the scrolling list where it stays in view however long the list gets.
 - A section's `said` is its heading, in the contributing plugin's own words.
-- A section's `place` is `top`, the default, above the files, or `bottom`, after the files. **Chats** is `top`; **Plugins** is `bottom`.
+- A section's `place` is `top`, the default, above the files, or `bottom`, after the files. **Plugins** is `bottom`.
 
 ### `files.types` and `files.state`
 
@@ -170,7 +169,7 @@ A contribution is one component, drawn as a single line at the top of a note's p
 
 ### `navigation.front-page`
 
-A contribution is `{ title, Page }`: the page the bare `/` draws, and the name its tab and the **Go home** hint read. The slot takes one occupant.
+A contribution is `{ title, Page }`: the page the bare `/` draws, and the name the page and the **Go home** hint read. The slot takes one occupant.
 
 - Navigation hosts `Page` in the pane chrome every page wears, and reports `title` as the pane's title.
 - Only the bare `/` is the occupant's. `/?q=…` and `/#<id>` are the first outline's, as they are with the slot empty.

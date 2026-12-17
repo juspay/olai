@@ -12,7 +12,7 @@ The page is headed by the row or document the chat belongs to, with its path.[^p
 
 ## Find a chat again
 
-Each row says how its agent is doing.[^standings][^above] The sidebar's **Chats** lists every chat holding a seat, by name, with a folded **Asleep** line under it,[^chats][^asleep][^beyond] and a count beside the heading goes to the next chat waiting on you.[^count] A press goes to that chat.[^opening][^menu]
+Each row says how its agent is doing.[^standings][^above] The **Chats** page lists every chat holding a seat, by name, with a folded **Asleep** line under it,[^chats][^asleep][^beyond] and a count beside the heading goes to the next chat waiting on you.[^count] A press goes to that chat.[^opening][^menu]
 
 ## Keep, close or replace a conversation
 
@@ -28,9 +28,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
     Without a chat, the line holds a box reading **Ask about plan…** where `Enter` sends. The closed block below says what sending does.
 
-[^palette]: `Cmd` + `K` opens the palette on a Mac, and `Ctrl` + `K` everywhere else. The `+` beside **Chats** opens the palette already on **New chat**, which asks two things, and nothing is started until you send the second.
-
-    The palette's **Chat about this page** asks one thing, in a box reading **Ask about plan…**, and is offered only while the page in front is a document with no chat. What the two questions offer is in the closed block at the foot of this page.
+[^palette]: `Cmd` + `K` opens the palette on a Mac, and `Ctrl` + `K` everywhere else. The palette's **Chat about this page** asks one thing, in a box reading **Ask about plan…**, and is offered only while the page in front is a document with no chat. What the two questions offer is in the closed block at the foot of this page.
 
 [^zoom]: Zooming into a row means opening it so that it is the top of what you see. Sending from the box below it starts that row's agent and delivers what you typed to the new conversation, with the rows under it still in front of you. A row that already has a chat shows the conversation there instead.
 
@@ -42,13 +40,13 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
     A conversation is drawn in one place at a time: a row's fold, the row's page and a document's line each read **Shown beside** while a pane holds it, and take you there.
 
-[^doorsays]: The name at the top of a chat's page is a link to that row or document. A screen reader reads the chat's name, then what a click does: **Open plan beside**, or **plan is shown beside** where a pane shows it already. On a phone it says **Open plan** and opens the next tab along. `Cmd` + click opens it in a browser tab. A deleted document leaves the name as plain text.
+[^doorsays]: The name at the top of a chat's page is a link to that row or document. A screen reader reads the chat's name, then what a click does: **Open plan beside**, or **plan is shown beside** where a pane shows it already. On a phone it says **Open plan** and opens the next pane along. `Cmd` + click opens it in a browser tab. A deleted document leaves the name as plain text.
 
 [^standings]: What a row can say about its agent. **Needs you**: it asked you something and is waiting for the answer. **Working…**: it is working on a reply, with the time it has been at it. **Starting…**: it is starting. **Idle**: it is ready for your next message.
 
     The rest: **Not running**, the agent stopped. **Asleep**: it is saved, and opening it carries the conversation on, with the age of the last line heard. **No agent**: there is no chat on this row yet.
 
-[^chats]: The **Chats** part lists every chat whose agent holds a seat, awake or not running, each named by the thing it belongs to: a row's title, or a document's name with its file mark. A `README` is named after its folder, so the chat of `plugins/swatch/README.md` is `swatch`.
+[^chats]: The **Chats** list holds every chat whose agent holds a seat, awake or not running, each named by the thing it belongs to: a row's title, or a document's name with its file mark. A `README` is named after its folder, so the chat of `plugins/swatch/README.md` is `swatch`.
 
     The rows stand in the order of the names they show, and a change of standing never moves one. A seated row wears its state's dot, and a bold title means it has spoken since you last read it ([attention.md](attention.md)).
 
@@ -58,15 +56,15 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
     `Cmd` + `J` on a Mac, `Ctrl` + `J` elsewhere, does the same while you are typing, and so does **Go to the next chat that needs you** in the palette. A chat that is not running waits for nothing, so it is not counted.
 
-[^beyond]: Search for **Agents**, or for a title, in the palette to reach every chat. The palette puts the path under a document's chat, `Agents · notes/plan.md`, and the row of the chat you are reading is marked in **Chats**. With the column folded to its strip of icons, each seated chat keeps a mark there, in the same order, labelled with its name and how it stands, with its state's dot in the corner.
+[^beyond]: Search for **Agents**, or for a title, in the palette to reach every chat. The palette puts the path under a document's chat, `Agents · notes/plan.md`, and the row of the chat you are reading is marked in **Chats**.
 
-[^opening]: A press on a chat, in **Chats**, on the folded strip or in the palette, goes to that chat's own tab. The pane already showing it takes the caret, or the tab holding it comes to the front, or a new tab opens with the row or document on the left and the conversation on the right.
+[^opening]: A press on a chat, in **Chats** or in the palette, opens that chat with its row or document on the left and the conversation on the right. The pane already showing it takes the caret. On a phone the pair is a strip of pane tabs over one pane.
 
-    On a phone, and wherever no strip draws the tabs, that pair opens in place. A chat's address is `/chat/notes/plan.md` for a document and `/chat/<row id>` for a row.
+    A chat's address is `/chat/notes/plan.md` for a document and `/chat/<row id>` for a row.
 
 [^menu]: Each **Chats** row has a **•••** button of its own, revealed when you hover or focus it. Its first entry, **Open beside**, puts that conversation in the pane to the right of the one you are in, and `Alt` + click on the row does the same. Under it are **Put to sleep**, **Tidy memory** and **Close the chat**. A phone draws no **•••**: the row's menu in the outline carries the same entries.
 
-    Right-clicking a row offers **Open in new tab**, which opens the pair a plain click opens; `Cmd` + click and a middle click do the same.
+    Right-clicking a row offers the browser's own links; `Cmd` + click and a middle click open the pair a plain press opens in a browser tab.
 
 [^above]: The button on a row that sits under an agent's row reads `↑` with that agent's mark, the row's title and the agent's name. Pressing it opens that chat's own page.
 
@@ -84,7 +82,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^seats]: Eight is the limit on agents awake at once. An agent left idle is closed after 48 hours, which the chat plugin's `idle-ms` setting shortens.
 
-    A conversation on screen, work that is running and a question you have not answered each keep an agent awake. A chat whose tab is behind another does not, nor does one whose fold is folded shut, nor the palette's **Say to a chat** box aimed at it. Each of those keeps the messages, and going back, opening the fold or sending wakes the chat.
+    A conversation on screen, work that is running and a question you have not answered each keep an agent awake. A chat whose page is not on screen does not, nor does one whose fold is folded shut, nor the palette's **Say to a chat** box aimed at it. Each of those keeps the messages, and going back, opening the fold or sending wakes the chat.
 
 [^waiting]: When no agent can be given up, starting or opening a chat is refused with *All 8 agents are awake — put one to sleep in Chats.* Where the conversation would be drawn, olai says that quietly and offers no retry, because it is holding your request: **This chat opens here as soon as a seat frees.** Putting one agent to sleep is all you have to do.
 
