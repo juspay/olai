@@ -100,7 +100,7 @@ const stills = async (): Promise<void> => {
   await shoot(page, out, "outline-and-document.png")
 
   await page.goto(`${base}/notes/cabinets.md`)
-  await page.getByText("Referenced by").first().click()
+  await page.getByText("Linked from").first().click()
   await page.getByText("Order the new cabinets").last().waitFor()
   await shoot(page, out, "document.png")
 
