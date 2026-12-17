@@ -77,9 +77,15 @@ test("a verb that THROWS is worded from its own label, and the cause is kept", a
 test("a copy with a by-hand address offers it when the clipboard throws", async () => {
   const warned = spyOn(console, "warn").mockImplementation(() => {})
   const asked: Array<{ message: string; value: string }> = []
-  const prompt = spyOn(window, "prompt").mockImplementation((message, value) => {
-    asked.push({ message: String(message), value: String(value) })
-    return null
+  const before = Object.getOwnPropertyDescriptor(globalThis, "window")
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      prompt: (message: unknown, value: unknown) => {
+        asked.push({ message: String(message), value: String(value) })
+        return null
+      },
+    },
   })
   const cause = new Error("the clipboard is not available")
   try {
@@ -90,7 +96,8 @@ test("a copy with a by-hand address offers it when the clipboard throws", async 
     expect(asked).toEqual([{ message: "Couldn't copy the address. Copy it from here:", value: "http://olai.example/#kitchen" }])
     expect(warned.mock.calls).toEqual([[`olai: "Copy link" did not happen`, cause]])
   } finally {
-    prompt.mockRestore()
+    if (before === undefined) Reflect.deleteProperty(globalThis, "window")
+    else Object.defineProperty(globalThis, "window", before)
     warned.mockRestore()
   }
 });
