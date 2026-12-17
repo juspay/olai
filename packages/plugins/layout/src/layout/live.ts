@@ -20,7 +20,8 @@
 import { type Accessor, createSignal } from "solid-js"
 
 import { heldService } from "@olai/ui-primitives/held.ts"
-import type { SetOptions } from "@olai/web/client/preference.ts"
+import { readPreference, writePreference, type SetOptions } from "@olai/web/client/preference.ts"
+import { parseMemory, printMemory, ROOMS_KEY, type Memory } from "../rooms.ts"
 
 import {
   clamp,
@@ -41,11 +42,17 @@ export const createLayoutState = () => {
   const [withoutThumbs, setWithoutThumbs] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
   const [thumb, setThumb] = createSignal(false)
   const [typing, setTyping] = createSignal(false)
-  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping }
+  const [memory, setMemory] = createSignal<Memory>(parseMemory(readPreference(ROOMS_KEY)))
+  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping, memory, setMemory }
 }
 const held = heldService<ReturnType<typeof createLayoutState>>()
 export const holdLayoutState = held.hold
 const state = held.read
+export const roomMemory: Accessor<Memory> = () => state()?.memory() ?? {}
+export const rememberRooms = (next: Memory): void => {
+  state()?.setMemory(next)
+  writePreference(ROOMS_KEY, printMemory(next))
+}
 export const desktop: Accessor<boolean> = () => state()?.desktop() ?? false
 // A desktop has no drawer, so crossing to one shuts it here, where the
 // breakpoint is published, rather than in an effect that watches for it.

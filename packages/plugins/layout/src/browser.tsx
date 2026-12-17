@@ -28,6 +28,7 @@ import {
   revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumb, withoutThumbsClaim, toggleSidebar,
 } from "./layout/live.ts"
 import { followLayout } from "./layout/prefs-owner.ts"
+import { followRooms } from "./rooms-owner.ts"
 
 export default definePlugin({
   name,
@@ -90,6 +91,7 @@ export default definePlugin({
         }
         yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
           publishLayoutCss(() => slots.read(thumbs).length > 0)
+          followRooms(() => slots.read(rooms).map((one) => one.value), router)
           return dispose
         }))), (dispose) => Effect.sync(dispose))
       }),
