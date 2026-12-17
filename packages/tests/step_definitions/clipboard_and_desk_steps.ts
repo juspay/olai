@@ -1,3 +1,7 @@
+/**
+ * The clipboard's two steps and the way back to a desktop window width — the
+ * pieces that survived the tabs plugin because they were never about tabs.
+ */
 import { Then, When } from "@olai/tests/harness/runner.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 
