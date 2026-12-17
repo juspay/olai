@@ -1,6 +1,6 @@
 import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
-import { ancestorDirs, dirsIn, fileTree, listed } from "./fileTree.ts"
+import { ancestorDirs, dirsIn, fileGroups, fileTree, listed, type FileRow } from "./fileTree.ts"
 
 const files = ["garden.olai", "house.olai", "notes/map.olai", "notes/palette.md", "art/a.png", "b.md", "README", "empty/code.js"]
 test("one tree holds every claimed file and drops unclaimed files with their folders", () => {
@@ -47,4 +47,39 @@ test("ancestry is empty at the root and ordered outside-in", () => {
   expect(ancestorDirs("house.olai")).toEqual([])
   expect(ancestorDirs("notes/palette.md")).toEqual(["notes"])
   expect(ancestorDirs("a/b/c.olai")).toEqual(["a", "a/b"])
+})
+
+const classify = (row: FileRow & { kind: "file" }): "outlines" | "documents" | "other" =>
+  row.of === "outline-olai" ? "outlines" : row.of === "markdown" ? "documents" : "other"
+
+test("fileGroups splits the top level into outlines, documents, folders and other files, each by name", () => {
+  const served = ["z.olai", "a.olai", "notes/palette.md", "notes/map.olai", "guide.md", "finishes.md", "art/a.png", "report.pdf", "chart.csv", "page.html"]
+  const rows = fileTree(TEST_CLAIMS, served)
+  const groups = fileGroups(rows, classify)
+  expect(groups.map((group) => ({ id: group.id, label: group.label, names: group.rows.map((row) => row.name) }))).toEqual([
+    { id: "outlines", label: "Outlines", names: ["a", "z"] },
+    { id: "documents", label: "Documents", names: ["finishes", "guide"] },
+    { id: "folders", label: "Folders", names: ["art", "notes"] },
+    { id: "other", label: "Other files", names: ["chart.csv", "page.html", "report.pdf"] },
+  ])
+})
+
+test("a folder in fileGroups keeps every kind inside it unchanged", () => {
+  const rows = fileTree(TEST_CLAIMS, ["notes/map.olai", "notes/palette.md", "house.olai"])
+  const folders = fileGroups(rows, classify).find((group) => group.id === "folders")
+  expect(folders?.rows).toEqual(rows.filter((row) => row.kind === "dir"))
+  const notes = folders?.rows[0]
+  expect(notes?.kind === "dir" ? notes.children.map((row) => row.name) : []).toEqual(["map", "palette"])
+})
+
+test("fileGroups leaves out the groups that hold no row", () => {
+  const groups = fileGroups(fileTree(TEST_CLAIMS, ["a.olai", "notes/palette.md"]), classify)
+  expect(groups.map((group) => group.id)).toEqual(["outlines", "folders"])
+  expect(fileGroups([], classify)).toEqual([])
+})
+
+test("fileGroups classifies the rows above folders with the classifier it is handed", () => {
+  const rows = fileTree(TEST_CLAIMS, ["a.olai", "b.md", "c.pdf"])
+  const groups = fileGroups(rows, () => "other")
+  expect(groups.map((group) => [group.id, group.rows.map((row) => row.name)])).toEqual([["other", ["a", "b", "c.pdf"]]])
 })

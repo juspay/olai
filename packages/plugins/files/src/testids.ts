@@ -5,6 +5,9 @@ export const TESTID = {
   sidebarFiles: "sidebar-files",
   /** The one tree of every file the reader keeps, under the Files heading. */
   fileList: "file-list",
+  /** One group of the file list — Outlines, Documents, Folders or Other
+   *  files; `data-group` is its id and its heading is the first `h3`. */
+  fileGroup: "file-group",
   fileDir: "file-dir",
   fileDirToggle: "file-dir-toggle",
   fileGlyph: "file-glyph",

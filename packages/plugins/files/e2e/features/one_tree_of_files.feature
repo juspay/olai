@@ -1,20 +1,27 @@
-Feature: One tree holds every file, under Files
-  The sidebar lists the files olai serves in one tree under one heading,
-  **Files**: outlines and every other file together, by name at each level,
-  folders and files together. A row says what kind of file it is with its own
-  glyph, so there is no second list for documents, no count beside it and no
-  second fold to remember. Folders start shut, the open file's folders are
-  drawn open, and the folders a reader opened are remembered as before.
+Feature: One tree of every file, in groups under Files
+  The Files list holds every file olai serves under one heading, **Files**, in
+  four groups: **Outlines**, **Documents**, **Folders** and **Other files**.
+  Top-level outlines and documents sit in their own groups, every folder sits
+  under **Folders** holding every kind inside it, and every other top-level
+  file sits under **Other files**. Each group is by name, an empty group is
+  not drawn, and a row says what kind of file it is with its own glyph.
+  Folders start shut, the open file's folders are drawn open, and the folders
+  a reader opened are remembered.
 
   What stays out stays out: the archive, olai's own `_olai/` files (the `olai`
   group below the tree is their home), a kind reached from its own plugin's
   page, and a file no kind claims.
 
   @corpus:good
-  Scenario: Outlines and documents stand in one tree under Files
+  Scenario: Outlines, documents, folders and other files stand in their groups under Files
     Given I open the outline "house.olai"
     Then the file list is headed "Files"
     And the sidebar has no Reference section
+    And the file list's groups read "Outlines, Documents, Folders, Other files"
+    And the file list's group "Outlines" holds "garden.olai, house.olai"
+    And the file list's group "Documents" holds "finishes.md, kitchen-sink.md"
+    And the file list's group "Folders" holds "Daily/, art/, data/, notes/, reports/"
+    And the file list's group "Other files" holds "quarter.html, report.html"
     And the outline list links to "house.olai"
     # A document at the top level is a row of the tree, with nothing to open
     # first.
@@ -46,7 +53,10 @@ Feature: One tree holds every file, under Files
       # Notes
       """
     When I open the app
-    Then the file list's top level reads "a.md, b.olai, box/, c.md"
+    Then the file list's groups read "Outlines, Documents, Folders"
+    And the file list's group "Outlines" holds "b.olai"
+    And the file list's group "Documents" holds "a.md, c.md"
+    And the file list's group "Folders" holds "box/"
     And the folder "box" appears once in the file list
     When I expand the folder "box"
     Then the folder "box" in the file list holds "box/map.olai, box/notes.md"

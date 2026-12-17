@@ -461,14 +461,28 @@ const drawnAs = async (
 // Outlines and every other file stand in one list under one heading, by name at
 // each level, folders and files together. What a row is, is its glyph.
 
-/** The tree's top level as drawn, in order: a folder by its path and a
- *  trailing slash, a file by its path. */
-const topLevel = (world: OlaiWorld): Promise<ReadonlyArray<string>> =>
-  world.wholeWindow().locator(FILE_LIST).evaluate((list) => [...list.children].map((item) => {
-    const path = item.getAttribute("data-path");
-    if (path !== null) return `${path}/`;
-    return item.querySelector("[data-file]")?.getAttribute("data-file") ?? "?";
-  }));
+const FILE_GROUP = attr("data-testid", TESTID.fileGroup);
+/** The group headings of the file list, in order: Outlines, Documents,
+ *  Folders, Other files, with the empty ones left out. `textContent`,
+ *  because the heading is drawn in capitals by CSS. */
+const groupsRead = (world: OlaiWorld): Promise<ReadonlyArray<string>> =>
+  world.wholeWindow().locator(`${FILE_LIST} ${FILE_GROUP} > h3`).evaluateAll((all) =>
+    all.map((one) => (one.textContent ?? "").trim()));
+const GROUP_IDS: Readonly<Record<string, string>> = {
+  "Outlines": "outlines",
+  "Documents": "documents",
+  "Folders": "folders",
+  "Other files": "other",
+};
+/** One group's rows as drawn, in order: a folder by its path and a trailing
+ *  slash, a file by its path. */
+const groupRows = (world: OlaiWorld, group: string): Promise<ReadonlyArray<string>> =>
+  world.wholeWindow().locator(`${FILE_LIST} ${FILE_GROUP}${attr("data-group", group)} > ul > li`).evaluateAll((items) =>
+    items.map((item) => {
+      const path = item.getAttribute("data-path");
+      if (path !== null) return `${path}/`;
+      return item.querySelector("[data-file]")?.getAttribute("data-file") ?? "?";
+    }));
 
 Then("the file list is headed {string}", async function(this: OlaiWorld, heading: string) {
   await this.showFiles();
@@ -485,13 +499,25 @@ Then("the sidebar has no Reference section", async function(this: OlaiWorld) {
   assert.equal(await this.wholeWindow().locator(SIDEBAR).getByText("Reference", { exact: true }).count(), 0, "the sidebar still draws a Reference section");
 });
 
-Then("the file list's top level reads {string}", async function(this: OlaiWorld, expected: string) {
+Then("the file list's groups read {string}", async function(this: OlaiWorld, expected: string) {
   await this.showFiles();
   await this.wholeWindow().locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   const wanted = expected.split(",").map((one) => one.trim());
-  await this.waitUntil(async () => JSON.stringify(await topLevel(this)) === JSON.stringify(wanted),
-    `the file list's top level to read ${wanted.join(", ")}`).catch(async () => {
-    assert.fail(`the file list's top level reads ${(await topLevel(this)).join(", ")}, not ${wanted.join(", ")}`);
+  await this.waitUntil(async () => JSON.stringify(await groupsRead(this)) === JSON.stringify(wanted),
+    `the file list's groups to read ${wanted.join(", ")}`).catch(async () => {
+    assert.fail(`the file list's groups read ${(await groupsRead(this)).join(", ")}, not ${wanted.join(", ")}`);
+  });
+});
+
+Then("the file list's group {string} holds {string}", async function(this: OlaiWorld, label: string, expected: string) {
+  const group = GROUP_IDS[label];
+  assert.ok(group !== undefined, `no group is called ${JSON.stringify(label)}`);
+  await this.showFiles();
+  await this.wholeWindow().locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
+  const wanted = expected.split(",").map((one) => one.trim());
+  await this.waitUntil(async () => JSON.stringify(await groupRows(this, group)) === JSON.stringify(wanted),
+    `the ${label} group of the file list to hold ${wanted.join(", ")}`).catch(async () => {
+    assert.fail(`the ${label} group holds ${(await groupRows(this, group)).join(", ") || "nothing"}, not ${wanted.join(", ")}`);
   });
 });
 
