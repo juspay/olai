@@ -9,7 +9,7 @@
  */
 import { slotContracts as navigationSlots } from "olai-plugin-navigation/slots"
 import { slotContracts } from "./slots.ts"
-import { definePlugin,Faces,Offers } from "@olai/plugin-api"
+import { definePlugin,Faces,Offers,Slots } from "@olai/plugin-api"
 import { holdFaces } from "./faces.ts"
 import { holdRouting } from "./routing.ts"
 import { Fault } from "./Fault.tsx"
@@ -25,21 +25,38 @@ import { trackDesktop } from "./layout/media-owner.ts"
 import { trackThumb, trackTyping } from "./layout/thumb-owner.ts"
 import {
   createLayoutState, holdLayoutState, desktop, resetSidebarWidth,
-  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumb, withoutThumbsClaim, toggleSidebar,
+  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumb, withoutThumbsClaim, toggleSidebar, roomMemory,
 } from "./layout/live.ts"
 import { followLayout } from "./layout/prefs-owner.ts"
-import { followRooms } from "./rooms-owner.ts"
+import { followRooms, paneHrefs } from "./rooms-owner.ts"
+import { frontOf, hrefOf, stepped } from "./rooms.ts"
+import { workspaceFor } from "olai-plugin-navigation/workspace"
 
 export default definePlugin({
   name,
-  needs: [rendererSlots, Offers, navigation, Faces],
+  needs: [rendererSlots, Offers, navigation, Faces, Slots],
   apply: Effect.gen(function*() {
     yield* Effect.acquireRelease(Effect.sync(() => holdLayoutState(createLayoutState())), stop => Effect.sync(stop))
     // WHAT OTHER PLUGINS HUNG, held for this activation — `./faces.ts` on why
     // the shell holds it rather than threading it through every seat.
     yield* holdFaces(yield* Faces)
     const slots = yield* rendererSlots
+    const registry = yield* Slots
     const router = yield* navigation
+    const stepRoom = (delta: 1 | -1): void => {
+      const all = slots.read(rooms).map((one) => one.value)
+      const front = frontOf(all, paneHrefs(router))
+      const next = stepped(all, front, delta)
+      if (next === undefined) return
+      const target = router.routes.destinationIn(hrefOf(next, front, roomMemory()))
+      if (target !== null) router.open(workspaceFor(target))
+    }
+    yield* registry.register("app.keys", {
+      key: ".", shift: true, whileEditing: true, said: "Next of Now, Files and Chats", press: () => stepRoom(1),
+    })
+    yield* registry.register("app.keys", {
+      key: ",", shift: true, whileEditing: true, said: "Previous of Now, Files and Chats", press: () => stepRoom(-1),
+    })
     // The app's URL grammar, for the label a pane wears (`./routing.ts`).
     yield* Effect.acquireRelease(Effect.sync(() => holdRouting(router.routes)), stop => Effect.sync(stop))
     // Offers publishes in the outer plugin activation. Location activations
