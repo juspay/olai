@@ -16,6 +16,7 @@ import { TESTID } from "../../src/testids.ts";
 import { chatRow, revealChat } from "../chats_rows.ts";
 import { titleOf } from "@olai/tests/harness/dragging.ts";
 import { TITLE_EDITOR } from "@olai/tests/harness/world.ts";
+import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { CHAT_TOOL, CHAT_TOOL_DETAIL, CHAT_TOOL_FOLD } from "../selectors.ts";
 
 const SAY = selector(TESTID.chatSay);
@@ -463,9 +464,6 @@ When("I open the Chats page and press Say on the Chats row {string}, marking the
   await rowOnScreen(this, name);
   await pressSayMarked(this, name);
 });
-When("I press Say on the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
-  await pressSayMarked(this, name);
-});
 
 /** A HOVER ON A CHAT'S ROW in **Chats**, which draws the link preview's card
  *  for the chat — found under **Asleep** when it sleeps. The pointer stays. */
@@ -485,9 +483,6 @@ When("I open the Chats page and hover the Chats row {string}, marking the wire f
   await this.open("/chats");
   await this.showChats();
   await rowOnScreen(this, name);
-  await hoverMarked(this, name);
-});
-When("I hover the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
   await hoverMarked(this, name);
 });
 

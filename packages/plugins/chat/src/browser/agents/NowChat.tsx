@@ -30,7 +30,7 @@ import { AroundRows } from "../chat/Around.tsx"
 import { type Chat } from "../chat/state.ts"
 import { AgentLine } from "./AgentLine.tsx"
 import { useAgents } from "./answered.tsx"
-import { ChatBeside, useBeside } from "./ChatBeside.tsx"
+import { BesideLine, useBeside } from "./ChatBeside.tsx"
 import { Conversation } from "./Fold.tsx"
 import { usePage } from "./Page.tsx"
 
@@ -48,12 +48,7 @@ export function NowChat(props: { readonly item: AgentItem }) {
 /** The card, or the one line saying it is already beside the page. */
 function Stood(props: { readonly item: AgentItem; readonly id: string }) {
   const beside = useBeside(() => props.id)
-  return <Show when={beside() === null} fallback={
-    <div class="flex items-center gap-2 rounded-surface border border-rule bg-panel px-3 py-1.5 text-label text-muted"
-      data-testid={TESTID.chatBesideLine} data-agent={props.id}>
-      <ChatBeside item={props.item} />
-    </div>
-  }>
+  return <Show when={beside() === null} fallback={<BesideLine item={props.item} id={props.id} />}>
     <Present item={props.item} id={props.id} />
   </Show>
 }

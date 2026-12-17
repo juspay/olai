@@ -48,7 +48,7 @@ Three system settings reach olai without passing through these rows, and olai fo
 
 [^open]: The panel stays open while you pick, because you judge a palette by the page it colours.
 
-[^paints]: The palette also sets the colour a phone draws its status bar in, the mark in the browser tab, and the icon. The tab reads `<page> · olai [machine]`, or the machine's name alone where a page names none. When an agent is waiting for you, `● ` goes in front of the tab's name, and the icon is marked to match.
+[^paints]: The palette also sets the colour a phone draws its status bar in, the mark in the browser tab, and the icon. The tab reads `<page> · olai [machine]`, or `olai [machine]` alone where a page names none. When an agent is waiting for you, `● ` goes in front of the tab's name, and the icon is marked to match.
 
 [^select]: The closed drop-down is drawn in the typeface in use. The options are not: a browser asked to draw twenty names in twenty typefaces would have to fetch all twenty to open the list.
 

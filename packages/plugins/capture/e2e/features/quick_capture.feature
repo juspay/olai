@@ -11,7 +11,7 @@ Feature: A line captured from a terminal or the palette lands in the Inbox
   spawn also carries a dead `$OLAI_SURFACE_URL` otherwise: a test must never
   fall through to the olai installed on the machine running it.
 
-  The scenario above holds the terminal chain: a line typed in a terminal
+  The first scenario holds the terminal chain: a line typed in a terminal
   reaches the directory it names, the terminal is told where it went, and the
   CLI can read back what it wrote. Captures arrive DATED, so the day's journal
   is where it gets noticed.
@@ -23,12 +23,12 @@ Feature: A line captured from a terminal or the palette lands in the Inbox
   `@scratch:` because a capture writes the directory it is served, and mints
   `_olai/Inbox.olai` in it — and `@share-scratch` because the restore between
   scenarios REMOVES a file the fixture does not have, which is exactly what a
-  minted inbox is. The first line of each terminal scenario ("no Inbox") is what
+  minted inbox is. The "no Inbox" line in the first terminal scenario is what
   proves the restore took.
 
   Scenario: A capture from a terminal reaches the page somebody already has open
     # Nothing is reloaded and nothing is pressed: the line is typed somewhere
-    # else and the sidebar follows the disk like any other write.
+    # else and the Inbox appears like any other write.
     Given I open the outline "house.olai"
     And the sidebar offers no Inbox
     When I capture "look into the new cabinets" from a terminal

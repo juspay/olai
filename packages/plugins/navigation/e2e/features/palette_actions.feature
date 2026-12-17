@@ -242,7 +242,7 @@ Feature: The ⌘K palette writes
     When I choose "Capture to the Inbox" from the palette
     Then the command palette is open
     And the palette box holds "+ "
-    And "_olai/Inbox.olai" holds no node titled "inbox"
+    And the sidebar offers no Inbox
 
   Scenario: The line about to become a node is previewed, so Enter is never a guess
     When I press the palette shortcut

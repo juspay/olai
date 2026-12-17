@@ -20,7 +20,7 @@ import { AgentLine } from "./AgentLine.tsx"
 import { useAgents } from "./answered.tsx"
 import { currentMarginClaims, marginOwner } from "./beside.ts"
 import { StandingWords } from "./Standing.tsx"
-import { ChatBeside, useBeside } from "./ChatBeside.tsx"
+import { BesideLine, useBeside } from "./ChatBeside.tsx"
 import { Conversation } from "./Fold.tsx"
 import { createNodeConversation } from "./conversation.ts"
 
@@ -50,15 +50,7 @@ function Stood(props: { readonly item: AgentItem; readonly id: string }) {
   return (
     <Show
       when={beside() === null}
-      fallback={
-        <div
-          class="flex items-center gap-2 rounded-surface border border-rule bg-panel px-3 py-1.5 text-label text-muted"
-          data-testid={TESTID.chatBesideLine}
-          data-agent={props.id}
-        >
-          <ChatBeside item={props.item} />
-        </div>
-      }
+      fallback={<BesideLine item={props.item} id={props.id} />}
     >
       <Show when={!asleep() || pressed()} fallback={
         <button type="button"

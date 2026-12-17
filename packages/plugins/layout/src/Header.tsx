@@ -98,7 +98,7 @@
  * did. A 3rem box is not somewhere a panel can hang out of.
  */
 import { TESTID } from "olai-plugin-layout/testids"
-import { For, Show } from "solid-js"
+import { Show } from "solid-js"
 
 import { Indicator } from "./Indicator.tsx"
 import { LAYER } from "@olai/web/client/layer.ts"

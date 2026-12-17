@@ -14,7 +14,7 @@ import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
 import { unfolded } from "./folding.ts"
 import { itemOf } from "@olai/format"
-import { ChatBeside, useBeside, useMargin } from "./ChatBeside.tsx"
+import { BesideLine, useBeside, useMargin } from "./ChatBeside.tsx"
 import { type Chat } from "../chat/state.ts"
 import { usePageWide } from "@olai/ui-primitives/wide.ts"
 import { TESTID } from "../../testids.ts"
@@ -77,10 +77,7 @@ export function Fold(props: { readonly node: string; readonly record?: string })
       </div>
     }</Show>
     <Show when={open() && beside() !== null && chatRow()} keyed>{id =>
-      <div class="my-2 flex items-center gap-2 rounded-surface border border-rule bg-panel px-3 py-1.5 text-label text-muted"
-        data-testid={TESTID.chatBesideLine} data-agent={id}>
-        <ChatBeside item={itemOf(id)} />
-      </div>
+      <BesideLine item={itemOf(id)} id={id} class="my-2" />
     }</Show>
     <Show when={started() ? chatRow() : undefined} keyed>{id => (
       <Show when={beside() === null && !margin() && !wide()}>

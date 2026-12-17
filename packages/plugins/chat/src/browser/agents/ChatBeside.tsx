@@ -129,3 +129,14 @@ export function ChatBeside(props: { readonly item: AgentItem; readonly class?: s
     </button>
   )
 }
+
+/** The line a face draws in place of a conversation already drawn elsewhere. */
+export function BesideLine(props: { readonly item: AgentItem; readonly id: string; readonly class?: string }) {
+  const base = "flex items-center gap-2 rounded-surface border border-rule bg-panel px-3 py-1.5 text-label text-muted"
+  return (
+    <div class={props.class === undefined ? base : `${props.class} ${base}`}
+      data-testid={TESTID.chatBesideLine} data-agent={props.id}>
+      <ChatBeside item={props.item} />
+    </div>
+  )
+}

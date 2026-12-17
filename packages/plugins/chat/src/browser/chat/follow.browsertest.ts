@@ -21,6 +21,12 @@ import { createFollower, type Follower } from "./follow.ts"
 
 /** Every observer made, so a row can say "the content changed size". */
 const resized: Array<() => void> = []
+/** What each observer watches, so a page's body alone can be said to resize. */
+const observed: Array<{ readonly target: unknown; readonly callback: () => void }> = []
+/** Tell the followers watching `target` that it changed size. */
+const resizedOn = (target: unknown): void => {
+  for (const one of observed) if (one.target === target) one.callback()
+}
 const RealResize = globalThis.ResizeObserver
 const RealDocument = globalThis.document
 const RealWindow = globalThis.window
@@ -37,10 +43,22 @@ beforeAll(() => {
   globalThis.requestAnimationFrame = ((callback: FrameRequestCallback) => { queueMicrotask(() => callback(0)); return 0 }) as typeof requestAnimationFrame
   globalThis.cancelAnimationFrame = (() => {}) as typeof cancelAnimationFrame
   globalThis.ResizeObserver = class {
-    constructor(callback: () => void) { resized.push(callback) }
-    observe() {}
-    unobserve() {}
-    disconnect() {}
+    private readonly callback: () => void
+    constructor(callback: () => void) {
+      this.callback = callback
+      resized.push(callback)
+    }
+    observe(target: Element) { observed.push({ target, callback: this.callback }) }
+    unobserve(target: Element) {
+      for (let at = observed.length - 1; at >= 0; at--) {
+        if (observed[at]!.target === target && observed[at]!.callback === this.callback) observed.splice(at, 1)
+      }
+    }
+    disconnect() {
+      for (let at = observed.length - 1; at >= 0; at--) {
+        if (observed[at]!.callback === this.callback) observed.splice(at, 1)
+      }
+    }
   } as unknown as typeof ResizeObserver
 })
 afterAll(() => {
@@ -263,8 +281,44 @@ const TABLE: ReadonlyArray<{
   },
 ]
 
+test("on a page, a taller body moves the end even though the root's own box does not resize", async () => {
+  resized.length = 0
+  observed.length = 0
+  const area = scroller()
+  const before = globalThis.document
+  globalThis.document = { documentElement: area.element, body: area.rows } as unknown as Document
+  let follower: Follower | undefined
+  const dispose = createRoot((dispose) => {
+    follower = createFollower({
+      scroller: () => area.element,
+      rows: () => area.element,
+      content: () => undefined,
+      shown: () => true,
+    })
+    return dispose
+  })
+  try {
+    flush()
+    await area.read()
+    follower!.arrive()
+    await area.read()
+    expect(area.atEnd).toBe(true)
+    // The page's content grows. In a browser the root's box is the viewport,
+    // so its observer does not fire; the body's content box does.
+    area.content(1500)
+    resizedOn(area.rows)
+    await area.read()
+    flush()
+    expect(area.atEnd).toBe(true)
+  } finally {
+    dispose()
+    globalThis.document = before
+  }
+})
+
 test("a scroll event past the end writes nothing, and the view is still following", async () => {
   resized.length = 0
+  observed.length = 0
   let follower: Follower | undefined
   const area = scroller()
   const dispose = createRoot((dispose) => {
@@ -291,6 +345,7 @@ test("a scroll event past the end writes nothing, and the view is still followin
 for (const row of TABLE) {
   test(row.name, async () => {
     resized.length = 0
+    observed.length = 0
     let follower: Follower | undefined
     const area = scroller()
     const dispose = createRoot((dispose) => {

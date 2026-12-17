@@ -56,6 +56,20 @@ export const publishDesktop = (value: boolean): void => { state()?.setDesktop(va
 /** Is the phone's strip of tabs over the page? */
 export const phoneTabs: Accessor<boolean> = () => (state()?.strips() ?? []).some((draws) => draws())
 
+/** Add a claim to a layout state's list and return its withdrawal. */
+const claimIn = <T,>(
+  owner: LayoutState | undefined,
+  set: ((update: (all: readonly T[]) => readonly T[]) => void) | undefined,
+) => (value: T) => {
+  set?.((all) => [...all, value])
+  return () => {
+    set?.((all) => {
+      const at = all.indexOf(value)
+      return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
+    })
+  }
+}
+
 /**
  * A lane saying WHETHER it draws one, for as long as it is here.
  *
@@ -68,25 +82,17 @@ export const phoneTabs: Accessor<boolean> = () => (state()?.strips() ?? []).some
  */
 export const phoneTabsClaim: Accessor<(draws: Accessor<boolean>) => () => void> = () => {
   const owner = state()
-  return (draws) => {
-    owner?.setStrips((all) => [...all, draws])
-    return () => {
-      owner?.setStrips((all) => {
-        const at = all.indexOf(draws)
-        return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
-      })
-    }
-  }
+  return claimIn(owner, owner?.setStrips)
 }
 
 // ── the phone's thumb bar, and the pages drawn without it ─────────────────
 //
 // A PAGE MAY ASK FOR NO THUMB BAR while it is in front — the chat's own page,
-// whose foot is the box somebody types in and whose way out is the menu, the
-// chat's name and Back. The same list-of-claims shape as the strip above, for
-// its reason: a page registers WHETHER it is in front, once, for as long as it
-// is here, and the bar is a reading of every claim in the same flush as
-// whatever changed one.
+// whose foot is the box somebody types in and whose way out is **‹ Chats** and
+// the chat's name. The same list-of-claims shape as the strip above, for its
+// reason: a page registers WHETHER it is in front, once, for as long as it is
+// here, and the bar is a reading of every claim in the same flush as whatever
+// changed one.
 
 /** Does a page in front ask for no thumb bar? */
 const pageWithoutThumbs: Accessor<boolean> = () => (state()?.withoutThumbs() ?? []).some((front) => front())
@@ -131,13 +137,5 @@ export const thumbBar = (seated: boolean): boolean => thumbSeat(seated) && !page
  */
 export const withoutThumbsClaim: Accessor<(front: Accessor<boolean>) => () => void> = () => {
   const owner = state()
-  return (front) => {
-    owner?.setWithoutThumbs((all) => [...all, front])
-    return () => {
-      owner?.setWithoutThumbs((all) => {
-        const at = all.indexOf(front)
-        return at === -1 ? all : [...all.slice(0, at), ...all.slice(at + 1)]
-      })
-    }
-  }
+  return claimIn(owner, owner?.setWithoutThumbs)
 }
