@@ -20,7 +20,7 @@ On a phone the bottom bar's **Capture** `+` opens the palette with `+ ` already 
 
 ## Capturing a typed line without the prefix
 
-Typing a line with no `+` offers one **Capture to the Inbox: <the line>** row last under **Capture** once the search has answered; choosing it or pressing `Enter` on it captures the line, and while it is offered the matching prefix row is not.[^inbox]
+Typing a line with no `+` offers one **Capture to the Inbox: <the line>** row last under **Capture** once the search has answered. Choosing it or pressing `Enter` on it captures the line; while it is offered the matching prefix row is not.[^inbox]
 
 ## Where a captured line lands
 

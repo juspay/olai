@@ -1,6 +1,6 @@
 # Files
 
-The `sidebar` plugin registers the **Files** place and draws its list and page at `/files`; the `files` plugin fills the list with the directory tree and the new and delete controls.[^holds]
+The `sidebar` plugin registers the **Files** place and draws its list and page at `/files`; the `files` plugin fills it with the directory tree and file controls.[^holds]
 
 Using the list day to day is [../getting-around.md](../getting-around.md).
 

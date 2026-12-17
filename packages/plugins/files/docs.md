@@ -1,6 +1,6 @@
 # The Files list
 
-The `files` plugin fills the **Files** list with the directory tree and the new and delete controls; the `sidebar` plugin owns that list and the page at `/files`. It is also where you make a file and where you delete one.[^browse]
+The `files` plugin fills the **Files** list with the directory tree and the controls to make and delete files; the `sidebar` plugin owns that list and `/files`.[^browse]
 
 ## What the list shows
 
