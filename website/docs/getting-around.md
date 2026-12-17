@@ -24,7 +24,7 @@ The **Files** list carries Today, the inbox, the files and **Plugins**, with **T
 
 ## Panes
 
-A pane is one page beside another. `Alt` + click opens a link in the pane to the right, and `Alt` + `Shift` + click opens a new pane beside this one.[^panes][^chatpane]
+A second pane opens only with `Alt` + click or `Alt` + `Shift` + click; a plain press on a chat opens its own page here.[^panes][^chatpane][^chatlink][^margin]
 
 ## The palette and capture
 
@@ -38,17 +38,19 @@ Type a line[^capturerow], or `+` and a line, press `Enter`, and it goes to the i
 
 [^bar]: A phone's bar is named **Main**. It holds **Now**, **Files**, **Chats**, capture's `+` and anything another plugin adds. It stands aside while a finger types, and on a conversation's own page.
 
-[^files]: Each row's glyph says what kind of file it is. Folders and files share one order by name, and a folder holding outlines and documents appears once, with both inside. Folders start collapsed and empty ones are left out. The **Inbox** entry counts rows marked **To do** or **Doing**, and opens whichever inbox file the directory has. The `_olai/` files sit under **olai**, drawn when that folder has files in it. The **Files** `+` holds **New outline** and **New document**.
+[^files]: A row's glyph says its kind. Top-level rows sit under **Outlines**, **Documents**, **Folders** and **Other files**, each by name; a folder holds every kind together. Folders start collapsed and empty ones are left out. The **Inbox** entry counts rows marked **To do** or **Doing**, and opens whichever inbox file the directory has. The `_olai/` files sit under **olai**, drawn when that folder has files in it. The **Files** `+` holds **New outline** and **New document**.
 
-[^chats]: A chat holding a seat stands in the top group, by the name each row shows. Everything else is folded under **Asleep**, newest speech first. The count beside the heading counts chats waiting on an answer; pressing it, or pressing `Cmd` + `J`, goes to the next chat that needs you after the one in front ([node agents](node-agents.md)). A press on a row opens that chat's page beside its subject, or brings the pane already showing it into focus.
+[^chats]: A chat holding a seat stands in the top group, by its row's name. Everything else is folded under **Asleep**, newest speech first. The count beside the heading counts chats waiting on an answer; pressing it, or `Cmd` + `J`, goes to the next chat that needs you after the one in front ([node agents](node-agents.md)). A press opens that chat's own page alone in the pane with the caret; **Alt** + click or **Open beside** puts it to the right.
 
 [^panes]: The pane you are in has an accent line along its top. The layout plugin's page says what else a pane draws ([plugins/layout.md](plugins/layout.md)).
 
     `Alt` + `←` and `Alt` + `→` move the focus only when you are not typing: while the caret is in a row they stay the text box's own word jump, so press `Escape` first. `Alt` + click on a link to a heading inside a document, or on a line of a document's contents, opens that document at the heading. `Cmd` + click, middle-click and `Shift` + click stay the browser's own, and open a new browser tab or window.
 
-[^chatpane]: A conversation is a page of its own address, so it opens in a pane and comes back with a reload like any other page ([node agents](node-agents.md)). Pressing the chat's name on its own page puts the row or document it is about in the pane next to it.
+[^chatpane]: A conversation is a page of its own address, so a press opens it in the pane with the caret and a reload restores it ([node agents](node-agents.md)). A chat's page opens alone; **Alt** + click on its row or **Open beside** puts it in the pane to the right. On the chat page, pressing the chat's name opens the row or document in this pane, Back returns to the chat, and **Alt** + click opens it beside.
 
-    A click on a link inside a chat's pane opens in the pane to its left, or in a new one to its right when there is nothing there, so the conversation stays. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
+[^chatlink]: A click on a link inside a chat's pane opens in the pane to its left, or in a new one to its right when there is nothing there, so the conversation stays. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
+
+[^margin]: On a wide page, a right margin follows the row in front: it holds chat's conversation and, on a row's or document's own page, what links there. On a document's page the margin lists its referrers under **Linked from**. A narrow pane or a phone draws no margin: the conversation stays under its row or on its page, and the referrers stay at the foot.
 
 [^palette]: A page you choose in the palette opens as a press in a list does. An untouched palette has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type chooses, and `↓` is the other way in. At the root rows stand under **Commands**, **Chats**, **Rows** and **Files**, with a typed line's **Capture** row last.
 

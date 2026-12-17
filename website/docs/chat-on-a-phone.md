@@ -55,6 +55,6 @@ Tap the mark beside the chat's name. The agent line opens under the name, over t
 
 [^mark]: The line closes when you tap the mark again, tap outside it or press `Escape`, and once another model, a fresh start or a close has taken effect. Opening it moves nothing under it. On a desktop-sized window the line is folded on the box you type in instead, with one **Model & controls** button that opens the same controls in a panel, and the mark is not a button.
 
-[^name]: The row or document opens in the next pane along, and the conversation stays in its own pane.
+[^name]: The row or document opens in this pane, and Back returns to the conversation.
 
 [^capture]: The magnifier opens the command palette. Type a line and choose **Capture to the Inbox: <the line>** under **Capture**, or start with `+ `; pressing `Enter` on the capture row once the search has answered puts the line in the inbox ([Now, Files, Chats and the palette](getting-around.md)).

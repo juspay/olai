@@ -24,13 +24,13 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^start]: Where only one agent is available it starts at once; where several are, they offer their names in a small menu. The row's menu carries the same entry, for the keyboard and for a long press on a phone. A successful start opens the conversation, records on the row which chat it has, and unfolds it. If the start fails, the reason stays on the row and no chat is recorded on it.
 
-[^line]: The line sits at the top of a document (a `.md` file), under its path. No other page has one: not an outline, a day, the Agenda, the Trash, or a file olai only shows such as a `.csv` or a picture. With a chat there it carries the agent's mark, how the chat stands, **Chat about this page** and **Open beside ›**. It reads nothing, so opening a document never wakes its agent.
+[^line]: The line sits under a document's path. No other page has one, not an outline, a day, the Agenda, the Trash or a file olai only shows. With a chat there it carries the agent's mark, how the chat stands, **Chat about this page** and **Open beside ›**. On a narrow page it reads only the roster, so opening a document wakes no agent; a wide page draws its chat in the right margin.
 
     Without a chat, the line holds a box reading **Ask about plan…** where `Enter` sends. The closed block below says what sending does.
 
 [^palette]: `Cmd` + `K` opens the palette on a Mac, and `Ctrl` + `K` everywhere else. The palette's **Chat about this page** asks one thing, in a box reading **Ask about plan…**, and is offered only while the page in front is a document with no chat. What the two questions offer is in the closed block at the foot of this page.
 
-[^zoom]: Zooming into a row means opening it so that it is the top of what you see. Sending from the box below it starts that row's agent and delivers what you typed to the new conversation, with the rows under it still in front of you. A row that already has a chat shows the conversation there instead.
+[^zoom]: Zooming into a row means opening it so that it is the top of what you see. Sending from the box below it starts that row's agent and delivers what you typed to the new conversation, with the rows under it still in front of you. A row that already has a chat shows the conversation on the page or, on a wide page, in the right margin instead.
 
 [^page]: The top line carries the row's title, or the document's name with its file mark, and how the chat stands. It stays in view as you scroll. The path sits beside the name on a desktop window taller than 540 pixels, and under the name on any smaller screen.
 
@@ -38,11 +38,11 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^desktopbar]: On a desktop chat page the agent line is folded on the box you type in: the agent, what it is doing, the context usage and **Model & controls**, which opens the rest in a panel above the box.
 
-[^beside]: Pressing **Open beside ›** opens the conversation in the pane to the right. On a chat's own page, pressing the name puts the row or document in the pane you are in and moves the conversation to a new pane on its right. Where a pane already shows that row or document, nothing is opened: the press goes to that pane.
+[^beside]: Pressing **Open beside ›** opens the conversation in a pane to the right. On a chat's own page, a plain press on its name opens the row or document in this pane, and Back returns to the chat; **Alt** + click opens it beside.
 
-    A conversation is drawn in one place at a time: a row's fold, the row's page and a document's line each read **Shown beside** while a pane holds it, and take you there.
+    A conversation is drawn once. A row's fold, the row's page, a document's line and the right margin each read **Shown beside** while a pane holds it, and take you there. While the margin holds it, the fold says **Shown in the margin**.
 
-[^doorsays]: The name at the top of a chat's page is a link to that row or document. A screen reader reads the chat's name, then what a click does: **Open plan beside**, or **plan is shown beside** where a pane shows it already. On a phone it says **Open plan** and opens the next pane along. `Cmd` + click opens it in a browser tab. A deleted document leaves the name as plain text.
+[^doorsays]: The name at the top of a chat's page is a link to that row or document. A screen reader reads the chat's name, then `Open plan`, and pressing it opens the row or document in this pane. On a phone too. `Cmd` + click opens it in a browser tab. A deleted document leaves the name as plain text.
 
 [^standings]: What a row can say about its agent. **Needs you**: it asked you something and is waiting for the answer. **Working…**: it is working on a reply, with the time it has been at it. **Starting…**: it is starting. **Idle**: it is ready for your next message.
 
@@ -62,13 +62,13 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^beyond]: Search for **Agents**, or for a title, in the palette to reach every chat. The palette puts the path under a document's chat, `Agents · notes/plan.md`, and the row of the chat you are reading is marked in **Chats**.
 
-[^opening]: A press on a chat, in **Chats** or in the palette, opens that chat with its row or document on the left and the conversation on the right. The pane already showing it takes the caret. On a phone the pair is a strip of pane tabs over one pane.
+[^opening]: A press on a chat, in **Chats** or in the palette, opens that chat's own page alone in the pane with the caret. **Alt** + click on a row or **Open beside** puts it in the pane to the right. On a wide page its conversation also sits in the right margin while it is the row in front.
 
     A chat's address is `/chat/notes/plan.md` for a document and `/chat/<row id>` for a row.
 
 [^menu]: Each **Chats** row has a **•••** button of its own, revealed when you hover or focus it. Its first entry, **Open beside**, puts that conversation in the pane to the right of the one you are in, and `Alt` + click on the row does the same. Under it are **Put to sleep**, **Tidy memory** and **Close the chat**. A phone draws no **•••**: the row's menu in the outline carries the same entries.
 
-    Right-clicking a row offers the browser's own links; `Cmd` + click and a middle click open the pair a plain press opens in a browser tab.
+    Right-clicking a row offers the browser's own links; `Cmd` + click and a middle click open the chat's own page in a browser tab.
 
 [^above]: The button on a row that sits under an agent's row reads `↑` with that agent's mark, the row's title and the agent's name. Pressing it opens that chat's own page.
 

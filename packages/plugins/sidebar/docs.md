@@ -12,7 +12,7 @@ Top to bottom, on `/files` and beside a file's page:[^phone]
 | --- | --- |
 | Today, with the month under it | [journal.md](journal.md) |
 | Inbox | [capture.md](capture.md) |
-| **Files** and the `olai` group of `_olai/` files | [files.md](files.md) |
+| **Files** groups (**Outlines**, **Documents**, **Folders**, **Other files**) and the `olai` group | [files.md](files.md) |
 | **Plugins** | [vault-plugins.md](vault-plugins.md) |
 | **Trash**, pinned under the scrolling list | [trash.md](trash.md) |
 

@@ -13,7 +13,7 @@ olai calls a `.md` file a document. The `markdown` plugin draws the page you rea
 | plugins' additions | what plugins you turned on draw above the text[^head] |
 | **Contents** | the document's headings, closed until clicked[^contents] |
 | the body | the document, rendered[^blocks][^pictures] |
-| **Referenced by `N` things** | what points at this document[^referrers] |
+| **Referenced by `N` things** | what points at this document[^referrers][^margin] |
 | plugins' additions | what plugins you turned on draw under the text[^foot] |
 
 A page says `Loading…` until olai has read the file.[^missing]
@@ -51,9 +51,11 @@ Switching `markdown` off takes away document pages and the read and write proced
 
 [^pictures]: Pictures in a document load as you reach them: the first is fetched at once, and the rest as you scroll near them. The same renderer draws outline notes and chat replies, so this holds for each rendered block rather than for each page.
 
+[^margin]: A wide page measures itself, not the window. Its right margin holds the conversation about this document, then **Linked from** and the referrers. A narrow pane or a phone draws no margin: the chat stays in its pane and the referrers sit above the foot.
+
 [^referrers]: The referrers section is closed until you open it, and splits what it found across four rows: **Sees this**, **Mentions this**, **Links to this** and **Names this in a property**. A row that links to this document from its title or its note opens that row's page; a document whose prose links here opens that file. A row whose declared property names this document is in the fourth row ([../documents-and-kinds.md](../documents-and-kinds.md)).
 
-[^foot]: What plugins draw under a document's text and its referrers is hung in the slot `document.page.foot` ([../dynamic-plugins-faces.md](../dynamic-plugins-faces.md)).
+[^foot]: What plugins draw under a document's text is hung in the slot `document.page.foot` ([../dynamic-plugins-faces.md](../dynamic-plugins-faces.md)). A wide page draws that slot's faces in neither the foot nor the margin; `document.page.margin` faces go in the right margin instead.
 
 [^missing]: An address naming no such file says `Page not found`, with the detail `There is no document named notes/plan.md.`
 
@@ -92,6 +94,7 @@ Switching `markdown` off takes away document pages and the read and write proced
 | --- | --- |
 | `markdown.body` | one occupant, which draws a document's body somewhere else. The journal's day note uses it |
 | `markdown.properties` | one occupant, which replaces the plain frontmatter chips with a richer drawer. Outlines contributes it |
+| `document.page.margin` | something drawn in the right margin of a wide document page, given the file |
 
 `markdown.editing` is how another plugin opens a document it has just made. The journal ([journal.md](journal.md)) names it on a component of its own, so with `markdown` off the calendar, the agenda and the day page are whole and simply draw no day-note button. `markdown.browser-state` carries the open documents, their unsaved text, and this plugin's own undo history.
 

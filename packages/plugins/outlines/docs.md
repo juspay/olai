@@ -6,7 +6,7 @@ It also draws the breadcrumbs and the filter box. A note is the text under a row
 
 ## The pages it draws
 
-It draws every kind of file whose contents are rows.[^hosted] A single row has its own page at `/zoom/#<id>`, which the bullet and **Zoom in** open; `/#<id>` selects the row where it is.[^reveal] Links inside a row belong to [navigation.md](navigation.md).[^rowlinks]
+It draws every kind of file whose contents are rows.[^hosted] A single row has its own page at `/zoom/#<id>`, which the bullet and **Zoom in** open; `/#<id>` selects the row where it is.[^reveal] Links inside a row belong to [navigation.md](navigation.md).[^rowlinks][^title][^margin]
 
 ## The filter bar
 
@@ -16,7 +16,7 @@ On an outline the bar also carries the **Finished** checkbox.[^finished]
 
 ## The row menu
 
-A row's `•••` menu, which a long press opens on a phone, is grouped, with a rule between groups.[^groups] The palette lists the same commands flat, so a mark there reads `Mark: Done`.[^submenu]
+A row's `•••` menu, which a long press opens on a phone, is grouped, with a rule between groups.[^groups] The palette lists the same commands flat, so a mark there reads `Mark: Done`.[^submenu][^actions]
 
 ## Preferences, and a directory with no outlines
 
@@ -35,6 +35,10 @@ Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one ro
 [^rowlinks]: A link inside a row, which means the bullet, a link in the title, or a reference written under it, is handled by [navigation.md](navigation.md). These behave the same on an outline page, on a day page and on the Agenda.
 
     Clicking one never also starts editing the title or changes which row is selected, even with `Ctrl` or `Cmd` held. A right-click, or a held finger, on a link opens the link menu, while the rest of the row opens the row menu.
+
+[^title]: An outline file's page draws its file crumb and, under it, the file's name without its suffix as a serif heading.
+
+[^margin]: A narrow pane or a phone draws no margin: the conversation stays under its row, and a row's own page draws what links to it at the foot. A document's page uses the same margin for its chat and its referrers.
 
 [^spoken]: olai gives every mark words as well as a shape, so a screen reader reads them aloud. The glyph beside a row reads `Done, zoom in`, `Doing, zoom in`, `blocked by …, zoom in`, or plain `Zoom in` where the row has no mark. `⇢` before a title says the row is a mirror of a row that lives elsewhere.
 
@@ -57,6 +61,8 @@ Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one ro
 [^submenu]: The triangle beside the `•••` opens and closes the row, so the menu has no entry for that. A submenu opens on a click, and from the keyboard on `ArrowRight`, `Enter` or `Space`, with the cursor on its first entry. `ArrowLeft` closes it and gives the cursor back. On a phone a submenu covers the panel rather than hanging off the screen.
 
     An entry that asks a question replaces the whole panel with it, with the cursor on the answer. Switching browser tabs closes an open menu, question and submenus included; coming back restores the entry you were on.
+
+[^actions]: The row with the caret carries its own actions under the line: its mark, **Date…**, **Move…** and `⋯`. The mark opens the mark choices, **Date…** the date picker, **Move…** the move picker, and `⋯` the row's menu. Moving the caret moves them, and `Escape` removes them; a press does not blur the line. On a phone they are a finger's height.
 
 [^motion]: The density choices are **Compact**, **Cozy** and **Open**. **Show finished** is on or off, with the hint `Pages can override this`. A computer set to reduce motion changes how the tree moves, never what it says. A triangle turns over without animating through the angle, and a row you navigate to appears in the middle of the screen at once rather than scrolling there. Colours do not change, and the row is still selected and still highlighted.
 
@@ -112,8 +118,8 @@ A read never walks into a mirror, because a mirror is a second view of a row tha
 | --- | --- |
 | `outline.row.action` | a command or a choice on a row's menu. The plugin supplies the words, what the press does, and whether it writes; outlines decides where it goes. Entry ids are `<plugin>:<id>` |
 | `outline.crumb.aside` | something drawn beside one breadcrumb, given that ancestor's id |
-| `outline.row.aside`, `outline.row.fold` | something drawn beside a row, and something drawn inside it when it is open. Chat draws a row's conversation there, or one line reading **Shown beside** while a pane holds that conversation ([chat.md](chat.md)) |
-| `outline.page.head`, `outline.page.foot` | something drawn above and below a page's rows |
+| `outline.row.aside`, `outline.row.fold` | something drawn beside a row, and inside it when open. Chat draws its conversation there, or a line reading **Shown beside** while a pane holds it or **Shown in the margin** while the margin does ([chat.md](chat.md)) |
+| `outline.page.head`, `outline.page.foot`, `outline.page.margin` | something drawn above and below a page's rows, and in its wide right margin |
 | `outline.row.chip`, `outline.row.pane`, `outline.row.block` | how one kind of property is drawn, keyed by kind |
 | `outline.row.placement` | whether a kind of property is drawn among the rows |
 | `outlines.title` | one plugin only, which draws a row's title |

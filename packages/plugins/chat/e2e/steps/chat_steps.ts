@@ -1567,6 +1567,39 @@ Then("the chat shows a question", async function (this: OlaiWorld) {
   await chatShowsAQuestion(this);
 });
 
+Then("the question's words are set in the reading face at the lead size", async function (this: OlaiWorld) {
+  const words = question(this).locator("p").first();
+  await words.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const seen = await words.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const root = getComputedStyle(document.documentElement);
+    const probe = document.createElement("span");
+    probe.style.fontSize = "var(--text-lead)";
+    document.body.append(probe);
+    const lead = getComputedStyle(probe).fontSize;
+    probe.remove();
+    return {
+      family: style.fontFamily,
+      size: style.fontSize,
+      serif: root.getPropertyValue("--font-serif").trim(),
+      lead,
+    };
+  });
+  const first = (family: string): string => family.split(",")[0]!.trim().replace(/^["']|["']$/g, "");
+  assert.ok(seen.serif.length > 0, "the document declares no --font-serif to compare against");
+  assert.ok(seen.lead.length > 0, "the document declares no --text-lead to compare against");
+  assert.strictEqual(
+    first(seen.family),
+    first(seen.serif),
+    `the question's words are set in ${JSON.stringify(seen.family)}, not the serif ${JSON.stringify(seen.serif)}`,
+  );
+  assert.strictEqual(
+    seen.size,
+    seen.lead,
+    `the question's words are ${JSON.stringify(seen.size)}, not the lead size ${JSON.stringify(seen.lead)}`,
+  );
+});
+
 Then("the chat shows no question", async function (this: OlaiWorld) {
   // The turn has already been asserted to have landed by the step before this
   // one, so a form — if there were one — would be on screen by now.

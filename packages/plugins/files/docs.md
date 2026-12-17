@@ -4,12 +4,17 @@ The `files` plugin draws the **Files** list beside a file's page and as the page
 
 ## What the list shows
 
-The directory olai serves, in two sections:
+The directory olai serves, in groups at the top level, then the `olai` files:
 
-| Section | Holds |
+| Group | Holds |
 | --- | --- |
-| **Files** | every file olai knows the kind of, outlines and the rest together, in one tree by name[^claimed] |
+| **Outlines** | every top-level outline file, by name |
+| **Documents** | every top-level `.md` document, by name |
+| **Folders** | every top-level folder, by name; a folder holds every kind inside it together[^claimed] |
+| **Other files** | every other top-level file olai can show, by name |
 | `olai` | the `_olai/` files — Settings, the Inbox — grouped under one entry[^olai] |
+
+A group with nothing in it draws no heading.
 
 Every line of the list shows where its file is, not only its name.[^paths]
 
@@ -32,7 +37,7 @@ A file's page has **Delete…** beside **Edit**, and asks you to confirm first.[
 
 Folders start collapsed. Opening a folder is remembered in this browser, and collapsing it forgets it again.[^fold] Opening a file opens the folders it sits in and marks its row, without storing anything.
 
-[^browse]: The list is the **Files** tree and the `olai` group of olai's own files. The tree leaves out folders that hold no files, and a folder holding outlines and documents appears once. How you move around the directory is in [../getting-around.md](../getting-around.md).
+[^browse]: The list is the **Files** groups and the `olai` group of olai's own files. The tree leaves out folders that hold no files. How you move around the directory is in [../getting-around.md](../getting-around.md).
 
 [^claimed]: olai lists only files of a kind one of its plugins claims; which kinds those are is in [vault.md](vault.md). A claimed file whose plugin is switched off gets the plain file glyph and the name of the kind.
 

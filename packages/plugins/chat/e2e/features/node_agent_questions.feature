@@ -76,3 +76,12 @@ Feature: Simultaneous node agents keep their question drafts separate
     Then the agent is idle
     And the agent's answer mentions "fresh answer"
     And there should be no page errors
+
+  Scenario: A question's words are set in the reading face at the lead size
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "askstrict"
+    Then the chat shows a question
+    And the question's words are set in the reading face at the lead size
+    And there should be no page errors

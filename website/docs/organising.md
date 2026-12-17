@@ -14,7 +14,7 @@ Press a row's bullet, the dot in front of its title, and drag. The row and every
 
 ## Move a row to another file
 
-1. Press `Cmd` + `Shift` + `M` in the row, or choose **Move to…** from the row's menu, the way on a phone.
+1. Press `Cmd` + `Shift` + `M` in the row, or choose **Move to…** from the row's menu,[^move] the way on a phone.
 2. Type. The box searches every row in the directory olai serves.[^search]
 3. Press `Enter`. The row and everything under it go last under the row you chose.[^elsewhere]
 
@@ -50,13 +50,15 @@ The last entry in a row's menu, **Move to Trash**, moves that row and everything
 
     A mirror has no **Duplicate**; its own menu entry is **More** › **Remove from here**. Ask for the copy on the original row instead. `Cmd` + `Z` moves the copy to the Trash, and `Cmd` + `Shift` + `Z` brings it back. What a copy keeps is in the closed block at the foot of this page.
 
+[^move]: The row with the caret carries **Move…** under its line.
+
 [^search]: Each result in the move-to box says where that row sits. The list waits a fifth of a second before it asks the server, and `Enter` inside that gap writes nothing rather than taking the row the previous query found. A click always takes the row you can see.
 
 [^elsewhere]: The row you choose may be in another outline, and then the row moves there, keeping every id. A mirror still draws it, a `see` still opens it, an `after` still waits for it, and a link in a note still lands on it. `Cmd` + `Z` puts the row back under the parent and beside the neighbour it left. `Tab`, `Shift` + `Tab`, `Alt` + `Shift` + `↑` / `↓` and a drag each move a row one step instead.
 
 [^refused]: Four destinations are refused. A place this row already draws, because a branch cannot go under its own child, under itself, or under anything a mirror inside it shows. The Trash, which rows leave by **Put back**. The parent it already has, since a move puts the row last, which would reorder it rather than move it. The reason appears as you walk onto a row, before you press `Enter`, and pressing `Enter` there writes nothing.
 
-[^datedoor]: A row with no date has no date pill, so its menu entry is **Set date…** instead, which reads **Change date…** on a row that has one. Typing `!` and a day in words makes the same edit ([editing.md](editing.md)).
+[^datedoor]: A row with no date has no date pill, so its menu entry is **Set date…** instead, which reads **Change date…** on a row that has one. Typing `!` and a day in words makes the same edit ([editing.md](editing.md)). The row with the caret carries **Date…** under its line.
 
 [^datewrite]: The picker's controls are in the closed block at the foot of this page. The boxes show the day and time the file holds, not that instant converted into your time zone, and pressing **Set date** over the same values writes nothing.
 

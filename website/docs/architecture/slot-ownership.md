@@ -63,7 +63,7 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 
 | Owner | Slots |
 | --- | --- |
-| Outlines | `outline.row.chip`, `.pane`, `.block`, `.placement`, `.aside`, `.fold`, `.action`, `outline.crumb.aside`, `outline.page.head`, `.foot` |
+| Outlines | `outline.row.chip`, `.pane`, `.block`, `.placement`, `.aside`, `.fold`, `.action`, `outline.crumb.aside`, `outline.page.head`, `.foot`, `.margin` |
 | Outlines | `outlines.dated-row`, `outlines.page-view`, `outlines.title`, `outlines.property-route` |
 | Navigation | `app.route`, `app.keys`, `app.palette` |
 | Navigation | `navigation.content`, `navigation.front-page`, `navigation.pages`, `navigation.palette-adapters`, `navigation.link-previews` |
@@ -71,11 +71,12 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 | Layout | `layout.rooms`, `layout.tools`, `layout.thumbs`, `layout.overlays`, `layout.content-status` |
 | Sidebar | `sidebar.entry`, `sidebar.section`, `sidebar.regions` |
 | Chat | `conversation.wake`, `delivery.mark`, `tool.reply` |
-| Markdown | `markdown.body`, `markdown.properties`, `markdown.note-line` |
+| Markdown | `markdown.body`, `markdown.properties`, `markdown.note-line`, `document.page.margin` |
 | Files | `files.types`, `files.kinds`, and the `files.state` service |
 | Preferences | `preferences.sections` |
 | Search | `search.box.below` |
 | Plugins panel | `plugins.row` |
+| Now | `now.agent-line`, `now.chat`, `now.part`, `now.entry-mark`, `now.line-act`, `now.in-motion`, `now.quiet-count` |
 | Renderer | `root`, the one slot that is always there |
 
 </details>
@@ -174,5 +175,16 @@ A contribution is `{ title, Page }`: the page the bare `/` draws, and the name t
 - Navigation hosts `Page` in the pane chrome every page wears, and reports `title` as the pane's title.
 - Only the bare `/` is the occupant's. `/?q=…` and `/#<id>` are the first outline's, as they are with the slot empty.
 - With nobody contributing, `/` is the first outline, and a plugin that leaves gives it back with no reload.
+
+### `outline.page.margin` and `document.page.margin`
+
+Both are lists of faces drawn in the right margin of a wide page. `outline.page.margin` hands a face `{ node }`, the row in front; `document.page.margin` hands it `{ file }`, the document's path.
+
+- A narrow pane or a phone draws no margin, so neither slot is drawn there.
+- The outlines and markdown plugins place the slots; chat contributes the conversation and its `Shown beside` or `Shown in the margin` lines.
+
+### `now.line-act`, `now.in-motion` and `now.quiet-count`
+
+`now.line-act` is a list of actions for a **Needs you** line, each keyed by the line's source key and handed `{ id }`. `now.in-motion` holds one component under **In motion**; with nobody contributing the section is not drawn. `now.quiet-count` is a list of `{ key, said, count, href? }` rows under **Quiet counts**, ordered by `key`, where a count of zero draws no line.
 
 </details>

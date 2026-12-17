@@ -26,7 +26,7 @@ caption.
 | `text-label` | secondary text beside a control: hints, notes, a status word, a panel's headings |
 | `text-body` | the default for controls, menu items and list rows |
 | `text-title` | a panel's or dialog's own name |
-| `text-lead` | a sentence read before it is answered: a Needs-you title |
+| `text-lead` | a sentence read before it is answered: a Needs-you title or an agent's question |
 | `text-display` | a page's own name: Agenda, a day, the Trash |
 
 **Three corners.** `rounded-control` for anything a pointer presses and for

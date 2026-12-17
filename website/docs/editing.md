@@ -1,6 +1,6 @@
 # Typing an outline
 
-An outline is a file of rows, one line each. Click a row's title and type. What you type is Markdown source, rendered when you leave the row.[^source]
+An outline is a file of rows, one line each. Click a row's title and type.[^actions] What you type is Markdown source, rendered when you leave the row.[^source]
 
 Shortcuts here use `Cmd` on a Mac and `Ctrl` elsewhere.[^chord]
 
@@ -31,6 +31,8 @@ In a title, four openers bring up a list under the line. `!` offers a day writte
 ## Undo an edit
 
 `Cmd` + `Z` undoes your last edit in this outline, and `Cmd` + `Shift` + `Z` redoes it.[^undo] No key deletes a row: use **Move to Trash** in the row's menu.[^delete]
+
+[^actions]: The row with the caret carries its own actions under the line: its mark, **Date…**, **Move…** and `⋯`. The mark opens the mark choices, **Date…** the date picker, **Move…** the move picker, and `⋯` the row's menu. Moving the caret moves them, and `Escape` removes them; a press does not blur the line. On a phone they are a finger's height.
 
 [^source]: What you type is the row's Markdown source, so `**bold**` and `#tags` stay as you wrote them while you are in the row. The app lists these same keys under **Keyboard shortcuts** in the palette, the list of commands `Cmd` + `K` opens.
 

@@ -145,7 +145,7 @@ export function AskForm(props: {
             {/* The agent's own words. Quoted rather than rendered, like a user
                 message: a question is a sentence somebody has to read exactly,
                 and a `#` in it is a `#`. */}
-            <p class="m-0 whitespace-pre-wrap text-body">{props.entry.text}</p>
+            <p class="m-0 whitespace-pre-wrap font-serif text-lead">{props.entry.text}</p>
           </>
         }
       >
