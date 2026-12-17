@@ -17,7 +17,7 @@ Feature: The agent composes Now from the kit's widgets
     And Now's standing says "Updated"
     And there should be no page errors
 
-  Scenario: The kitchen week: a headline, a focus, and a half list beside a half tally
+  Scenario: The kitchen week: a headline, and the focus and list lines together under Needs you
     Given the agent answers Now with "kitchen-week-half"
     And I open the app
     When I pick "Claude Code" to update Now
@@ -25,20 +25,20 @@ Feature: The agent composes Now from the kit's widgets
     And widget 1 on Now says "Ordering the worktop today unblocks the kitchen"
     And widget 2 on Now holds "order the worktop"
     And widget 2 on Now says "Three days late, and nothing else waits on it."
-    And widget 2 on Now says "First"
     And widget 3 on Now holds "measure the alcove"
     And widget 4 on Now says "2 due or late"
     And widget 4 on Now says "2 kitchen"
-    And widgets 3 and 4 on Now share a row
+    And the left column of Now reads "date line, agent line, headline, Needs you, Agenda"
     And there should be no page errors
 
   @phone
-  Scenario: On a phone the same dashboard stacks
+  Scenario: On a phone the same briefing stacks in reading order
     Given the agent answers Now with "kitchen-week-half"
     And I open the app
     When I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, focus full, list half, tally half"
-    And widget 3 on Now is above widget 4
+    And widget 4 on Now says "2 due or late"
+    And the phone's Now page reads "date line, agent line, headline, Needs you, Now chat, Agenda"
     And there should be no page errors
 
   Scenario: Planning the day: a headline, a timeline down the side, and two half lists
@@ -49,7 +49,7 @@ Feature: The agent composes Now from the kit's widgets
     And widget 2 on Now holds "order the worktop, measure the alcove"
     And widget 2 on Now says "Earlier"
     And widget 2 on Now says "Today"
-    And widgets 3 and 4 on Now share a row
+    And the Needs-you lines are "measure the alcove, order the worktop"
     And there should be no page errors
 
   Scenario: The day: a late row and a row due today stand beside the strip of hours
@@ -62,45 +62,38 @@ Feature: The agent composes Now from the kit's widgets
     And widget 1 on Now says "late"
     And there should be no page errors
 
-  # THE BOARD'S SIDE NEEDS A WINDOW WIDE ENOUGH with the chat beside it: the
-  # board measures itself, and the chat takes 20rem of the page.
-  Scenario: The board: the day across the top, a timeline down the side, the rest in the agent's order
+  # THE BRIEFING'S TWO COLUMNS NEED A WINDOW WIDE ENOUGH: the page measures
+  # itself, and the chat takes 20rem of the right column.
+  Scenario: The board: headline and day in the briefing, the timeline in Later and the chat beside it
     Given the agent answers Now with "the-board"
     And the window is 1900 by 1000
     And I open the app
     When I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
-    And Now's top holds "day"
-    And Now's main holds "headline, list, list"
-    And Now's side holds "timeline"
-    And widget 2 on Now is above widget 1
-    And widgets 1 and 5 on Now share a row
-    And widgets 3 and 4 on Now share a row
+    And the left column of Now reads "date line, agent line, headline, day ribbon, Needs you, Agenda"
+    And the right column of Now reads "In motion, Later, Now chat"
+    And widget 2 on Now holds "order the worktop, measure the alcove"
     And nothing on Now runs past its box
     And there should be no page errors
 
   @phone
-  Scenario: On a phone the board is one column: the day as a list, the timeline last
+  Scenario: On a phone the briefing is one column from date to Agenda, the timeline before the chat
     Given the agent answers Now with "the-board"
     And I open the app
     When I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
-    And widget 2 on Now is above widget 1
-    And widget 3 on Now is above widget 4
-    And widget 4 on Now is above widget 5
+    And the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, In motion, Later, Now chat, Agenda"
     And nothing on Now runs past its box
     And there should be no page errors
 
-  Scenario: In a narrow pane the timeline goes under the main column, and the halves still share a row
+  Scenario: In a narrow pane the briefing goes to one column in the phone's order
     Given the agent answers Now with "the-board"
     And the window is 1900 by 1000
     And I open the app
     When I pick "Claude Code" to update Now
-    Then Now's side holds "timeline"
-    When the desktop window narrows to 1100 pixels
-    Then widget 2 on Now is above widget 1
-    And widget 1 on Now is above widget 5
-    And widgets 3 and 4 on Now share a row
+    Then the right column of Now reads "In motion, Later, Now chat"
+    When the desktop window narrows to 900 pixels
+    Then the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, In motion, Later, Now chat, Agenda"
     And nothing on Now runs past its box
     And there should be no page errors
 
@@ -110,8 +103,7 @@ Feature: The agent composes Now from the kit's widgets
     When I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, tally full, list half, list half"
     And Now's tile "late" is marked "alarm"
-    And widget 3 on Now holds "measure the alcove"
-    And widgets 3 and 4 on Now share a row
+    And the Needs-you lines are "measure the alcove, order the worktop"
     And there should be no page errors
 
   Scenario: A line dealt with leaves its widgets with no new update, and a list left empty is gone
@@ -189,6 +181,36 @@ Feature: The agent composes Now from the kit's widgets
     Then the Now agent line reads "updated"
     And widget 1 on Now holds "order the worktop"
 
+  Scenario: Needs you holds the lines a focus and a list place, once each, with their reasons and sources
+    Given the agent answers Now with "kitchen-week-half"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "headline full, focus full, list half, tally half"
+    And the Needs-you lines are "order the worktop, measure the alcove"
+    And the Needs-you line "order the worktop" says "Three days late, and nothing else waits on it."
+    And the Needs-you line "order the worktop" comes from "Agenda"
+    And the Needs-you line "measure the alcove" says "Today, while the room is empty."
+    And the Needs-you line "measure the alcove" comes from "Agenda"
+    And there should be no page errors
+
+  Scenario: A line placed by two widgets is drawn once
+    Given the agent answers Now with "two-reasons"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "focus full, list full"
+    And the Needs-you lines are "order the worktop"
+    And the Needs-you line "order the worktop" says "Order it first."
+    And there should be no page errors
+
+  Scenario: Needs you draws no card
+    Given the agent answers Now with "one-list"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "list full"
+    And the Needs-you lines are "order the worktop, measure the alcove"
+    And Needs you draws no card
+    And there should be no page errors
+
   Scenario: The model picked on Now's line stays after a reload and a restart
     Given the agent answers Now with "one-list"
     And I open the app
@@ -217,7 +239,7 @@ Feature: The agent composes Now from the kit's widgets
     And I open the app
     When I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
-    And Now's line says "Updated"
+    And Now's standing says "Updated"
     And Now's line offers "Open chat ›"
     When I open the plugins panel
     And I switch the plugin "chat" off
@@ -233,7 +255,7 @@ Feature: The agent composes Now from the kit's widgets
     And I switch the plugin "chat" on
     And I close the plugins panel
     Then the Now agent line reads "updated"
-    And Now's line says "Updated"
+    And Now's standing says "Updated"
     And Now's line offers "Open chat ›"
 
   # With chat off an agent can still be picked, and then the page draws counts

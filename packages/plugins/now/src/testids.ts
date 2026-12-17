@@ -21,8 +21,12 @@ export const TESTID = {
   nowEvery: "now-every",
   nowOpenPlugins: "now-open-plugins",
   nowRefused: "now-refused",
-  /** The frame's section of counts after a dashboard. */
+  /** The frame's section of counts, now **Quiet counts**. */
   nowAlso: "now-also",
+  /** The **Needs you** block, drawn from the focus and list widgets' lines. */
+  nowNeeds: "now-needs",
+  /** One line under **Needs you**; `data-line-id` is its run id. */
+  nowNeed: "now-need",
   /** THE CHAT CARD, where chat's `now.chat` seat draws the conversation that
    *  updates the page. Absent with chat off, with no agent picked, and with no
    *  chat for the note. */

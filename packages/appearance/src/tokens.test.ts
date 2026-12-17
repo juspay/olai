@@ -25,12 +25,12 @@ const names = (theme: string, namespace: string): ReadonlyArray<string> =>
     .filter((hit) => hit[2] === undefined)
     .map((hit) => hit[1]!)
 
-test("five type sizes, named for their job, smallest first", async () => {
+test("six type sizes, named for their job, smallest first", async () => {
   const theme = await themeBlock()
-  expect(names(theme, "text")).toEqual(["caption", "label", "body", "title", "display"])
+  expect(names(theme, "text")).toEqual(["caption", "label", "body", "title", "lead", "display"])
   const rem = (name: string): number =>
     Number(new RegExp(`--text-${name}:\\s*([0-9.]+)rem;`).exec(theme)?.[1])
-  const sizes = ["caption", "label", "body", "title", "display"].map(rem)
+  const sizes = ["caption", "label", "body", "title", "lead", "display"].map(rem)
   expect(sizes.every((size) => Number.isFinite(size))).toBe(true)
   expect([...sizes].sort((a, b) => a - b)).toEqual(sizes)
 })

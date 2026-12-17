@@ -15,7 +15,7 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 import { attr, oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_ALSO, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE, NOW_PART } from "../selectors.ts";
+import { NOW_ALSO, NOW_LINE, NOW_LINE_DETAIL, NOW_NEED, NOW_NEEDS, NOW_PAGE, NOW_PART } from "../selectors.ts";
 
 const run = promisify(execFile);
 
@@ -126,10 +126,10 @@ Then(
   },
 );
 
-/** The page's own lines, in the order it draws them: widget by widget, each
- *  line once. The frame around them holds counts, never a line. */
+/** The page's own lines, in the order it draws them: under **Needs you**,
+ *  and in the widgets that still draw their own lines; each line once. */
 const drawn = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
-  const labels = await world.wholeWindow().locator(`${NOW_PAGE} [data-widget] .wk-label`).allInnerTexts();
+  const labels = await world.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED} .now-need-label`).allInnerTexts();
   return [...new Set(labels.map(oneLine))];
 };
 
@@ -181,19 +181,36 @@ Then("a terminal reads {int} waiting under {string}", async function (this: Olai
 });
 
 /** Each widget's own reasons, in the page's order: what its `[data-why]`
- *  elements say is what the read gives for that widget's placed lines. */
+ *  elements say is what the read gives for that widget's placed lines. The
+ *  lines a focus or a list places are drawn once under **Needs you**, with the
+ *  reason of the first widget that placed each line. */
 Then("the terminal was given each widget's own reasons", async function (this: OlaiWorld) {
-  const want = readingIn(this).widgets.map((widget) => widget.placed.flatMap((one) => one.why === undefined ? [] : [one.why]));
-  let seen: ReadonlyArray<ReadonlyArray<string>> = [];
+  const reading = readingIn(this);
+  const wantCells = reading.widgets
+    .filter((widget) => widget.kind !== "focus" && widget.kind !== "list")
+    .map((widget) => widget.placed.flatMap((one) => one.why === undefined ? [] : [one.why]));
+  const seenIds = new Set<string>();
+  const wantNeeds: ReadonlyArray<string> = [];
+  for (const widget of reading.widgets) {
+    if (widget.kind !== "focus" && widget.kind !== "list") continue;
+    for (const placed of widget.placed) {
+      if (seenIds.has(placed.id)) continue;
+      seenIds.add(placed.id);
+      if (placed.why !== undefined) wantNeeds.push(placed.why);
+    }
+  }
+  let seenCells: ReadonlyArray<ReadonlyArray<string>> = [];
+  let seenNeeds: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`).evaluateAll((all) =>
+    seenCells = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`).evaluateAll((all) =>
       all
         .slice()
         .sort((one, two) => Number(one.getAttribute("data-at")) - Number(two.getAttribute("data-at")))
         .map((one) => [...one.querySelectorAll("[data-why]")].map((why) => (why.textContent ?? "").trim())));
-    return JSON.stringify(seen) === JSON.stringify(want);
-  }, `the page to draw the reasons ${JSON.stringify(want)}`).catch((error: unknown) => {
-    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+    seenNeeds = (await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED} [data-why]`).allInnerTexts()).map(oneLine);
+    return JSON.stringify(seenCells) === JSON.stringify(wantCells) && JSON.stringify(seenNeeds) === JSON.stringify(wantNeeds);
+  }, `the page to draw the reasons cells ${JSON.stringify(wantCells)} and needs ${JSON.stringify(wantNeeds)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws cells ${JSON.stringify(seenCells)} and needs ${JSON.stringify(seenNeeds)}`);
   });
 });
 
@@ -224,32 +241,37 @@ Then("the terminal was given the page's headline", async function (this: OlaiWor
   );
 });
 
-/** THE BOARD: every cell where the page puts it, and each row of the main
- *  column holding exactly the widgets the read gives that row. */
+/** THE BOARD: every widget cell where the page puts it, and the focus and
+ *  list lines once each under **Needs you**. */
 Then("the terminal's widgets stand where the page's do", async function (this: OlaiWorld) {
-  const want = readingIn(this).widgets.map((widget) => ({ kind: widget.kind, width: widget.width, seat: widget.seat }));
+  const reading = readingIn(this);
+  const want = reading.widgets
+    .filter((widget) => widget.kind !== "focus" && widget.kind !== "list")
+    .map((widget) => ({ kind: widget.kind, width: widget.width, seat: widget.seat }));
+  const seenIds = new Set<string>();
+  const wantNeeds: ReadonlyArray<string> = [];
+  for (const widget of reading.widgets) {
+    if (widget.kind !== "focus" && widget.kind !== "list") continue;
+    for (const placed of widget.placed) {
+      if (seenIds.has(placed.id)) continue;
+      seenIds.add(placed.id);
+      wantNeeds.push(placed.id);
+    }
+  }
   let seen: ReadonlyArray<{ readonly kind: string | null; readonly width: string | null; readonly seat: string | null }> = [];
+  let seenNeeds: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
     seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`).evaluateAll((all) =>
       all
         .slice()
         .sort((one, two) => Number(one.getAttribute("data-at")) - Number(two.getAttribute("data-at")))
         .map((one) => ({ kind: one.getAttribute("data-widget"), width: one.getAttribute("data-width"), seat: one.getAttribute("data-seat") })));
-    return JSON.stringify(seen) === JSON.stringify(want);
-  }, `the page's cells to stand where the read says: ${JSON.stringify(want)}`).catch((error: unknown) => {
-    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)}`);
+    seenNeeds = await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED}`).evaluateAll((all) =>
+      all.map((one) => one.getAttribute("data-line-id") ?? ""));
+    return JSON.stringify(seen) === JSON.stringify(want) && JSON.stringify(seenNeeds) === JSON.stringify(wantNeeds);
+  }, `the page's cells to stand where the read says: ${JSON.stringify(want)}, with Needs you ${JSON.stringify(wantNeeds)}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it draws ${JSON.stringify(seen)} and needs ${JSON.stringify(seenNeeds)}`);
   });
-  const drawnRows = await this.wholeWindow().locator(`${NOW_PAGE} .wk-row`).evaluateAll((all) =>
-    all.map((row) => [...row.querySelectorAll("[data-widget]")].map((one) => one.getAttribute("data-at"))));
-  const rows = new Map<number, string[]>();
-  for (const [at, widget] of readingIn(this).widgets.entries()) {
-    if (widget.seat !== "main") continue;
-    const row = widget.row ?? 0;
-    const held = rows.get(row);
-    if (held === undefined) rows.set(row, [String(at)]);
-    else held.push(String(at));
-  }
-  assert.deepStrictEqual(drawnRows, [...rows.values()]);
 });
 
 /** THE DAY: its heading, its chips, its hour labels and each pin's clock,

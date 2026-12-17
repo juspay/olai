@@ -12,7 +12,8 @@ import { attr, HYDRATION_TIMEOUT, NOTHING, NOW_LINK, oneLine, PALETTE_ITEM, PANE
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_UPDATE, NOW_STANDING } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_NEED, NOW_NEEDS, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_UPDATE, NOW_STANDING } from "../selectors.ts";
+import { draftWidgets } from "./now_compose_steps.ts";
 
 Then("the Now page is drawn", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -80,10 +81,10 @@ When("the row {string} is marked done in {string}", function (this: OlaiWorld, i
   this.writeServed(file, lines.join("\n"));
 });
 
-/** A LINE A WIDGET PLACES, by its label: the only line of a list Now draws. */
+/** A NEEDS-YOU LINE, by its label: the line a focus or list widget places. */
 const lineOn = (world: OlaiWorld, label: string) =>
-  world.wholeWindow().locator(`${NOW_PAGE} [data-widget] .wk-item`).filter({
-    has: world.wholeWindow().locator(`.wk-label:text-is(${JSON.stringify(label)})`),
+  world.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED}`).filter({
+    has: world.wholeWindow().locator(`.now-need-label:text-is(${JSON.stringify(label)})`),
   }).first();
 
 Then("the line {string} on Now is marked {string}", async function (this: OlaiWorld, label: string, tone: string) {
@@ -96,22 +97,30 @@ Then("the line {string} on Now says {string}", async function (this: OlaiWorld, 
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(
-    async () => oneLine(await line.locator(".wk-detail").innerText()) === detail,
+    async () => oneLine(await line.innerText()).includes(detail),
     `the line ${JSON.stringify(label)} to say ${JSON.stringify(detail)}`,
   );
+});
+
+Then("the line {string} on Now comes from {string}", async function (this: OlaiWorld, label: string, source: string) {
+  const line = lineOn(this, label);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await line.locator(".now-need-source").innerText()) === source,
+    `the line ${JSON.stringify(label)} to come from ${JSON.stringify(source)}`);
 });
 
 Then("the line {string} on Now links to {string}", async function (this: OlaiWorld, label: string, href: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.waitUntil(async () => await line.locator("a.wk-line").getAttribute("href") === href,
+  await this.waitUntil(async () => await line.locator("a").getAttribute("href") === href,
     `the line ${JSON.stringify(label)} to link to ${href}`);
 });
 
 Then("no line on Now says {string}", async function (this: OlaiWorld, detail: string) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
-    async () => !(await this.wholeWindow().locator(`${NOW_PAGE} [data-widget] .wk-detail`).allInnerTexts()).map(oneLine).includes(detail),
+    async () => !(await this.wholeWindow().locator(`${NOW_PAGE} [data-widget] .wk-detail`).allInnerTexts()).map(oneLine).includes(detail)
+      && !oneLine(await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS}`).innerText()).includes(detail),
     `no line on Now to say ${JSON.stringify(detail)}`,
   );
 });
@@ -128,7 +137,7 @@ Then("the Now page does not say {string}", async function (this: OlaiWorld, said
 When("I click the line {string} on Now", async function (this: OlaiWorld, label: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.press(line.locator(".wk-line"));
+  await this.press(line.locator("a").first());
 });
 
 /** THE SCRIPTED AGENT'S ANSWER for the next update: a recorded list of widget
@@ -182,14 +191,25 @@ Then("Now's standing says {string}", async function (this: OlaiWorld, said: stri
 });
 
 Then("Now shows the widgets {string}", async function (this: OlaiWorld, kinds: string) {
-  const widgets = this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`);
   const want = kinds.split(",").map((one) => one.trim());
-  await this.waitUntil(async () => JSON.stringify(await widgets.evaluateAll((all) => all.map((one) => one.getAttribute("data-widget")))) === JSON.stringify(want),
-    `Now to show the widgets ${kinds}`);
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    try {
+      seen = (await draftWidgets(this)).map((one) => one.split(" ")[0]!);
+    } catch {
+      return false;
+    }
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `Now to show the widgets ${kinds}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it shows ${JSON.stringify(seen)}`);
+  });
 });
 
 Then("Now's {string} widget says {string}", async function (this: OlaiWorld, kind: string, said: string) {
-  const widget = this.wholeWindow().locator(`${NOW_PAGE} ${attr("data-widget", kind)}`).first();
+  const where = kind === "focus" || kind === "list"
+    ? `${NOW_PAGE} ${NOW_NEEDS}`
+    : `${NOW_PAGE} ${attr("data-widget", kind)}`;
+  const widget = this.wholeWindow().locator(where).first();
   await this.waitUntil(async () => oneLine(await widget.innerText()).includes(said), `the ${kind} widget to say ${said}`);
 });
 

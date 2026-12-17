@@ -20,13 +20,12 @@ Feature: A program on this machine reads what Now holds
     And the terminal was given the page's Also waiting
     And there should be no page errors
 
-  Scenario: Each widget keeps its own reason
+  Scenario: Needs you keeps the first reason while a terminal keeps each widget's own
     Given the agent answers Now with "two-reasons"
     And I open the app
     When I pick "Claude Code" to update Now
     Then Now's widgets are "focus full, list full"
     And widget 1 on Now says "Order it first."
-    And widget 2 on Now says "The fitters need it."
     When I read Now from a terminal
     Then the terminal was given each widget's own reasons
     And there should be no page errors

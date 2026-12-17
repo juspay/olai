@@ -17,7 +17,7 @@ import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_CHAT, NOW_PAGE, NOW_REFUSED } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_ALSO, NOW_CHAT, NOW_NEEDS, NOW_PAGE, NOW_REFUSED } from "../selectors.ts";
 import { markRegion, regionHeld } from "@olai/tests/harness/probe.ts";
 
 const card = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_CHAT}`);
@@ -153,6 +153,88 @@ const boxOf = async (world: OlaiWorld, control: string) => {
 };
 const board = (world: OlaiWorld) => boxOf(world, ".now-board");
 const parts = (world: OlaiWorld) => boxOf(world, ".now-parts");
+
+/** WHERE EACH PART OF THE BRIEFING STANDS, by its visible name. */
+const LAYOUT: Readonly<Record<string, string>> = {
+  "date line": `[data-testid="now-day"]`,
+  "agent line": NOW_AGENT_LINE,
+  "headline": `[data-widget="headline"]`,
+  "day ribbon": `[data-widget="day"]`,
+  "Needs you": NOW_NEEDS,
+  "In motion": ".now-motion",
+  "Quiet counts": NOW_ALSO,
+  "Later": ".now-later",
+  "Now chat": NOW_CHAT,
+  "Agenda": ".now-parts",
+};
+
+/** The named parts, their boxes and their DOM order, read from the page. */
+const layoutOf = async (world: OlaiWorld, names: ReadonlyArray<string>) => {
+  const selectors = Object.fromEntries(names.map((name) => {
+    const one = LAYOUT[name];
+    assert.ok(one !== undefined, `no layout selector for ${JSON.stringify(name)}`);
+    return [name, one] as const;
+  }));
+  return await world.page.evaluate(({ selectors, names }) => {
+    const found = names.map((name) => {
+      const element = document.querySelector(selectors[name]!);
+      if (element === null) return { name, missing: true as const };
+      const box = element.getBoundingClientRect();
+      return { name, missing: false as const, x: box.x, y: box.y, width: box.width, height: box.height, element };
+    });
+    if (found.some((one) => one.missing)) return { missing: found.filter((one) => one.missing).map((one) => one.name), boxes: [] as ReadonlyArray<{ readonly name: string; readonly x: number; readonly y: number; readonly width: number; readonly height: number }>, domOrder: false };
+    const boxes = found.map((one) => {
+      const { element: _element, ...box } = one as { readonly element: Element } & typeof one;
+      return box as { readonly name: string; readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+    });
+    const elements = found.map((one) => (one as { readonly element: Element }).element);
+    const domOrder = elements.every((element, index) => index === 0
+      || (elements[index - 1]!.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    return { missing: [] as ReadonlyArray<string>, boxes, domOrder };
+  }, { selectors, names });
+};
+
+const ordered = (world: OlaiWorld, names: string, side?: "left" | "right" | "phone") => {
+  const want = names.split(",").map((one) => one.trim());
+  return (async () => {
+    let got: Awaited<ReturnType<typeof layoutOf>> = { missing: want, boxes: [], domOrder: false };
+    await world.waitUntil(async () => {
+      got = await layoutOf(world, want);
+      return got.missing.length === 0;
+    }, `the parts ${names} to be on the Now page`).catch((error: unknown) => {
+      throw new Error(`${String(error)}; missing ${JSON.stringify(got.missing)}`);
+    });
+    const sideOf = async () => await world.page.evaluate(() => {
+      const element = document.querySelector(".now-side");
+      if (element === null) throw new Error("the Now page has no side column");
+      const box = element.getBoundingClientRect();
+      return { x: box.x, width: box.width };
+    });
+    for (let index = 1; index < got.boxes.length; index++) {
+      const before = got.boxes[index - 1]!;
+      const here = got.boxes[index]!;
+      assert.ok(here.y >= before.y + before.height - 1, `${here.name} to be under ${before.name}: ${JSON.stringify(before)} then ${JSON.stringify(here)}`);
+    }
+    if (side === "left" || side === "right") {
+      const column = await sideOf();
+      for (const box of got.boxes) {
+        if (side === "left") assert.ok(box.x + box.width <= column.x + 1, `${box.name} to be left of the side column: ${JSON.stringify(box)}`);
+        else assert.ok(box.x >= column.x - 1, `${box.name} to be right of the left column: ${JSON.stringify(box)}`);
+      }
+    }
+    if (side === "phone") assert.ok(got.domOrder, `the Now page's DOM order to be ${names}`);
+  })();
+};
+
+Then("the left column of Now reads {string}", async function (this: OlaiWorld, names: string) {
+  await ordered(this, names, "left");
+});
+Then("the right column of Now reads {string}", async function (this: OlaiWorld, names: string) {
+  await ordered(this, names, "right");
+});
+Then("the phone's Now page reads {string}", async function (this: OlaiWorld, names: string) {
+  await ordered(this, names, "phone");
+});
 
 Then("the Now chat is to the right of the board", async function (this: OlaiWorld) {
   const [one, chat] = [await board(this), await boxOf(this, `${NOW_CHAT}`)];

@@ -1,48 +1,67 @@
-@scratch:now
-Feature: The Now page's chat sits beside the board when there is room, and under it when there is not
-  The page measures its OWN width, never the window: at 64rem the chat is a
-  20rem column on the right and the board and the Agenda stack on the left;
-  narrower, one column in the order board, chat, Agenda.
+@scratch:now-plugin
+Feature: The Now page is a briefing, read down the left with its state beside it
+  On a wide page the left column reads date, agent, headline, day ribbon,
+  Needs you and the Agenda; the right column reads In motion, Quiet counts,
+  Later and the Now chat. On a narrow page or a phone there is one column in
+  the phone's order, with the chat before the Agenda. The page measures its
+  OWN width, never the window.
 
   Background:
     Given the row "alcove" is due today in "house.olai"
-    And the agent answers Now with "one-list"
 
-  Scenario: On a 1,440-pixel window the chat is right of the board, which keeps its wide layout
+  Scenario: On a wide window the briefing and the state each keep their column in order
     Given the agent answers Now with "the-board"
-    When I open the app
+    And I open the app
+    When I open another browser tab
+    And I go to the plugin "bin-day"
+    Then the plugin page is "review"
+    When I press the plugin page verb
+    Then the plugin page is "on"
+    When I use the original browser tab
     And I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
-    And widget 2 on Now is above widget 1
-    And widgets 3 and 4 on Now share a row
-    And widget 1 on Now is above widget 5
-    And the Now chat is on the page
+    And the left column of Now reads "date line, agent line, headline, day ribbon, Needs you, Agenda"
+    And the right column of Now reads "In motion, Quiet counts, Later, Now chat"
     And the Now chat is to the right of the board
-    And the Agenda is under the board and left of the chat
     And the Now page is no wider than the screen
     And there should be no page errors
 
-  Scenario: In a narrow pane the order is the board, the chat, the Agenda
-    When I open the app
+  Scenario: In a narrow window the same briefing reads in one column
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When the window is 900 by 900
+    And I open another browser tab
+    And I go to the plugin "bin-day"
+    Then the plugin page is "review"
+    When I press the plugin page verb
+    Then the plugin page is "on"
+    When I use the original browser tab
     And I pick "Claude Code" to update Now
-    Then Now's widgets are "list full"
-    When the window is 1100 by 900
-    Then the Now chat is under the board and over the Agenda
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    And the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, In motion, Quiet counts, Later, Now chat, Agenda"
     And the Now page is no wider than the screen
     And there should be no page errors
 
   @phone
-  Scenario: On a phone the order is the board, the chat, the Agenda
-    When I open the app
+  Scenario: On a phone the briefing reads in one column from date to Agenda
+    Given the agent answers Now with "the-board"
+    And I open the app
+    When I open another browser tab
+    And I go to the plugin "bin-day"
+    Then the plugin page is "review"
+    When I press the plugin page verb
+    Then the plugin page is "on"
+    When I use the original browser tab
     And I pick "Claude Code" to update Now
-    Then Now's widgets are "list full"
-    And the Now chat is under the board and over the Agenda
+    Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    And the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, In motion, Quiet counts, Later, Now chat, Agenda"
     And the Now page is no wider than the screen
     And there should be no page errors
 
   Scenario: With chat off the board takes the page
-    When I open the app
-    And I pick "Claude Code" to update Now
+    Given the agent answers Now with "one-list"
+    And I open the app
+    When I pick "Claude Code" to update Now
     Then Now's widgets are "list full"
     When I open the plugins panel
     And I switch the plugin "chat" off

@@ -16,7 +16,7 @@ big it happens to be. A new surface picks from this scale; it does not spell a
 pixel size, a corner or a shadow of its own. `src/tokens.test.ts` holds the
 names, so growing the scale is a deliberate edit of that test and of this page.
 
-**Five type sizes.** All `rem`, so the Size preference (`src/sizes.ts`) moves
+**Six type sizes.** All `rem`, so the Size preference (`src/sizes.ts`) moves
 every one of them with the root; nothing in chrome is set smaller than a
 caption.
 
@@ -26,6 +26,7 @@ caption.
 | `text-label` | secondary text beside a control: hints, notes, a status word, a panel's headings |
 | `text-body` | the default for controls, menu items and list rows |
 | `text-title` | a panel's or dialog's own name |
+| `text-lead` | a sentence read before it is answered: a Needs-you title |
 | `text-display` | a page's own name: Agenda, a day, the Trash |
 
 **Three corners.** `rounded-control` for anything a pointer presses and for

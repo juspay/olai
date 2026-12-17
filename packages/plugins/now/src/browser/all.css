@@ -26,26 +26,39 @@
   --wk-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
 
-.now-page .wk-board { margin: 0 0 0.875rem; }
+.now-page .wk-board { margin: 0; }
+.now-page .now-board .wk-grid,
+.now-page .now-later .wk-grid { display: block; }
+.now-page .now-board .wk-grid { gap: 0; }
+.now-page .now-board .wk-top,
+.now-page .now-board .wk-main,
+.now-page .now-board .wk-side,
+.now-page .now-later .wk-main,
+.now-page .now-later .wk-side { gap: 0; }
+.now-page .now-board .wk-row { display: block; }
+.now-page .now-headline .wk-headline { font-family: var(--font-serif); }
 .now-page .now-card { box-shadow: var(--wk-shadow); }
 
-/* THE PAGE'S TWO COLUMNS, MEASURED ON THE PAGE (a container query — the same
- * way the board's own grid decides, `@olai/widgets`' sheet). The container is
- * the page section itself (`Page.tsx`'s `now-page`), with the inset inside it,
- * so the query sees the page's own width.
+/* THE BRIEFING'S TWO COLUMNS, MEASURED ON THE PAGE (a container query — the
+ * same way the board's own grid decides, `@olai/widgets`' sheet). The container
+ * is the page section itself (`Page.tsx`'s `now-page`), with the inset inside
+ * it, so the query sees the page's own width.
  *
- * THE CHAT IS 20rem, AND THAT IS THE BOARD'S OWN RULE READ BACK. At the
- * breakpoint the page is 64rem, the inset is 2 × 1.5rem, the gap 0.875rem and
- * the chat 20rem: 64 − 3 − 0.875 − 20 = 40.125rem for the board, just over the
- * kit's own 40rem where a row's halves stack. A 24rem chat left it 36.125rem
- * and the board drew its phone layout at every two-column width.
- *
- * THE THREE ARE IN THE DOM IN READING ORDER — board, chat, parts — and the
- * grid only places them, so Tab follows the words. `[data-chat]` is set where
- * the card is decided (`Page.tsx`), so a page with no chat draws one column
- * and reserves no seat for one. The chat spans both rows, so a tall chat never
- * opens a gap between the board and the Agenda. */
+ * THE DOM IS THE PHONE'S READING ORDER — date, agent, headline, day ribbon,
+ * Needs you, In motion, Quiet counts, Later, chat, Agenda — and the grid only
+ * places the top and the parts in the left column and the side in the right,
+ * so Tab follows the words. `[data-chat]` is set where the card is decided
+ * (`Page.tsx`), so a page with no chat draws one column and reserves no seat
+ * for one. The side spans both rows, so a tall chat never opens a gap between
+ * the briefing and the Agenda. */
 .now-page { container-type: inline-size; }
+.now-board { display: flex; flex-direction: column; gap: 0.75rem; }
+.now-side { margin-top: 0.75rem; }
+.now-parts { margin-top: 0.75rem; }
+.now-side > * + * { margin-top: 0.75rem; }
+.now-side > .now-motion:empty + * { margin-top: 0; }
+.now-page .now-later .wk-box,
+.now-page .now-quiet { border: 0; border-radius: 0; padding: 0; background: transparent; box-shadow: none; }
 .now-chat { margin-bottom: 0.75rem; }
 
 @container (min-width: 64rem) {
@@ -56,7 +69,8 @@
     column-gap: 0.875rem;
     align-items: start;
   }
-  .now-columns[data-chat] > .now-board,
-  .now-columns[data-chat] > .now-parts { grid-column: 1; min-width: 0; }
-  .now-columns[data-chat] > .now-chat { grid-column: 2; grid-row: 1 / span 2; min-width: 0; margin-bottom: 0; }
+  .now-columns[data-chat] > .now-top { grid-column: 1; grid-row: 1; min-width: 0; }
+  .now-columns[data-chat] > .now-parts { grid-column: 1; grid-row: 2; min-width: 0; }
+  .now-columns[data-chat] > .now-side { grid-column: 2; grid-row: 1 / span 2; min-width: 0; margin-top: 0; }
+  .now-columns[data-chat] > .now-side .now-chat { margin-bottom: 0; }
 }

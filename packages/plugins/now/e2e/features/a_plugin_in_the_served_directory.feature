@@ -57,7 +57,7 @@ Feature: A plugin you wrote into the directory puts its own list on Now
     And Now's "list" widget says "Put the green bin out"
     And Now's "list" widget says "order the worktop"
     And the line "Put the green bin out" on Now is marked "notice"
-    And the line "Flatten the packing boxes" on Now says "They go with the paper"
+    And the line "Flatten the packing boxes" on Now comes from "Bin day"
     And Now counts nothing under "Bin day"
     And there should be no page errors
 

@@ -6,8 +6,10 @@
  * `every` and `soon` settings.
  */
 import * as assert from "node:assert";
+import { execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { selector } from "@olai/web/testlib";
@@ -16,7 +18,7 @@ import { showPreferences } from "@olai/tests/harness/preferences.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_LINE, NOW_LINE_DETAIL, NOW_PAGE } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_LINE, NOW_LINE_DETAIL, NOW_NEED, NOW_NEEDS, NOW_PAGE } from "../selectors.ts";
 
 const WIDGET = `${NOW_PAGE} [data-widget]`;
 
@@ -58,17 +60,30 @@ When("the agent holds its next update of Now", function (this: OlaiWorld) {
   writeFileSync(join(this.scratch(), MARKER.holdNow), "");
 });
 
-/** The widgets, in the agent's order (its place in the page is another
- *  fact: `data-at`), each as `kind width`. */
+/** THE ACCEPTED DRAFT, read from the server: focus and list widgets have no
+ *  cells of their own on the page now, so the DOM alone cannot name them. */
+const run = promisify(execFile);
+export const draftWidgets = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
+  const bin = process.env.OLAI_BIN;
+  assert.ok(bin !== undefined && bin !== "", "these steps read the app's own olai binary; set OLAI_BIN");
+  const { stdout } = await run(bin, ["surface", "now", "read", "--url", world.baseUrl], {
+    env: { ...process.env, OLAI_SURFACE_URL: "http://127.0.0.1:1" },
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  const reading = JSON.parse(stdout) as { readonly widgets: ReadonlyArray<{ readonly kind: string; readonly width: string }> };
+  return reading.widgets.map((one) => `${one.kind} ${one.width}`);
+};
+
+/** The widgets, in the agent's order, each as `kind width`. */
 Then("Now's widgets are {string}", async function (this: OlaiWorld, wanted: string) {
   const want = wanted.split(",").map((one) => one.trim());
-  const widgets = this.wholeWindow().locator(WIDGET);
   let seen: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    seen = (await widgets.evaluateAll((all) => all.map((one) => ({
-      at: Number(one.getAttribute("data-at")),
-      said: `${one.getAttribute("data-widget")} ${one.getAttribute("data-width")}`,
-    })))).sort((one, two) => one.at - two.at).map((one) => one.said);
+    try {
+      seen = await draftWidgets(this);
+    } catch {
+      return false;
+    }
     return JSON.stringify(seen) === JSON.stringify(want);
   }, `Now's widgets to be ${wanted}`).catch((error: unknown) => {
     throw new Error(`${String(error)}; they are ${JSON.stringify(seen)}`);
@@ -96,20 +111,36 @@ Then("Now shows no widget", async function (this: OlaiWorld) {
   await this.waitUntil(async () => (await this.wholeWindow().locator(WIDGET).count()) === 0, "Now to show no widget");
 });
 
-/** The labels of the lines widget `n` (from 1) holds, in order. */
+/** The labels of the lines widget `n` (from 1) holds, in order. A focus or
+ *  list widget has no cell now: its lines are read under **Needs you**. */
 Then("widget {int} on Now holds {string}", async function (this: OlaiWorld, n: number, labels: string) {
   const want = labels.split(",").map((one) => one.trim());
   const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
-  await this.waitUntil(async () =>
-    JSON.stringify((await widget.locator(".wk-label").allInnerTexts()).map(oneLine)) === JSON.stringify(want),
-  `widget ${n} on Now to hold ${labels}`);
+  const rows = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED} .now-need-label`);
+  await this.waitUntil(async () => {
+    if ((await widget.count()) > 0) {
+      return JSON.stringify((await widget.locator(".wk-label").allInnerTexts()).map(oneLine)) === JSON.stringify(want);
+    }
+    const seen = (await rows.allInnerTexts()).map(oneLine);
+    let at = 0;
+    for (const label of want) {
+      const found = seen.indexOf(label, at);
+      if (found < 0) return false;
+      at = found + 1;
+    }
+    return true;
+  }, `widget ${n} on Now to hold ${labels}`);
 });
 
 /** ...and the words in it (a headline, a reason, a caption, a count). */
 Then("widget {int} on Now says {string}", async function (this: OlaiWorld, n: number, said: string) {
   const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
+  const needs = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS}`);
   // The words as read, whatever case a stylesheet draws them in.
-  await this.waitUntil(async () => oneLine(await widget.innerText()).toLowerCase().includes(said.toLowerCase()), `widget ${n} on Now to say ${said}`);
+  await this.waitUntil(async () => {
+    const where = (await widget.count()) > 0 ? widget : needs;
+    return oneLine(await where.innerText()).toLowerCase().includes(said.toLowerCase());
+  }, `widget ${n} on Now to say ${said}`);
 });
 
 /** How many items the day pins on its strip of hours. */
@@ -174,6 +205,7 @@ Then("widget {int} on Now is above widget {int}", async function (this: OlaiWorl
 
 const FRAME: Record<string, string> = {
   "Also waiting": NOW_ALSO,
+  "Quiet counts": NOW_ALSO,
 };
 /** A section of the frame and its count lines, in order, each as
  *  `<list>: <count>` and separated by `;`, such as
@@ -202,6 +234,50 @@ Then("Now counts nothing under {string}", async function (this: OlaiWorld, said:
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   const names = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_ALSO} ${NOW_LINE} > span:nth-child(2)`);
   await this.waitUntil(async () => !(await names.allInnerTexts()).map(oneLine).includes(said), `Now to count nothing under ${said}`);
+});
+
+/** THE LINES UNDER **NEEDS YOU**, in the order they are drawn. */
+Then("the Needs-you lines are {string}", async function (this: OlaiWorld, wanted: string) {
+  const want = wanted.split(",").map((one) => one.trim());
+  const labels = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED} .now-need-label`);
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    seen = (await labels.allInnerTexts()).map(oneLine);
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the Needs-you lines to be ${wanted}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; they are ${JSON.stringify(seen)}`);
+  });
+});
+
+const needRow = (world: OlaiWorld, label: string) =>
+  world.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED}`)
+    .filter({ has: world.wholeWindow().locator(`.now-need-label:text-is(${JSON.stringify(label)})`) }).first();
+
+Then("the Needs-you line {string} says {string}", async function (this: OlaiWorld, label: string, said: string) {
+  const row = needRow(this, label);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await row.innerText()).includes(said), `the Needs-you line ${JSON.stringify(label)} to say ${JSON.stringify(said)}`);
+});
+
+Then("the Needs-you line {string} comes from {string}", async function (this: OlaiWorld, label: string, source: string) {
+  const row = needRow(this, label);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await row.locator(".now-need-source").innerText()) === source,
+    `the Needs-you line ${JSON.stringify(label)} to come from ${JSON.stringify(source)}`);
+});
+
+Then("Needs you draws no card", async function (this: OlaiWorld) {
+  const section = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS}`);
+  await section.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const card = await section.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+      shadow: style.boxShadow,
+    };
+  });
+  assert.deepStrictEqual(card.borders, ["0px", "0px", "0px", "0px"], "Needs you to draw no border");
+  assert.strictEqual(card.shadow, "none", "Needs you to draw no shadow");
 });
 
 /** HOW MANY UPDATES THE STAND-IN WAS ASKED FOR, one line each in the vault. */
