@@ -32,13 +32,13 @@
  * pair of its subject and itself. That is one verb with two arguments
  * ({@link Finding} and the workspace to open), not three verbs.
  *
- * ### Which presses go to a place
+ * ### Which presses go to a place, and which replace the whole window
  *
- * A face says so for its own subtree with {@link GOES_TO_PLACES}, the way a
- * conversation says its links go elsewhere: a mark navigation reads off the
- * pressed anchor, so the sidebar marks its container once and every region a
- * plugin puts in it is covered, today's and later ones. A face that wears no
- * mark is read on, as it always was.
+ * A face marks a subtree for the gesture its links perform: {@link GOES_TO_PLACES}
+ * for a press that goes to a place, and {@link OPENS_THE_WINDOW} for one that
+ * replaces the whole window, even from a split. The window mark wins where both
+ * are present. A face that wears no mark is read on, as it always was, and
+ * `Alt` and `Alt` + `Shift` open beside under either mark.
  */
 import type { Intent } from "@olai/surface"
 
@@ -58,6 +58,16 @@ export const PLACES_SELECTOR = `[${GOES_TO_PLACES}]`
  *  subtree it marks (`{...PRESSES_GO_TO_PLACES}`): the sidebar's column, its
  *  folded strip, the palette's box. One spelling, so no face makes its own. */
 export const PRESSES_GO_TO_PLACES = { [GOES_TO_PLACES]: "" } as const
+
+/** ...and the mark for a press that replaces the whole window, even from a
+ * split: the room words spread it on their links. */
+export const OPENS_THE_WINDOW = "data-opens-the-window"
+
+/** ...and the attribute as a selector, for the one `closest` that reads it. */
+export const WINDOW_SELECTOR = `[${OPENS_THE_WINDOW}]`
+
+/** ...and the mark itself, as a face spreads it (`{...PRESSES_OPEN_THE_WINDOW}`). */
+export const PRESSES_OPEN_THE_WINDOW = { [OPENS_THE_WINDOW]: "" } as const
 
 /** WHAT A PLACE IS FOUND BY: one page, wherever a pane shows it — alone or
  *  beside others — or a whole layout, whose pages in their order are the
@@ -131,11 +141,11 @@ export const goToPlace = (doors: PlaceDoors, found: Finding, open: Workspace = o
   return "in place"
 }
 
-/** WHICH KIND OF GESTURE A PRESS ON A LINK IS: a plain press under the mark
- *  goes to a place; a plain press anywhere else reads on; `Alt` and
- *  `Alt` + `Shift` open beside wherever they are pressed (`Ctrl`, `Cmd`, a
- *  plain `Shift` and the middle button never reach here: `intentOf` leaves
- *  them to the browser). */
-export type Gesture = "go to a place" | "read on" | "beside"
-export const gestureOf = (intent: Intent, marked: boolean): Gesture =>
-  intent !== "go" ? "beside" : marked ? "go to a place" : "read on"
+/** WHICH KIND OF GESTURE A PRESS ON A LINK IS: a plain press under the place
+ *  mark goes to a place; under the window mark it replaces the whole window; a
+ *  plain press anywhere else reads on; `Alt` and `Alt` + `Shift` open beside
+ *  wherever they are pressed (`Ctrl`, `Cmd`, a plain `Shift` and the middle
+ *  button never reach here: `intentOf` leaves them to the browser). */
+export type Gesture = "go to a place" | "the whole window" | "read on" | "beside"
+export const gestureOf = (intent: Intent, mark: "place" | "window" | undefined): Gesture =>
+  intent !== "go" ? "beside" : mark === "window" ? "the whole window" : mark === "place" ? "go to a place" : "read on"

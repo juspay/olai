@@ -5,7 +5,7 @@ import { type Accessor,createContext,createMemo,useContext } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { elsewhereOf, ELSEWHERE_SELECTOR } from "./elsewhere.ts"
-import { gestureOf, PLACES_SELECTOR, type Finding } from "./places.ts"
+import { gestureOf, PLACES_SELECTOR, WINDOW_SELECTOR, type Finding } from "./places.ts"
 import type { Landing } from "./landing.ts"
 import type { RevealState } from "./reveal.ts"
 import { usePane } from "./pane/context.tsx"
@@ -389,9 +389,14 @@ export const follow = (target: LinkTarget, intent: Intent): void => {
    * listener hands it in, and a reader that has none (a preview card, the
    * frame bridge) READS ON even under a mark, as it holds no such face.
    */
-  const placesOwner = anchor.closest(PLACES_SELECTOR) === null ? undefined : window
-  const gesture = gestureOf(intent, placesOwner !== undefined)
-  if (placesOwner !== undefined && gesture === "go to a place") {
+  const windowMark = anchor.closest(WINDOW_SELECTOR) !== null
+  const placeMark = anchor.closest(PLACES_SELECTOR) !== null
+  const mark = windowMark ? "window" : placeMark ? "place" : undefined
+  const placesOwner = placeMark && !windowMark ? window : undefined
+  const gesture = gestureOf(intent, mark)
+  if (gesture === "the whole window") {
+    (window ?? router).open(workspace)
+  } else if (placesOwner !== undefined && gesture === "go to a place") {
     placesOwner.goTo(destination.kind === "page" ? { page: destination.route } : { whole: workspace })
   } else if (gesture === "beside") {
     // BESIDE: to the right of the pane pressed in, whatever that pane keeps —
