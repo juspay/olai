@@ -20,5 +20,9 @@
   "//markdown": "The note's tie is read with `@olai/format`'s `markdownIn`.",
   "markdown": {
     "src/server.ts": 2
+  },
+  "//search": "A palette row's `search` words field, not the Search plugin.",
+  "search": {
+    "src/browser.tsx": 1
   }
 }

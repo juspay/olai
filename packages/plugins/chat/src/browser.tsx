@@ -52,7 +52,10 @@ import { Fold } from "./browser/agents/Fold.tsx"
 import { PageHead, PageFoot } from "./browser/agents/Page.tsx"
 import { ChatPage } from "./browser/agents/ChatPage.tsx"
 import { chatPage } from "./browser/agents/route.ts"
-import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
+import { defineSelfDrawnPage, defineSelfDrawnRoute } from "olai-plugin-navigation/routes"
+import { rooms } from "olai-plugin-layout/contract"
+import { ChatsPage } from "./browser/agents/ChatsPage.tsx"
+import { chatsOf, needingYou } from "./browser/agents/chats-order.ts"
 import { browserState as outlineBrowser } from "olai-plugin-outlines/contract"
 import { holdPages } from "./browser/pages.ts"
 import { agentReadings, createAgentReadings, holdAgentReadings } from "./browser/agents/reading.ts"
@@ -178,6 +181,24 @@ export default definePlugin({
       "app.route",
       defineSelfDrawnPage(chatPage, props => <AgentsProvider value={state.agents}><ChatPage item={props.value} /></AgentsProvider>),
     )
+    const chatsPage = defineSelfDrawnRoute<{}>({
+      claims: [{ kind: "exact", path: "/chats" }],
+      parse: (pathname) => pathname === "/chats" ? {} : null,
+      href: () => "/chats",
+      breadcrumb: () => "Chats",
+      narrowable: false,
+    })
+    yield* slots.register(
+      "app.route",
+      defineSelfDrawnPage(chatsPage, () => <AgentsProvider value={state.agents}><ChatsPage /></AgentsProvider>),
+    )
+    yield* slots.register("app.palette", {
+      id: "nav-chats",
+      label: "Go to Chats",
+      hint: "The list of conversations",
+      search: "go to chats conversations agents list",
+      href: "/chats",
+    })
     // THE CHATS, FIRST AMONG THE SECTIONS: every chat holding a seat, and the
     // rest folded under them (`./browser/agents/Agents.tsx`). Above the pins
     // and the files, because it is where a person running several
@@ -277,7 +298,36 @@ import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/cont
 import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
 import { isCurrentHere } from "./browser/agents/here.ts"
 import { holdShell } from "./browser/shell.ts"
+function ChatsGlyph() {
+  return <svg viewBox="0 0 16 16" class="size-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
+  </svg>
+}
+
 export const components = {
+  /** THE CHATS ROOM: its order, its address, its glyph and its waiting count. */
+  room: definePlugin({ name: "room", needs: [rendererSlots], apply: Effect.gen(function*() {
+    const renderer = yield* rendererSlots
+    const roster = () => agentReadings()?.agents
+    const waiting = () => {
+      const agents = roster()
+      return agents === undefined ? 0 : needingYou(chatsOf(agents).seated).length
+    }
+    yield* renderer.contribute(rooms, {
+      id: "chats",
+      order: 30,
+      label: "Chats",
+      home: "/chats",
+      holds: (href) => href === "/chats" || href.startsWith("/chat/"),
+      Glyph: ChatsGlyph,
+      count: waiting,
+      said: () => {
+        const count = waiting()
+        return count === 0 ? undefined : count === 1 ? "Chats, 1 needs you" : `Chats, ${count} need you`
+      },
+      data: () => ({ "data-waiting": String(waiting()) }),
+    })
+  }) }),
   /** THE PHONE'S THUMB, DECLARED — a component of its own because it needs
    *  the shell (to open the drawer) and nothing else of this row's does. */
   thumb: definePlugin({ name: "thumb", needs: [appShell, rendererSlots], apply: Effect.gen(function*() {

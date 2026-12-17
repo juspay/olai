@@ -1,6 +1,13 @@
 {
   "files": {
     "src/Sidebar.tsx": 1,
-    "src/contract.ts": 1
+    "src/contract.ts": 1,
+    "src/FilesList.tsx": 2,
+    "src/FilesPage.tsx": 4,
+    "src/browser.tsx": 18
+  },
+  "//search": "A palette row's `search` words field, not the Search plugin.",
+  "search": {
+    "src/browser.tsx": 1
   }
 }
