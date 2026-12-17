@@ -94,12 +94,11 @@ function OneDocument(props: { readonly file: string; readonly pane: string; read
   const [root, setRoot] = createSignal<HTMLElement>()
   const wide = createWide(root, 56)
 
-
+  // A PRESS ON A TAG anywhere on the page — the body's, or a `tags:` chip
+  // in the record above it — opens the palette searching for that tag
+  // (`../tags.ts`).
   return (
     <PageWideContext value={wide}>
-    // A PRESS ON A TAG anywhere on the page — the body's, or a `tags:` chip
-    // in the record above it — opens the palette searching for that tag
-    // (`../tags.ts`).
     <section
       ref={setRoot}
       class={wide() ? "grid grid-cols-[minmax(0,1fr)_20rem] gap-6" : undefined}

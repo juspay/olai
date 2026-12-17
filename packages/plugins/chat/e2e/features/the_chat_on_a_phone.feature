@@ -114,8 +114,9 @@ Feature: The chat on a phone
     Then the typing box stays where it is while the page scrolls 200 pixels up from its end
     And there should be no page errors
 
-  Scenario: On a desktop a node's typing box stays put as the page scrolls up from its end
-    When I narrow the window
+  # Under 56rem wide the fold is drawn; 1300 tall holds the whole fold and its Latest.
+  Scenario: In a 900px window a node's typing box stays put as the page scrolls up from its end
+    When the window is 900 by 1300
     Given I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
@@ -222,8 +223,9 @@ Feature: The chat on a phone
 
   # ...and in a fold, which scrolls inside itself: the way back stands over
   # the fold's own last lines, and takes the fold, not the page, to its end.
-  Scenario: In a fold Latest stands over its last lines and takes the fold back to its end
-    When I narrow the window
+  # Under 56rem wide the fold is drawn; 1300 tall holds the whole fold and its Latest.
+  Scenario: In a 900px window a fold's Latest stands over its last lines and takes the fold back to its end
+    When the window is 900 by 1300
     Given I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
@@ -698,8 +700,9 @@ Feature: The chat on a phone
   # hold its rows.
   # The row is the last of a long list, so its fold stands far enough down
   # the page that a list opened above its line has room for every row.
-  Scenario: On a desktop a fold's model list opened at the foot of the window is whole and on screen
-    When I narrow the window
+  # Under 56rem wide the fold is drawn; 1300 tall holds the fold at the foot of the window.
+  Scenario: In a 900px window a fold's model list opened at the foot is whole and on screen
+    When the window is 900 by 1300
     Given I rewrite "house.olai" as:
       """
       {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}

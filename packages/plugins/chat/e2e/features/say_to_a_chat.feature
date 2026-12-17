@@ -565,7 +565,7 @@ Feature: Saying something to a chat without opening it
   Scenario: Opening the box asks the server about no conversation and opens no subscription: it reads the one already held
     When I ask the agent "the first of two"
     And the agent is idle
-    And I press Say on the Chats row "order", marking the wire first
+    And I open the Chats page and press Say on the Chats row "order", marking the wire first
     Then the Say turns show "the first of two"
     And nothing was asked of the server about a conversation since the mark
 

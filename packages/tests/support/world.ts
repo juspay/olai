@@ -1972,12 +1972,6 @@ export class OlaiWorld extends World {
       await roster.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       return;
     }
-    if (await room.count() === 0) {
-      const back = page.locator('a[href="/chats"]').filter({ visible: true }).first();
-      await this.press(back);
-      await roster.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-      return;
-    }
     await room.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.press(room);
     await this.waitUntil(
@@ -2233,9 +2227,7 @@ export class OlaiWorld extends World {
    *  step that types into "the chat" finds the conversation wherever the
    *  scenario put it. */
   private chatHosts(...hosts: ReadonlyArray<string>): string {
-    if (this.activeAgent === null) {
-      return `:is(${FRONT_LANE}) ${selector(PLUGIN_TESTID.chatPage)}`;
-    }
+    assert.ok(this.activeAgent, "select a node agent before addressing its conversation");
     const of = attr("data-agent", this.nodeId(this.activeAgent));
     return `:is(${FRONT_LANE}) :is(${hosts.join(", ")})${of}`;
   }

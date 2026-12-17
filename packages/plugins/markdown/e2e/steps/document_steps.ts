@@ -89,6 +89,23 @@ Then(
   },
 );
 
+Then(
+  "the document page draws its path {string} first",
+  async function (this: OlaiWorld, file: string) {
+    const page = this.frontLane().locator(`${DOCUMENT_PAGE}:visible`).first();
+    await page.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    const first = await page.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.textContent?.trim() ?? "";
+        if (text !== "") return text;
+      }
+      return "";
+    });
+    assert.equal(first, file, "the first thing the document page draws is not its path");
+  },
+);
+
 defineParameterType({
   name: "documentKind",
   regexp: /document|image|csv|page/,

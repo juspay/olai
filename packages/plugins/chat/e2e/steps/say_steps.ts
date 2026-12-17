@@ -439,18 +439,32 @@ Then("the caret is back where it was", async function (this: OlaiWorld) {
  *  the rows it is about (`nodes/named`), which the transcript's row makes
  *  wherever it is drawn. */
 const wireFrom = new WeakMap<OlaiWorld, number>();
-When("I press Say on the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
-  const row = await revealChat(this, this.nodeId(name));
+const rowOnScreen = async (world: OlaiWorld, name: string): Promise<Locator> => {
+  const row = world.wholeWindow().locator(`${selector(TESTID.agentRoster)} ${selector(TESTID.agentRow)}${attr("data-agent", world.nodeId(name))}`).first();
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  return row;
+};
+const pressSayMarked = async (world: OlaiWorld, name: string): Promise<void> => {
+  const row = await rowOnScreen(world, name);
   await row.hover();
-  const button = this.wholeWindow().locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", this.nodeId(name))}`);
+  const button = world.wholeWindow().locator(`${selector(TESTID.chatSayButton)}${attr("data-agent", world.nodeId(name))}`);
   await button.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  this.markWire();
-  wireFrom.set(this, this.socketAsks?.length ?? 0);
-  await this.press(button);
-  await this.wholeWindow().locator(`${SAY}${attr("data-chat", this.nodeId(name))}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  world.markWire();
+  wireFrom.set(world, world.socketAsks?.length ?? 0);
+  await world.press(button);
+  await world.wholeWindow().locator(`${SAY}${attr("data-chat", world.nodeId(name))}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   // THE TWO TURNS ARE DRAWN before anything is counted: what the box shows is
   // what it would have had to ask for.
-  await this.wholeWindow().locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await world.wholeWindow().locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+};
+When("I open the Chats page and press Say on the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
+  await this.open("/chats");
+  await this.showChats();
+  await rowOnScreen(this, name);
+  await pressSayMarked(this, name);
+});
+When("I press Say on the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
+  await pressSayMarked(this, name);
 });
 
 /** A HOVER ON A CHAT'S ROW in **Chats**, which draws the link preview's card
@@ -461,12 +475,20 @@ When("I hover the Chats row {string}", async function (this: OlaiWorld, name: st
 
 /** ...with the wire marked first, so everything the hover asks the server is
  *  counted by the step after. */
-When("I hover the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
-  const row = await revealChat(this, this.nodeId(name));
-  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  this.markWire();
-  wireFrom.set(this, this.socketAsks?.length ?? 0);
+const hoverMarked = async (world: OlaiWorld, name: string): Promise<void> => {
+  const row = await rowOnScreen(world, name);
+  world.markWire();
+  wireFrom.set(world, world.socketAsks?.length ?? 0);
   await row.hover();
+};
+When("I open the Chats page and hover the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
+  await this.open("/chats");
+  await this.showChats();
+  await rowOnScreen(this, name);
+  await hoverMarked(this, name);
+});
+When("I hover the Chats row {string}, marking the wire first", async function (this: OlaiWorld, name: string) {
+  await hoverMarked(this, name);
 });
 
 const ALLOWED = ["conversation/seen", "nodes/named"];

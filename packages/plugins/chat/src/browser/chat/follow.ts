@@ -208,7 +208,11 @@ export const createFollower = (at: FollowAt): Follower => {
    *  where it stands now. */
   const bind = (): void => {
     const host = scrollerNow()
-    const wanted = new Set([host, untrack(at.rows), untrack(at.content)].filter((one): one is HTMLElement => one !== undefined))
+    // On a page the document scroller is the window: the pinned foot below the
+    // transcript can grow without changing the transcript's own size, and the
+    // end of the page moves by that much. Watching the body catches it.
+    const page = host === document.documentElement ? document.body : undefined
+    const wanted = new Set([host, page, untrack(at.rows), untrack(at.content)].filter((one): one is HTMLElement => one !== undefined))
     for (const one of watched) if (!wanted.has(one)) { grown.unobserve(one); watched.delete(one) }
     for (const one of wanted) if (!watched.has(one)) { grown.observe(one); watched.add(one) }
     if (host === undefined) return

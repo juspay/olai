@@ -303,7 +303,7 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     Then the agent is idle
     When I ask the agent "the third of three"
     Then the agent is idle
-    When I hover the Chats row "install", marking the wire first
+    When I open the Chats page and hover the Chats row "install", marking the wire first
     Then the link preview contains "the third of three"
     And the link preview contains "the second of three"
     And the link preview does not contain "the first of three"

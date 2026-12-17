@@ -20,6 +20,7 @@ Feature: Documents
     Given I mark the page
     When I click the document "notes/palette.md"
     Then the document open is "notes/palette.md"
+    And the document page draws its path "notes/palette.md" first
     And the address is "/notes/palette.md"
     # A route, not a reload: the page answered in place.
     And the page has not reloaded
