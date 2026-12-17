@@ -84,7 +84,8 @@ Feature: A conversation sits in the page's margin
     And I show the done nodes
     And I open the "claude" agent on node "order"
     And the node agent's fold is ready
-    When I open the chat beside the fold on "order"
+    When I click the title of "install"
+    And I open the chat beside the fold on "order"
     Then there are 2 panes
     When I focus pane 0
     And I click the title of "order"

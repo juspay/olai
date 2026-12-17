@@ -30,33 +30,31 @@ When("I alt-click the Chats row {string}", async function (this: OlaiWorld, name
 });
 
 /**
- * THE DESK A PRESS OPENS: the thing the chat is about in the pane on the left,
- * the conversation in the pane on its right with the caret, and the
- * conversation itself arrived. The chat becomes the one the steps after this
- * address.
+ * THE CHAT'S OWN PAGE, ALONE: one pane showing the conversation with the
+ * caret, and the conversation itself arrived. The chat becomes the one the
+ * steps after this address.
  */
 Then("the chat {string} is open as a press opens it", async function (this: OlaiWorld, name: string) {
   this.activeAgent = name;
   await this.waitUntil(
-    async () => await this.frontLane().locator(`${PANE}:visible`).count() === 2,
-    "the chat's subject and its conversation to be the two panes",
+    async () => await this.frontLane().locator(`${PANE}:visible`).count() === 1,
+    "the chat's own page to be the one pane",
   );
-  await this.paneShows(1, `/chat/${this.nodeId(name)}`);
-  await this.expectAttribute(`${PANE}${attr("data-pane", "1")}`, "data-pane-focused", "true", "pane 1");
+  await this.paneShows(0, `/chat/${this.nodeId(name)}`);
+  await this.expectAttribute(`${PANE}${attr("data-pane", "0")}`, "data-pane-focused", "true", "pane 0");
   await chatPageConversationIsReady(this);
 });
 
 /**
  * WHERE A PRESS THAT NAMES NO CHAT LANDED — a "needs you" notification's, or
- * `Cmd`/`Ctrl` + `J`'s. The step does TWO things, and its words say only the
- * first:
- *
- *   - the pair's RIGHT PANE (pane 1) shows this chat's page, which is the
- *     same claim `pane {int} is showing {string}` makes, made through the
- *     same assertion (`support/world.ts`'s `paneShows`);
- *   - the steps after it address this chat, because it is now `activeAgent`.
+ * `Cmd`/`Ctrl` + `J`'s. The focused pane shows this chat's own page, and the
+ * steps after it address this chat because it is now `activeAgent`.
  */
 Then("the chat in front is {string}", async function (this: OlaiWorld, name: string) {
   this.activeAgent = name;
-  await this.paneShows(1, `/chat/${this.nodeId(name)}`);
+  const focused = this.frontLane().locator(`${PANE}[data-pane-focused="true"]`).first();
+  await this.waitUntil(
+    async () => (await focused.getAttribute("data-href")) === `/chat/${this.nodeId(name)}`,
+    `the focused pane to show the chat of ${JSON.stringify(name)}`,
+  );
 });

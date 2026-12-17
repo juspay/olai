@@ -15,7 +15,8 @@ Feature: A chat opens in the pane beside what it is about
 
   Scenario: Open beside on a row's fold puts the conversation in the pane to the right
     Given I open the outline "house.olai"
-    When I open the "claude" agent on node "install"
+    When I narrow the window
+    And I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I open the chat beside the fold on "install"
     Then there are 2 panes
@@ -43,20 +44,17 @@ Feature: A chat opens in the pane beside what it is about
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
-    # THE PLAIN PRESS FIRST: the chat's own tab, the note on the left and the
-    # conversation on the right with the caret.
+    # THE PLAIN PRESS FIRST: the chat's own page alone, with the caret.
     When I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 0 is focused
     And the chat page conversation is ready
-    # ...AND ALT FROM THE NOTE'S OWN PANE goes to the column that has it.
-    When I focus pane 0
-    And I alt-click the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
+    # ...AND ALT FROM THE SAME PANE goes to the pane that has it.
+    When I alt-click the Chats row "plan-chat"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 0 is focused
     And the conversation is drawn once
     And the chat page conversation is ready
     And there should be no page errors
@@ -65,7 +63,8 @@ Feature: A chat opens in the pane beside what it is about
   # a pasted link all restore.
   Scenario: A reload restores the split and the conversation in it
     Given I open the outline "house.olai"
-    When I open the "claude" agent on node "install"
+    When I narrow the window
+    And I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I open the chat beside the fold on "install"
     Then pane 1 is showing "/chat/install"
@@ -83,27 +82,20 @@ Feature: A chat opens in the pane beside what it is about
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
-    # THE PRESS ITSELF IS THE PAIR: the note on the left, the conversation on
-    # its right.
+    # THE PRESS OPENS THE CHAT ALONE: one pane, and the conversation in it.
     When I press the Chats row "plan-chat"
-    Then pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And I mark the page
     When I ask the agent "links"
     Then the agent's answer mentions "the cabinets note"
     When I follow the link "the cabinets note" in the agent's answer
     Then there are 2 panes
-    And pane 0 is showing "/notes/cabinets.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 0 is focused
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 1 is showing "/notes/cabinets.md"
+    And pane 1 is focused
     And the chat page conversation is ready
     And the page has not reloaded
-    # ALT STILL MEANS "TO THE RIGHT OF THE PANE I PRESSED IN", which is the
-    # only split gesture a reader had before this one.
-    When I alt-click the link "the cabinets note" in the agent's answer
-    Then there are 3 panes
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 2 is showing "/notes/cabinets.md"
     And there should be no page errors
 
   # WITH NOTHING ON ITS LEFT a chat opens the column itself — once, and then
@@ -143,9 +135,11 @@ Feature: A chat opens in the pane beside what it is about
     And the rendered link to "nowhere" is marked dead
     When I follow the link "the cabinets by name" in the agent's answer
     Then there are 2 panes
-    # THE PANE BESIDE THE CONVERSATION, which is the one on its left: the
-    # note the chat is about was there, and the link took its place.
-    And pane 0 is showing "/notes/cabinets.md"
+    # THE PANE BESIDE THE CONVERSATION: the chat stays where it is, alone in
+    # its pane, and the link opens the note to its right.
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 1 is showing "/notes/cabinets.md"
+    And pane 1 is focused
     And there should be no page errors
 
   # A PANE DRAGGED SHUT IS STILL A PANE: it keeps its page and shows a rail
@@ -154,7 +148,8 @@ Feature: A chat opens in the pane beside what it is about
   # column was a press that did nothing a person could see.
   Scenario: Shown beside opens a pane that was dragged shut, and then focuses it
     Given I open the outline "house.olai"
-    When I open the "claude" agent on node "install"
+    When I narrow the window
+    And I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I open the chat beside the fold on "install"
     Then there are 2 panes
@@ -174,9 +169,11 @@ Feature: A chat opens in the pane beside what it is about
   Scenario: The note under a chat pane says the conversation is beside it
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    And I open the outline "house.olai"
-    When I press the Chats row "plan-chat"
-    Then pane 0 is showing "/notes/plan.md"
+    And I open the document "notes/plan.md"
+    When I open the chat beside from the line
+    Then there are 2 panes
+    And pane 0 is showing "/notes/plan.md"
+    And pane 1 is showing "/chat/notes/plan.md"
     And the line says the chat is shown beside
     And the conversation is drawn once
     When I focus pane 0
@@ -186,10 +183,13 @@ Feature: A chat opens in the pane beside what it is about
 
   Scenario: A node's page under a chat pane says the conversation is beside it
     Given I open the outline "house.olai"
-    When I open the "claude" agent on node "install"
+    When I narrow the window
+    And I open the "claude" agent on node "install"
     And the node agent's fold is ready
-    And I press the Chats row "install"
-    Then pane 0 is showing "/zoom/#install"
+    When I open the node "install"
+    And I open the chat beside from the agent line
+    Then there are 2 panes
+    And pane 0 is showing "/zoom/#install"
     And pane 1 is showing "/chat/install"
     And the chat about "install" says it is shown beside
     And the conversation is drawn once

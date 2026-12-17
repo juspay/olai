@@ -1,67 +1,54 @@
 @scratch:chat
-Feature: A press in Chats opens the chat's own desk
+Feature: A press in Chats opens the chat's own page
   The sidebar's **Chats** lists the nodes and notes that have a chat, each
-  named by its item. A plain press goes to that chat's DESK — the item on the
-  left and the conversation on its right, the caret in the conversation — in
-  the window in front, and a pane already showing the conversation is simply
-  focused. The layout is the address, so the pair a press opens is the pair a
-  reload restores.
+  named by its item. A plain press goes to that chat's own page alone, with
+  the caret on it, in the pane in front. The address is the layout, so a
+  reload restores the one page a press opened.
 
   A README's chat is named after its folder wherever a chat is named, because
   every plugin's builder chat would otherwise read `README`.
 
-  Scenario: A press on a note's chat opens the note and the conversation together
+  Scenario: A press on a note's chat opens its own page alone
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 0 is focused
     And the chat page conversation is ready
-    # THE LAYOUT IS THE ADDRESS: a reload opens the same two panes.
+    # THE LAYOUT IS THE ADDRESS: a reload opens the same page.
     When I reload the page
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 0 is focused
     And there should be no page errors
 
-  # ...AND PRESSED AGAIN IT OPENS NOTHING AT ALL. The desk is the window's
-  # own layout now, so a second press neither opens a pane nor redraws one: it
-  # moves the caret to the pane that already has the conversation.
-  Scenario: A Chats press on a chat that is already its desk focuses that pane
+  # ...AND PRESSED AGAIN IT OPENS NOTHING AT ALL: the page is already the one
+  # the press names, so the second press keeps it and its caret.
+  Scenario: A second Chats press keeps the chat's own page
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And the chat page conversation is ready
-    # THE SECOND PRESS: the same two panes, and no third one.
-    When I focus pane 0
-    Then pane 0 is focused
     When I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 0 is focused
     And the chat page conversation is ready
     And there should be no page errors
 
-  Scenario: A node's chat opens beside the node's own page
+  Scenario: A node's chat opens its own page alone
     Given I open the outline "house.olai"
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I press the Chats row "install"
-    Then there are 2 panes
-    # A ROW HAS NO FILE TO OPEN, so what stands on the left is the row itself,
-    # zoomed.
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
-    And pane 1 is focused
+    Then there are 1 panes
+    And pane 0 is showing "/chat/install"
+    And pane 0 is focused
     And the chat page is about the node "install" named "install the cabinets" in "house.olai"
     And there should be no page errors
 
@@ -74,28 +61,25 @@ Feature: A press in Chats opens the chat's own desk
     Then the chat page is about the note "plugins/swatch/README.md" named "swatch"
     And there should be no page errors
 
-  # ON A PHONE NO STRIP DRAWS TABS, so the pair a press opens opens IN PLACE:
-  # the panes are the phone's own strip of tabs, the note first and the
-  # conversation in front of it.
+  # ON A PHONE A PRESS OPENS THE CHAT ALONE; ITS NAME GOES TO THE NOTE IN THIS
+  # PANE, AND BACK RETURNS TO THE CHAT.
   @phone
-  Scenario: On a phone a press opens the pair in place, and the way back stays in view
+  Scenario: On a phone a press opens the chat alone, and its name goes to the note
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then the pane tabs are shown
-    And the pane tabs read "plan | plan · chat"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And the chat page is about the note "notes/plan.md" named "plan"
-    # THE CHAT'S NAME IS THE DOOR TO THE NOTE, and beside names nothing here:
-    # the panes are a strip, so it reads *Open plan* — and the note is in it
-    # already, so the press goes to that tab rather than adding a second one.
+    # THE CHAT'S NAME IS THE DOOR TO THE NOTE, in this pane on every width.
     And the chat's name offers to open "plan"
     When I press the chat's name on its page
-    Then the pane tabs read "plan | plan · chat"
-    And pane 0 is focused
-    # ...AND THE WAY BACK TO THE CONVERSATION IS ONE TAP.
-    When I tap pane tab 1
-    Then the chat page is about the note "notes/plan.md" named "plan"
+    Then there are 1 panes
+    And pane 0 is showing "/notes/plan.md"
+    When I go back
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And the chat page conversation is ready
     # A CONVERSATION LONGER THAN THE SCREEN, and read to its end — which is
     # the whole of the complaint: the way back must be there at the bottom of
@@ -103,8 +87,7 @@ Feature: A press in Chats opens the chat's own desk
     When I ask the agent "flood"
     And the agent is idle
     And I scroll the page to its end
-    Then the pane tabs stay under the header
-    And the chat page's head stays in view
+    Then the chat page's head stays in view
     And there should be no page errors
 
   # ...AND WITH THE CHAT ALONE, which is what an address handed to somebody
@@ -123,12 +106,15 @@ Feature: A press in Chats opens the chat's own desk
     And the agent is idle
     And I scroll the page to its end
     Then the chat page's head stays in view
-    # ...and the way back is ON that head: one press puts the note in the next
-    # tab.
+    # ...and the way back is ON that head: one press goes to the note in this
+    # pane, and Back returns to the chat.
     And the chat's name offers to open "plan"
     When I press the chat's name on its page
-    Then the pane tabs are shown
-    And the pane tabs read "plan · chat | plan"
+    Then there are 1 panes
+    And pane 0 is showing "/notes/plan.md"
+    When I go back
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And there should be no page errors
 
   # THE PHONE SHOWS ONE PANE AT A TIME, so a chat opened there is the screen:
@@ -141,7 +127,8 @@ Feature: A press in Chats opens the chat's own desk
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then the pane tabs read "plan | plan · chat"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
     And the chat page fills the phone screen
@@ -198,11 +185,11 @@ Feature: A press in Chats opens the chat's own desk
     And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
     # A CONVERSATION LONGER THAN THE SCREEN, and the note beside it as a tab:
-    # the chat's name is the door, and where the panes are a strip it puts the
-    # note in the NEXT tab and goes there.
+    # Alt on the chat's name is the beside door and puts the note in the NEXT
+    # tab.
     When I ask the agent "flood"
     And the agent is idle
-    And I press the chat's name on its page
+    And I alt-click the chat's name on its page
     Then the pane tabs read "plan · chat | plan"
     And pane 1 is focused
     # THE NOTE IS READ PART WAY DOWN and left there.
@@ -244,7 +231,7 @@ Feature: A press in Chats opens the chat's own desk
     And the chat page conversation is ready
     When I ask the agent "flood"
     And the agent is idle
-    And I press the chat's name on its page
+    And I alt-click the chat's name on its page
     Then the pane tabs read "plan · chat | plan"
     When I press Alt+Left
     Then pane 0 is focused
@@ -285,7 +272,7 @@ Feature: A press in Chats opens the chat's own desk
     And the chat page conversation is ready
     When I ask the agent "links"
     Then the agent's answer mentions "the cabinets note"
-    When I press the chat's name on its page
+    When I alt-click the chat's name on its page
     Then the pane tabs read "plan · chat | plan"
     And pane 1 is focused
     # THE NOTE IS READ PART WAY DOWN and left there.

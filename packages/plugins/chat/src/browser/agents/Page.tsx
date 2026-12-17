@@ -21,7 +21,7 @@ import { AgentAbove } from "./AgentAbove.tsx"
 import { Strips } from "../chat/Strips.tsx"
 import { Conversation, FOOT } from "./Fold.tsx"
 import { AskBox } from "./AskBox.tsx"
-import { ChatBeside, useBeside } from "./ChatBeside.tsx"
+import { ChatBeside, useBeside, useMargin } from "./ChatBeside.tsx"
 
 export interface PageSession {
   readonly chat: Accessor<Chat | null>
@@ -223,7 +223,19 @@ function PageAgentLine(props: { readonly node: string; readonly own?: boolean; r
  *  the agent line on its composer (`PageHead`'s `bar`). */
 export function PageFoot(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean; readonly controls?: AgentLineControls }) {
   const beside = useBeside(() => props.node)
-  return <Show when={beside() === null}><PageConversation node={props.node} bar={props.bar} folded={props.folded} controls={props.controls} /></Show>
+  const margin = useMargin(() => props.node)
+  return <Show when={beside() === null} fallback={undefined}>
+    <Show
+      when={!margin()}
+      fallback={
+        <div class="my-6 flex items-center gap-2 text-label text-muted" data-testid={TESTID.chatMarginLine} data-agent={props.node}>
+          Shown in the margin
+        </div>
+      }
+    >
+      <PageConversation node={props.node} bar={props.bar} folded={props.folded} controls={props.controls} />
+    </Show>
+  </Show>
 }
 
 function PageConversation(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean; readonly controls?: AgentLineControls }) {

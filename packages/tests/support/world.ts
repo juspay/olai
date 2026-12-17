@@ -2215,9 +2215,10 @@ export class OlaiWorld extends World {
   get menuNode(): string | null { return this.menuNodes.get(this.page) ?? null; }
   set menuNode(node: string | null) { if (node === null) this.menuNodes.delete(this.page); else this.menuNodes.set(this.page, node); }
   /** WHERE THE ACTIVE AGENT'S CONVERSATION IS DRAWN, in the FRONT LANE: under
-   *  its row's fold, at the foot of its node page, or on its own chat page in
-   *  a pane. One selector for the three, so a step that types into "the chat"
-   *  finds the conversation wherever the scenario put it. */
+   *  its row's fold, in a wide page's right margin, at the foot of its node
+   *  page, or on its own chat page in a pane. One selector for the four, so a
+   *  step that types into "the chat" finds the conversation wherever the
+   *  scenario put it. */
   private chatHosts(...hosts: ReadonlyArray<string>): string {
     assert.ok(this.activeAgent, "select a node agent before addressing its conversation");
     const of = attr("data-agent", this.nodeId(this.activeAgent));
@@ -2230,14 +2231,14 @@ export class OlaiWorld extends World {
     return selector.includes(FRONT_LANE);
   }
   chatSelector(control: string): string {
-    return `${this.chatHosts(selector(PLUGIN_TESTID.agentFold), selector(PLUGIN_TESTID.agentPageHead), selector(PLUGIN_TESTID.agentPageFoot))} :is(${control})`;
+    return `${this.chatHosts(selector(PLUGIN_TESTID.agentFold), selector(PLUGIN_TESTID.agentPageHead), selector(PLUGIN_TESTID.agentPageFoot), selector(PLUGIN_TESTID.chatMargin))} :is(${control})`;
   }
   chat(control: string, options?: Parameters<Page["locator"]>[1]): Locator { return this.page.locator(this.chatSelector(control), options); }
   /** Settings and the standing strips (plan, tools, still running, alerts)
    *  live in the fold, in the pinned head of a node page or a phone's chat
    *  page, or on the status bar a desktop chat page pins on its composer. */
   chatLine(): Locator {
-    return this.page.locator(this.chatHosts(selector(PLUGIN_TESTID.agentFold), selector(PLUGIN_TESTID.agentPageHead), selector(PLUGIN_TESTID.agentPageFoot)));
+    return this.page.locator(this.chatHosts(selector(PLUGIN_TESTID.agentFold), selector(PLUGIN_TESTID.agentPageHead), selector(PLUGIN_TESTID.agentPageFoot), selector(PLUGIN_TESTID.chatMargin)));
   }
   /**
    * SOMETHING A DESKTOP CHAT PAGE KEEPS BEHIND ITS ONE BUTTON, pressed into
@@ -2260,7 +2261,7 @@ export class OlaiWorld extends World {
     return target;
   }
   chatRoot(): Locator {
-    return this.page.locator(this.chatHosts(selector(PLUGIN_TESTID.agentFold), selector(PLUGIN_TESTID.agentPageFoot)));
+    return this.page.locator(this.chatHosts(selector(PLUGIN_TESTID.agentFold), selector(PLUGIN_TESTID.agentPageFoot), selector(PLUGIN_TESTID.chatMargin)));
   }
   readonly nodeNames = new Map<string, string>();
   nodeId(name: string): string { return this.nodeNames.get(name) ?? name; }

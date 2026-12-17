@@ -17,7 +17,8 @@ Feature: The Chats page
     And the node agent's fold is ready
     When I open the address "/chats"
     When I press the chat "kitchen" on the Chats page
-    Then pane 1 is showing "/chat/kitchen"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/kitchen"
     And the chat page conversation is ready
     When I go back
     Then the address is "/chats"

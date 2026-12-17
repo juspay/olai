@@ -148,6 +148,9 @@ export const TESTID = {
   /** The one line a fold or a page's foot draws in place of a conversation
    *  drawn in the page's right margin. `data-agent` is the chat's key. */
   chatMarginLine: "chat-margin-line",
+  /** The conversation drawn in a page's right margin. `data-agent` is the
+   *  chat's key. */
+  chatMargin: "chat-margin",
   /** THE NOTE THIS PAGE IS ABOUT IS GONE — renamed or deleted on disk while
    *  the page was open. The sentence that says so, in place of the door:
    *  there is nothing left to start a chat about. */

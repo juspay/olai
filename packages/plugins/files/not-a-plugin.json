@@ -14,6 +14,8 @@
     "src/browser.tsx": 3
   },
   "outlines": {
+    "src/Files.tsx": 1,
+    "src/fileTree.ts": 4,
     "src/tools.ts": 7
   },
   "pdf": {

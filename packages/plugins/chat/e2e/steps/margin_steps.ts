@@ -17,13 +17,15 @@ import {
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 const PAGE_MARGIN = selector(PLUGIN_TESTID.pageMargin);
+const ANY_MARGIN = `${PAGE_MARGIN}, aside[aria-label="Margin"]`;
 const CHAT_MARGIN_LINE = selector(PLUGIN_TESTID.chatMarginLine);
 const CHAT_BESIDE_LINE = selector(PLUGIN_TESTID.chatBesideLine);
 const BACKLINKS = selector(PLUGIN_TESTID.backlinks);
 const REFERRERS = selector(PLUGIN_TESTID.documentReferrers);
 const PAGE_FOOT = selector(PLUGIN_TESTID.agentPageFoot);
 
-const margin = (world: OlaiWorld) => world.frontLane().locator(`${PAGE_MARGIN}:visible`).first();
+const margin = (world: OlaiWorld) =>
+  world.frontLane().locator(`${PAGE_MARGIN}:visible, aside[aria-label="Margin"]:visible`).first();
 
 When("I make the window wide enough for a split margin", async function (this: OlaiWorld) {
   await this.sizeWindow(2600, 1000);
@@ -36,7 +38,7 @@ Then("the page has a margin", async function (this: OlaiWorld) {
 
 Then("the page has no margin", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.frontLane().locator(PAGE_MARGIN).count()) === 0,
+    async () => (await this.frontLane().locator(ANY_MARGIN).count()) === 0,
     "the page to have no margin",
   );
 });
@@ -48,7 +50,7 @@ Then("the margin holds the conversation", async function (this: OlaiWorld) {
 
 Then("the margin has no conversation", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await margin(this).locator(`:scope ${CHAT_PANEL}:visible`).count()) === 0,
+    async () => (await margin(this).locator(`${CHAT_PANEL}:visible`).count()) === 0,
     "the margin to hold no conversation",
   );
 });
@@ -119,7 +121,7 @@ Then("the document's foot draws no referrers", async function (this: OlaiWorld) 
     if (shown === 0) return true;
     const outside = await live.locator(REFERRERS).evaluateAll(
       (found, inside) => found.filter((element) => element.closest(inside) === null).length,
-      PAGE_MARGIN,
+      ANY_MARGIN,
     );
     return outside === 0;
   }, "the document's foot to draw no referrers");

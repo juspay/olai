@@ -21,7 +21,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { RowForms, useRowForms } from "./date/memory.tsx"
 import { isOverdue, type Row, type Zoomed } from "@olai/format"
-import { createMemo, Show } from "solid-js"
+import { createMemo, createSignal, Show } from "solid-js"
 
 import { Backlinks } from "./backlinks/Backlinks.tsx"
 import { blockedIds } from "./blocked.ts"
@@ -38,7 +38,9 @@ import { useNarrowed } from "./filter/narrowed.tsx"
 import { only } from "@olai/web/client/narrow.ts"
 import { NodeBody } from "./NodeBody.tsx"
 import { PluginAsides } from "./Asides.tsx"
-import { PluginPageHead, PluginPageFoot } from "./PageFaces.tsx"
+import { PluginPageHead, PluginPageFoot, PluginPageMargin } from "./PageFaces.tsx"
+import { useInFront } from "./front.ts"
+import { createWide } from "@olai/ui-primitives/wide.ts"
 import { NodeTitle } from "./NodeTitle.tsx"
 import { NotFound } from "./NotFound.tsx"
 import { ProgressBadge } from "@olai/web/client/ProgressBadge.tsx"
@@ -108,6 +110,10 @@ function Zoom(props: {
    * to sit at (`./props/PropsDrawer.tsx`).
    */
   const undo = useUndo()
+  const [root, setRoot] = createSignal<HTMLElement>()
+  const wide = createWide(root, 64)
+  const inFront = useInFront()
+  const margin = () => wide() && inFront() !== undefined
 
   return (
     <Editable
@@ -118,14 +124,16 @@ function Zoom(props: {
       // they start at this page's own roots (`./drag/fields.ts`).
       within={within()}
     >
-      <div class="contents">
-
+      <div
+        ref={setRoot}
+        class={margin() ? "grid grow grid-cols-[minmax(0,1fr)_20rem] gap-6" : "flex grow flex-col"}
+      >
         {/* The subject is a node too — same testid a row uses — so "the
             description of X" and "the node X" mean the same record on a
             zoomed page as they do in a tree. The heading still carries
             zoom-title: that is what a scenario waits on for the route. */}
         <div
-          class="grow"
+          class={margin() ? "min-w-0" : "grow"}
           data-testid={TESTID.node}
           data-node-id={props.zoomed.shows.node.id}
           data-status={props.zoomed.status}
@@ -229,8 +237,11 @@ function Zoom(props: {
               node, and what names it in prose. Last in the header and shut by
               default, because it is the one block here that is about other
               records — everything above says what this node IS
-              (./backlinks/Backlinks.tsx). */}
-          <Backlinks id={props.zoomed.shows.node.id} />
+              (./backlinks/Backlinks.tsx). In the margin when the page is
+              wide, so the foot below draws neither. */}
+          <Show when={!margin()}>
+            <Backlinks id={props.zoomed.shows.node.id} />
+          </Show>
 
       {/* A FILTERED page says nothing here at all: the bar above it has just
           counted what it found, and a second sentence under the heading would
@@ -261,6 +272,19 @@ function Zoom(props: {
       </Show>
       <PluginPageFoot node={props.zoomed.shows.node.id} />
         </div>
+        <Show when={margin() ? inFront() : undefined}>
+          {(id) => (
+            <aside
+              aria-label="Margin"
+              data-testid={TESTID.pageMargin}
+              class="sticky top-[var(--height-chrome)] max-h-[calc(100dvh-var(--height-chrome))] self-start overflow-y-auto"
+            >
+              <PluginPageMargin node={id()} />
+              <h2 class="m-0 text-label font-semibold text-muted">Linked from</h2>
+              <Backlinks id={id()} />
+            </aside>
+          )}
+        </Show>
       </div>
     </Editable>
   )

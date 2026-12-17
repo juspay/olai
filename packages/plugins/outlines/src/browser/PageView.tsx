@@ -1,5 +1,6 @@
 import { createDoneRows } from "./pruning.ts"
-import { FocusProvider } from "./focus.ts"
+import { FocusProvider, focusedNode } from "./focus.ts"
+import { FrontContext } from "./front.ts"
 import { usePaneId } from "olai-plugin-navigation/routing"
 import { EditorMemoryProvider, editorMemory, resetEditorMemory } from "./edit/memory.ts"
 import { Dynamic, type JSX } from "@solidjs/web"
@@ -22,7 +23,7 @@ import { nameOf } from "./routing.ts"
 import { useUndo } from "./edit/undoing.ts"
 import { createEffect, createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js"
 
-import { parseFilter, samePageRequest } from "@olai/format"
+import { parseFilter, samePageRequest, type Row } from "@olai/format"
 
 import { CLEARANCE, PAGE_INSET } from "olai-plugin-layout/clearance"
 import { Empty } from "@olai/web/client/Empty.tsx"
@@ -52,6 +53,18 @@ import { revealChain } from "./fold/landing.ts"
 /** Nobody's ask has been lost — one value, because a fresh empty set per pane
  *  would be a new answer for every page that never lost one. */
 const NO_LOST: ReadonlySet<string> = new Set()
+
+const rowNodeId = (row: Row): string =>
+  row.kind === "node" || row.kind === "mirror" ? row.shows.node.id : row.at.node.id
+
+const findRow = (rows: ReadonlyArray<Row>, key: string): Row | undefined => {
+  for (const row of rows) {
+    if (row.key === key) return row
+    const under = findRow(row.children, key)
+    if (under !== undefined) return under
+  }
+  return undefined
+}
 
 /** Are these the same places to spare? The reveal is rebuilt from the page on
  *  every revision, and a fresh set of the same keys would wake the sweep — and
@@ -356,6 +369,26 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
 
   const rows = () => only(narrowing.drawn(), "tree")?.rows ?? []
   const trash = () => only(narrowing.drawn(), "trash")
+  const [editingReader, setEditingReader] = createSignal<{ readonly read: () => string | undefined } | undefined>(
+    undefined,
+    { ownedWrite: true },
+  )
+  const inFront = createMemo(() => {
+    const place = editingReader()?.read()
+    if (place !== undefined) {
+      const row = findRow(rows(), place)
+      if (row !== undefined) return rowNodeId(row)
+    }
+    const focused = focusedNode()
+    if (focused !== null) return focused
+    const shows = page()
+    if (shows?.kind === "node" && shows.zoomed.kind === "node") return shows.zoomed.shows.node.id
+    return undefined
+  })
+  const front = {
+    inFront,
+    reportPlace: (read: (() => string | undefined) | undefined) => setEditingReader(read === undefined ? undefined : { read }),
+  }
 
   const narrow = (text: string): void => {
     router.replaceIn(here(), narrowedTo(route(), text))
@@ -407,6 +440,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
       }}
     >
       <EditorMemoryProvider value={memory}><ReadingProvider reading={reading}>
+      <FrontContext value={front}>
       <NarrowedProvider narrowed={narrowing}>
         {/* THE BOX BELONGS TO THE ADDRESS, so it is drawn on what the ADDRESS
             says: every page but a document's may carry a `?q=` (`../routes.ts`'s
@@ -505,6 +539,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
         </Show>
         </div>
       </NarrowedProvider>
+      </FrontContext>
       </ReadingProvider></EditorMemoryProvider>
     </main>
   )

@@ -33,6 +33,7 @@ declare module "@olai/plugin-api/slots" {
   interface SlotDefinitions {
     "document.page.head": SlotDefinition<DocumentFace, "nothing">
     "document.page.foot": SlotDefinition<DocumentFace, "nothing">
+    "document.page.margin": SlotDefinition<DocumentFace, "nothing">
     "document.block": SlotDefinition<DocumentFenceFace, "plugin">
   }
 }
@@ -42,6 +43,8 @@ export const slotContracts = {
     "A component handed `{ file }`, the path of a Markdown note, drawn on that note's page above its text."),
   "document.page.foot": slotContract<DocumentFace>("document.page.foot", "nothing",
     "A component handed `{ file }`, the path of a Markdown note, drawn on that note's page under its text and the list of what links to it."),
+  "document.page.margin": slotContract<DocumentFace>("document.page.margin", "nothing",
+    "A component handed `{ file }`, the path of a Markdown note, drawn in the page's right margin when the page is wide."),
   "document.block": slotContract<DocumentFenceFace>("document.block", "plugin",
     "A component handed `{ text, file }`: drawn on a Markdown note's page in place of each fenced block whose language is the plugin's own name, with `text` the block's text exactly as written and `file` the note's path. Elsewhere the block is drawn as code."),
 } as const

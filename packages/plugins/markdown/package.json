@@ -8,6 +8,7 @@
     "./contract": "./src/index.ts",
     "./browser": "./src/browser.tsx",
     "./server": "./src/server.ts",
+    "./slots": "./src/slots.ts",
     "./all.css": "./src/all.css",
     "./assets": "./src/assets.ts",
     "./surface": "./src/surface.ts",
@@ -51,6 +52,7 @@
   "olai": {
     "contracts": [
       "./contract",
+      "./slots",
       "./testids",
       "./surface",
       "./wire",

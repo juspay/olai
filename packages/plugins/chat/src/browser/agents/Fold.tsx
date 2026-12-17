@@ -14,7 +14,7 @@ import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
 import { unfolded } from "./folding.ts"
 import { itemOf } from "@olai/format"
-import { ChatBeside, useBeside } from "./ChatBeside.tsx"
+import { ChatBeside, useBeside, useMargin } from "./ChatBeside.tsx"
 import { type Chat } from "../chat/state.ts"
 import { TESTID } from "../../testids.ts"
 import { History } from "./History.tsx"
@@ -51,15 +51,23 @@ export function Fold(props: { readonly node: string; readonly record?: string })
    *  conversation went (`./beside.ts`). The lease goes with it: a fold that
    *  draws one line reads nothing. */
   const beside = useBeside(() => chatRow() ?? "")
-  const shown = () => parentShown() && open() && beside() === null
+  const margin = useMargin(() => chatRow() ?? "")
+  const shown = () => parentShown() && open() && beside() === null && !margin()
   return <ShownProvider shown={shown}>
+    <Show when={margin() && chatRow()} keyed>{id =>
+      <section class="my-2 text-label text-muted" data-testid={TESTID.agentFold} data-agent={id}>
+        <div class="flex items-center gap-2" data-testid={TESTID.chatMarginLine} data-agent={id}>
+          Shown in the margin
+        </div>
+      </section>
+    }</Show>
     <Show when={open() && beside() !== null && chatRow()} keyed>{id =>
       <div class="my-2 flex items-center gap-2 rounded-surface border border-rule bg-panel px-3 py-1.5 text-label text-muted"
         data-testid={TESTID.chatBesideLine} data-agent={id}>
         <ChatBeside item={itemOf(id)} />
       </div>
     }</Show>
-    <Show when={beside() === null && started() && chatRow()} keyed>{id => {
+    <Show when={beside() === null && !margin() && started() && chatRow()} keyed>{id => {
     const { chat: conversation } = createNodeConversation(() => id)
     return <Show when={conversation()}>{current =>
     <section style={{ display: open() ? undefined : "none" }} class="my-2 rounded-surface border border-rule bg-panel shadow-raised" data-testid={TESTID.agentFold} data-agent={props.node} data-chat={id} aria-label={agents.at(id)?.title}>

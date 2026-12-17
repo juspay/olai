@@ -6,8 +6,7 @@
  *
  * - it is FOUND by the chat's own page — wherever a pane already draws the
  *   conversation, that pane is where the press goes (the drawn-once rule);
- * - it is OPENED as the pair: the chat's subject on the left and the chat on
- *   the right with the caret ({@link pairOf}).
+ * - it is OPENED as the chat's own page alone, with the caret on it.
  *
  * How the press lands is navigation's to say, and chat holds none of the
  * router's verbs to say it with.
@@ -26,12 +25,11 @@
 import { type AgentItem, itemKey, itemOf } from "@olai/format"
 import type { NavigationRouter } from "olai-plugin-navigation/routing"
 import type { Finding } from "olai-plugin-navigation/places"
-import { lone, navigateIn, openRight, type Workspace } from "olai-plugin-navigation/workspace"
+import { lone, openRight, type Workspace } from "olai-plugin-navigation/workspace"
 import { drawnIn } from "./beside.ts"
 import { talking, type Row } from "./roster.ts"
 import { unfold } from "./folding.ts"
 import { agentReadings } from "./reading.ts"
-import { routeOfItem } from "./here.ts"
 import { chatRouteOf } from "./route.ts"
 import { chatsOf, nextNeeding } from "./chats-order.ts"
 import type { Roster } from "./answered.tsx"
@@ -43,26 +41,12 @@ export const visitAgent = (row: Row): void => {
   agentReadings()?.visit(row.id)
   if (talking(row)) unfold(row.id)
 }
-/**
- * THE ITEM AND ITS CHAT, SIDE BY SIDE — the pane a press lands in becomes the
- * ITEM, and the conversation opens in a NEW pane to its right.
- *
- * COMPOSED AGAINST THE LAYOUT THAT IS OPEN, not out of thin air, and with
- * `forceNew` rather than `openRight`'s ordinary reuse of the column already
- * there — the column to the right is a page somebody put there, and opening a
- * conversation closes nothing.
- */
-export const asideOf = (workspace: Workspace, index: number, item: AgentItem): Workspace =>
-  openRight(navigateIn(workspace, index, routeOfItem(item)), index, chatRouteOf(item), true)
-/** THE PAIR A NEW DESK HOLDS: the chat's subject on the left, the chat on the
- *  right with the caret. */
-export const pairOf = (item: AgentItem): Workspace => asideOf(lone(routeOfItem(item)), 0, item)
-/** THE PLACE A PRESS ON A CHAT GOES TO: found by its own page, opened as the
- *  pair. Said by the item, so a door that has the item before the roster has
- *  its row (the palette's new chat) goes to the same place. A table
- *  (`./focus.test.ts`). */
+/** THE PLACE A PRESS ON A CHAT GOES TO: found by its own page, opened as that
+ *  page alone, with the caret on it. Said by the item, so a door that has the
+ *  item before the roster has its row (the palette's new chat) goes to the
+ *  same place. A table (`./focus.test.ts`). */
 export const placeOf = (item: AgentItem): { readonly found: Finding; readonly open: Workspace } =>
-  ({ found: { page: chatRouteOf(item) }, open: pairOf(item) })
+  ({ found: { page: chatRouteOf(item) }, open: lone(chatRouteOf(item)) })
 /** The one door a press spends: navigation's, for going to a place. */
 export type PressDoors = Pick<NavigationRouter, "goTo">
 /** THE PRESS, and the visit it marks. It unfolds nothing under the chat's
@@ -82,9 +66,8 @@ export const focusAgent = (nav: PressDoors, row: Row): void => {
  *
  * `Alt` + `Shift` asks for a pane of its OWN — the app's "open in a new pane"
  * everywhere else — so it skips the drawn-once rule and forces one. The row's
- * press spends it: the row's href is the PAIR now (`../agents/Agents.tsx`),
- * and a modifier the app owns must not be left to an address that would open
- * the subject as well.
+ * press spends it: the browser's own gestures follow the chat's page alone
+ * (`../agents/Agents.tsx`).
  */
 export type BesideDoors = Pick<NavigationRouter, "panes" | "focus" | "focusIndex" | "openRight">
 /** THE CHAT OF `item`, BESIDE PANE `from`: the pane that already draws it is

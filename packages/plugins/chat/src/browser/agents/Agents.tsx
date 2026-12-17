@@ -11,18 +11,15 @@
  * folded line, **Asleep**, holds the rest. Beside the heading, a count of the
  * chats that need you is the door to the next one.
  *
- * A press goes to the chat's own tab (`./focus.ts`'s `focusAgent`); `Alt` +
+ * A press goes to the chat's own page (`./focus.ts`'s `focusAgent`); `Alt` +
  * click, or *Open beside* in the row's `•••`, puts the conversation in the pane
  * to the right instead (`besideAgent`).
  *
- * THE ROW'S HREF IS THE PAIR, not the chat's page alone (`./focus.ts`'s
- * `pairOf`, spelled as a workspace address). Every gesture a link has —
- * *Open in new tab* in the `•••` and in the link menu, `Cmd`/`Ctrl` + click,
- * a middle button — is the browser following that href in a tab of its own,
- * and a door that landed on the conversation alone would leave the person
- * with a lone tab every later press then brings forward, with no subject
- * beside it. The plain press still goes through `focusAgent`, which can do
- * what an address cannot: find the tab that already holds this chat.
+ * THE ROW'S HREF IS THE CHAT'S OWN PAGE. Every gesture a link has — *Open in
+ * new tab* in the `•••` and in the link menu, `Cmd`/`Ctrl` + click, a middle
+ * button — is the browser following that href in a tab of its own, and the
+ * plain press goes through `focusAgent`, which can find the tab that already
+ * holds this chat.
  */
 import { ChatName } from "./ChatName.tsx"
 import { sentMarks } from "./sent.ts"
@@ -42,9 +39,9 @@ import { createNow as createTicking, outFor } from "../chat/elapsed.ts"
 import { TESTID } from "../../testids.ts"
 import { AgentMark } from "../chat/AgentMark.tsx"
 import { useAgents } from "./answered.tsx"
-import { besideAgent, focusAgent, focusNextNeeding, pairOf } from "./focus.ts"
+import { besideAgent, focusAgent, focusNextNeeding } from "./focus.ts"
+import { chatRouteOf } from "./route.ts"
 import { navigation } from "../navigation.ts"
-import { hrefOfWorkspace } from "olai-plugin-navigation/workspace"
 import { intentOf } from "@olai/surface"
 import { lastHeard, LOOK, seated, sendable, type Row } from "./roster.ts"
 import { ChatRowMenu } from "./ChatRowMenu.tsx"
@@ -66,12 +63,12 @@ const createCurrent = () => {
   return { ids, has: createMembership(ids) }
 }
 
-/** A press on a row: a plain one goes to the chat's own tab, `Alt` + click to
+/** A press on a row: a plain one goes to the chat's own page, `Alt` + click to
  *  the pane on the right, `Alt` + `Shift` to a pane of its own. All three are
  *  the app's, and all three are spelled here rather than left to the href —
- *  the href is the PAIR, and the two `Alt` gestures ask for the conversation
- *  alone. What is left is the browser's: a middle button, `Cmd`/`Ctrl` +
- *  click, which open that pair in a tab of their own. */
+ *  the href is the chat's own page, and the two `Alt` gestures ask for the
+ *  conversation beside. What is left is the browser's: a middle button,
+ *  `Cmd`/`Ctrl` + click, which open that page in a tab of their own. */
 const press = (event: MouseEvent, row: Row): void => {
   const nav = navigation()
   const intent = intentOf(event)
@@ -112,11 +109,10 @@ function ChatRow(props: {
   readonly ticking: () => number
 }) {
   const agents = useAgents()
-  /** THE PAIR, SPELLED — `hrefOfWorkspace` rather than the router's
-   *  `layoutHref`, which is the SAVED-layout spelling and drops the focus: a
-   *  tab opened from this row must land with the caret on the conversation,
-   *  as a plain press does. */
-  const href = () => hrefOfWorkspace(pairOf(itemOf(props.row.id)))
+  const router = useRouter()
+  /** THE CHAT'S OWN PAGE, spelled by the router so a browser tab opened from
+   *  this row lands where a plain press does. */
+  const href = () => router.routes.href(chatRouteOf(itemOf(props.row.id)))
   /** THE FILE AN OUTLINE CHAT'S ROW IS IN, its suffix dropped: named beside
    *  the chat's name so a person knows which outline the row belongs to. */
   const fileOf = () => {

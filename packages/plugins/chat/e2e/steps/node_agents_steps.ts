@@ -43,6 +43,7 @@ import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps.ts";
 import { CHATS_ROSTER as ROSTER, CHATS_ROW as ROW, openAsleep, revealChat } from "../chats_rows.ts";
+import { CHAT_LINE_STANDING } from "../selectors.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 
 const DOOR = selector(PLUGIN_TESTID.agentDoor);
@@ -127,10 +128,11 @@ Then(
 );
 
 export const agentStands = async (world: OlaiWorld, node: string, standing: string): Promise<void> => {
-  // ON AN OUTLINE THE ROW'S OWN DOOR SAYS THE SAME THING, without leaving
-  // the page to read the Chats list.
+  // ON AN OUTLINE THE ROW'S OWN DOOR SAYS THE SAME THING, and on a note its
+  // line does: both are drawn off the same roster, without leaving the page
+  // to read the Chats list.
   const inline = world.wholeWindow().locator(
-    `${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`,
+    `${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}, ${CHAT_LINE_STANDING}${attr("data-agent", world.nodeId(node))}`,
   ).first();
   if (await inline.isVisible().catch(() => false)) {
     await world.waitUntil(

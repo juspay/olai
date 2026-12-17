@@ -271,8 +271,13 @@ Feature: A chat about a note
   Scenario: A note whose chat is asleep leaves it asleep until the line is pressed
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "theirs"
-    And I open the document "notes/plan.md"
-    Then the note line is about the note "notes/plan.md"
+    And I open the outline "house.olai"
+    When I expand the folder "notes"
+    # THE NOTE IN A NARROW PANE, where there is no margin to draw its chat:
+    # opening it reads the roster and wakes nothing.
+    And I alt-click the document "notes/plan.md"
+    Then there are 2 panes
+    And the note line is about the note "notes/plan.md"
     And the line stands on the chat "theirs"
     And the line stands "asleep"
     And the agent "theirs" stands "asleep"
@@ -285,7 +290,7 @@ Feature: A chat about a note
     And the agent "theirs" stands "asleep"
     # ...and the press is what opens it, in the pane beside the note.
     When I open the chat from the line
-    Then pane 1 is showing "/chat/notes/plan.md"
+    Then pane 2 is showing "/chat/notes/plan.md"
     And the chat page conversation is ready
     And the agent "theirs" stands "idle"
     And there should be no page errors

@@ -13,9 +13,8 @@ Feature: The Chats list is the first thing in the column
   order, wrapping; `Cmd`/`Ctrl` + `J` and a palette row do the same, and the
   key works while somebody is typing.
 
-  A plain press on any of them goes to that chat's desk, in place: the chat's
-  subject on the left and the conversation on its right. On a phone, where one
-  pane is shown at a time, that same pair is a strip of pane tabs.
+  A plain press on any of them goes to that chat's own page, in place: the
+  conversation alone, in the pane with the caret.
 
   # ── the list, grouped by state ───────────────────────────────────────
 
@@ -299,8 +298,9 @@ Feature: The Chats list is the first thing in the column
     And I type "next chat that needs you" into the palette
     And I press the palette row "chat-next-needing"
     Then the Chats row "install" is current
-    And pane 1 is showing "/chat/install"
-    And pane 1 is focused
+    And there are 1 panes
+    And pane 0 is showing "/chat/install"
+    And pane 0 is focused
     And there should be no page errors
 
   Scenario: With nobody waiting the count is not drawn and the key does nothing
@@ -320,29 +320,28 @@ Feature: The Chats list is the first thing in the column
     And pane 0 is showing "/house.olai"
     And there should be no page errors
 
-  # ── every way of opening a row lands on the same pair ────────────────
+  # ── every way of opening a row lands on the same page ────────────────
   #
   # A row is a link, and a link has gestures a press handler never sees:
   # `Ctrl`/`Cmd` + click and the middle button. Each of them is the browser
-  # following the row's href, so the href must spell the PAIR the plain press
-  # opens: a row whose href were the conversation alone would open a window
-  # with no subject beside it.
+  # following the row's href, so the href must spell the chat's own page the
+  # plain press opens.
 
-  Scenario: A modifier click and a middle click open the same pair in a browser tab
+  Scenario: A modifier click and a middle click open the chat's own page in a browser tab
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "hinges"
     And the node agent's fold is ready
     When I meta-click the Chats row "hinges" into a browser tab
-    Then the browser tab it opened shows "/zoom/#hinges" beside "/chat/hinges"
+    Then the browser tab it opened shows "/chat/hinges"
     When I middle-click the Chats row "hinges" into a browser tab
-    Then the browser tab it opened shows "/zoom/#hinges" beside "/chat/hinges"
+    Then the browser tab it opened shows "/chat/hinges"
     And there should be no page errors
 
   # ── the phone ────────────────────────────────────────────────────────
 
   @phone
-  Scenario: On a phone the list is its page and a press opens the pair in place
+  Scenario: On a phone the list is its page and a press opens the chat alone
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
@@ -354,21 +353,17 @@ Feature: The Chats list is the first thing in the column
     When I tap the thumb "Chats"
     Then the address is "/chats"
     And Chats lists "install"
-    # THE PAIR OPENS IN PLACE — as a strip of pane tabs over one screen.
+    # THE PRESS OPENS THE CHAT ALONE, in the one pane the screen shows.
     When I press the Chats row "install"
-    # ONE PANE AT A TIME ON THIS SCREEN, so the pair is two pane tabs over the
-    # one that is shown — and the one shown is the conversation.
-    And the pane tabs are shown
-    And there are 2 pane tabs
     And there are 1 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
-    And pane 1 is focused
+    And pane 0 is showing "/chat/install"
+    And pane 0 is focused
+    And the chat page conversation is ready
     And there should be no page errors
 
   # ── a press on a desktop ─────────────────────────────────────────────
 
-  Scenario: A press on a row opens the pair in place
+  Scenario: A press on a row opens the chat's own page
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
@@ -391,9 +386,9 @@ Feature: The Chats list is the first thing in the column
     # the roster is chat's whether or not anything draws it.
     Then the Chats list is absent
     When I press "ControlOrMeta+j"
-    Then there are 2 panes
-    And pane 1 is showing "/chat/install"
-    And pane 1 is focused
+    Then there are 1 panes
+    And pane 0 is showing "/chat/install"
+    And pane 0 is focused
     And there should be no page errors
 
   Scenario: With chat off there is no list, no marks on the strip, and nothing for the key to do
@@ -455,13 +450,11 @@ Feature: The Chats list is the first thing in the column
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat", keeping its "chat-opens: beside" line
     And I open the outline "house.olai"
     # THE SWITCH IS GONE AND SO IS THE READING: every chat opens the same way
-    # now, which for a note is its page on the left and the conversation on
-    # the right.
+    # now, which for a note is the conversation's own page alone.
     When I press the Chats row "plan-chat"
-    Then there are 2 panes
-    And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
+    And pane 0 is focused
     # ...AND THE LINE IS LEFT EXACTLY WHERE IT WAS. Nothing reads this key and
     # nothing writes it, so a file carrying one comes through untouched.
     And the file "notes/plan.md" still carries the line "chat-opens: beside"

@@ -16,6 +16,7 @@ const faces = heldFaces()
 export const holdNoteFaces = faces.hold
 export const noteHeads = () => faces.hung("document.page.head")
 export const noteFeet = () => faces.hung("document.page.foot")
+export const noteMargins = () => faces.hung("document.page.margin")
 
 /** Each plugin's fence drawing, by the language it claims: its own name. */
 export const noteFences = (): ReadonlyMap<string, DocumentFenceFace> =>

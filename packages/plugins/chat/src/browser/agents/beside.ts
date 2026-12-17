@@ -25,6 +25,8 @@
 
 import { itemKey } from "@olai/format"
 import type { Route } from "olai-plugin-navigation/routes"
+import { createSignal, type Accessor } from "solid-js"
+import { heldService } from "@olai/ui-primitives/held.ts"
 
 import { chatPage } from "./route.ts"
 
@@ -65,4 +67,46 @@ export const drawnByKey = (routes: ReadonlyArray<Route>): ReadonlyMap<string, nu
  *  than a mounted layout (`./ChatBeside.tsx` reads it for its own pane). */
 export const besideOf = (at: number | undefined, here: number): number | null =>
   at === undefined || at === here ? null : at
+
+/** ONE PAGE MARGIN'S CLAIM: this pane is drawing this chat's conversation in
+ *  its margin. A claim is per pane and per key, because two panes can show
+ *  two different pages and only the one that holds the claim owns the
+ *  conversation. */
+export interface MarginClaim {
+  readonly pane: string
+  readonly key: string
+}
+
+export const marginHolds = (
+  claims: ReadonlyArray<MarginClaim>,
+  pane: string,
+  key: string,
+): boolean => claims.some((claim) => claim.pane === pane && claim.key === key)
+
+export interface MarginClaims {
+  readonly claims: Accessor<ReadonlyArray<MarginClaim>>
+  readonly hold: (token: object, pane: string, key: string) => void
+  readonly release: (token: object) => void
+}
+
+/** THE ACTIVATION'S IN-PANE CLAIMS, held by one token per mounted margin. */
+export const createMarginClaims = (): MarginClaims => {
+  const [claims, setClaims] = createSignal<ReadonlyArray<MarginClaim>>([])
+  const held = new Map<object, MarginClaim>()
+  const publish = () => setClaims([...held.values()])
+  return {
+    claims,
+    hold: (token, pane, key) => {
+      held.set(token, { pane, key })
+      publish()
+    },
+    release: (token) => {
+      if (held.delete(token)) publish()
+    },
+  }
+}
+
+const marginClaims = heldService<MarginClaims>()
+export const holdMarginClaims = marginClaims.hold
+export const currentMarginClaims = marginClaims.read
 

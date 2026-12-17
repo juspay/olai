@@ -24,6 +24,7 @@ import { holdPluginRoster } from "./browser/plugin-roster.ts"
  */
 import type {} from "olai-plugin-navigation/slots"
 import type {} from "olai-plugin-outlines/slots"
+import type {} from "olai-plugin-markdown/slots"
 import type {} from "olai-plugin-sidebar/slots"
 import { slotContracts } from "./slots.ts"
 import { chatState, type Attention, type AttentionRow } from "./attention.ts"
@@ -48,7 +49,9 @@ import { besideItem, focusAgent, goToNextNeeding } from "./browser/agents/focus.
 import { CrumbMark } from "./browser/agents/AgentAbove.tsx"
 import { trackCamera } from "./browser/chat/camera.ts"
 import { Fold } from "./browser/agents/Fold.tsx"
+import { Margin } from "./browser/agents/Margin.tsx"
 import { PageHead, PageFoot } from "./browser/agents/Page.tsx"
+import { createMarginClaims, holdMarginClaims } from "./browser/agents/beside.ts"
 import { ChatPage } from "./browser/agents/ChatPage.tsx"
 import { chatPage } from "./browser/agents/route.ts"
 import { defineSelfDrawnPage, defineSelfDrawnRoute } from "olai-plugin-navigation/routes"
@@ -141,6 +144,7 @@ export default definePlugin({
         // lent to a label that has no owner to ask with
         // (`./browser/agents/called.ts`).
         titles: createDrawnTitles(),
+        margins: createMarginClaims(),
         // WHICH PAGE A CHAT IS ABOUT, for a tab's dot: chat's own reading of
         // which item a page is (`./browser/agents/here.ts`).
         isCurrent: isCurrentHere,
@@ -153,6 +157,7 @@ export default definePlugin({
     yield* Effect.acquireRelease(Effect.sync(() => holdFolding(state.folding)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdCloses(state.closes)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdDrawnTitles(state.titles)), stop => Effect.sync(stop))
+    yield* Effect.acquireRelease(Effect.sync(() => holdMarginClaims(state.margins)), stop => Effect.sync(stop))
     // ...and the history list's own open/shut, the same owner and the same
     // lifetime as the fold beside it (`./browser/agents/history.ts`).
     yield* Effect.acquireRelease(Effect.sync(() => holdHistory(state.history)), stop => Effect.sync(stop))
@@ -169,6 +174,7 @@ export default definePlugin({
     // this activation. Page faces consume them too; claiming them twice would
     // refuse the activation. Reverse cleanup removes the page before that owner.
     yield* slots.register("outline.page.foot", props => <AgentsProvider value={state.agents}><PageFoot {...props} /></AgentsProvider>)
+    yield* slots.register("outline.page.margin", props => <AgentsProvider value={state.agents}><Margin node={props.node} /></AgentsProvider>)
     // A CONVERSATION'S OWN PAGE, as a self-drawn route — the address every
     // door that opens a chat goes to (`./browser/agents/route.ts`). It is
     // registered on this row rather than in a component of its own because
@@ -243,6 +249,7 @@ export default definePlugin({
     // document page places).
     yield* (yield* rendererSlots).contribute(noteLine,
       props => <AgentsProvider value={state.agents}><NoteLine path={props.path} /></AgentsProvider>)
+    yield* slots.register("document.page.margin", props => <AgentsProvider value={state.agents}><Margin file={props.file} /></AgentsProvider>)
     // THIS PLUGIN'S WRITTEN KEY IS NOT DRAWN AS A PROPERTY. The tie is what a
     // chat IS, and it is already on screen as itself — the row's own face.
     // Drawn as a chip as well it is the same fact twice, spelled as machinery

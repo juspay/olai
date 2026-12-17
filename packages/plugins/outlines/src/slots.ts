@@ -110,6 +110,7 @@ declare module "@olai/plugin-api/slots" {
     "outline.row.fold": SlotDefinition<NodeFace, "nothing">
     "outline.page.head": SlotDefinition<NodeFace, "nothing">
     "outline.page.foot": SlotDefinition<NodeFace, "nothing">
+    "outline.page.margin": SlotDefinition<NodeFace, "nothing">
     "outline.row.placement": SlotDefinition<{ readonly inRows: boolean }, "kind">
     "outline.row.chip": SlotDefinition<PropChip, "kind">
     "outline.row.pane": SlotDefinition<PropPane, "kind">
@@ -129,6 +130,8 @@ export const slotContracts = {
     "A component handed `{ node }`, the id of the row whose own page it is (`/zoom/#<id>`), drawn at the top of that page; a whole file's page draws none."),
   "outline.page.foot": slotContract<NodeFace>("outline.page.foot", "nothing",
     "A component handed `{ node }`, the id of the row whose own page it is (`/zoom/#<id>`), drawn at the foot of that page; a whole file's page draws none."),
+  "outline.page.margin": slotContract<NodeFace>("outline.page.margin", "nothing",
+    "A component handed `{ node, record? }`, drawn in the page's right margin while that row is in front."),
   "outline.row.placement": slotContract<{ readonly inRows: boolean }>("outline.row.placement", "kind",
     "A `{ inRows }` for one of the plugin's own property kinds: `inRows: false` leaves a property of that kind out of the row's properties, for a plugin that draws it somewhere else."),
   "outline.row.chip": slotContract<PropChip>("outline.row.chip","kind",

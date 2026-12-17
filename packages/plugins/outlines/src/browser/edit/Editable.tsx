@@ -69,7 +69,7 @@ import { useUndo } from "./undoing.ts"
  */
 
 import { printAddress, type Row } from "@olai/format"
-import { type Accessor, createEffect, createMemo, createSignal, onSettled, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, onCleanup, onSettled, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
 import { createFoldReading } from "../fold/reading.ts"
@@ -89,6 +89,7 @@ import { createSelection, type Selection, SelectionProvider } from "../select/se
 import { SelectionBar } from "../select/SelectionBar.tsx"
 import { createEditor, EditorProvider, type Zooming } from "./editing.tsx"
 import { useEditorMemory } from "./memory.ts"
+import { useReportPlace } from "../front.ts"
 
 interface EditableProps {
   /** What is drawn — half of where `↑`/`↓` go, of where a row that has moved
@@ -169,6 +170,9 @@ function EditablePage(props: EditableProps) {
     },
   }
   const editor = createEditor(page, selection, moving, zooming, memory)
+  const reportPlace = useReportPlace()
+  reportPlace?.(() => editor.where().place ?? undefined)
+  onCleanup(() => { reportPlace?.(undefined) })
   const dragging = createDragging({ selection })
   const sweeping = createSweeping(selection, () => surface)
 

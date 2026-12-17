@@ -264,8 +264,8 @@ When("I press the Chats strip mark {string}", async function (this: OlaiWorld, n
 // *Open in new tab* in the menu a right button opens, `Ctrl`/`Cmd` + click and
 // the middle button. The last three are the browser following the row's own
 // href, so what that href SPELLS is the whole of whether they agree with the
-// press — and the href spells the pair (`../../src/browser/agents/focus.ts`'s
-// `pairOf`), which is what these steps read back off the page that opens.
+// press — and the href spells the chat's own page, which is what these steps
+// read back off the page that opens.
 
 /** The page a gesture opened in a browser tab of its own, kept for the step
  *  that reads it and closed there. */
@@ -299,20 +299,13 @@ When("I {word}-click the Chats row {string} into a browser tab", async function 
   await openedTab.waitForLoadState("domcontentloaded");
 });
 
-Then("the browser tab it opened shows {string} beside {string}", async function (this: OlaiWorld, left: string, right: string) {
+Then("the browser tab it opened shows {string}", async function (this: OlaiWorld, href: string) {
   const opened = openedTab;
   assert.ok(opened !== null, "no browser tab was opened");
-  const paneAt = (index: number) => opened.locator(`${PANE}${attr("data-pane", String(index))}`).first();
-  const showing = async () => [
-    await paneAt(0).getAttribute("data-href"),
-    await paneAt(1).getAttribute("data-href"),
-  ];
+  const pane = opened.locator(`${PANE}${attr("data-pane", "0")}`).first();
   await this.waitUntil(
-    async () => {
-      const [first, second] = await showing();
-      return first === left && second === right;
-    },
-    `the opened browser tab to show ${left} beside ${right}, and it shows ${JSON.stringify(await showing())}`,
+    async () => (await opened.locator(PANE).count()) === 1 && (await pane.getAttribute("data-href")) === href,
+    `the opened browser tab to show ${href}`,
     HYDRATION_TIMEOUT,
   );
   await opened.close();

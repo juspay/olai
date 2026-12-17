@@ -60,6 +60,7 @@ export function Standing(props: { readonly node: string; readonly record?: strin
       <Show when={roster.engines().length > 0}>
         <button type="button" class={`${QUIET_PILL} ${OFFER_REVEAL} gap-1 border-dashed whitespace-nowrap`}
           data-testid={TESTID.agentStart} data-agent={props.node} disabled={starting()}
+          onMouseDown={event => event.preventDefault()}
           onClick={event => {
             event.stopPropagation()
             // Availability decides the gesture, not how many engine plugins
@@ -131,6 +132,7 @@ export function AgentStanding(props: { readonly row: Row; readonly fold: string 
       disabled={!talking(props.row)}
       data-testid={TESTID.agentStanding} data-agent={props.row.id} data-standing={props.row.standing}
       aria-expanded={talking(props.row) ? (unfolded(props.fold) ? "true" : "false") : undefined}
+      onMouseDown={event => event.preventDefault()}
       onClick={event => { event.stopPropagation(); unfolded(props.fold) ? fold(props.fold) : unfold(props.fold) }}>
       <StandingWords row={props.row} />
     </button>

@@ -201,6 +201,12 @@ When("I press tie it again", async function (this: OlaiWorld) {
  *  page's control and not a fold's somewhere behind it. */
 When("I close the chat from the chat page", async function (this: OlaiWorld) {
   const close = page(this).locator(selector(TESTID.chatCloseAgent));
+  if (!(await close.isVisible().catch(() => false))) {
+    const controls = page(this).locator(CHAT_MODEL_CONTROLS);
+    if (await controls.isVisible().catch(() => false)) {
+      await this.press(controls);
+    }
+  }
   await close.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.press(close);
 });
@@ -266,6 +272,12 @@ When("I press the chat's name on its page", async function (this: OlaiWorld) {
   const door = page(this).locator(CHAT_SUBJECT_DOOR);
   await door.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.press(door);
+});
+
+When("I alt-click the chat's name on its page", async function (this: OlaiWorld) {
+  const door = page(this).locator(CHAT_SUBJECT_DOOR);
+  await door.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.press(door, "click", ["Alt"]);
 });
 
 /** What the name offers, read off the link's DESCRIPTION: the door is an

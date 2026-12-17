@@ -22,10 +22,14 @@ import { useRouter, useShown } from "olai-plugin-navigation/routing"
 import { TESTID as IDS_NAVIGATION } from "olai-plugin-navigation/testids"
 import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
 import { basenameOf, nameOf, type Row, shownRecord } from "@olai/format"
-import { createEffect, Show } from "solid-js"
+import { createEffect, createSignal, Show } from "solid-js"
 import { READING_TITLE } from "@olai/web/client/look.ts"
+import { createWide } from "@olai/ui-primitives/wide.ts"
 import { Breadcrumbs } from "./Breadcrumbs.tsx"
 import { servedDirectory } from "./vault.ts"
+import { useInFront } from "./front.ts"
+import { PluginPageMargin } from "./PageFaces.tsx"
+import { Backlinks } from "./backlinks/Backlinks.tsx"
 
 import type { Declared } from "./declared.ts"
 import { openFolds } from "./fold/memory.ts"
@@ -78,6 +82,10 @@ export function OutlinePage(props: {
     const directory = servedDirectory()
     return directory === undefined ? basenameOf(props.file) : nameOf(directory.claims(), props.file)
   }
+  const [root, setRoot] = createSignal<HTMLElement>()
+  const wide = createWide(root, 64)
+  const inFront = useInFront()
+  const margin = () => wide() && inFront() !== undefined
 
   /**
    * LAND at the row the address named, once there is a page to land in — the
@@ -274,7 +282,11 @@ export function OutlinePage(props: {
   )
 
   return (
-    <>
+    <div
+      ref={setRoot}
+      class={margin() ? "grid grow grid-cols-[minmax(0,1fr)_20rem] gap-6" : "flex grow flex-col"}
+    >
+      <div class={margin() ? "flex min-w-0 flex-col" : "contents"}>
       {/* THE FILE'S OWN NAME, above the tree: the crumb that leads back to
           the file, and the name it is called by without the suffix its kind
           claimed. Not sticky — it is the page's heading, not chrome. */}
@@ -326,6 +338,20 @@ export function OutlinePage(props: {
           </div>
         </Show>
       </Editable>
-    </>
+      </div>
+      <Show when={margin() ? inFront() : undefined}>
+        {(id) => (
+          <aside
+            aria-label="Margin"
+            data-testid={IDS_OUTLINES.pageMargin}
+            class="sticky top-[var(--height-chrome)] max-h-[calc(100dvh-var(--height-chrome))] self-start overflow-y-auto"
+          >
+            <PluginPageMargin node={id()} />
+            <h2 class="m-0 text-label font-semibold text-muted">Linked from</h2>
+            <Backlinks id={id()} />
+          </aside>
+        )}
+      </Show>
+    </div>
   )
 }

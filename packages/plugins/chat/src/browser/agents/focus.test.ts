@@ -4,7 +4,7 @@
  *
  *  WHERE a press lands is navigation's own table
  *  (`olai-plugin-navigation`'s `places.test.ts`). What is chat's is what the
- *  place IS: found by the chat's own page, opened as the pair. */
+ *  place IS: found by the chat's own page, opened as that page alone. */
 import { describe, expect, test } from "bun:test"
 import type { Finding } from "olai-plugin-navigation/places"
 import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"

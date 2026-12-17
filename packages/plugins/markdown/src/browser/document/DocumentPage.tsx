@@ -7,6 +7,7 @@ import { servedDirectory } from "../vault.ts"
 import { TESTID } from "olai-plugin-markdown/testids"
 import { bodyKind, type Custom } from "@olai/format"
 import { createMemo, createSignal, For, Show } from "solid-js"
+import { createWide } from "@olai/ui-primitives/wide.ts"
 import { QUIET_WORD } from "@olai/web/client/pill.ts"
 
 import { DeleteFile } from "../files.tsx"
@@ -19,7 +20,7 @@ import { isServed, useDocument, useDocumentEditor } from "./documents.tsx"
 import { Rendered } from "./Rendered.tsx"
 import { consumeMinted } from "./minted.ts"
 import { referrersMemory } from "../memory.ts"
-import { noteFeet, noteHeads } from "../faces.ts"
+import { noteFeet, noteHeads, noteMargins } from "../faces.ts"
 
 import { useRouter } from "olai-plugin-navigation/routing"
 import { seekPressedTag } from "../tags.ts"
@@ -84,13 +85,23 @@ function OneDocument(props: { readonly file: string; readonly pane: string; read
   // for is created open or not at all.
   const editor = useDocumentEditor(props.pane, props.file, consumeMinted(props.file))
   const editing = editor.editing
+  const [root, setRoot] = createSignal<HTMLElement>()
+  const wide = createWide(root, 64)
 
 
   return (
     // A PRESS ON A TAG anywhere on the page — the body's, or a `tags:` chip
     // in the record above it — opens the palette searching for that tag
     // (`../tags.ts`).
-    <section data-testid={TESTID.documentPage} data-file={props.file} data-tag-seek="true" onClick={seekPressedTag}>
+    <section
+      ref={setRoot}
+      class={wide() ? "grid grid-cols-[minmax(0,1fr)_20rem] gap-6" : undefined}
+      data-testid={TESTID.documentPage}
+      data-file={props.file}
+      data-tag-seek="true"
+      onClick={seekPressedTag}
+    >
+      <div class={wide() ? "min-w-0" : "contents"}>
       <header class="mb-6">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h1 class="m-0 max-w-full break-all font-mono text-label tracking-tight text-muted">{props.file}</h1>
@@ -165,9 +176,22 @@ function OneDocument(props: { readonly file: string; readonly pane: string; read
           be blank on exactly the saved page whose bytes never cross the
           wire. */}
       <Show when={nudge()}>{text => <div data-testid={TESTID.documentNudge} class="text-label text-alarm">{text()}</div>}</Show>
-      <Referrers file={props.file} reading={reading} table={servedDirectory()?.asked} href={router.routes.href} memory={referrersMemory.read()!} />
-      {/* ...and under the text and its referrers — `document.page.foot`. */}
-      <For each={noteFeet()}>{(one) => { const Face = one.face; return <Face file={props.file} /> }}</For>
+      <Show when={!wide()}>
+        <Referrers file={props.file} reading={reading} table={servedDirectory()?.asked} href={router.routes.href} memory={referrersMemory.read()!} />
+        {/* ...and under the text and its referrers — `document.page.foot`. */}
+        <For each={noteFeet()}>{(one) => { const Face = one.face; return <Face file={props.file} /> }}</For>
+      </Show>
+      </div>
+      <Show when={wide()}>
+        <aside
+          aria-label="Margin"
+          class="sticky top-[var(--height-chrome)] max-h-[calc(100dvh-var(--height-chrome))] self-start overflow-y-auto"
+        >
+          <For each={noteMargins()}>{(one) => { const Face = one.face; return <Face file={props.file} /> }}</For>
+          <h2 class="m-0 text-label font-semibold text-muted">Linked from</h2>
+          <Referrers file={props.file} reading={reading} table={servedDirectory()?.asked} href={router.routes.href} memory={referrersMemory.read()!} />
+        </aside>
+      </Show>
     </section>
   )
 }

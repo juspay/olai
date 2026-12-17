@@ -28,10 +28,10 @@
 
 import { type Accessor, createMemo, Show } from "solid-js"
 import { type AgentItem, itemKey } from "@olai/format"
-import { useHere, useRouter, type Router } from "olai-plugin-navigation/routing"
+import { useHere, usePaneId, useRouter, type Router } from "olai-plugin-navigation/routing"
 
 import { TESTID } from "../../testids.ts"
-import { besideOf, drawnIn } from "./beside.ts"
+import { besideOf, currentMarginClaims, drawnIn, marginHolds } from "./beside.ts"
 import { drawnChatsOf } from "../navigation.ts"
 import { chatRouteOf } from "./route.ts"
 import { LINE_VERB } from "./verb.ts"
@@ -73,6 +73,18 @@ export const useBeside = (key: Accessor<string>): Accessor<number | null> => {
   const router = useRouter()
   const here = useHere()
   return createMemo(() => besideOf(drawnChatsOf()?.of(router)[key()], here()))
+}
+
+/** THE CONVERSATION IS DRAWN IN THIS PANE'S RIGHT MARGIN. A claim is the
+ *  margin's lease: while it holds, a fold under the row and the page's foot
+ *  draw one line instead of the conversation, and no second transcript is
+ *  mounted. */
+export const useMargin = (key: Accessor<string>): Accessor<boolean> => {
+  const pane = usePaneId()
+  return createMemo(() => {
+    const claims = currentMarginClaims()
+    return claims !== undefined && marginHolds(claims.claims(), pane(), key())
+  })
 }
 
 /**
