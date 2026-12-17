@@ -86,7 +86,7 @@ test("a silent socket holds the keep-alive too", () => {
   expect(end.got).toEqual([]);
   // ...and the check still counts as answered at the route: what the page
   // does with silence is the page's.
-  expect(hold.checkAnsweredSince({ sockets: 0, checks: 0 })).toBe(true);
+  expect(hold.checkAnsweredSince({ sockets: 0, checks: 0, order: 0 })).toBe(true);
 });
 
 test("release keeps arrival order and drops what a closed socket was owed", () => {
@@ -94,9 +94,9 @@ test("release keeps arrival order and drops what a closed socket was owed", () =
   const first = pageEnd();
   const second = pageEnd();
   const a = hold.opened(first);
+  const b = hold.opened(second);
   hold.hold("everything");
   hold.fromServer(a, line({ _tag: "Chunk", requestId: "1", values: [1] }));
-  const b = hold.opened(second);
   hold.fromServer(b, line({ _tag: "Chunk", requestId: "2", values: [2] }));
   hold.fromServer(a, line({ _tag: "Chunk", requestId: "1", values: [3] }));
   hold.fromServer(b, line({ _tag: "Exit", requestId: "2", exit: {} }));
@@ -106,6 +106,34 @@ test("release keeps arrival order and drops what a closed socket was owed", () =
   expect(second.got.map((one) => JSON.parse(one)._tag)).toEqual(["Chunk", "Exit"]);
   hold.fromServer(b, line({ _tag: "Chunk", requestId: "5", values: [] }));
   expect(second.got.length).toBe(3);
+});
+
+test("a socket the tab opens while another is silent answers", () => {
+  const hold = new WireHold();
+  const first = pageEnd();
+  const second = pageEnd();
+  const a = hold.opened(first);
+  hold.hold("everything");
+  const b = hold.opened(second);
+  hold.fromServer(a, line({ _tag: "Pong" }));
+  hold.fromServer(b, line({ _tag: "Pong" }));
+  expect(first.got).toEqual([]);
+  expect(second.got.length).toBe(1);
+});
+
+test("a socket is replaced once it has closed and the tab has opened another after that", () => {
+  const hold = new WireHold();
+  const a = hold.opened(pageEnd());
+  const since = hold.mark();
+  // A second connection beside the first replaces nothing, open or closed.
+  const b = hold.opened(pageEnd());
+  expect(hold.replacedSince(since)).toBe(false);
+  hold.closed(b);
+  expect(hold.replacedSince(since)).toBe(false);
+  hold.closed(a);
+  expect(hold.replacedSince(since)).toBe(false);
+  hold.opened(pageEnd());
+  expect(hold.replacedSince(since)).toBe(true);
 });
 
 test("only the answers to an asked request are held, and every other frame arrives when it does", () => {
