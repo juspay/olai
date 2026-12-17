@@ -748,8 +748,8 @@ const waitAtThePage = async (still: () => boolean = () => true): Promise<boolean
 const LOGIN_LIMIT_MS = 20_000
 
 /**
- * THE PINNED CLAUDE ADAPTER'S OWN REMOTE TEST, reproduced — `acp-agent.js`
- * (0.81.2) computes `isRemote` from exactly these five, and on a remote session
+ * THE PINNED CLAUDE ADAPTER'S OWN REMOTE TEST, reproduced — `auth-methods.js`
+ * (0.117.1) computes `isRemote` from exactly these five, and on a remote session
  * it offers only its full-screen TUI login instead of the paste-a-code methods.
  *
  * A FAKE THAT FEELS REMOTE IS THE POINT: `olai-plugin-claude` strips these from
@@ -4338,7 +4338,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       }
       // What the pinned Claude CLI says when `set_model` names a model the
       // account is not entitled to (`fable_unavailable`), as the adapter
-      // (0.81.2) forwards it: the SDK's `errorToResult` makes the thrown
+      // (0.117.1) forwards it: the SDK's `errorToResult` makes the thrown
       // `Error` a `-32603` and keeps the sentence in `data.details`.
       if (value === refusedForAccount()) {
         const name = MODEL_ROWS.find(row => row.value === value)?.name ?? value

@@ -57,7 +57,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 - the account it is signed in as[^account]
 - the model, which you can change[^model]
-- how full the model's context is, such as `22k/1M`[^context][^compact]
+- how much context is used and where it compacts, such as `22k/1M`[^context][^compact]
 - **Working…**, **Waiting on you** or **Ready**
 - chips for the plan, tools, running tasks and sleep[^chips]
 
@@ -65,7 +65,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 ## Type while the agent works
 
-Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a running turn.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
+Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) puts your words into the running turn.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
 
 <details>
 <summary>What the word under your message means</summary>
@@ -118,11 +118,13 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     The closed block at the foot of this page covers the agent's other settings and `/model`.
 
-[^context]: `22k/1M` means the conversation holds 22,000 tokens of the 1,000,000 the model takes. The agent sends that number several times during a turn, so it moves while the agent works. It is a fraction rather than a percentage because the limit changes with the model.
+[^context]: `22k/1M` means the conversation holds 22,000 tokens of the 1,000,000 it stops growing at. The agent sends it several times a turn, so it moves while the agent works. A fraction rather than a percentage, because the limit changes.
 
     An agent that reports no number leaves the line blank, which is different from a conversation that has spent nothing and says `0/200k`. You see that before a new conversation's first turn, and when you open a stored conversation, which replays its messages without any report of usage. The next turn fills the number in.
 
-[^compact]: olai tells a Claude Code conversation where to compact only when you choose a size in the chat plugin's `compact-at` setting. By default it sends none, and Claude Code's own settings decide. `auto-compact` at `no` stops olai sending a size and removing the variables that would override those settings ([Claude Code](plugins/claude.md), [chat](plugins/chat.md)).
+[^compact]: The chat plugin's `compact-at` setting tells Claude Code where to compact. At `model-limit`, the default, it compacts when the model's window is nearly full. `auto-compact` at `no` stops this and the variables that override Claude Code's settings. The second number is where the conversation compacts for being full when olai told the agent, and the model's window otherwise.
+
+    A Claude Code chat over 200k left idle for about 54 minutes may be compacted by the adapter before then.
 
 [^chips]: Each chip is there only while it has something to show: **Plan 2/5**, **✓ 4 tools** (a **×** when one did not connect), **2 running** and **Sleep · On**, which reads **Alert** for a chat that does not sleep. Clicking a chip opens that list over the conversation, with its own buttons, such as **Tidy memory** and the switches. Click it again or press `Escape` to close it. On a phone the lists sit under the agent line instead.
 
@@ -130,9 +132,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^grow]: The box grows with the message, up to two fifths of the window you can see, then scrolls. Once sent, it is two lines again, or one on a phone.
 
-[^cancel]: Pressing **Cancel** stops the turn and nothing else. A message waiting behind it is answered next.
+[^cancel]: Pressing **Cancel** stops the turn. A message waiting behind it is the agent's to keep or drop: Claude Code drops it, leaving it unanswered for you to send again. A message waiting for a turn olai started is still sent.
 
-[^interrupt]: An interruption reaches the running turn, throwing away whatever the agent was in the middle of. Once a conversation has queued a message, it stops offering the control for the rest of its life, and `Alt` + `Enter` then sends an ordinary message. A new conversation offers the control again. A message that waited for a turn olai started is marked *Queued* too, and leaves the control offered.
+[^interrupt]: An interruption reaches the running turn and changes what the agent does next. Claude Code takes the words in at its next step, so a running command finishes first. The control stays on offer after a message has queued. A message that waited for olai's turn is marked *Queued* too.
 
 [^plan]: An agent that sends a plan draws **Execution plan**, listing the steps it has not started, the one it is on and the ones it has finished. Each update from the agent replaces the whole plan, an empty plan removes it, and starting another conversation clears it.
 
@@ -156,8 +158,6 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 Besides the model, an agent may offer settings such as how much reasoning it does, which mode it operates in, or a switch such as fast mode, under whatever names and values that agent chooses. You can change all of them while the conversation is idle, and changing the model can change which of the others are offered. If the agent refuses a change, olai keeps the value the agent confirmed and shows the agent's reason.
 
 Claude Code also takes `/model` typed in the box. The agent line then names the model the agent is running, and it changes one turn late: the agent announces the model as a turn starts, so the turn that ran the command still names the model it began on. A model the picker does not list is shown under the identifier it arrived as, and never rounded to the nearest model in the list.
-
-The agent reads its account again at every handshake, every conversation it opens and the start of every turn, so a `/login` you run elsewhere shows up on your next message.
 
 A model you chose comes back after a restart, and the agent line names it before you type. A model you switched to in a terminal while olai was not running is overwritten, because olai reapplies what it recorded. If the agent will not take the model olai asks for, the conversation opens on the model the agent chose instead, with the reason on a line of its own.
 
