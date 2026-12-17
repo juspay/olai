@@ -74,9 +74,8 @@ Feature: A promoted setting is not a control here
     And there should be no page errors
 
   @phone
-  Scenario: On a phone the link opens Preferences from the drawer
+  Scenario: On a phone the link opens Preferences
     Given I open the app
-    When I tap the burger
     And I open the plugins panel
     And I follow the Set in Preferences link on "git"
     Then the preferences are open

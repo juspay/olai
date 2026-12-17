@@ -71,7 +71,7 @@ Feature: The agent composes Now from the kit's widgets
     When I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
     And the left column of Now reads "date line, agent line, headline, day ribbon, Needs you, Agenda"
-    And the right column of Now reads "In motion, Later, Now chat"
+    And the right column of Now reads "Later, Now chat"
     And widget 2 on Now holds "order the worktop, measure the alcove"
     And nothing on Now runs past its box
     And there should be no page errors
@@ -82,7 +82,7 @@ Feature: The agent composes Now from the kit's widgets
     And I open the app
     When I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
-    And the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, In motion, Later, Now chat, Agenda"
+    And the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, Later, Now chat, Agenda"
     And nothing on Now runs past its box
     And there should be no page errors
 
@@ -91,9 +91,9 @@ Feature: The agent composes Now from the kit's widgets
     And the window is 1900 by 1000
     And I open the app
     When I pick "Claude Code" to update Now
-    Then the right column of Now reads "In motion, Later, Now chat"
+    Then the right column of Now reads "Later, Now chat"
     When the desktop window narrows to 900 pixels
-    Then the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, In motion, Later, Now chat, Agenda"
+    Then the phone's Now page reads "date line, agent line, headline, day ribbon, Needs you, Later, Now chat, Agenda"
     And nothing on Now runs past its box
     And there should be no page errors
 

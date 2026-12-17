@@ -91,7 +91,7 @@ export default definePlugin({
 
     yield* slots.register("app.header", {
       place: "cluster",
-      body: () => <Show when={live() && preparation.ready()}><Commit /></Show>,
+      body: () => <Show when={live() && preparation.ready() && desktop()}><Commit /></Show>,
       status: status.read,
     })
     // The phone's news belongs below the header, before the page content.

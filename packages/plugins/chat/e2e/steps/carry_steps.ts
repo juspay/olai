@@ -291,5 +291,6 @@ Then("transcript grips leave the lane rail and words clear", async function(this
 });
 
 When("I click sidebar file {string}", async function(this: OlaiWorld, path: string) {
+  await this.showFiles();
   await this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`).click();
 });

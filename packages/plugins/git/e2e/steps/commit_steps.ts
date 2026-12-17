@@ -365,8 +365,13 @@ When("I resume auto-commit", async function (this: OlaiWorld) {
 When("I open the commit panel", async function (this: OlaiWorld) {
   const panel = this.wholeWindow().locator(COMMIT_PANEL);
   if (!(await panel.isVisible())) {
-    await this.openStatus();
-    await this.wholeWindow().locator(`${COMMIT_PILL}, ${COMMIT_BANNER}`).click();
+    const banner = this.wholeWindow().locator(COMMIT_BANNER).filter({ visible: true }).first();
+    if ((await banner.count()) > 0) {
+      await banner.click();
+    } else {
+      await this.openStatus();
+      await this.wholeWindow().locator(COMMIT_PILL).filter({ visible: true }).first().click();
+    }
   }
   await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });

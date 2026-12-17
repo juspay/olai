@@ -72,7 +72,7 @@ export const showPane = (router: Router, index: number): void => {
 export const useBeside = (key: Accessor<string>): Accessor<number | null> => {
   const router = useRouter()
   const here = useHere()
-  return createMemo(() => besideOf(drawnChatsOf()?.of(router)[key()], here()))
+  return createMemo(() => besideOf(drawnChatsOf()?.of(router)[key()], here()), { name: "beside.of" })
 }
 
 /** THE CONVERSATION IS DRAWN IN THIS PANE'S RIGHT MARGIN. A claim is the
@@ -84,7 +84,7 @@ export const useMargin = (key: Accessor<string>): Accessor<boolean> => {
   return createMemo(() => {
     const claims = currentMarginClaims()
     return claims !== undefined && marginHolds(claims.claims(), pane(), key())
-  })
+  }, { name: "margin.holds" })
 }
 
 /**

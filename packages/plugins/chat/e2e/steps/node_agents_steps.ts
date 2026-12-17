@@ -868,7 +868,10 @@ Then("the agent start pill on {string} is absent", async function (this: OlaiWor
   await startFor(this, node).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 Then("node agent {string} is unfolded", async function (this: OlaiWorld, node: string) {
-  await this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane()
+    .locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}, ${selector(PLUGIN_TESTID.chatMargin)}${attr("data-agent", this.nodeId(node))}`)
+    .first()
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 Then("the agent engine menu offers {string}", async function (this: OlaiWorld, engine: string) {
   await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu)).getByRole("menuitem", { name: engine, exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });

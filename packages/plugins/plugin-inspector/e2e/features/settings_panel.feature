@@ -243,7 +243,6 @@ Feature: Edit plugin settings on the panel
   @phone
   Scenario: The phone panel uses one column without horizontal overflow
     Given I open the app
-    When I tap the burger
     And I open the plugins panel
     Then the plugins panel has one column and fits the phone
     When I expand the plugin "kolu"

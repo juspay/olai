@@ -126,7 +126,7 @@ import { Question } from "./Question.tsx"
 import { createLevelOwner, resetLevelMemory } from "./level-owner.ts"
 import { LevelView } from "./LevelView.tsx"
 import { PALETTE_ROW } from "./row-testids.ts"
-import { createHeadings, SectionHeading } from "./sections.tsx"
+import { SectionHeading, withSections } from "./sections.tsx"
 import { Shortcuts } from "./Shortcuts.tsx"
 
 /** WHERE an alarm sits in this panel: a full-width band between the box and
@@ -509,14 +509,19 @@ export function Palette(props: {
     // as hits arrive; its Enter takes it at once for the same reason. When the
     // typed row is offered, the bare row for that prefix is not.
     const typed = query().trim()
+    // THE CAPTURE ROW STANDS FOR THE WHOLE TIME SOMEBODY TYPES: hiding it while
+    // the answer settles tore the row down and rebuilt it on every keystroke,
+    // under a reader who had already seen it. Its `taking` waits for the
+    // answer instead, so Enter before the search answers still captures
+    // nothing (`../settled.ts`'s Taking, spent by `confirm`).
     const captures: ReadonlyArray<PaletteItem> =
-      box().kind === "filter" && typed !== "" && depth() === 0 && paletteAsking() === null && nodes.settled()
+      box().kind === "filter" && typed !== "" && depth() === 0 && paletteAsking() === null
         ? prefixes().map((prefix) => ({
           id: `prefix-${prefix.value}`,
           label: `${prefix.label}: ${typed}`,
           section: "Capture",
           search: "",
-          taking: atOnce,
+          taking: nodes.settled() ? atOnce : () => {},
           action: { kind: "capture" as const, prefix, text: typed },
         }))
         : []
@@ -533,7 +538,6 @@ export function Palette(props: {
       ...captures,
     ]
   }, { equals: sameList, name: "palette.items" })
-  const rowHeading = createHeadings(items)
 
   /** Everything this modal is holding, put down — one spelling, because the
    *  two moments that need it (opening, and closing) are the same list, and a
@@ -1298,39 +1302,40 @@ export function Palette(props: {
                       and {@link PaletteItem.id} already promises the id is unique
                       in this list, which is what makes it a key. */}
                   <For
-                    each={items()}
-                    keyed={(item) => item.id}
+                    each={withSections(items())}
+                    keyed={(entry) => entry.key}
                     fallback={
                       <li class="px-3 py-2 text-label text-muted">
                         No matches
                       </li>
                     }
                   >
-                    {(item, index) => (
-                      <li>
-                        <Show when={rowHeading(item().id)}>{(text) => <SectionHeading text={text()} />}</Show>
-                        <Result
-                          table={fileTable()}
-                          href={actionHref(router.routes, item().action)}
-                          onNavigate={navigated}
-                          label={item().label}
-                          mark={item().mark}
-                          from={item().from}
-                          needles={needles()}
-                          hint={item().hint ?? (item().action.kind === "level" ? "›" : undefined)}
-                          place={item().place}
-                          props={item().props}
-                          faces={paletteCrumbs()}
-                          active={lit(index())}
-                          testids={PALETTE_ROW}
-                          id={item().id}
-                          onHover={() => {
-                            setChosen(true)
-                            cursor.to(index())
-                          }}
-                          onSelect={() => runItem(item())}
-                        />
-                      </li>
+                    {(entry) => (
+                      <Show when={entry().heading} fallback={
+                        <li>
+                          <Result
+                            table={fileTable()}
+                            href={actionHref(router.routes, entry().item!.action)}
+                            onNavigate={navigated}
+                            label={entry().item!.label}
+                            mark={entry().item!.mark}
+                            from={entry().item!.from}
+                            needles={needles()}
+                            hint={entry().item!.hint ?? (entry().item!.action.kind === "level" ? "›" : undefined)}
+                            place={entry().item!.place}
+                            props={entry().item!.props}
+                            faces={paletteCrumbs()}
+                            active={lit(entry().index!)}
+                            testids={PALETTE_ROW}
+                            id={entry().item!.id}
+                            onHover={() => {
+                              setChosen(true)
+                              cursor.to(entry().index!)
+                            }}
+                            onSelect={() => runItem(entry().item!)}
+                          />
+                        </li>
+                      }>{(text) => <li role="presentation"><SectionHeading text={text()} /></li>}</Show>
                     )}
                   </For>
                 </ul>

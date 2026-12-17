@@ -56,7 +56,6 @@ Feature: Asking for a plugin
     # through writing a folder is exactly what this is.
     And the plugin page is "building"
     And the plugin page's status says "the files are still landing"
-    And the Plugins row "bar-beside" is marked "working"
 
     # ...AND THE CONVERSATION IS BESIDE IT, which is what makes watching one get
     # built one screen rather than two. Nothing was written on the plugin's own
@@ -66,6 +65,10 @@ Feature: Asking for a plugin
     And the conversation building "bar-beside" is beside the page
     And the builder was told how to write a plugin exactly once
     And the agent has answered "draws a tiny bar beside any number" exactly once
+    # The sidebar's Plugins row is in the Files list; with the conversation
+    # beside it that column is Chats, so this last look opens Files and leaves
+    # the split it has already asserted.
+    And the Plugins row "bar-beside" is marked "working"
     And there should be no page errors
 
   @scratch:plugins

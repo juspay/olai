@@ -2080,6 +2080,7 @@ export class OlaiWorld extends World {
     wanted: ReadonlyArray<string>,
     what: string,
   ): Promise<void> {
+    await this.showFiles();
     const links = this.page.locator(testid);
     await this.waitUntil(
       async () => (await links.count()) === wanted.length,

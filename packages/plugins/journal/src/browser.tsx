@@ -24,7 +24,7 @@ import { DayPage } from "./browser/day/DayPage.tsx"
 import { TodayEntry } from "./browser/sidebar.tsx"
 import { followCalendar } from "./browser/calendar/fold.ts"
 import { followAgendaPart } from "./browser/agenda/fold.ts"
-import { agenda as agendaKind, day as dayKind, dayRoute } from "./browser/routes.ts"
+import { agenda as agendaKind, agendaRoute, day as dayKind, dayRoute } from "./browser/routes.ts"
 import { entryMark, name as nowRow, nowLineAct, nowPart, nowPartHref, nowRunning } from "olai-plugin-now/contract"
 import { AgendaPart } from "./browser/agenda/Part.tsx"
 import { createEntryMark } from "./browser/agenda/entry.tsx"
@@ -205,7 +205,9 @@ export const components = {
       // readiness is handed to the circuit rather than gating its creation:
       // a press answered before goTo can name the agenda prints as the home
       // address.
-      const ready = createMemo(() => !!journalReady(), { name: "journalRemindersReady" })
+      const ready = createMemo(() =>
+        !!journalReady() && (!nowServed() || route.routes.href(agendaRoute) === "/now/agenda"),
+        { name: "journalRemindersReady" })
       // The services this activation was handed, as values: the hold above
       // publishes them to the faces, and is not read back here, where its
       // write has not been applied yet.

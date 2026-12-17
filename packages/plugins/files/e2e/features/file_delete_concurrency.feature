@@ -54,7 +54,6 @@ Feature: File deletion rechecks the content and references that arrive while it 
     And I mark the page
     When I press Delete file
     And I open another browser tab
-    And I press the sidebar shortcut
     And I open the plugins panel
     And I switch the plugin "files" off
     And I switch the plugin "files" on

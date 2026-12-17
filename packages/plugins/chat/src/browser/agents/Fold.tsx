@@ -59,10 +59,10 @@ function FoldedChat(props: { readonly node: string; readonly id: string; readonl
 export function Fold(props: { readonly node: string; readonly record?: string }) {
   const agents = useAgents()
   const parentShown = useShown()
-  const open = createMemo(() => unfolded(props.record ?? props.node))
-  const started = createMemo<boolean>((was = false) => was || open())
+  const open = createMemo(() => unfolded(props.record ?? props.node), { name: "fold.open" })
+  const started = createMemo<boolean>((was = false) => was || open(), { name: "fold.started" })
   /** THE CHAT AT THIS ROW — a node's chat is its own row's. */
-  const chatRow = createMemo(() => agents.at(props.node)?.id)
+  const chatRow = createMemo(() => agents.at(props.node)?.id, { name: "fold.chatRow" })
   /** ...and the pane that is already drawing it, which is where this fold's
    *  conversation went (`./beside.ts`). The lease goes with it: a fold that
    *  draws one line reads nothing. */

@@ -8,7 +8,7 @@
  * agent line and the conversation — no page prop, because the margin is not a
  * page.
  */
-import { createEffect, createMemo, createSignal, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js"
 import type { AgentItem } from "@olai/format"
 import { usePane } from "olai-plugin-navigation/pane"
 import { usePaneId } from "olai-plugin-navigation/routing"
@@ -97,20 +97,28 @@ function Present(props: { readonly id: string }) {
   const pane = usePaneId()
   const here = usePane()
   const index = () => here?.index ?? 0
+  // THE ACTIVATION'S CLAIMS, read once for this mount: the slot face is
+  // withdrawn with the activation that holds them, so the holder is this
+  // margin's for as long as it is drawn. Reading it in the effect made the
+  // holder's own swap (a plugin change with a page open) both a cause of the
+  // memo reading the claim and a cause of the effect writing it, so every
+  // `useMargin` reader saw the new holder with the stale (empty) claim for a
+  // frame and ran again when this effect filled it (Solid's EFFECT_RELAY_TEAR).
+  const claims = untrack(currentMarginClaims)
   // One token per mount; the claim follows the mounted margin and leaves with
   // it. The activation's claims are held in beside.ts, beside the rule that
   // reads them.
   createEffect(
-    () => ({ claims: currentMarginClaims(), pane: pane(), index: index(), id: props.id }),
+    () => ({ pane: pane(), index: index(), id: props.id }),
     (seen) => {
       const token = {}
-      seen.claims?.hold(token, seen.pane, seen.index, seen.id)
-      return () => seen.claims?.release(token)
+      claims?.hold(token, seen.pane, seen.index, seen.id)
+      return () => claims?.release(token)
     },
   )
   const owns = () => {
-    const claims = currentMarginClaims()?.claims()
-    return claims !== undefined && marginOwner(claims, props.id)?.pane === pane()
+    const held = claims?.claims()
+    return held !== undefined && marginOwner(held, props.id)?.pane === pane()
   }
   return (
     <Show when={page()} keyed>

@@ -25,8 +25,10 @@
 import * as assert from "node:assert/strict"
 
 import { Then, When } from "@olai/tests/harness/runner.ts"
-import { HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
+import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
+import { selector } from "@olai/web/testlib"
 
 import { PAGE, PANEL_NEW, SECTION, SECTION_EMPTY, SECTION_MARK, SECTION_NEW, SECTION_ROW, sectionRowFor } from "./faces.ts"
 
@@ -43,7 +45,8 @@ Then("the sidebar has a Plugins section", async function (this: OlaiWorld) {
  * has to reach this tab before the furniture can follow it.
  */
 Then("the sidebar has no Plugins section", async function (this: OlaiWorld) {
-  await this.showFiles()
+  const filesRoom = this.wholeWindow().locator(`${selector(PLUGIN_TESTID.room)}${attr("data-room", "files")}`)
+  if ((await filesRoom.count()) > 0) await this.showFiles()
   await this.waitUntil(
     async () => (await this.wholeWindow().locator(SECTION).count()) === 0,
     "the Plugins section to leave the sidebar",

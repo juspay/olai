@@ -75,11 +75,11 @@ Feature: Messages sent while Codex works steer its current turn
     Then the chat shows a tool call named "Mark done"
     And the tool call says which outline it touched
     And the chat says the write "Done"
-    When I press the node "order" in the write
-    Then the node "order" is focused
     When I unfold the tool call
     Then the tool call is called "olai: outlines_done" underneath
     And the tool call's reply is shown once
+    When I press the node "order" in the write
+    Then the node "order" is focused
 
   Scenario: Codex's olai read has a title and outline with no write story
     When I drop row "order" into the conversation

@@ -323,7 +323,7 @@ When("I approve the plugin {string}", async function (this: OlaiWorld, word: str
     return now !== null && now !== "review" && now !== "paused" && now !== "building"
   }, `the serve to answer the approval of "${word}"`, HYDRATION_TIMEOUT)
   await this.connectionLive(`the wire to be live again after approving "${word}"`)
-  await this.returnTo(was)
+  if (this.place() !== was) await this.returnTo(was)
 })
 
 /** ...and the second of the three, under `•••`: a plugin somebody is

@@ -286,7 +286,7 @@ function Zoom(props: {
       >
         <Tree rows={props.rows} />
       </Show>
-      <Show when={!wide()}><PluginPageFoot node={props.zoomed.shows.node.id} /></Show>
+      <Show when={!wide() || !pageMarginHolds(props.zoomed.shows.node.id)}><PluginPageFoot node={props.zoomed.shows.node.id} /></Show>
         </div>
         <Show when={marginId()}>
           {(id) => (

@@ -176,5 +176,6 @@ Feature: Starting a new outline from the sidebar
     When I create the outline "plans/next.olai" from the sidebar
     Then the address is "/plans/next.olai"
     And the new outline box is gone
+    And I expand the folder "plans"
     And the outline list links to "plans/next.olai"
     And there should be no page errors

@@ -17,7 +17,7 @@ import type { PaletteOption } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
 import { LIST_ROOM } from "./box.ts"
 import { secondChord } from "@olai/web/client/keys.ts"
-import { createHeadings, SectionHeading } from "./sections.tsx"
+import { createHeadings, SectionHeading, withSections } from "./sections.tsx"
 
 /**
  * AN OPEN LEVEL, drawn in the list's place: a group's rows under their
@@ -45,7 +45,6 @@ export function LevelView(props: {
   readonly onSubmit: (second?: boolean) => void
 }) {
   const router = useRouter()
-  const rowHeading = createHeadings(() => props.items)
   const optionHeading = createHeadings(() => props.options ?? [])
   const busy = () => props.busy
   /** The level's own face, where it has one (`./levels.ts`'s `body`). */
@@ -67,36 +66,37 @@ export function LevelView(props: {
             data-testid={TESTID.paletteList}
           >
             <For
-              each={props.items}
-              keyed={(item) => item.id}
+              each={withSections(props.items)}
+              keyed={(entry) => entry.key}
               fallback={
                 <Show when={props.live.level.hint === undefined}>
                   <li class="px-3 py-2 text-label text-muted">No matches</li>
                 </Show>
               }
             >
-              {(item, index) => (
-                <li>
-                  <Show when={rowHeading(item().id)}>{(text) => <SectionHeading text={text()} />}</Show>
-                  <Result
-                    table={fileTable()}
-                    href={actionHref(router.routes, item().action)}
-                    onNavigate={props.onNavigate}
-                    label={item().label}
-                    mark={item().mark}
-                    from={item().from}
-                    needles={props.needles}
-                    hint={item().hint ?? (item().action.kind === "level" ? "›" : undefined)}
-                    place={item().place}
-                    props={item().props}
-                    faces={paletteCrumbs()}
-                    active={props.lit(index())}
-                    testids={PALETTE_ROW}
-                    id={item().id}
-                    onHover={() => props.onHover(index())}
-                    onSelect={() => props.onSelect(item())}
-                  />
-                </li>
+              {(entry) => (
+                <Show when={entry().heading} fallback={
+                  <li>
+                    <Result
+                      table={fileTable()}
+                      href={actionHref(router.routes, entry().item!.action)}
+                      onNavigate={props.onNavigate}
+                      label={entry().item!.label}
+                      mark={entry().item!.mark}
+                      from={entry().item!.from}
+                      needles={props.needles}
+                      hint={entry().item!.hint ?? (entry().item!.action.kind === "level" ? "›" : undefined)}
+                      place={entry().item!.place}
+                      props={entry().item!.props}
+                      faces={paletteCrumbs()}
+                      active={props.lit(entry().index!)}
+                      testids={PALETTE_ROW}
+                      id={entry().item!.id}
+                      onHover={() => props.onHover(entry().index!)}
+                      onSelect={() => props.onSelect(entry().item!)}
+                    />
+                  </li>
+                }>{(text) => <li role="presentation"><SectionHeading text={text()} /></li>}</Show>
               )}
             </For>
             <LevelHint text={props.live.level.hint} />

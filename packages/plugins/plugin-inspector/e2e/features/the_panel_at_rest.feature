@@ -53,8 +53,8 @@ Feature: The plugins panel reads as headings, one line per plugin
   Scenario: A row with nothing to reveal has no chevron
     Given I open the app
     When I open the plugins panel
-    Then the plugin "tabs" line reads "Tabs" beside its labelled enable switch
-    And the plugin "tabs" has nothing to reveal
+    Then the plugin "link-preview" line reads "Link previews" beside its labelled enable switch
+    And the plugin "link-preview" has nothing to reveal
     And there should be no page errors
 
   @scratch:good

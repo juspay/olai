@@ -491,6 +491,25 @@ function BranchAt(props: {
   const shownId = createMemo(() => shownRecord(props.row).node.id)
   const rowElement = useRowElement(() => props.row.at.node.id, shownId)
 
+  /** A press reaches for a control in this row before the click does. The
+   *  focus it puts on that control must not change which row the margin is
+   *  about yet: on a wide page the row that was in front loses its line
+   *  saying the conversation is in the margin, and if that row sits above
+   *  this one the shift happens between mousedown and mouseup, so the click
+   *  lands on whatever moved under the pointer instead of the control the
+   *  reader pressed. Keyboard focus still selects at once - no pointer is
+   *  down - and a press selects when its click arrives, after the control
+   *  has answered. */
+  let pointerDown = false
+  let pointerUpTimer: number | undefined
+  const releasePointer = (): void => {
+    if (pointerUpTimer !== undefined) window.clearTimeout(pointerUpTimer)
+    pointerUpTimer = window.setTimeout(() => {
+      pointerDown = false
+      pointerUpTimer = undefined
+    }, 0)
+  }
+
   /** Is this row PICKED, and is it in the air? Two facts about the same row and
    *  neither is the caret's: a pick is a set of places
    *  (`./select/selection.ts`), and a row being carried is one the drop is not
@@ -583,7 +602,33 @@ function BranchAt(props: {
       // found rather than computed: a mirror of the node wears it too, and
       // either will do.
       data-focused={focused() ? "true" : undefined}
+      onPointerDown={() => {
+        pointerDown = true
+        if (pointerUpTimer !== undefined) {
+          window.clearTimeout(pointerUpTimer)
+          pointerUpTimer = undefined
+        }
+      }}
+      onPointerUp={releasePointer}
+      onPointerCancel={releasePointer}
+      onPointerLeave={releasePointer}
+      onClick={event => {
+        if (!pointerDown) return
+        pointerDown = false
+        if (pointerUpTimer !== undefined) {
+          window.clearTimeout(pointerUpTimer)
+          pointerUpTimer = undefined
+        }
+        if (
+          event.target.closest(`[data-testid="${TESTID.newRow}"]`) !== null ||
+          event.target.closest(`[data-testid="${TESTID.zoom}"]`) !== null ||
+          event.target.closest("[data-outline-fold]") !== null ||
+          event.target.closest(`[data-testid="${TESTID.node}"]`) !== event.currentTarget
+        ) return
+        selectNode(foldIdOf(props.row))
+      }}
       onFocusIn={event => {
+        if (pointerDown) return
         // A nested row's focus bubbles through its ancestors. Only the row
         // containing the actual control claims it; a portal keeps that claim
         // while the reader moves into the palette or row menu.

@@ -31,6 +31,33 @@ export const createHeadings = (rows: Accessor<ReadonlyArray<{ readonly id: strin
   return (id: string) => headings[id]
 }
 
+/**
+ * THE LIST AS ENTRIES: a heading entry before the first row of each contiguous
+ * section, then the row itself, each with a KEY OF ITS OWN. Kept as one list
+ * rather than a heading inside the first row because the first row of a section
+ * changes as results arrive: the heading stays the same node (keyed by its
+ * section) instead of being torn down on the old row and drawn again on the
+ * new one.
+ */
+export type Sectioned<A> =
+  | { readonly key: string; readonly heading: string; readonly item?: undefined; readonly index?: undefined }
+  | { readonly key: string; readonly item: A; readonly index: number; readonly heading?: undefined }
+
+export const withSections = <A extends { readonly id: string; readonly section?: string }>(
+  items: ReadonlyArray<A>,
+): ReadonlyArray<Sectioned<A>> => {
+  const out: Array<Sectioned<A>> = []
+  let before: string | undefined
+  items.forEach((item, index) => {
+    if (item.section !== undefined && item.section !== before) {
+      out.push({ key: `section:${item.section}`, heading: item.section })
+    }
+    before = item.section
+    out.push({ key: item.id, item, index })
+  })
+  return out
+}
+
 export const SectionHeading = (heading: { readonly text: string }) => (
   <p
     class="m-0 px-3 pb-0.5 pt-2 text-caption font-semibold uppercase tracking-wider text-muted"

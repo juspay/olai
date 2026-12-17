@@ -40,7 +40,6 @@ Feature: Selective commits remain usable on a phone
     When I open the commit panel
     And I draft the commit message "record after restoring git"
     And I tap the commit banner
-    And I press the sidebar shortcut
     And I open the plugins panel
     And I switch the plugin "git" off
     And I close the plugins panel
@@ -52,7 +51,6 @@ Feature: Selective commits remain usable on a phone
     And I press "Escape"
     Then the phone commit banner says 2 uncommitted
     And the phone commit banner sits below the header
-    When I press the sidebar shortcut
     And I open the commit panel
     Then the commit message still reads "record after restoring git"
     When I submit the drafted commit

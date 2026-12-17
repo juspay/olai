@@ -353,7 +353,9 @@ When("I return to the conversation's outline", async function(this: OlaiWorld) {
   const control = standing(this, node);
   if (await control.count() === 0 || await control.getAttribute("data-standing") === "unbound") return;
   if (await control.getAttribute("aria-expanded") !== "true") await this.press(control);
-  await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () =>
+    await fold(this, node).isVisible().catch(() => false) || await marginOf(this, node).count() > 0,
+    `the conversation for ${node} in its fold or margin`, HYDRATION_TIMEOUT);
 });
 Then("the history picker on {string} is still open", async function(this: OlaiWorld, node: string) {
   const fold = this.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", this.nodeId(node))}`);

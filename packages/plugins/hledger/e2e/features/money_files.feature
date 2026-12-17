@@ -33,7 +33,7 @@ Feature: A ledger file in the vault
     And the ledger row "money/wallet.hledger" reads "wallet.hledger"
     # …and the outlines beside them are untouched: a vault that gained a kind
     # did not lose the one `Daily/2026-08.olai` lives in.
-    And the "outline-olai" rows listed are "Daily/2026-08.olai, garden.olai, house.olai"
+    And the "outline-olai" rows listed are "garden.olai, house.olai, Daily/2026-08.olai"
     And there should be no page errors
 
   Scenario: The noun the kind answers to is what a missing ledger is called
