@@ -28,7 +28,7 @@
   },
   "//now": "The time word (a variable or Date.now()), and the Now plugin's declared seats: `nowRunning`, the agenda part's address (`nowPartRoute`/`nowPartHref`), the entry mark, and the part the agenda draws on its page.",
   "now": {
-    "src/browser.tsx": 19,
+    "src/browser.tsx": 21,
     "src/browser/agenda/fold.ts": 1,
     "src/browser/agenda/owed.ts": 1,
     "src/browser/now.ts": 3,
