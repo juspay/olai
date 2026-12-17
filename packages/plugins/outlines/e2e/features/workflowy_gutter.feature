@@ -57,9 +57,11 @@ Feature: Workflowy gutter
     And I expand the node "kitchen"
     Then the node "kitchen" shows no collapsed halo
 
-  Scenario: On a pointer device the menu and triangle are hidden until hover
+  Scenario: On a pointer device a row without the caret hides its menu and triangle until hover
     # The negative half of hover-reveal: without this, permanently-visible
-    # controls would still pass every "is revealed" scenario.
+    # controls would still pass every "is revealed" scenario. The caret's row
+    # carries its own actions under the line (`the_caret_rows_actions.feature`),
+    # so this is about a row without the caret.
     Given the node "kitchen" is expanded
     Then the node menu of "kitchen" is hidden
     And the collapse control of "kitchen" is hidden
@@ -79,7 +81,8 @@ Feature: Workflowy gutter
     # the plugins' verbs, the rarely reached under `More ›`, and the verb that
     # takes a subtree away under a rule of its own. The row's own fold is the
     # triangle beside the `•••`, so the menu does not repeat it; the two "all"
-    # folds are in `More ›`.
+    # folds are in `More ›`. The caret's row reaches this same menu through
+    # its `⋯` (`the_caret_rows_actions.feature`).
     When I open the node menu of "kitchen"
     Then the node menu reads, in order:
       | Zoom in        |

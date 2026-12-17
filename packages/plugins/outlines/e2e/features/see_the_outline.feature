@@ -22,6 +22,12 @@ Feature: See the outline
     And the node "demo" is a child of "kitchen"
     And the node "handles" is a child of "install"
 
+  Scenario: An outline file's page heads with its file crumb and its name
+    Then the outline page draws its file crumb "house.olai"
+    And the outline page heading reads "house"
+    And the outline page heading sits under its file crumb
+    And the outline page heading is set in the serif
+
   Scenario: A node waiting on unfinished work says so in the mark column
     # `hinges` is `after` `order`, and `order` is under way — so `hinges`
     # cannot start yet. That is the same KIND of fact as whether it has

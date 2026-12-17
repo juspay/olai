@@ -126,6 +126,11 @@ export const COMPLETION_ITEM_PLACE = selector(TESTID.completionItemPlace);
 export const EDIT_NUDGE = selector(TESTID.editNudge);
 /** The way in on a page with no rows at all. */
 export const START_LINE = selector(TESTID.startLine);
+/** The outline page's heading, named by its file without its claimed
+ *  suffix, under the file crumb. */
+export const OUTLINE_PAGE_TITLE = selector(TESTID.outlinePageTitle);
+/** The actions a row shows under its line while the caret is in it. */
+export const ROW_ACTIONS = selector(TESTID.rowActions);
 /** The face a PANE wears while a row is held over it that cannot land there —
  *  the drag's other answer, and never drawn beside the line. `data-file` is the
  *  file that said no, and the sentence inside is the one the selection bar says

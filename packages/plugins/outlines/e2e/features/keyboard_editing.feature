@@ -178,15 +178,19 @@ Feature: Keyboard editing
     Then a new row is being typed
     And the row being typed lines up with the title of "hinges"
 
-  Scenario: The row holding the caret says so
+  Scenario: The row holding the caret says so and carries its actions
     # Walking with the arrows moved a blinking cursor and nothing else, which
     # in a tree of a hundred rows is a pixel nobody finds.
     When I click the title of "handles"
     Then the row "handles" holds the caret
     And no other row holds the caret
+    And the row "handles" carries its actions
+    And no other row carries actions
     When I press "ArrowDown"
     Then the row "hinges" holds the caret
     And no other row holds the caret
+    And the row "hinges" carries its actions
+    And the row "handles" does not carry actions
 
   Scenario: An abandoned empty row writes nothing
     When I click the title of "handles"
