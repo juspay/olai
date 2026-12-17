@@ -71,7 +71,7 @@ Feature: A program on this machine reads what Now holds
     When I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
     When I read Now from a terminal
-    Then the terminal's widgets stand where the page's do
+    Then the terminal's widgets match the page's order, width and seat
     And the terminal's day is the page's day
     And the terminal's timeline is the page's timeline
     And there should be no page errors

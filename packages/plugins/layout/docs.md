@@ -1,6 +1,6 @@
 # Layout
 
-The `layout` plugin draws the frame around every page: the top bar, the list column, the pages in the middle, and a phone's bar of buttons.[^seats]
+The `layout` plugin draws the frame around every page: the header, the list column, the pages in the middle, and a phone's bar of buttons.[^seats]
 
 ## The header
 
@@ -55,7 +55,7 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 [^list]: The list column does not resize. The command **Go to Files** and the words in the header reach the lists without a list column.
 
-[^narrow]: On a phone there are no columns: one pane is on screen at a time, and a split is a strip of tabs pinned under the header while the page scrolls. The tab in front looks like a desktop tab, on the page's own paper. So a conversation in one tab and the document it is about in the next are always one tap apart ([chat.md](chat.md)).
+[^narrow]: On a phone there are no columns: one pane is on screen at a time, and a split is a strip of tabs pinned under the header while the page scrolls. The tab in front is marked in ink on the page's own paper. So a conversation in one tab and the document it is about in the next are always one tap apart ([chat.md](chat.md)).
 
 [^pane]: A pane's line shows a document's name without its suffix, such as `garden`, or the page's label where it has no file name, in ink for the pane you are in. Its close button, named `Close garden`, is drawn when you point at the pane or reach it with `Tab`, and always on a touch screen. The narrow strip a collapsed pane leaves behind is named `Expand garden`, and wears the same accent line when it is the pane you are in.
 
@@ -73,11 +73,11 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 | Place | Takes |
 | --- | --- |
 | `layout.rooms` | a place: its id, order, label, home, list, glyph and count; layout draws the header words and the phone's bar from them |
-| `layout.tools` | a control, with its own order and desktop place: `header` (the top bar) or `health` (the foot of the health dot's list) |
+| `layout.tools` | a control, with its own order and desktop place: `header` (the header) or `health` (the foot of the health dot's list) |
 | `layout.thumbs` | a button for the phone's bar: `{ order, body }`, drawn left to right by `order` |
 | `layout.overlays` | something drawn over the page, such as the command palette |
 | `layout.content-status` | a message about the whole page, and whether its content is ready |
-| `app.header` | a place in the top bar (`place: "lead"`, or `"centre"` between the three words and the status dot) or a reading in the health dot's list (`place: "cluster"`), with `status` of `tone`, `label` and `detail` |
+| `app.header` | a place in the header (`place: "lead"`, or `"centre"` between the three words and the status dot) or a reading in the health dot's list (`place: "cluster"`), with `status` of `tone`, `label` and `detail` |
 | `app.banner` | a banner under the header |
 | `app.viewer` | one occupant: who is signed in |
 | `app.mount` | a provider wrapped around the frame |

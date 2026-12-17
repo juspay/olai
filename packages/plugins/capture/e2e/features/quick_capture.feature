@@ -1,35 +1,30 @@
 @scratch:good @share-scratch
-Feature: A line captured from a terminal arrives on the page
-  `olai surface capture add` is the door now. It speaks MCP over HTTP to the `/mcp`
-  the server already serves — the same protocol, the same path and the same
-  admission rule as any bridged agent — and sends the same `capture` verb an
-  agent sends. There is no second face and nothing was widened for it. The
-  bespoke `POST /capture` it replaced is gone.
+Feature: A line captured from a terminal or the palette lands in the Inbox
+  `olai surface capture add` is the terminal door. It speaks MCP over HTTP to
+  the `/mcp` the server already serves — the same protocol, the same path and
+  the same admission rule as any bridged agent — and sends the same `capture`
+  verb an agent sends. There is no second face and nothing was widened for it.
+  The bespoke `POST /capture` it replaced is gone.
 
-  Every step below names this scenario's own server — with `--url`, or with
+  Every terminal step names this scenario's own server — with `--url`, or with
   `$OLAI_SURFACE_URL`, which a write accepts as a named address too — and the
   spawn also carries a dead `$OLAI_SURFACE_URL` otherwise: a test must never
   fall through to the olai installed on the machine running it.
 
-  What the verb itself promises is asserted where it lives: which file a capture
-  lands in, what it refuses, what the record holds (`@olai/format`'s
-  `inbox.test.ts` for the composition, `@olai/server`'s `mcp/tools.test.ts` for
-  the tool end to end). Nothing here re-asserts those.
+  The scenario above holds the terminal chain: a line typed in a terminal
+  reaches the directory it names, the terminal is told where it went, and the
+  CLI can read back what it wrote. Captures arrive DATED, so the day's journal
+  is where it gets noticed.
 
-  What is asserted HERE is the half only this chain can answer: a line typed in
-  a terminal reaches the page somebody already has open, the terminal is told
-  where it went in words a person can act on, and the CLI can read back what it
-  wrote.
-
-  Captures arrive DATED, which is the point of that half — the reader was not
-  looking at the inbox when it was sent, so the day's journal is where it gets
-  noticed.
+  The remaining scenarios hold the palette chain: a typed line is offered as a
+  capture row once search settles, enters the Inbox when chosen, and captures
+  at once for a two-letter line or with the search plugin off.
 
   `@scratch:` because a capture writes the directory it is served, and mints
   `_olai/Inbox.olai` in it — and `@share-scratch` because the restore between
   scenarios REMOVES a file the fixture does not have, which is exactly what a
-  minted inbox is. So the whole feature costs one server rather than four, and
-  the first line of every scenario ("no Inbox") is what proves the restore took.
+  minted inbox is. The first line of each terminal scenario ("no Inbox") is what
+  proves the restore took.
 
   Scenario: A capture from a terminal reaches the page somebody already has open
     # Nothing is reloaded and nothing is pressed: the line is typed somewhere

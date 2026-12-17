@@ -28,8 +28,8 @@
  *
  * A place is found by a page or by a whole layout, and opened as a workspace.
  * A page is found and opened as itself. A layout is found by its whole address
- * and opened as it. A chat is found by its own page and opened as the
- * pair of its subject and itself. That is one verb with two arguments
+ * and opened as it. A chat is found by its own page and opened as itself. That
+ * is one verb with two arguments
  * ({@link Finding} and the workspace to open), not three verbs.
  *
  * ### Which presses go to a place, and which replace the whole window
@@ -77,7 +77,7 @@ export type Finding =
   | { readonly whole: Workspace }
 
 /** What a place opens as when nothing shows it: the page alone, or the layout
- *  itself. A caller with a different opening — a chat's pair — names it. */
+ *  itself. A caller with a different opening names it. */
 export const openingOf = (found: Finding): Workspace => "page" in found ? lone(found.page) : found.whole
 
 /** TWO READINGS OF "THE SAME PAGE", named where "already shows it" is read.

@@ -69,12 +69,10 @@ Then("the Inbox door is marked unreadable", async function (this: OlaiWorld) {
 });
 
 /**
- * THE POSITION, asked as the order of the named doors in the column — Inbox
- * before Trash — rather than as a pixel or a class. Calendar day-links sit
- * between them and are not these two, so a query that names only the doors
- * cannot pass with Inbox still parked next to Trash.
+ * THE POSITION, asked as the order of the named doors in the column — Today,
+ * then Inbox, then the files — rather than as a pixel or a class.
  */
-Then("Inbox stands above Trash", async function (this: OlaiWorld) {
+Then("the Inbox stands below Today and above the files", async function (this: OlaiWorld) {
   await this.showFiles();
   await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });

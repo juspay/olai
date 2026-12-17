@@ -21,9 +21,10 @@
  *
  * ## What it owns, and each of these fails silently on its own
  *
- *   - THE TWO SHAPES. Header: the bar's icon-button (`./readout.ts`), which the
- *     agent toggle beside it wears too. Closet: a directory row, because on a
- *     phone it is a row of that column rather than a chip that escaped the bar.
+ *   - THE TWO SHAPES. Header: the header's icon-button (`./readout.ts`), which
+ *     the agent toggle beside it wears too. Health: a row at the foot of the
+ *     health popover, beside the other doors read occasionally rather than
+ *     reached for by habit.
  *   - THE OPEN BORDER, which is the only state this button draws — and it is
  *     the trigger's own news rather than the icon-button shape's, which is why
  *     `ICON_BUTTON` deliberately carries no border colour.

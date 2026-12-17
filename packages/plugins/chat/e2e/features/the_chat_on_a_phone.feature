@@ -750,8 +750,8 @@ Feature: The chat on a phone
     Then the open model list ends above the thumb bar
     And there should be no page errors
 
-  # SAY, ON A ROW OF THE PHONE'S DRAWER, stands beside the time it was last
-  # heard from rather than over it, and a finger's height.
+  # SAY, ON A ROW OF THE CHATS LIST ON A PHONE, stands beside the time it was
+  # last heard from rather than over it, and a finger's height.
   @phone
   Scenario: On a phone a chat's row in the Chats page keeps Say clear of its time
     Given the vault holds "notes/plan.md" saying "# Plan"

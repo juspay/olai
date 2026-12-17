@@ -20,7 +20,7 @@ On a phone the bottom bar's **Capture** `+` opens the palette with `+ ` already 
 
 ## Capturing a typed line without the prefix
 
-Typing a line with no `+` offers one **Capture to the Inbox: <the line>** row last under **Capture** once the search has answered; choosing it or pressing `Enter` on it captures the line.[^inbox] The tape also draws a row for a line with no `+`; while that row is offered, the matching prefix row is not.
+Typing a line with no `+` offers one **Capture to the Inbox: <the line>** row last under **Capture** once the search has answered; choosing it or pressing `Enter` on it captures the line.[^inbox] The palette also draws a row for a line with no `+`; while that row is offered, the matching prefix row is not.
 
 ## Where a captured line lands
 
@@ -39,7 +39,7 @@ The entry opens `_olai/Inbox.olai` and carries a count of what is waiting there.
 
 [^inbox]: The inbox is the file `_olai/Inbox.olai`, and capture gives it an **Inbox** entry in the **Files** list with a count of what is waiting in it.
 
-    Matching rows stand above it. A step, a standing question and a prefixed line do not offer the row, and `Enter` before the search answers captures nothing.
+    Matching search rows stand above the typed capture row. A step, a standing question and a prefixed line do not offer the row, and `Enter` before the search answers captures nothing.
 
 [^undo]: Undoing a capture takes the row straight back out. An inbox file the capture created is left standing, so you delete it yourself if you want it gone.
 

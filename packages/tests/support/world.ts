@@ -909,8 +909,8 @@ export const chatNodeRef = (id: string): string => `a[href="/#${encodeURICompone
 export const NODE_REF_ANY = `a[href^="/#"]`;
 
 /** The app has finished its first render when it has committed to one of its
- *  three shapes: a docked header (the set loaded and the directory column is
- *  present), the error view (it did not), or the fault card (the client threw
+ *  three shapes: a docked header (the set loaded and the header is present),
+ *  the error view (it did not), or the fault card (the client threw
  *  while drawing). Waiting on any — rather than on the one the scenario
  *  expects — means a broken-set regression fails with "expected a tree, found
  *  the error view for house.olai:3" instead of a bare 30-second timeout.
@@ -1816,8 +1816,8 @@ export class OlaiWorld extends World {
    *  whole of the opening protocol except the verdict on which shape it is.
    *  Its own method because the ONE feature that wants a fault card
    *  (`olai-plugin-layout`’s `e2e/steps/fault_steps.ts`) needs everything here and none of the
-   *  rejection above; a second copy of this over there is how the burger
-   *  regression that `SETTLED_SELECTOR` documents would be re-learnt. */
+   *  rejection above; a second copy of this over there is how the header
+   *  settle regression that `SETTLED_SELECTOR` documents would be re-learnt. */
   async settle(path = "/"): Promise<void> {
     // Absolute against THIS scenario's baseUrl: `proxyInjects` may have
     // pointed it at the header proxy after the Playwright context was

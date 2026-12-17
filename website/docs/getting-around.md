@@ -12,7 +12,7 @@ The header names **Now**, **Files** and **Chats**; a list sits beside a page, th
 | **Files** | `/files` | Every file olai serves |
 | **Chats** | `/chats` | Every conversation |
 
-A word replaces the whole window with that place, even from a split. The word in front goes to its home; any other goes to the page it last showed, and its home the first time.[^rooms]
+A word replaces the whole window with that place, even from a split. The word in front goes to its home; any other goes to the page it last showed, and its home the first time.[^three]
 
 `Cmd` + `Shift` + `.` and `,` step through the three at each place's remembered page.
 
@@ -34,7 +34,7 @@ A second pane opens only with `Alt` + click or `Alt` + `Shift` + click; a plain 
 
 Type a line[^capturerow], or `+` and a line, press `Enter`: it goes to the inbox without leaving the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
 
-[^rooms]: The directory is **Files**, the conversations are **Chats**, and **Now** is the front page a plugin draws at `/`. The place in front is read from the address: `/` and `/now/…` are **Now**, `/chat/…` and `/chats` are **Chats**, and every file, day, Trash and plugin page is **Files**. The list column never sits beside a place's own list.
+[^three]: The directory is **Files**, the conversations are **Chats**, and **Now** is the front page a plugin draws at `/`. The place in front is read from the address: `/` and `/now/…` are **Now**, `/chat/…` and `/chats` are **Chats**, and every file, day, Trash and plugin page is **Files**. The list column never sits beside a place's own list.
 
 [^list]: The list column is drawn on a desktop only, beside a page of a place that has a list. On `/files` and `/chats` the list itself is the page. Back and Forward walk the window's history, and what you pressed is what Back returns from.
 

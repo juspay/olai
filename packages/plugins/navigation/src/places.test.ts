@@ -1,7 +1,7 @@
 /**
  * GOING TO A PLACE — `./places.ts`'s rule as a table: which kind of gesture a
  * press is, what "already shows it" reads, and which of the rule's three
- * answers a place gets, for a page, a pair and a layout.
+ * answers a place gets, for a page, a workspace and a layout.
  */
 
 import { describe, expect, test } from "bun:test"
@@ -90,7 +90,7 @@ describe("the rule's one answer", () => {
     return { place, asked }
   }
   const PAGE: Finding = { page: PLAN }
-  const PAIR = row(HOUSE, PLAN)
+  const WORKSPACE = row(HOUSE, PLAN)
   const LAYOUT: Finding = { whole: row(HOUSE, INSTALL) }
 
   const inPlace = (front: Workspace, found: Finding, open?: Workspace) => {
@@ -108,9 +108,9 @@ describe("the rule's one answer", () => {
     expect(inPlace({ ...row(PLAN, INSTALL), focus: 1 }, PAGE)).toEqual([`in pane 1: ${JSON.stringify(PLAN)}`])
   })
 
-  test("a pair focuses the pane in front that draws its page, and otherwise becomes the window", () => {
-    expect(inPlace(row(INSTALL, PLAN), PAGE, PAIR)).toEqual(["focus 1"])
-    expect(inPlace(lone(INSTALL), PAGE, PAIR)).toEqual([`open in place ${JSON.stringify([HOUSE, PLAN])}`])
+  test("a workspace focuses the pane in front that draws its page, and otherwise becomes the window", () => {
+    expect(inPlace(row(INSTALL, PLAN), PAGE, WORKSPACE)).toEqual(["focus 1"])
+    expect(inPlace(lone(INSTALL), PAGE, WORKSPACE)).toEqual([`open in place ${JSON.stringify([HOUSE, PLAN])}`])
   })
 
   test("a layout becomes the window, as a pinned layout always did", () => {

@@ -194,9 +194,9 @@ Feature: The files olai names for itself, and the doors onto them
     Then the address is "/_olai/Inbox.olai"
     And there should be no page errors
 
-  # ── the door stands above Trash and wears its count ───────────────────
+  # ── the door sits below Today and above the files, and wears its count ─
 
-  Scenario: The Inbox stands above Trash
+  Scenario: The Inbox stands below Today and above the files
     # THE POSITION, as a scenario. The ruling moved the door up with the
     # primary destinations; a test that only asked "is there an Inbox" would
     # stay green with it still parked next to Trash.
@@ -204,7 +204,7 @@ Feature: The files olai names for itself, and the doors onto them
     And I capture "buy the walnut stain" from the palette
     When I close the palette
     Then the sidebar offers the Inbox
-    And Inbox stands above Trash
+    And the Inbox stands below Today and above the files
     And there should be no page errors
 
   Scenario: The Inbox wears a count of what it holds, and the count moves as captures land

@@ -75,7 +75,7 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | `image` | Picture files: claiming those file kinds, and serving them under `/media/`. |
 | `journal` | The calendar, the page for one day, the agenda of dated work, and reminders. |
 | `kolu` | Working with kolu: its terminals, the live pane, the feed of events, and sending those events into a conversation. |
-| `layout` | The app frame: the rooms, the header and its health dot, the list column, banners and the places a file viewer draws in. |
+| `layout` | The app frame: **Now**, **Files** and **Chats**, the header and its health dot, the list column, banners and the places a file viewer draws in. |
 | `link-preview` | A read-only preview of a link that points at something in the served directory. |
 | `google` | Working with Google: connecting an account once, and the calendar, mail and files an agent reads and changes through Google's tool servers. |
 | `markdown` | Documents: editing them, their frontmatter and their headings. |

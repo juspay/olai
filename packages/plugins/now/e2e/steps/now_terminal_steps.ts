@@ -241,9 +241,12 @@ Then("the terminal was given the page's headline", async function (this: OlaiWor
   );
 });
 
-/** THE BOARD: every widget cell where the page puts it, and the focus and
- *  list lines once each under **Needs you**. */
-Then("the terminal's widgets stand where the page's do", async function (this: OlaiWorld) {
+/** THE BOARD: every widget cell where the page puts it, in order with its
+ *  width and seat, and the focus and list ids once each under **Needs you**.
+ *  It does not compare the read's focus/list row numbers: the page gathers
+ *  both kinds in one Needs-you section, so those numbers do not describe the
+ *  board. */
+Then("the terminal's widgets match the page's order, width and seat", async function (this: OlaiWorld) {
   const reading = readingIn(this);
   const want = reading.widgets
     .filter((widget) => widget.kind !== "focus" && widget.kind !== "list")

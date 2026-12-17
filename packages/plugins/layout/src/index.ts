@@ -35,10 +35,10 @@ export const rooms = location<Room>("layout.rooms")
  *  health popover (`health`). */
 export type ToolWhere = "header" | "health"
 
-/** Application tools can be drawn in the header or mobile directory footer.
- * Placement is shell policy; each entry owns its own controls and child seats.
- * `desktop` says which desktop seat the entry asks for, in the seats' own
- * words: the bar itself (`header`, the default) or the foot of the health
+/** Application tools can be drawn in the header or at the foot of the health
+ * popover. Placement is shell policy; each entry owns its own controls and
+ * child seats. `where` says which seat the entry asks for, in the seats' own
+ * words: the header itself (`header`, the default) or the foot of the health
  * popover (`health`), for a door that is read occasionally rather than reached
  * for by habit. */
 export interface LayoutTool {

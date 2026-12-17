@@ -16,9 +16,9 @@
  *     different claim: a row found only under the fold is the one answer such
  *     a step must not accept, so the fold is never opened for it.
  *
- * Each shows the sidebar itself, which is what the twenty-odd `showFiles()`
- * calls in front of the old copies were for, and each hands back the row's
- * locator so a step does not spell it a second time.
+ * Each shows the Chats list itself with `showChats()`, which is what the old
+ * copies' navigation calls were for, and each hands back the row's locator so
+ * a step does not spell it a second time.
  *
  * The ids come from this package's own table (`../src/testids.ts`) and the
  * attribute selectors from the harness's `attr`, as every selector of this
@@ -40,7 +40,7 @@ export const CHATS_ASLEEP_FOLD = selector(TESTID.agentAsleepFold);
 const rowFor = (world: OlaiWorld, key: string): Locator =>
   world.wholeWindow().locator(`${CHATS_ROSTER} ${CHATS_ROW}${attr("data-agent", key)}`);
 
-/** The row as the list draws it now, with the sidebar open — the plain
+/** The row as the list draws it now, with the Chats list open — the plain
  *  reading, for a step that does its own waiting on what the row says. */
 export const chatRow = async (world: OlaiWorld, key: string): Promise<Locator> => {
   await world.showChats();

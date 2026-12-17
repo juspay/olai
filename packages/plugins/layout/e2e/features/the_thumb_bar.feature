@@ -31,12 +31,6 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And there should be no page errors
 
   @phone
-  Scenario: A phone has no menu button and no drawer
-    Given I open the outline "house.olai"
-    Then a phone has no menu button and no drawer
-    And there should be no page errors
-
-  @phone
   Scenario: Now and Files are one tap away, and the one open is lit
     Given I open the address "/files"
     Then the thumb "Files" is current

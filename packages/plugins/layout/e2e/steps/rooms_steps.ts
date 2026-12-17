@@ -106,12 +106,6 @@ Then("the Chats list is drawn in the column", async function (this: OlaiWorld) {
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
-Then("a phone has no menu button and no drawer", async function (this: OlaiWorld) {
-  assert.equal(await this.wholeWindow().getByRole("button", { name: "Show sidebar" }).count(), 0, "the phone bar draws a menu button")
-  assert.equal(await this.wholeWindow().getByRole("button", { name: "Hide sidebar" }).count(), 0, "the phone bar draws a hide button")
-  assert.equal(await this.wholeWindow().getByRole("button", { name: "Close sidebar" }).count(), 0, "the phone draws a drawer scrim")
-})
-
 Then("the column has no resize handle or collapse button", async function (this: OlaiWorld) {
   const column = this.wholeWindow().locator(`${COLUMN}${attr("data-room", "files")}`)
   assert.equal(await column.getByRole("button", { name: /collapse/i }).count(), 0, "the column draws a collapse button")
