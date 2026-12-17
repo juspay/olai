@@ -694,6 +694,10 @@ export const SHORTCUTS: ReadonlyArray<{
     ],
   },
   {
+    group: "With no field focused",
+    keys: [{ keys: "/", what: "Open the palette" }],
+  },
+  {
     group: "In the palette",
     keys: [
       {

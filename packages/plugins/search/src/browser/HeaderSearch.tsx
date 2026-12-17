@@ -35,16 +35,19 @@ export function HeaderSearch() {
   return (
     <button
       type="button"
-      class={`${TARGET} inline-flex w-8 shrink-0 items-center justify-center rounded-control text-muted hover:text-ink md:h-7 md:min-h-0 md:w-auto md:gap-2.5 md:border md:border-rule md:bg-paper md:pl-2.5 md:pr-1.5 md:text-label md:hover:border-muted`}
+      class={`${TARGET} inline-flex w-8 shrink-0 items-center justify-center rounded-control text-muted hover:text-ink md:h-7 md:min-h-0 md:w-full md:justify-start md:gap-2 md:border md:border-rule md:bg-paper md:pl-2.5 md:pr-1.5 md:text-left md:text-label md:hover:border-muted`}
       data-testid={TESTID.headerSearchOpen}
       aria-label="Search"
-      aria-keyshortcuts={apple ? "Meta+K" : "Control+K"}
+      aria-keyshortcuts={apple ? "Meta+K /" : "Control+K /"}
       onClick={() => openPalette()}
     >
       <span aria-hidden="true" class="text-title leading-none md:hidden">⌕</span>
-      <span aria-hidden="true" class="hidden md:inline">Search</span>
-      <span aria-hidden="true" class="hidden rounded-control bg-desk px-1 font-mono text-caption md:inline">
-        {apple ? "⌘K" : "Ctrl K"}
+      <span aria-hidden="true" class="hidden min-w-0 flex-1 truncate md:inline">Search, run a command, or type a line to capture it</span>
+      <span aria-hidden="true" class="hidden shrink-0 items-center gap-1 md:inline-flex">
+        <span class="rounded-control bg-desk px-1 font-mono text-caption">/</span>
+        <span class="rounded-control bg-desk px-1 font-mono text-caption">
+          {apple ? "⌘K" : "Ctrl K"}
+        </span>
       </span>
     </button>
   )

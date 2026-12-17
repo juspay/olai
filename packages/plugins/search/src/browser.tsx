@@ -37,7 +37,7 @@ export default definePlugin({
     // THE HEADER'S DOOR, a button that opens the palette. It still declares
     // `search.box.below` under it: the palette draws what hangs there (the
     // kind selector), and that location's lifetime is this face's.
-    yield* slots.contribute<Hung<BarSeat>>(slotLocation("app.header"), { plugin: name, face: { place: "lead" as const, body: () => <HeaderSearch /> } }, { children: [boxBelow] })
+    yield* slots.contribute<Hung<BarSeat>>(slotLocation("app.header"), { plugin: name, face: { place: "centre" as const, body: () => <HeaderSearch /> } }, { children: [boxBelow] })
   }),
 })
 

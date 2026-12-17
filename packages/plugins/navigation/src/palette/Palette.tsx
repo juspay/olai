@@ -990,7 +990,7 @@ export function Palette(props: {
         (`./box.ts`'s `LIST_ROOM`), so a refusal said over a full list pushes
         nothing out of the box: whatever has to scroll scrolls in there. */}
     <dialog
-      class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[min(20vh,8rem)] ${BOX_HEIGHT}`}
+      class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[calc(var(--height-header)+0.5rem)] md:max-w-[36rem] ${BOX_HEIGHT}`}
       aria-label="Command palette"
       // EVERY PAGE TAKEN IN THE PALETTE GOES TO A PLACE, by `Enter` and by
       // the pointer alike: the box marks its own subtree, so a row pressed as

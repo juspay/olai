@@ -155,8 +155,13 @@ export function Header(props: {
           name and the tools. Each is a real link, and each carries the window
           mark so a plain press replaces the whole window. */}
       <Show when={desktop()}>
-        <div class="min-w-0 flex-1">
+        <div class="relative flex min-w-0 flex-1 items-center">
           <RoomWords slots={props.slots} />
+          <div class="pointer-events-none absolute inset-x-0 flex justify-center">
+            <div class="pointer-events-auto mx-auto min-w-0 w-full max-w-[31rem] px-2">
+              <PluginHeaders place="centre" />
+            </div>
+          </div>
         </div>
       </Show>
 
@@ -181,7 +186,7 @@ export function Header(props: {
         // that gives way first. The bar's own spacing is the last thing to
         // spend before the order below starts costing a reader words. On a
         // desktop the tabs take the room between, so the tools take only theirs.
-        class="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-1 sm:gap-2 md:flex-none md:pl-2 md:pr-3"
+        class="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-1 sm:gap-2 md:w-[var(--width-list)] md:flex-none md:pl-2 md:pr-3"
         data-testid={TESTID.appChrome}
       >
         {/* THE LEAD SEAT — first in the cluster, and the one seat drawn
@@ -189,6 +194,9 @@ export function Header(props: {
             to have a phone arm. It is `olai-plugin-search`'s door, and this bar
             names no row: what a `place` word means is still the bar's decision
             and it is these two lines (`./plugins/Chrome.tsx`). */}
+        <Show when={!desktop()}>
+          <PluginHeaders place="centre" />
+        </Show>
         <PluginHeaders place="lead" />
         <Health slots={props.slots} />
         <Show when={desktop()}>

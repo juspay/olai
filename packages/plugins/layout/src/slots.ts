@@ -26,9 +26,9 @@ export interface BarStatus {
 }
 
 export interface BarSeat {
-  readonly place: "lead" | "cluster"
+  readonly place: "lead" | "centre" | "cluster"
   /** The readout's face. A `cluster` face is a ROW of the health popover
-   *  (drawn only while it is open); a `lead` face sits in the bar. */
+   *  (drawn only while it is open); a `lead` or `centre` face sits in the bar. */
   readonly body: () => JSX.Element
   /** A `cluster` readout's live state, read reactively by the bar to colour
    *  its health dot. Supplied by the contributor from state its own activation
@@ -48,7 +48,7 @@ declare module "@olai/plugin-api/slots" {
 
 export const slotContracts = {
   "app.header": slotContract<BarSeat>("app.header","plugin",
-    "A `{ place, body, status? }`, one per plugin: `body` is called with nothing and draws in the bar (`place: \"lead\"`) or as a row of the health popover (`place: \"cluster\"`), and `status` answers `{ tone, label, detail? }` for the health dot."),
+    "A `{ place, body, status? }`, one per plugin: `body` is called with nothing and draws in the bar (`place: \"lead\"` or `place: \"centre\"`, the middle cell between the room words and the status dot, or the same on a phone) or as a row of the health popover (`place: \"cluster\"`), and `status` answers `{ tone, label, detail? }` for the health dot."),
   "app.banner": slotContract<() => JSX.Element>("app.banner","plugin",
     "A function called with nothing, one per plugin, drawn as a banner across the top of the app above every page."),
   "app.viewer": slotContract<() => JSX.Element>("app.viewer","app",
