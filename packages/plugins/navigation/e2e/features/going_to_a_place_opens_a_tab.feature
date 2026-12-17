@@ -756,7 +756,7 @@ Feature: Going to a place opens or brings forward a tab
 
   # The tabs row off from the start: no strip is drawn, so a press goes in
   # place, and Back walks the window's history.
-  @scratch:good @rows-off:tabs
+  @scratch:good
   Scenario: With tabs off a press in the sidebar goes in place
     Given I open the outline "house.olai"
     When I click the outline "garden.olai"
