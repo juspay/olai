@@ -52,12 +52,12 @@ export const rowVerbs = (
   const bound = roster.at(node)
   /** START A SESSION on a bare node with a given engine, and on success mark
    *  the node read and unfold it. */
-  const startOn = (engine: { readonly id: string }) => async (drawn: string) => {
+  const startOn = (engine: { readonly id: string }, ticket: number) => async (drawn: string) => {
     const outcome = await runAsync(chatWire().procedures.conversation.startAgentSession({ node, agent: engine.id }))
     if (Result.isFailure(outcome)) return outcome.failure.message
     agentReadings()?.visit(node)
     unfold(drawn)
-    revealRow(node)
+    if (roster.starts.isLatest(ticket)) revealRow(node)
   }
   /** ...AND THE BARE ROW'S HALF RECORDS IT, because that is the half with
    *  nothing on screen to show for the press: the row has no fold until the
@@ -66,8 +66,8 @@ export const rowVerbs = (
    *  pill by `./agents/Standing.tsx`). A fresh start has the panel it is
    *  drawn in and says its own refusals there. */
   const startRecorded = (engine: { readonly id: string }) => async (drawn: string) => {
-    roster.starts.began(node, engine.id)
-    const said = await startOn(engine)(drawn)
+    const ticket = roster.starts.began(node, engine.id)
+    const said = await startOn(engine, ticket)(drawn)
     roster.starts.ended(node, said ?? null)
     return said
   }

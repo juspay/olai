@@ -32,13 +32,14 @@ export function Standing(props: { readonly node: string; readonly record?: strin
     // ({@link ./starts.ts}), which is what puts the wait and the reason on
     // screen: this row draws nothing of a conversation until one exists, and
     // an agent that has to be downloaded first takes minutes.
-    roster.starts.began(props.node, agent)
+    const ticket = roster.starts.began(props.node, agent)
     try {
       const result = await runAsync(chatWire().procedures.conversation.startAgentSession({ node: props.node, agent }))
       if (result._tag === "Success") {
         roster.starts.ended(props.node, null)
-        if (wide()) revealRow(props.node)
-        else unfold(props.record ?? props.node)
+        if (wide()) {
+          if (roster.starts.isLatest(ticket)) revealRow(props.node)
+        } else unfold(props.record ?? props.node)
       }
       else roster.starts.ended(props.node, result.failure.message)
     } finally { setStarting(false) }

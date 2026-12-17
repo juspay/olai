@@ -2131,7 +2131,7 @@ Then("the diff is trimmed", async function (this: OlaiWorld) {
 });
 
 When("I expand the diff", async function (this: OlaiWorld) {
-  await shownDiff(this).locator(CHAT_DIFF_EXPAND).click();
+  await this.press(shownDiff(this).locator(CHAT_DIFF_EXPAND));
 });
 
 Then("the diff is expanded", async function (this: OlaiWorld) {

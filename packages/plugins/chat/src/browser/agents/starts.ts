@@ -45,15 +45,21 @@ export interface Starts {
   /** A press has gone out on this engine. Clears whatever the one before it
    *  said, which is what makes a second attempt the end of the first one's
    *  reason. */
-  readonly began: (node: string, engine: string) => void
+  readonly began: (node: string, engine: string) => number
   /** ...and how it came out: a sentence to keep drawing, or `null` for a
    *  start that worked — which has a conversation now, so there is nothing
    *  left for this to say. */
   readonly ended: (node: string, why: string | null) => void
+  /** Whether a start press is still the newest one this tab made. A start
+   *  that finishes after a later press must not reveal its row over the one
+   *  the reader asked for since. */
+  readonly isLatest: (ticket: number) => boolean
 }
 
 export const createStarts = (): Starts => {
   const [attempts, setAttempts] = createStore<Record<string, StartAttempt | undefined>>({})
+  let issued = 0
+  let newest = 0
   // THE VALUE AT A KEY IS REPLACED WHOLE through the draft, never merged into
   // the one already there: a `failed` written over a `starting` must not keep
   // the engine beside the reason, or the arms would stop being arms.
@@ -61,7 +67,13 @@ export const createStarts = (): Starts => {
     setAttempts(held => { held[node] = attempt })
   return {
     at: (node) => attempts[node] ?? null,
-    began: (node, engine) => put(node, { kind: "starting", engine }),
+    began: (node, engine) => {
+      issued += 1
+      newest = issued
+      put(node, { kind: "starting", engine })
+      return issued
+    },
     ended: (node, why) => put(node, why === null ? undefined : { kind: "failed", why }),
+    isLatest: (ticket) => ticket === newest,
   }
 }
