@@ -297,25 +297,16 @@ describe("a message that queues behind a running turn", () => {
   }, 15_000)
 
   /**
-   * ... AND IT TAKES THE INTERRUPTION WITH IT, for the rest of this
-   * conversation's life.
+   * ... AND THE INTERRUPTION STAYS ON OFFER.
    *
-   * The pinned adapter leaves a steered turn unanswered forever in any session
-   * that has once held a queued prompt, so `chat.ts` withdraws the gesture the
-   * first time a message goes out alongside a running turn — and says out loud
-   * that the cost is not small.
-   *
-   * This is the TWIN of `deliveries.test.ts`'s "a doorbell does not spend the
-   * interruption a person has not spent", and it is here so that the assertion
-   * over there means something: a bit that stayed `true` is worth exactly as
-   * much as the proof that something can turn it `false`. A PERSON's mid-turn
-   * message can. A machine's must not.
+   * The pinned adapter answers a steer into a session that has held a queued
+   * prompt, so nothing withdraws the gesture when a message goes out alongside
+   * a running turn. Older adapters left such a turn unanswered for ever, and
+   * the harness carried a latch for it; `@kolu/acp-claude`'s
+   * `adapter/patches/README.md` has the measurements that retired it.
    */
-  test("... and the interruption goes with it, which is what a doorbell must not do", async () => {
-    // The leg matters and nothing else about it does: `Talking.steers` is
-    // `advertises.steers && !queuedHere` while a person's turn is in flight,
-    // so an agent that offers no interruption cannot show one being withdrawn.
-    // Nothing here ever steers.
+  test("... and the interruption stays on offer", async () => {
+    // The leg advertises steering, which is the only thing that draws the control.
     const leg: Leg = {
       ...QUEUES,
       steering: {
@@ -356,9 +347,8 @@ describe("a message that queues behind a running turn", () => {
 
       await Effect.runPromise(chat.send("queue-wait", [], []))
       await Effect.runPromise(chat.send("hi", [], []))
-      // Gone, and gone for good: `queuedHere` is cleared only by the session
-      // ending, because it is the SESSION the adapter poisons.
-      expect(talking()?.steers).toBe(false)
+      // Still there, with a message waiting behind the turn.
+      expect(talking()?.steers).toBe(true)
     } finally {
       await Effect.runPromise(chat.stop)
       await Effect.runPromise(Effect.sleep("40 millis"))

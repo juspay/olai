@@ -410,24 +410,14 @@ const waiting = new Set<unknown>()
 /**
  * ... and the ones a CANCEL answered while they were still waiting.
  *
- * THE PINNED ADAPTER'S OWN SHAPE, and worth reproducing because a client is
- * entitled to be surprised by it: `session/cancel` settles every queued turn
- * `cancelled` immediately — and the words run anyway, because they were pushed
- * onto the model's input when they arrived (verified against 0.66.0,
- * 2026-08-24). So one press of cancel produces a `cancelled` per turn in
- * flight, in whichever order they come back, and the panel has to say one thing
- * about it.
+ * THE PINNED ADAPTER'S OWN SHAPE (0.117.1): `session/cancel` settles the
+ * running turn and every queued turn `cancelled`, and the queued ones are
+ * dropped: their words never run. So one press of cancel produces a
+ * `cancelled` per turn in flight, in whichever order they come back, and the
+ * panel has to say one thing about it. Before 0.117.0 the queued words ran
+ * anyway.
  */
 const settledEarly = new Set<unknown>()
-
-/** An answer to something the client asked — {@link respond} with the one thing
- *  a queue makes possible on top: a turn already answered while it waited is
- *  answered ONCE, and goes on to run its words with nothing left to say on the
- *  wire. */
-const reply = (id: unknown, result: unknown): void => {
-  if (settledEarly.delete(id)) return
-  respond(id, result)
-}
 
 /**
  * Take back every question still on the wire, the way a real agent does when
@@ -1723,7 +1713,7 @@ const usageUpdate = (final: boolean): void => {
  *  cancelled turn. Answers whether it did, so the caller stops there. */
 const endedCancelled = (id: unknown): boolean => {
   if (!cancelled) return false
-  reply(id, { stopReason: "cancelled" })
+  respond(id, { stopReason: "cancelled" })
   return true
 }
 
@@ -1865,7 +1855,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     say(refusals.length === 0 && refused.length === 0
       ? `Updated with ${answer.length} widgets.`
       : `Updated; refused: ${[...refusals, ...refused].join("; ")}`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -1876,7 +1866,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (olaiCall) {
     const answer = await useTool(olaiCall[1]!, olaiCall[2] === undefined ? {} : JSON.parse(olaiCall[2]) as Record<string, unknown>)
     say("```json\n" + JSON.stringify(answer) + "\n```")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -1886,7 +1876,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (property) {
     const answer = await useTool("outlines_prop", { id: property[1], key: property[2], value: property[3] })
     say(JSON.stringify(answer))
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
   // WHICH COPY OF ITS PROGRAM THIS ADAPTER DRIVES — what a fetched-agent
@@ -1895,7 +1885,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // `$CODEX_PATH --version`); with none, the answer says so.
   if (text.includes("which copy")) {
     say(`copy: ${process.env["OLAI_FAKE_COPY"] ?? "none"}`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
   // ONE PASSAGE, through the session's door: the read the note chat's contract
@@ -1913,7 +1903,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       ...(typeof version === "string" ? { version } : {}),
     })
     say("```json\n" + JSON.stringify(answer) + "\n```")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
   // THE YOUTUBE READER, the way a real agent reaches it: it sees only the
@@ -1927,7 +1917,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const offered = (await callMcp("tools/list", {}))["tools"] as ReadonlyArray<{ readonly name?: unknown }> | undefined
     if (!(offered ?? []).some((tool) => tool.name === name)) {
       say(`${name} is not offered`)
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     const toolCallId = `call-${++nextMcpId}`
@@ -1947,7 +1937,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     if (permitted !== "allow") {
       notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, status: "failed" } })
       say(`permission: ${permitted}`)
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     const result = await callMcp("tools/call", { name, arguments: args })
@@ -1961,7 +1951,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       },
     })
     say("permission: allow\n\n```json\n" + JSON.stringify(result) + "\n```")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
   // ONE TOOL BY ITS NAME, with its arguments as JSON: what any agent does with
@@ -1971,7 +1961,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (named) {
     const answer = await useTool(named[1]!, JSON.parse(named[2]!) as Record<string, unknown>)
     say("```json\n" + JSON.stringify(answer) + "\n```")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
   /**
@@ -1990,14 +1980,14 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const node = named?.[1]
     if (node === undefined) {
       say("that row names no node agent.")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     if (existsSync(`${cwd}/${MARKER.sleepAsk}`)) {
       rmSync(`${cwd}/${MARKER.sleepAsk}`, { force: true })
       if (!canElicit()) {
         say("the client cannot draw a form, so there is nothing to ask")
-        reply(id, { stopReason: "end_turn" })
+        respond(id, { stopReason: "end_turn" })
         return
       }
       // ...AND THE MARKER, BEFORE THE ASK: the request goes to a panel whose
@@ -2022,7 +2012,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       })
       if (endedCancelled(id)) return
       say("you answered.")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     if (existsSync(`${cwd}/${MARKER.sleepOutside}`) || existsSync(`${cwd}/${MARKER.sleepTrash}`)) {
@@ -2047,7 +2037,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       // drawn into the call's detail, so the sentence has to come back as prose
       // to be read.
       say(said.join("\n"))
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     if (existsSync(`${cwd}/${MARKER.sleepStamp}`)) {
@@ -2084,7 +2074,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       // key has to be in the text a scenario can read.
       say(JSON.stringify(refused))
       say(JSON.stringify(opted))
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     // THE TIDY ITSELF, AND IT IS A WRITE INTO THE SUBTREE — a child of the node
@@ -2101,7 +2091,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const child = answer?.children?.[0]
     if (child?.id === undefined) {
       say("that node has no children to tidy.")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     await useTool("outlines_title", { id: child.id, title: "tidied" })
@@ -2118,7 +2108,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       await released(() => void 0, () => cancelled)
       if (endedCancelled(id)) return
     }
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2129,7 +2119,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // honestly be marked for. `crash` speaks first and must NOT be markable.
   if (verb === "memory") {
     say(memoryReport())
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2138,7 +2128,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // settings that ride the open rather than the environment.
   if (verb === "compaction") {
     say(compactionReport(argument))
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2147,7 +2137,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // is the session-settings verb below.
   if (verb === "carried") {
     say(carriedReport(argument))
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2163,7 +2153,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     }, () => cancelled)
     if (endedCancelled(id)) return
     say("Native work handled")
-    reply(id, { stopReason: "end_turn" }); return
+    respond(id, { stopReason: "end_turn" }); return
   }
   if (verb === "settings") {
     if (argument === "update") {
@@ -2171,7 +2161,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       notify("session/update", { sessionId, update: { sessionUpdate: "config_option_update", configOptions: configOptions() } })
     }
     say(`Settings: reasoning=${reasoning}, mode=${mode}, fast=${fast}`)
-    reply(id, { stopReason: "end_turn" }); return
+    respond(id, { stopReason: "end_turn" }); return
   }
   if (verb === "execution-plan") {
     const plan = (entries: unknown[]) => notify("session/update", { sessionId, update: { sessionUpdate: "plan", entries } })
@@ -2183,7 +2173,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       plan([{ content: "Inspect the outline", priority: "high", status: "completed" },
         { content: "Verify the changes", priority: "medium", status: "completed" }])
     }
-    say("Plan updated"); reply(id, { stopReason: "end_turn" }); return
+    say("Plan updated"); respond(id, { stopReason: "end_turn" }); return
   }
   if (verb === "terminal") {
     if (capabilities["terminal"] !== true) { refuse(id, -32603, "client did not advertise terminals"); return }
@@ -2205,7 +2195,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     await request("terminal/release", params)
     notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId: "terminal-test", status: "completed" } })
     say("Terminal released: " + JSON.stringify({ exit, output }))
-    reply(id, { stopReason: cancelled ? "cancelled" : "end_turn" }); return
+    respond(id, { stopReason: cancelled ? "cancelled" : "end_turn" }); return
   }
 
   /**
@@ -2280,7 +2270,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
         : { content: [term.fenced(output)] }),
     } })
     say("ran it")
-    reply(id, { stopReason: "end_turn" }); return
+    respond(id, { stopReason: "end_turn" }); return
   }
   if (verb === "vanish") process.exit(1)
 
@@ -2333,7 +2323,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
 
   if (verb === "window") {
     say(`the context window is ${size} now.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2352,7 +2342,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "slow" && argument === "steering") {
     steerDelayMs = SLOW_STEER_MS
     say("steering will answer slowly from here on.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2362,7 +2352,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       await takeSteering()
       await sleep(50)
     }
-    reply(id, { stopReason: cancelled ? "cancelled" : "end_turn" })
+    respond(id, { stopReason: cancelled ? "cancelled" : "end_turn" })
     return
   }
 
@@ -2398,7 +2388,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       say(`still working ${said}\n`)
       await sleep(700)
     }
-    reply(id, { stopReason: cancelled ? "cancelled" : "end_turn" })
+    respond(id, { stopReason: cancelled ? "cancelled" : "end_turn" })
     return
   }
 
@@ -2408,7 +2398,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "picture") {
     say("here it is:")
     showPicture()
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2423,7 +2413,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "refuse" && argument === "busy") {
     busyRefused = true
     say("a second message while working will be refused from here on.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2433,7 +2423,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "refuse" && argument === "steering") {
     steerRefused = true
     say("steering refused from here on.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2444,7 +2434,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "swallow" && argument === "steering") {
     steerSwallowed = true
     say("steering will be swallowed from here on.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2454,7 +2444,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "lose") {
     listRefused = true
     say("the conversation store is unreadable")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2466,7 +2456,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // the absence of a word, which is the only shape of that claim a streaming
     // panel can be asked for without waiting to see whether more arrives.
     say(`servers: [${servers.join(" ")}]`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2480,7 +2470,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const [name, status] = argument.split(/\s+/)
     if (name !== undefined && status !== undefined) attachment.set(name, status)
     say(`${name} is ${status} from the next turn`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2512,7 +2502,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       say(ANSWER.slice(at, at + CHUNK))
       if (pace > 0) await sleep(pace)
     }
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2524,7 +2514,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     for (let line = 0; line < 40; line++) {
       say(`line ${line} — ${"the quick brown fox jumps over the lazy dog. ".repeat(3)}\n\n`)
     }
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2646,7 +2636,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       },
     })
     say("started something and gave up on it.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2679,7 +2669,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     notify("session/update", { sessionId, update: reported })
     notify("session/update", { sessionId, update: reported })
     say("said the same thing twice.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2696,7 +2686,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       } })
     }
     say("Benchmark transcript ready.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2748,7 +2738,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       },
     })
     say(" — and done.")
-    reply(id, { stopReason: cancelled ? "cancelled" : "end_turn" })
+    respond(id, { stopReason: cancelled ? "cancelled" : "end_turn" })
     return
   }
 
@@ -2758,7 +2748,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // and the per-question "Other" box marked with the shared `_meta` key.
     if (!canElicit()) {
       say("the client cannot draw a form, so there is nothing to ask")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     // `ask later` HOLDS first, which is the only way a scenario can be
@@ -2815,7 +2805,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       ])
       if (endedCancelled(id)) return
       say(`you answered: ${JSON.stringify(both)}`)
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     const answer = await request("elicitation/create", {
@@ -2850,7 +2840,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     })
     if (endedCancelled(id)) return
     say(`you answered: ${JSON.stringify(answer)}`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2861,7 +2851,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // path where the panel's answer can be refused by the schema it was for.
     if (!canElicit()) {
       say("the client cannot draw a form, so there is nothing to ask")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     const answer = await request("elicitation/create", {
@@ -2879,7 +2869,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     })
     if (endedCancelled(id)) return
     say(`you answered: ${JSON.stringify(answer)}`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2900,7 +2890,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const outcome = (answer as { outcome?: { outcome?: string; optionId?: string } })
       ?.outcome
     say(`permission: ${outcome?.optionId ?? outcome?.outcome ?? "nothing"}`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2947,7 +2937,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const outcome = (answer as { outcome?: { outcome?: string; optionId?: string } })
       ?.outcome
     say(`permission: ${outcome?.optionId ?? outcome?.outcome ?? "nothing"}`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2958,7 +2948,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "model") {
     liveModel = argument
     say(`switched to ${argument}.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -2973,7 +2963,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       update: { sessionUpdate: "config_option_update", configOptions: configOptions() },
     })
     say("the session's options were re-announced.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3033,7 +3023,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       update: { sessionUpdate: "tool_call_update", toolCallId, status: "completed" },
     })
     say(`rewrote \`${file}\`.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3098,7 +3088,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // went out is the scenario contradicting itself in the one place a reader
     // looks to see what happened.
     say(`rewrote \`${file}\` in ${EDITED_HUNKS.length} places.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3146,10 +3136,10 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
         },
       })
     }
-    /** A SPAWN, as the adapter builds one. `subagent: true` rides beside the
-     *  tool name on every frame it makes for an `Agent`/`Task` call
-     *  (`claudeCodeMetaFromToolUse`, 0.73.0) and is the only thing on the wire
-     *  that says an agent was sent out BEFORE the agent has done anything —
+    /** A SPAWN, as the adapter builds one. The tool name it stamps on every
+     *  frame of an `Agent`/`Task` call (`toolUseMeta`, 0.117.1) is the only
+     *  thing on the wire that says an agent was sent out BEFORE the agent has
+     *  done anything —
      *  the parent stamp below cannot be sent until it has. The arguments are
      *  the `Agent` tool's own (`AgentInput`): a short description, the prompt,
      *  and the optional kind of agent.
@@ -3176,7 +3166,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       // REMEMBERED ACROSS TURNS ({@link lastSpawn}), because that is what a
       // later turn's `subagent again` reopens.
       lastSpawn = id
-      announce(id, SPAWN_TITLE, { toolName: "Agent", subagent: true }, {
+      announce(id, SPAWN_TITLE, { toolName: "Agent" }, {
         rawInput: {
           description: said,
           prompt: `${said}, and report back`,
@@ -3283,7 +3273,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
           ? `you answered: ${JSON.stringify(answer)}`
           : `permission: ${outcome?.optionId ?? outcome?.outcome ?? "nothing"}`,
       )
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
 
@@ -3304,7 +3294,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       const agent = lastSpawn
       if (agent === null) {
         say("nobody has been sent out yet.")
-        reply(id, { stopReason: "end_turn" })
+        respond(id, { stopReason: "end_turn" })
         return
       }
       const more = `sub-${++nextMcpId}`
@@ -3325,7 +3315,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       completed(more)
       reported(agent, "the branch is pushed.")
       say(" the agent reported back again.")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
 
@@ -3359,7 +3349,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       completed(read)
       reported(alone, "there are three notes.")
       say(" the agent reported back.")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
 
@@ -3384,7 +3374,6 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
           _meta: {
             claudeCode: {
               toolName: "Agent",
-              subagent: true,
               backgroundTask: { taskId: task, taskType: "local_agent", description },
             },
           },
@@ -3446,7 +3435,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
           },
         })
       })
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
 
@@ -3469,7 +3458,6 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
           _meta: {
             claudeCode: {
               toolName: "Agent",
-              subagent: true,
               backgroundTask: { taskId: task, taskType: "local_agent", description },
             },
           },
@@ -3529,7 +3517,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
           },
         })
       })
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
 
@@ -3555,7 +3543,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // "no agent now" and stepped out of its lane the moment it finished.
     for (const call of [cabinets, note, worktops, first, second]) completed(call)
     say("both agents reported back.")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3576,7 +3564,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     )
     if (named.length === 0) {
       say("no node in context.")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     for (const { id: node, said } of named) {
@@ -3591,7 +3579,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
           `${said.includes("; trashed") ? ", and it was put away" : ""}.\n`,
       )
     }
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3601,7 +3589,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // this exists for: `outlines_done` refuses one, and an agent still writes them).
   if (verb === "name") {
     say(`look at \`${argument}\`.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3615,7 +3603,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // one of these reloaded the whole app.
   if (verb === "fragments") {
     say("[local](#local)\n\n## Local\n\nA footnote[^one].\n\n[^one]: Local footnote.\n")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3624,7 +3612,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       "the note is [the cabinets note](notes/cabinets.md) " +
         "and the row is [the order row](/#order).\n",
     )
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3633,14 +3621,14 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // a file the answer was never written in.
   if (verb === "wikilinks") {
     say("the note is [[cabinets|the cabinets by name]] and nothing is [[nowhere]].\n")
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
   if (verb === "done" || verb === "late-done") {
     await useTool("outlines_done", { id: argument }, verb === "late-done")
     say(`marked \`${argument}\` done.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3654,7 +3642,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // the turn hanging with nothing on screen.
     if (!clientCanElicitUrl()) {
       say("this client does not draw a URL elicitation")
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     await authenticateMcpServer(argument === "" ? "example" : argument)
@@ -3663,7 +3651,7 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     // the page — a scenario asserting the sentence would be asserting
     // punctuation the renderer ate.
     say(`signed in to ${argument === "" ? "example" : argument}.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3679,16 +3667,16 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       args = JSON.parse(json.join(" ") || "{}") as Record<string, unknown>
     } catch (thrown) {
       say(`could not parse the arguments as JSON: ${String(thrown)}`)
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     if (server === undefined || tool === undefined) {
       say(`usage: external <server> <tool> <json-args>`)
-      reply(id, { stopReason: "end_turn" })
+      respond(id, { stopReason: "end_turn" })
       return
     }
     say(await useExternal(server, tool, args))
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3702,14 +3690,14 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const file = listed.find((one) => one.file !== "_olai/Trash.olai")?.file
     await useTool("outlines_add", { file, title: argument })
     say(`added \`${argument}\`.`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
   if (verb === "search") {
     const found = await useTool("search_nodes", { text: argument })
     say(`searched: ${JSON.stringify(found["structuredContent"])}`)
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
@@ -3730,12 +3718,12 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
         say(`sha256 of ${basename(file)}: ${digest}\n`)
       }
     }
-    reply(id, { stopReason: "end_turn" })
+    respond(id, { stopReason: "end_turn" })
     return
   }
 
   say(`you said: ${text}`)
-  reply(id, { stopReason: "end_turn" })
+  respond(id, { stopReason: "end_turn" })
 }
 
 // ── the protocol ───────────────────────────────────────────────────────
@@ -3967,11 +3955,11 @@ const steerTurn = (id: unknown, params: Record<string, unknown>): void => {
       return
     }
     if (!running) {
-      reply(id, { outcome: "promptRequired", reason: "noRunningTurn" })
+      respond(id, { outcome: "promptRequired", reason: "noRunningTurn" })
       return
     }
     steered.push(promptTextOf(params))
-    reply(id, { outcome: "injected" })
+    respond(id, { outcome: "injected" })
   }
   if (steerDelayMs === 0) {
     answer()
@@ -4046,7 +4034,7 @@ const authenticateDeviceCode = async (id: unknown): Promise<void> => {
   }))
   publishIdentity()
   notify("elicitation/complete", { elicitationId })
-  reply(id, {})
+  respond(id, {})
 }
 
 /** The elicitations this process has sent, for ids that are unique per run —
@@ -4090,7 +4078,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
   switch (method) {
     case "initialize":
       capabilities = (params["clientCapabilities"] ?? {}) as Record<string, unknown>
-      reply(id, {
+      respond(id, {
         protocolVersion: 1,
         agentCapabilities: {
           // Node sessions are resumable even when this scenario did not ask
@@ -4181,7 +4169,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         refuse(id, -32000, "Authentication required")
         return
       }
-      reply(id, { sessions: listedSessions() })
+      respond(id, { sessions: listedSessions() })
       return
 
     case "session/new":
@@ -4205,7 +4193,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // ... and has spent nothing in a window of its own.
       used = 0
       size = 200_000
-      reply(id, { sessionId, configOptions: configOptions() })
+      respond(id, { sessionId, configOptions: configOptions() })
       // NO `init` here, and that is the adapter's own shape: it forwards one
       // per PROMPT, so between opening a session and sending the first one the
       // picker is the only thing that has said which model this is. A client
@@ -4301,7 +4289,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // this one until its first turn reports.
       used = 0
       size = 200_000
-      reply(id, { configOptions: configOptions() })
+      respond(id, { configOptions: configOptions() })
       notify("session/update", {
         sessionId,
         update: { sessionUpdate: "available_commands_update", availableCommands: COMMANDS },
@@ -4316,7 +4304,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       return
 
     case "session/set_mode":
-      reply(id, {})
+      respond(id, {})
       return
 
     // A client SETTING what the picker picks — the one verb the panel has for
@@ -4337,7 +4325,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         else if (config.id === "reasoning" && config.options?.some(row => row.value === value)) reasoning = String(value)
         else if (config.id === "mode" && config.options?.some(row => row.value === value)) mode = String(value)
         else { refuse(id, -32602, "invalid setting"); return }
-        reply(id, { configOptions: configOptions() })
+        respond(id, { configOptions: configOptions() })
         return
       }
       if (params["configId"] !== "model" || typeof value !== "string") {
@@ -4361,11 +4349,14 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       }
       currentModel = value
       liveModel = value
-      reply(id, { configOptions: configOptions() })
+      respond(id, { configOptions: configOptions() })
       return
     }
 
     case "session/prompt": {
+      // ANSWERED `cancelled` WHILE IT WAITED ({@link settledEarly}): dropped,
+      // and its words never run.
+      if (settledEarly.delete(id)) return
       publishIdentity()
       const text = promptTextOf(params)
       // THE THIRD PLACE A SIGNATURE IS ASKED FOR, and the one a person meets
@@ -4373,6 +4364,13 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // nobody had said otherwise yet) and the TURN is what it will not run.
       if (needsSignature()) {
         refuse(id, -32000, "Authentication required")
+        return
+      }
+      // A TYPED `/clear` IS REFUSED, in the pinned adapter's own words
+      // (0.117.1, `adapter-command.js`): the session stays and nothing runs.
+      if (!isCodex && text.trim() === "/clear") {
+        waiting.delete(id)
+        refuse(id, -32600, "/clear would start a new conversation that this session can't follow. Start a new session to clear the context.")
         return
       }
       sessionStore(cwd).prompt(sessionId, text)
@@ -4456,10 +4454,8 @@ export function scripted(options: {
       cancelled = true
       withdrawRequests()
       // ... and it settles every turn still WAITING, right here, the way the
-      // pinned adapter does ({@link settledEarly}). Their words are not
-      // touched: they are already in this process, they run in their turn, and
-      // what a client learns is that one press of cancel comes back as one
-      // `cancelled` per turn it had in flight.
+      // pinned adapter does ({@link settledEarly}): answered `cancelled`, and
+      // dropped when its place in the queue comes.
       for (const id of waiting) {
         settledEarly.add(id)
         respond(id, { stopReason: "cancelled" })

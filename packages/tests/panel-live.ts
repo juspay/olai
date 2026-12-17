@@ -13,13 +13,11 @@
  * that no scenario has ever seen the real one, and a pin bump is precisely
  * when that matters.
  *
- * ORDER MATTERS HERE, and it is the driver's own subject rather than a
- * convenience: the interrupt is asserted BEFORE anything has queued and before
- * any `Monitor` has been armed: both histories prevented earlier adapters from
- * settling a steered turn, and changing the order exposed the second trigger.
- * Keep that precautionary order; the steering-history table in
+ * ORDER: the interrupt, then a queued message, then the interrupt still on
+ * offer. Earlier adapters could not settle a steered turn in a session that has
+ * queued or armed a `Monitor`; the steering-history table in
  * `@kolu/acp-claude`'s `adapter/patches/README.md#steering-history-measurements`
- * records the current measurements and their limits.
+ * records what the pinned adapter does.
  *
  * NOT PART OF THE SUITE — nothing imports it and `just e2e` never runs it. It
  * needs a real, authenticated `claude` and costs real turns.
@@ -176,11 +174,11 @@ ok("a turn was sent and answered", await said("READY"), "last row says READY")
 ok("the context fraction appears once the agent has spent some", await drawn("chat-usage", 30_000))
 await shot("1-answered")
 
-// ── 2. the interrupt, offered while nothing has queued ─────────────────
+// ── 2. the interrupt ───────────────────────────────────────────────────
 await type("Count slowly from 1 to 40, one number per line, and say DONE at the end.")
 ok("the busy strip is up while a turn runs", await drawn("chat-busy"))
 await p.locator(selector("chat-input")).fill("Stop counting. Reply with exactly STEERED.")
-ok("the INTERRUPT is on offer in a conversation that has never queued", await drawn("chat-interrupt"))
+ok("the INTERRUPT is on offer", await drawn("chat-interrupt"))
 await shot("2-interrupt-offered")
 await p.locator(selector("chat-interrupt")).click()
 await idle()
@@ -188,14 +186,13 @@ ok("the interrupted turn took the words INTO itself and ENDED", await said("STEE
   "the last row answers the steer")
 await shot("3-steered")
 
-// ── 3. queueing, and the interrupt it costs (#366's guard) ─────────────
+// ── 3. queueing, and the interrupt still on offer after it ─────────────
 await type("Count slowly from 1 to 40, one number per line, and say DONE at the end.")
 await drawn("chat-busy")
 await type("Then reply with exactly BANANA.")
 ok("a message typed during a turn QUEUES rather than aborting the turn", await drawn("chat-queued"))
 await p.locator(selector("chat-input")).fill("something to steer with")
-ok("...and the interrupt is withdrawn for the rest of this conversation (#1039's guard)",
-  await gone("chat-interrupt"))
+ok("...and the interrupt stays on offer after a message has queued", await drawn("chat-interrupt"))
 await shot("4-queued")
 
 // ── 4. cancelling ──────────────────────────────────────────────────────

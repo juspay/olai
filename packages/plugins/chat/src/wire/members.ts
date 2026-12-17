@@ -1148,30 +1148,17 @@ export const Talking = Schema.Union([
      * gesture beside it. False and there is one way to send, which is the way
      * that always worked.
      *
-     * ONE BIT OVER THREE FACTS, decided on the server so that no client
+     * ONE BIT OVER TWO FACTS, decided on the server so that no client
      * re-derives it:
      *
      *   - **the agent said so**, at the handshake, and false until it has —
      *     a panel that has not been told cannot offer an interruption on an
      *     agent's behalf. False for pi and omp, which have no such method at
      *     all; true for the Claude adapter, Codex and opencode, which say so.
-     *   - **and this CONVERSATION has not yet held a message behind a running
-     *     turn.** That half is a guard around somebody else's defect rather
-     *     than a property of anything here: the pinned Claude Code adapter
-     *     leaves a turn's `session/prompt` unanswered forever if it steers
-     *     one in a session that has ever queued, so the panel would sit on
-     *     *working…* until somebody pressed cancel (`queuedHere` in
-     *     `olai-plugin-chat`'s `chat.ts` is where that is argued out). Ruled in by the human
-     *     against a known cost — after one message typed during a turn, this
-     *     conversation has no interruption left — and it lifts when the pinned
-     *     adapter does, since `+ new` and opening a stored conversation both
-     *     start a session the defect has not touched.
      *   - **and the turn in flight is not OLAI'S OWN.** While an update, a wake
      *     or a sleep is the turn at the agent, a person's words wait for a turn
      *     of their own and no interruption is offered, whatever the agent
      *     advertised (`olai-plugin-chat`'s `chat.ts`, `bound` and `olaisTurn`).
-     *     A message that waited there does not spend the fact above, because it
-     *     never reached the agent while a turn ran.
      *
      * ON THE AGENT because the first half is a fact about one, and because
      * this is the member a composer already asks who it is talking to. Beside
