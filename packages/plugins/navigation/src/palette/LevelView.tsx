@@ -5,7 +5,7 @@ import { useRouter } from "../routing.tsx"
  * level owns the box. It holds no state of its own: the level, its step and
  * its rows are `./level-owner.ts`'s, and every press is handed back.
  */
-import { type Accessor, createProjection, For, Show } from "solid-js"
+import { For, Show } from "solid-js"
 import type { needlesFrom } from "@olai/format"
 import { TESTID } from "olai-plugin-navigation/testids"
 import { Result } from "olai-plugin-search/ui/Result.tsx"
@@ -17,32 +17,7 @@ import type { PaletteOption } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
 import { LIST_ROOM } from "./box.ts"
 import { secondChord } from "@olai/web/client/keys.ts"
-
-/**
- * WHICH ROWS START A SECTION — a heading per row id, kept per key.
- *
- * A row's heading depends on the row before it, so asking it of the whole
- * list from inside every row woke every row whenever the list moved. A
- * projection builds the next table instead and leaves alone every id whose
- * heading has not changed, so a filter that leaves a row's heading alone
- * leaves that row asleep.
- */
-const createHeadings = (rows: Accessor<ReadonlyArray<{ readonly id: string; readonly section?: string }>>) => {
-  const headings = createProjection<Record<string, string | undefined>>((all) => {
-    const next = new Map<string, string | undefined>()
-    let before: string | undefined
-    for (const row of rows()) {
-      next.set(row.id, row.section !== undefined && row.section !== before ? row.section : undefined)
-      before = row.section
-    }
-    for (const id of Object.keys(all)) if (!next.has(id)) delete all[id]
-    for (const [id, heading] of next) {
-      if (heading === undefined) { if (all[id] !== undefined) delete all[id] }
-      else if (all[id] !== heading) all[id] = heading
-    }
-  }, {})
-  return (id: string) => headings[id]
-}
+import { createHeadings, SectionHeading } from "./sections.tsx"
 
 /**
  * AN OPEN LEVEL, drawn in the list's place: a group's rows under their
@@ -72,15 +47,6 @@ export function LevelView(props: {
   const router = useRouter()
   const rowHeading = createHeadings(() => props.items)
   const optionHeading = createHeadings(() => props.options ?? [])
-  const SectionHeading = (heading: { readonly text: string }) => (
-    <p
-      class="m-0 px-3 pb-0.5 pt-2 text-caption font-semibold uppercase tracking-wider text-muted"
-      data-testid={TESTID.paletteSection}
-      role="presentation"
-    >
-      {heading.text}
-    </p>
-  )
   const busy = () => props.busy
   /** The level's own face, where it has one (`./levels.ts`'s `body`). */
   const body = () => props.live.level.kind === "value" ? props.live.level.body : undefined

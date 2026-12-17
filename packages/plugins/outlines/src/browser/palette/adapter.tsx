@@ -35,7 +35,7 @@ export const palette = definePlugin({ name: "palette", needs: [browserState, ren
       const shows = focused()
       const zoomed = shows === undefined ? undefined : only(shows, "node")?.zoomed
       const node = zoomed?.kind === "node" ? zoomed : undefined
-      return opItems(nav.routes, node, node?.under)
+      return opItems(nav.routes, node, node?.under).map((item) => ({ ...item, section: "Commands" }))
     },
     accepts: request => Schema.is(Edit)(request) && !["doc", "docNew", "capture"].includes(request.verb),
     write: request => applying(Schema.decodeUnknownSync(Edit)(request), undo.record),

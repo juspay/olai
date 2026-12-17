@@ -192,6 +192,6 @@ export const createAgentPalette = (agents: Roster): PaletteAdapter => {
           return {}
         } },
       }
-    }), say]
+    }), say].map((item) => item.section === undefined ? { ...item, section: "Chats" } : item)
   } }
 }

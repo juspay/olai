@@ -128,6 +128,7 @@ import { Question } from "./Question.tsx"
 import { createLevelOwner, resetLevelMemory } from "./level-owner.ts"
 import { LevelView } from "./LevelView.tsx"
 import { PALETTE_ROW } from "./row-testids.ts"
+import { createHeadings, SectionHeading } from "./sections.tsx"
 import { Shortcuts } from "./Shortcuts.tsx"
 
 /** WHERE an alarm sits in this panel: a full-width band between the box and
@@ -157,6 +158,10 @@ const memory = {
 let handledAt: OpenAt | null = null
 let queryRevision = 0
 let paletteRevision = 0
+
+type RootEntry =
+  | { readonly kind: "section"; readonly id: string; readonly text: string }
+  | { readonly kind: "item"; readonly id: string; readonly item: PaletteItem; readonly index: number }
 
 export function Palette(props: {
   readonly goTo: (found: Finding) => void
@@ -481,6 +486,7 @@ export function Palette(props: {
         ...(face.hint === undefined ? {} : { hint: face.hint }),
         action: { kind: "route" as const, route: router.routes.routeOf(face.href) },
         taking: atOnce,
+        section: "Commands",
         search: face.search,
       })),
       ...commandRows(paletteFaces("app.command")),
@@ -503,11 +509,34 @@ export function Palette(props: {
     // which is what lets `Enter` be refused for a row of a query the reader
     // has typed past WITHOUT being refused for the command rows above it —
     // those are matched in this tab and are never behind anything.
+    // LOCAL ROWS FIRST, grouped in Commands, Chats and Capture order, with
+    // any other local group between Chats and Capture. The search hits follow,
+    // node rows before document rows, and nothing arrives late enough to move
+    // a local row under the cursor.
+    const place = (section: string | undefined) =>
+      section === "Commands" ? 0 : section === "Chats" ? 1 : section === "Capture" ? 3 : 2
+    const local = filterItems(query(), commands).toSorted((a, b) => place(a.section) - place(b.section))
+    const hits = hitItems(nodes)
     return [
-      ...filterItems(query(), commands),
-      ...hitItems(nodes),
+      ...local,
+      ...hits.filter((item) => item.section === "Rows"),
+      ...hits.filter((item) => item.section !== "Rows"),
     ]
   }, { equals: sameList, name: "palette.items" })
+  const rowHeading = createHeadings(items)
+  /** The root's rows with a separate stable entry for each section heading, so
+   *  a heading is never torn down when the group's first row changes. */
+  const rootEntries = (): ReadonlyArray<RootEntry> => {
+    const entries: Array<RootEntry> = []
+    let index = 0
+    for (const item of items()) {
+      const text = rowHeading(item.id)
+      if (text !== undefined) entries.push({ kind: "section", id: `section:${text}`, text })
+      entries.push({ kind: "item", id: item.id, item, index })
+      index += 1
+    }
+    return entries
+  }
 
   /** Everything this modal is holding, put down — one spelling, because the
    *  two moments that need it (opening, and closing) are the same list, and a
@@ -1257,39 +1286,55 @@ export function Palette(props: {
                       and {@link PaletteItem.id} already promises the id is unique
                       in this list, which is what makes it a key. */}
                   <For
-                    each={items()}
-                    keyed={(item) => item.id}
+                    each={rootEntries()}
+                    keyed={(entry) => entry.id}
                     fallback={
                       <li class="px-3 py-2 text-label text-muted">
                         No matches
                       </li>
                     }
                   >
-                    {(item, index) => (
-                      <li>
-                        <Result
-                          table={fileTable()}
-                          href={actionHref(router.routes, item().action)}
-                          onNavigate={navigated}
-                          label={item().label}
-                          mark={item().mark}
-
-                          from={item().from}
-                          needles={needles()}
-                          hint={item().hint ?? (item().action.kind === "level" ? "›" : undefined)}
-                          place={item().place}
-                          props={item().props}
-                          faces={paletteCrumbs()}
-                          active={lit(index())}
-                          testids={PALETTE_ROW}
-                          id={item().id}
-                          onHover={() => {
-                            setChosen(true)
-                            cursor.to(index())
-                          }}
-                          onSelect={() => runItem(item())}
-                        />
-                      </li>
+                    {(entry) => (
+                      <Show
+                        when={entry().kind === "section"
+                          ? entry() as Extract<RootEntry, { readonly kind: "section" }>
+                          : undefined}
+                        fallback={
+                          <Show
+                            when={entry().kind === "item"
+                              ? entry() as Extract<RootEntry, { readonly kind: "item" }>
+                              : undefined}
+                          >
+                            {(row) => (
+                              <li>
+                                <Result
+                                  table={fileTable()}
+                                  href={actionHref(router.routes, row().item.action)}
+                                  onNavigate={navigated}
+                                  label={row().item.label}
+                                  mark={row().item.mark}
+                                  from={row().item.from}
+                                  needles={needles()}
+                                  hint={row().item.hint ?? (row().item.action.kind === "level" ? "›" : undefined)}
+                                  place={row().item.place}
+                                  props={row().item.props}
+                                  faces={paletteCrumbs()}
+                                  active={lit(row().index)}
+                                  testids={PALETTE_ROW}
+                                  id={row().item.id}
+                                  onHover={() => {
+                                    setChosen(true)
+                                    cursor.to(row().index)
+                                  }}
+                                  onSelect={() => runItem(row().item)}
+                                />
+                              </li>
+                            )}
+                          </Show>
+                        }
+                      >
+                        {(row) => <li><SectionHeading text={row().text} /></li>}
+                      </Show>
                     )}
                   </For>
                 </ul>

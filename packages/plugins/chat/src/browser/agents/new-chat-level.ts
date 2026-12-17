@@ -356,7 +356,7 @@ const itemLevel = (owner: NewChatOwner, agents: Roster) => (scope: LevelScope): 
 
 /** The palette row. Offered only while an engine can start. */
 export const newChatRow = (owner: NewChatOwner, agents: Roster): PaletteItem => ({
-  id: NEW_CHAT_ROW, label: "New chat", place: "Agents", search: "agents new chat", taking: atOnce,
+  id: NEW_CHAT_ROW, label: "New chat", place: "Agents", search: "agents new chat", taking: atOnce, section: "Chats",
   action: { kind: "level", level: {
     kind: "group", placeholder: "Which node or note? Find one…", hint: "Type to find any node or note",
     children: itemLevel(owner, agents),

@@ -4,7 +4,7 @@ import type { AppChord, AppCommand } from "olai-plugin-navigation/slots"
 import type { Place } from "olai-plugin-search/ui/place.ts"
 import type {Hung } from "@olai/plugin-api"
 import type { Edit } from "@olai/surface"
-import type { SearchHit } from "@olai/format"
+import { isNodeHit, type SearchHit } from "@olai/format"
 
 import type { Search } from "olai-plugin-search/reading"
 import type { NodeProp } from "olai-plugin-search/ui/props.ts"
@@ -71,8 +71,8 @@ export interface PaletteItem {
    *  construction, which is why it may sit beside the label without ever
    *  starving it. */
   readonly hint?: string
-  /** A heading the row is drawn under inside a level. Ignored at the root,
-   *  whose order is the palette's own. */
+  /** A heading the row is drawn under inside a level and at the root. The
+   *  root's own groups stay contiguous in Commands, Chats, Capture order. */
   readonly section?: string
   /**
    * WHERE this row's node lives, drawn on a SECOND line under the title.
@@ -188,6 +188,7 @@ export const commandRows = (entries: ReadonlyArray<Hung<AppCommand>>): ReadonlyA
     ...(face.hint === undefined ? {} : { hint: face.hint }),
     action: { kind: "run" as const, run: async () => { await face.run(); return {} } },
     taking: atOnce,
+    section: "Commands",
     search: face.search,
   }))
 
@@ -218,6 +219,7 @@ export const SHELL_ITEMS: ReadonlyArray<PaletteItem> = [
     hint: "Open the first outline",
     action: { kind: "route", route: HOME_ROUTE },
     taking: atOnce,
+    section: "Commands",
     search: "go home outline first",
   },
   {
@@ -226,6 +228,7 @@ export const SHELL_ITEMS: ReadonlyArray<PaletteItem> = [
     hint: "Deleted items",
     action: { kind: "route", route: { kind: "trash" } },
     taking: atOnce,
+    section: "Commands",
     search: "go to trash archive archived put away restore put back",
   },
   {
@@ -234,6 +237,7 @@ export const SHELL_ITEMS: ReadonlyArray<PaletteItem> = [
     hint: "All keys",
     action: { kind: "shortcuts" },
     taking: atOnce,
+    section: "Commands",
     search: "keyboard shortcuts keys help reference bindings",
   },
   {
@@ -242,6 +246,7 @@ export const SHELL_ITEMS: ReadonlyArray<PaletteItem> = [
     hint: "⌘⇧W",
     action: { kind: "close-pane" },
     taking: atOnce,
+    section: "Commands",
     search: "close pane split view",
   },
 ]
@@ -289,6 +294,7 @@ export const hitItem = (
     props: row.props,
     action: { kind: "route", route: row.route },
     taking,
+    section: isNodeHit(hit) ? "Rows" : "Files",
     // Never filtered locally: the server already decided these match.
     search: "",
   }

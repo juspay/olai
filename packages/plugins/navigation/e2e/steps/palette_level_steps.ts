@@ -234,3 +234,30 @@ Then("the palette's second way names no key", async function (this: OlaiWorld) {
   assert.strictEqual(await this.wholeWindow().locator(`${SECOND} ${tid(TESTID.paletteSubmitSecondKey)}`).count(), 1, "the key is in the button's markup");
   assert.strictEqual(await this.wholeWindow().locator(`${SECOND} ${tid(TESTID.paletteSubmitSecondKey)}`).isVisible(), false, "the second way names a key this screen does not have");
 });
+
+Then("the palette's active row is {string}", async function (this: OlaiWorld, label: string) {
+  const rows = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-active", "true")}`)
+  await this.waitUntil(
+    async () => (await rows.count()) === 1 &&
+      (await rows.first().innerText()).replace(/\s+/g, " ").includes(label),
+    `the palette's active row to read ${JSON.stringify(label)}, and it reads ${
+      JSON.stringify(await rows.evaluateAll((all) => all.map((row) => row.innerText)))
+    }`,
+  )
+})
+
+Then("the palette draws {string} under {string}", async function (this: OlaiWorld, label: string, sections: string) {
+  const groups = await this.wholeWindow().locator(`${LIST} > li`).evaluateAll((rows, want) => {
+    let section: string | null = null
+    const found: Array<string | null> = []
+    for (const row of rows) {
+      const heading = row.querySelector('[data-testid="palette-section"]')
+      if (heading !== null) section = heading.textContent?.trim() ?? null
+      const item = row.querySelector('[data-testid="palette-item"]')
+      const label = item?.querySelector("span span")?.textContent?.trim() ?? item?.innerText?.split("\n")[0]?.trim()
+      if (label === want) found.push(section)
+    }
+    return found
+  }, label)
+  assert.deepStrictEqual(groups, list(sections), `the section holding ${JSON.stringify(label)}`)
+})

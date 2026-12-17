@@ -7,11 +7,11 @@ Feature: An outline is findable by its file name
       """
     And I open the outline "house.olai"
 
-  Scenario: The outline name outranks a note mentioning it and opens the outline
+  Scenario: The outline is findable by its file name, under Files, and opens the outline
     When I press the palette shortcut
     And I type "Home" into the palette
     Then the "palette-item" result "Home" has place "Home.olai"
-    And the outline hit "Home.olai" ranks before node "home-note"
+    And node "home-note" ranks before the outline hit "Home.olai"
     When I point the palette at outline "Home.olai"
     And I press "Enter"
     Then the sidebar marks the outline "Home.olai" as the one open

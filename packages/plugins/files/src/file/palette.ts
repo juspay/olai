@@ -79,5 +79,6 @@ export const newFileRows = (
       },
     },
     taking: atOnce,
+    section: "Commands",
     search: `${making.label.toLowerCase()} create add file`,
   }))

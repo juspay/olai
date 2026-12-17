@@ -383,6 +383,7 @@ export const sayRow = (agents: Roster): PaletteItem => ({
   hint: "Send without opening it",
   action: { kind: "level", level: choosingLevel(agents) },
   taking: atOnce,
+  section: "Chats",
   search: "say to a chat send message tell agent quick",
 })
 

@@ -34,6 +34,10 @@ const node = (fields: Omit<NodeHit, "at" | "pathIds"> & { readonly pathIds?: Rea
   ...fields,
 })
 
+test("every shell item is under Commands", () => {
+  expect(SHELL_ITEMS.map((item) => item.section)).toEqual(SHELL_ITEMS.map(() => "Commands"))
+})
+
 test("empty query returns every shell item", () => {
   expect(filterItems("").length).toBe(SHELL_ITEMS.length)
   expect(SHELL_ITEMS.some((i) => i.id === "reset-sidebar-width")).toBe(false)
@@ -64,6 +68,7 @@ test("a document hit becomes a row that opens the document", () => {
   // hued (`renderTitle`), and relative pictures resolve against the document's
   // own directory — the same contract a node's title has about its outline.
   expect(item.from).toBe("notes/cabinets.md")
+  expect(item.section).toBe("Files")
   expect(item.action).toEqual({
     kind: "route",
     route: atFile("notes/cabinets.md"),
@@ -85,6 +90,7 @@ test("a search hit becomes a row that jumps to the node", () => {
   // is somebody's prose, and beside the title it starved it to one word per
   // line and scrolled the palette sideways.
   expect(item.hint).toBeUndefined()
+  expect(item.section).toBe("Rows")
   expect(item.action).toEqual({ kind: "route", route: atNode("hinges") })
 })
 
