@@ -104,7 +104,7 @@ describe("finding the Claude Code adapter on a host", () => {
 
   test("the variables the adapter reads as \"remote\" are its own ssh and browser signals", () => {
     // ASSERTED BY NAME, because the whole value of the list is that it is those
-    // five: `acp-agent.js` (0.81.2) computes `isRemote` from exactly these, and
+    // five: `auth-methods.js` (0.117.1) computes `isRemote` from exactly these, and
     // a sixth added or one dropped is a change in which login methods the
     // adapter offers (`olai-plugin-chat`'s `agent.ts` is where that is drawn).
     expect([...REMOTE_SIGNALS].sort()).toEqual([
@@ -196,7 +196,13 @@ describe("telling Claude Code where to compact", () => {
     expect(leg.rawMessages?.openMeta).toEqual({
       claudeCode: {
         ...(CLAUDE.rawMessages?.openMeta["claudeCode"] as object),
-        options: { settings: { autoCompactEnabled: true, autoCompactWindow: 233_000 } },
+        options: {
+          settings: { autoCompactEnabled: true, autoCompactWindow: 233_000 },
+          // IN THE FLAG, as kolu's `compactingAt` asks: the launcher olai
+          // ships adds a `--settings` of its own, and Claude Code refuses
+          // that flag together with settings sent over stdin.
+          settingsDelivery: "argv",
+        },
       },
     })
     // ... UP TO THE LARGEST SIZE A PERSON CAN TYPE.
