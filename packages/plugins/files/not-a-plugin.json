@@ -22,7 +22,7 @@
     "src/tools.ts": 1
   },
   "sidebar": {
-    "src/Files.tsx": 3,
+    "src/Files.tsx": 4,
     "src/browser.tsx": 2,
     "src/fold/folders.ts": 1,
     "src/testids.ts": 2,

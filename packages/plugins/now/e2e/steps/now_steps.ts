@@ -1,7 +1,7 @@
 /**
  * THE NOW PAGE'S OWN STEPS — the page, the lines its widgets place, and its
  * door in the sidebar. A line is found by the widget kit's own classes and
- * its label; its tone is asked as a `data-` fact (`data-tone`).
+ * its label; its tone is asked as a `data-` fact (`data-item-tone`).
  */
 import * as assert from "node:assert";
 import { readFileSync } from "node:fs";
@@ -90,7 +90,7 @@ const lineOn = (world: OlaiWorld, label: string) =>
 Then("the line {string} on Now is marked {string}", async function (this: OlaiWorld, label: string, tone: string) {
   const line = lineOn(this, label);
   await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(await line.getAttribute("data-tone"), tone);
+  assert.strictEqual(await line.getAttribute("data-item-tone"), tone);
 });
 
 Then("the line {string} on Now says {string}", async function (this: OlaiWorld, label: string, detail: string) {

@@ -9,9 +9,10 @@
     "src/pane/Panes.tsx": 3,
     "src/rooms-owner.ts": 3
   },
-  "//search": "An input's type (`<input type=\"search\">`), never the Search plugin.",
+  "//search": "An input's type (`<input type=\"search\">`), the CSS width token `--width-search`, and the search control's words in the header; never a lookup of the Search plugin.",
   "search": {
-    "src/layout/thumb-owner.ts": 1
+    "src/layout/thumb-owner.ts": 1,
+    "src/Header.tsx": 1
   },
   "//now": "The time word (a variable or Date.now()), never the Now plugin.",
   "now": {

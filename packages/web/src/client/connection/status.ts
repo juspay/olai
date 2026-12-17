@@ -147,6 +147,10 @@ const CONNECTING: SurfaceReadoutStatus = "connecting"
 export const isDegraded = (readout: SurfaceReadout): boolean =>
   readout.status === DEGRADED
 
+/** Whether the connection is still in its first dial. */
+export const isConnecting = (readout: SurfaceReadout): boolean =>
+  readout.status === CONNECTING
+
 /**
  * WHEN THE FREEZE IS UP — the readout's own presenting bit, and the one drop
  * this page ASKED for.

@@ -105,7 +105,7 @@ function NeedsYou(props: {
         <section class="mb-3" data-testid={TESTID.nowNeeds}>
         <h2 class={HEADING}>Needs you <span class="tabular-nums">{rows().length}</span></h2>
         <For each={rows()} keyed={(row) => row.item.id}>{(row) =>
-          <div class="flex items-start gap-2 border-t border-rule py-2" data-testid={TESTID.nowNeed} data-line-id={row().item.id} data-at={row().at} data-tone={row().item.tone}>
+          <div class="flex items-start gap-2 border-t border-rule py-2" data-testid={TESTID.nowNeed} data-line-id={row().item.id} data-at={row().at} data-item-tone={row().item.tone}>
             <span class={`mt-2 size-1.5 shrink-0 rounded-full ${MARK[row().item.tone ?? ""] ?? ""}`} aria-hidden="true" />
             <Link href={row().item.href} class="min-w-0 flex-1 text-ink no-underline">
               <span class="now-need-label block font-serif text-lead">{row().item.label}</span>

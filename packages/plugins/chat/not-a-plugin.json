@@ -59,7 +59,7 @@
     "src/browser/agents/AgentAbove.tsx": 2,
     "src/browser/agents/Agents.tsx": 3,
     "src/browser/agents/ChatRowMenu.tsx": 2,
-    "src/browser/agents/focus.ts": 3,
+    "src/browser/agents/focus.ts": 5,
     "src/browser/agents/say.tsx": 2
   },
   "outlines": {
@@ -141,6 +141,6 @@
     "src/teaching.ts": 2,
     "src/testids.ts": 4,
     "src/watching.ts": 3,
-    "src/browser/agents/NowMotion.tsx": 2
+    "src/browser/agents/NowMotion.tsx": 5
   }
 }

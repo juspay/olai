@@ -243,7 +243,7 @@ When("I ask about this page {string}", async function (this: OlaiWorld, text: st
   // The press opens the conversation once the server has made it, or says why
   // it refused in the box. Wait for one of those before later steps read the
   // page: a row that is about to be replaced by the chat page is not settled.
-  const opened = this.frontLane().locator(`[data-testid="${PLUGIN_TESTID.chatPage}"]`).filter({ visible: true }).first();
+  const opened = this.frontLane().locator(selector(PLUGIN_TESTID.chatPage)).filter({ visible: true }).first();
   await this.waitUntil(async () =>
     await opened.isVisible().catch(() => false)
     || await box(this, "line").locator(ASK_REFUSED).isVisible().catch(() => false),

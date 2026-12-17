@@ -1,9 +1,9 @@
 {
   "files": {
-    "src/contract.ts": 1,
+    "src/contract.ts": 3,
     "src/FilesList.tsx": 2,
-    "src/FilesPage.tsx": 4,
-    "src/browser.tsx": 20
+    "src/FilesPage.tsx": 6,
+    "src/browser.tsx": 22
   },
   "//search": "A palette row's `search` words field, not the Search plugin.",
   "search": {

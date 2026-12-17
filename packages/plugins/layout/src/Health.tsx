@@ -50,7 +50,7 @@ import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { type Anchor, styleOf } from "@olai/web/client/anchor.ts"
 import { connectionReadout } from "@olai/web/client/wire.ts"
 import { createPopover } from "@olai/web/client/popover.ts"
-import { lookOf } from "@olai/web/client/connection/status.ts"
+import { isConnecting, lookOf } from "@olai/web/client/connection/status.ts"
 import { ICON_BUTTON, PANEL_BOX, TONE } from "@olai/web/client/readout.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { LAYER } from "@olai/web/client/layer.ts"
@@ -105,7 +105,7 @@ export function Health(props: { readonly slots: RendererSlots }) {
   const connectionStatus = (): BarStatus => {
     const readout = connectionReadout()
     const look = lookOf(readout)
-    return readout.status === "connecting" ? { ...look, tone: "notice" } : look
+    return isConnecting(readout) ? { ...look, tone: "notice" } : look
   }
   const statuses = createMemo((): ReadonlyArray<BarStatus> => [
     connectionStatus(),
