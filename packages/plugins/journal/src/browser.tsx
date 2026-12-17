@@ -12,8 +12,8 @@ import { holdOwed, owedToday } from "./browser/owed.ts"
 import { createOwed } from "./browser/dates.ts"
 import { holdReady, journalReady } from "./browser/ready.ts"
 import { holdClocks } from "./browser/clock.ts"
-import { propertyRoutes } from "olai-plugin-outlines/contract"
-import { definePlugin, Slots, Wired } from "@olai/plugin-api"
+import { propertyRoutes, browserState } from "olai-plugin-outlines/contract"
+import { definePlugin, Edits, Slots, Wired } from "@olai/plugin-api"
 import type { Drawn } from "olai-plugin-outlines/page"
 import { only } from "@olai/web/client/narrow.ts"
 import { defineAppPage } from "olai-plugin-navigation/routes"
@@ -25,12 +25,15 @@ import { TodayEntry } from "./browser/sidebar.tsx"
 import { followCalendar } from "./browser/calendar/fold.ts"
 import { followAgendaPart } from "./browser/agenda/fold.ts"
 import { agenda as agendaKind, day as dayKind, dayRoute } from "./browser/routes.ts"
-import { entryMark, name as nowRow, nowPart, nowPartHref, nowRunning } from "olai-plugin-now/contract"
+import { entryMark, name as nowRow, nowLineAct, nowPart, nowPartHref, nowRunning } from "olai-plugin-now/contract"
 import { AgendaPart } from "./browser/agenda/Part.tsx"
 import { createEntryMark } from "./browser/agenda/entry.tsx"
 import { type JournalClient, holdJournalWire } from "./browser/wire.ts"
 import { TESTID } from "./testids.ts"
 import { holdNow, nowServed } from "./browser/now.ts"
+import { connection } from "@olai/web/client/wire.ts"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
+import { holdEdits, applying } from "./browser/writes.ts"
 import { name, surface } from "./wire.ts"
 
 export { name, surface } from "./wire.ts"
@@ -166,6 +169,26 @@ export const components = {
       search: "go to agenda due overdue upcoming owed",
       href: nowPartHref("agenda"),
     })
+  }) }),
+  /** THE DONE BUTTON ON A NOW NEEDS-YOU LINE owned by this row's own outline
+   *  nodes: the Now page draws it at the line's right for the `journal` key;
+   *  the mark is an outline edit, sent through this activation's held writes
+   *  so Cmd+Z takes it back. With outlines' browser state gone the component
+   *  never starts, and no line has a button. */
+  "now-done": definePlugin({ name: "now-done", needs: [nowRunning, rendererSlots, browserState, Edits], apply: Effect.gen(function*() {
+    yield* nowRunning
+    const locations = yield* rendererSlots
+    const outlines = yield* browserState
+    const edits = yield* Edits
+    yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits, connection)), stop => Effect.sync(stop))
+    const titleOf = (id: string): string => owedToday()?.rows.find((row) => row.id === id)?.title ?? id
+    const Act = (props: { readonly id: string }) => (
+      <button type="button"
+        class={`shrink-0 rounded-control border border-rule bg-panel px-2 text-label text-ink hover:bg-ink/5 ${TARGET} md:min-h-0`}
+        aria-label={`Mark ${titleOf(props.id)} done`}
+        onClick={() => { void applying({ verb: "mark", id: props.id, mark: "done" }, outlines.undo.record) }}>Done</button>
+    )
+    yield* locations.contribute(nowLineAct, { key: "journal", Act })
   }) }),
   reminders: definePlugin({ name: "reminders", needs: [alertsChannel, navigation, deployment], apply: Effect.gen(function*() {
     const channel = yield* alertsChannel

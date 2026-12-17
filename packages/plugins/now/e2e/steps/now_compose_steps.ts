@@ -280,6 +280,55 @@ Then("Needs you draws no card", async function (this: OlaiWorld) {
   assert.strictEqual(card.shadow, "none", "Needs you to draw no shadow");
 });
 
+/** A NEEDS-YOU ACT: the Done button an outline row offers, or its absence. */
+Then("the Needs-you line {string} has the Done button named {string}", async function (this: OlaiWorld, label: string, name: string) {
+  const row = needRow(this, label);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => {
+    const buttons = row.getByRole("button");
+    return await buttons.count() === 1
+      && oneLine(await buttons.first().innerText()) === "Done"
+      && await buttons.first().getAttribute("aria-label") === name;
+  }, `the Needs-you line ${JSON.stringify(label)} to have one Done button named ${JSON.stringify(name)}`);
+});
+
+Then("the Needs-you line {string} has no button", async function (this: OlaiWorld, label: string) {
+  const row = needRow(this, label);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => await row.getByRole("button").count() === 0, `the Needs-you line ${JSON.stringify(label)} to have no button`);
+});
+
+When("I press Done on the Needs-you line {string}", async function (this: OlaiWorld, label: string) {
+  const row = needRow(this, label);
+  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await row.getByRole("button", { name: `Mark ${label} done`, exact: true }).click({ timeout: POLL_TIMEOUT });
+});
+
+Then("the row {string} in {string} is marked done", async function (this: OlaiWorld, id: string, file: string) {
+  let node: Record<string, unknown> | undefined;
+  await this.waitUntil(() => {
+    node = this.servedNodes(file).find((one) => one["id"] === id);
+    return node !== undefined && node["done"] !== undefined && node["done"] !== false;
+  }, `the row ${JSON.stringify(id)} in ${JSON.stringify(file)} to be marked done`).catch(() => {
+    throw new Error(`the row ${JSON.stringify(id)} is ${JSON.stringify(node)}`);
+  });
+});
+
+Then("the row {string} in {string} is not marked done", async function (this: OlaiWorld, id: string, file: string) {
+  let node: Record<string, unknown> | undefined;
+  await this.waitUntil(() => {
+    node = this.servedNodes(file).find((one) => one["id"] === id);
+    return node !== undefined && (node["done"] === undefined || node["done"] === false);
+  }, `the row ${JSON.stringify(id)} in ${JSON.stringify(file)} not to be marked done`).catch(() => {
+    throw new Error(`the row ${JSON.stringify(id)} is ${JSON.stringify(node)}`);
+  });
+});
+
+Then("Needs you is not drawn", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => (await this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS}`).count()) === 0, "Needs you not to be drawn");
+});
+
 /** HOW MANY UPDATES THE STAND-IN WAS ASKED FOR, one line each in the vault. */
 const updates = (world: OlaiWorld): number => {
   const file = join(world.scratch(), ".olai-now-runs");

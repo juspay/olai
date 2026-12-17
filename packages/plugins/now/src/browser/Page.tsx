@@ -19,7 +19,7 @@ import { agoOf, createNow } from "@olai/web/client/ago.ts"
 import { Dynamic, type JSX } from "@solidjs/web"
 import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js"
 
-import type { AgentLineProps, NowChatProps, NowPart } from "../index.ts"
+import type { AgentLineProps, NowChatProps, NowLineAct, NowPart } from "../index.ts"
 import { name, NOTE } from "../index.ts"
 import { openingOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
@@ -65,10 +65,17 @@ const hiddenInGrid = (widget: Shown): Shown => ({
   placed: [],
 })
 
+/** A run id's source key and the id inside that source (`<key>:<id>`). */
+const runParts = (runId: string): { readonly key: string; readonly id: string } => {
+  const at = runId.indexOf(":")
+  return at < 0 ? { key: runId, id: runId } : { key: runId.slice(0, at), id: runId.slice(at + 1) }
+}
+
 /** The lines a focus and a list place, once each, in the order they appear. */
 function NeedsYou(props: {
   readonly shown: ReadonlyArray<Shown>
   readonly items: ReadonlyArray<PlacedLine>
+  readonly acts: ReadonlyArray<NowLineAct>
 }) {
   const rows = createMemo(() => {
     const byId = new Map(props.items.map((item) => [item.id, item] as const))
@@ -97,6 +104,11 @@ function NeedsYou(props: {
               <Show when={row().why}>{(why) => <span class="block text-body text-muted" data-why="">{why()}</span>}</Show>
               <span class="now-need-source block text-caption text-muted">{row().item.source}</span>
             </Link>
+            <span class="flex shrink-0 items-start gap-1">
+              <For each={props.acts.filter((act) => act.key === runParts(row().item.id).key)} keyed={(act) => act.key}>{(act) =>
+                <Dynamic component={act().Act} id={runParts(row().item.id).id} />
+              }</For>
+            </span>
           </div>
         }</For>
       </section>
@@ -192,6 +204,8 @@ export function NowPage(props: {
   readonly chat: () => ((props: NowChatProps) => JSX.Element) | undefined
   /** Sources' whole lists drawn by their owners (`now.part`). */
   readonly parts: () => ReadonlyArray<NowPart>
+  /** Actions a Needs-you line can offer (`now.line-act`). */
+  readonly acts: () => ReadonlyArray<NowLineAct>
   /** The part this address opens, by its word, and its filter. */
   readonly arrived: () => string | undefined
   readonly filter: () => string
@@ -282,7 +296,7 @@ export function NowPage(props: {
                   <Show when={shown().nothing}>
                     <Empty line="Nothing needs you right now." />
                   </Show>
-                  <NeedsYou shown={allShown()} items={props.now().items} />
+                  <NeedsYou shown={allShown()} items={props.now().items} acts={props.acts()} />
                   <Show when={hasKind("tally")}>
                     <div class="now-tally"><WidgetGrid shown={oneKind("tally")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} /></div>
                   </Show>

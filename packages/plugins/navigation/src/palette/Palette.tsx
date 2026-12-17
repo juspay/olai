@@ -1015,8 +1015,17 @@ export function Palette(props: {
       // Reached only with the caret nowhere — both chords are
       // `whileEditing: false`, so a draft keeps the platform's own undo and
       // Escape keeps abandoning.
-      if (match.action === "undo") (router as Navigation).focused()?.history?.undo()
-      if (match.action === "redo") (router as Navigation).focused()?.history?.redo()
+      if (match.action === "undo" || match.action === "redo") {
+        const history = (router as Navigation).focused()?.history
+        if (history !== undefined) {
+          if (match.action === "undo") history.undo()
+          else history.redo()
+        } else {
+          // A front page has no page reading of its own, so the edit history
+          // a plugin holds speaks for it through its palette adapter.
+          for (const adapter of adapters()) if (adapter.available?.() !== false) adapter.key?.(match.action)
+        }
+      }
       if (match.action === "closePane") router.close()
       if (match.action === "done") flipDone()
     }

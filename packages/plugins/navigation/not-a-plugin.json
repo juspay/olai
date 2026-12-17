@@ -3,7 +3,8 @@
   "files": {
     "src/PageView.tsx": 4,
     "src/browser.tsx": 4,
-    "src/pages.ts": 4
+    "src/pages.ts": 4,
+    "src/palette/items.ts": 1
   },
   "layout": {
     "src/address/Face.tsx": 3,
@@ -18,7 +19,7 @@
     "src/index.ts": 2
   },
   "search": {
-    "src/palette/Palette.tsx": 7,
+    "src/palette/Palette.tsx": 8,
     "src/palette/items.ts": 17,
     "src/palette/reading.ts": 2,
     "src/router.tsx": 2,
@@ -37,5 +38,8 @@
     "src/palette/Palette.tsx": 1,
     "src/palette/level-owner.ts": 4,
     "src/router.tsx": 18
+  },
+  "capture": {
+    "src/palette/Palette.tsx": 2
   }
 }

@@ -71,6 +71,18 @@ export interface NowPart {
 export const nowPart = location<NowPart>("now.part", "many")
 
 /**
+ * AN ACTION A LINE UNDER **NEEDS YOU** CAN OFFER, at its right: many
+ * occupants, each naming the source it acts for by its `key` (the part of the
+ * line's run id before the first `:`) and drawing its control for the node
+ * `id` (the rest). The page draws every act whose key is the line's.
+ */
+export interface NowLineAct {
+  readonly key: string
+  readonly Act: (props: { readonly id: string }) => JSX.Element
+}
+export const nowLineAct = location<NowLineAct>("now.line-act", "many")
+
+/**
  * WHAT ANOTHER PLUGIN HANGS ON NOW'S ROOM: one occupant. The words the room is
  * said with, the number on its badge, and facts for a scenario. Now knows
  * nothing of what they mean.

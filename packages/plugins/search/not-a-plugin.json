@@ -19,5 +19,8 @@
     "src/contracts/ui/Result.tsx": 4,
     "src/matcher.ts": 2,
     "src/server.ts": 2
+  },
+  "capture": {
+    "src/browser/HeaderSearch.tsx": 1
   }
 }

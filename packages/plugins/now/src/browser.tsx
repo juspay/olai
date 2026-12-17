@@ -28,7 +28,7 @@ import { createEffect, createRoot, runWithOwner } from "solid-js"
 
 import { NowPage } from "./browser/Page.tsx"
 import { holdPanelDoor } from "./browser/panel-door.ts"
-import { agentLine, entryMark, nowChat, nowPart, type NowRunning } from "./index.ts"
+import { agentLine, entryMark, nowChat, nowLineAct, nowPart, type NowRunning } from "./index.ts"
 import { nowPartRoute, nowRoute } from "./route.ts"
 import { name, NOTHING_READ, surface } from "./wire.ts"
 
@@ -85,6 +85,7 @@ export default definePlugin({
     }
     const mark = () => slots.read(entryMark)[0]?.value
     const parts = () => slots.read(nowPart).map((one) => one.value)
+    const acts = () => slots.read(nowLineAct).map((one) => one.value)
     /** NOW, DRAWN — the same page at `/` and at `/now[/<word>]`. A part's
      *  filter box writes its filter into that part's own address. */
     const Now = (props: { readonly part?: string; readonly filter: string; readonly narrow?: (filter: string) => void }) => {
@@ -98,6 +99,7 @@ export default definePlugin({
         seat={() => slots.read(agentLine)[0]?.value}
         chat={() => slots.read(nowChat)[0]?.value}
         parts={parts}
+        acts={acts}
         arrived={() => props.part}
         filter={() => props.filter}
         narrow={(word, filter) => word === props.part && props.narrow !== undefined ? props.narrow(filter) : router.replace(nowPartRoute(word, filter))}
@@ -108,7 +110,7 @@ export default definePlugin({
     yield* slots.contribute(frontPage, {
       title: "Now",
       Page: () => <Now filter="" />,
-    }, { children: [agentLine, nowChat, nowPart, entryMark] })
+    }, { children: [agentLine, nowChat, nowPart, nowLineAct, entryMark] })
     const registry = yield* Slots
     yield* registry.register("app.route", defineSelfDrawnPage(nowRoute, (props) =>
       <Now {...(props.value.part === undefined ? {} : { part: props.value.part })} filter={props.filter} narrow={props.narrow} />))
