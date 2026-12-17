@@ -29,7 +29,7 @@ import { servedDirectory } from "./vault.ts"
 import { CONTROL } from "@olai/ui-primitives/touch.ts"
 import { Glyph } from "./glyphs.tsx"
 import { drawingOf } from "./drawings.ts"
-import { ancestorDirs,dirsIn,type FileRow,fileTree,listed } from "olai-plugin-files/fileTree.ts"
+import { ancestorDirs,dirsIn,type FileGroup,type FileRow,fileGroups,fileTree,listed } from "olai-plugin-files/fileTree.ts"
 import { openFolders,toggleFolder } from "olai-plugin-files/fold/folders.ts"
 
 import { ENTRY_INK,ENTRY_SHAPE,HEAD_ACTION,QUIET_INK,REGION,REGION_HEAD,REGION_LABEL,ROW_GAP } from "olai-plugin-layout/entry"
@@ -55,6 +55,7 @@ const DOOR = `${ENTRY_SHAPE} ${QUIET_INK} ${ROW_GAP}`
 const DIR = `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP}`
 
 const NO_BROKEN: ReadonlyMap<string, BrokenFile> = new Map()
+const NO_GROUPS: ReadonlyArray<FileGroup> = []
 
 interface TreeView {
   readonly isActive: (file: string) => boolean
@@ -102,6 +103,19 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
   const tree = createMemo(() => {
     const claims = servedDirectory()?.claims()
     return claims === undefined ? [] : fileTree(claims, served().filter(file => listed(claims, file)))
+  }, { equals: sameList })
+  // THE TOP LEVEL, GROUPED FOR THE READER: outlines, documents, folders and
+  // other files. The classifier is read off the kind table — an outline holds
+  // nodes, a kept text kind is a document — so no kind's id is spelled here.
+  const groups = createMemo<ReadonlyArray<FileGroup>>(() => {
+    const claims = servedDirectory()?.claims()
+    if (claims === undefined) return NO_GROUPS
+    return fileGroups(tree(), (row) => {
+      const claim = claims.byKind.get(row.of)
+      if (claim?.holds === "nodes") return "outlines"
+      if (claim?.holds === "text" && claim.kept) return "documents"
+      return "other"
+    })
   }, { equals: sameList })
 
   // THE VAULT'S OWN FILES — the `_olai/` outlines, every one the directory
@@ -153,9 +167,16 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
                 its item is picked. */}
             <For each={kinds()}>{({ value: kind }) => <kind.Create />}</For>
             <ul class="m-0 list-none p-0" data-testid={TESTID.fileList}>
-              <For each={tree()} keyed={(row) => row.key}>
-                {(row) => <Entry row={row()} view={view} />}
-              </For>
+              <For each={groups()} keyed={(group) => group.id}>{(group) =>
+                <li class="mt-2 first:mt-0" data-testid={TESTID.fileGroup} data-group={group().id}>
+                  <h3 class={REGION_LABEL}>{group().label}</h3>
+                  <ul class="m-0 list-none p-0">
+                    <For each={group().rows} keyed={(row) => row.key}>
+                      {(row) => <Entry row={row()} view={view} />}
+                    </For>
+                  </ul>
+                </li>
+              }</For>
             </ul>
           </section>
 

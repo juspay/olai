@@ -2,13 +2,16 @@ import assert from "node:assert/strict"
 import { Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
-import { HYDRATION_TIMEOUT, POLL_TIMEOUT, SIDEBAR, SIDEBAR_FOOT } from "@olai/tests/harness/world.ts"
+import { HYDRATION_TIMEOUT, POLL_TIMEOUT, SIDEBAR, SIDEBAR_BODY, SIDEBAR_FOOT } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { selector } from "@olai/web/testlib"
 
 Then("the Files page lists Today, Inbox, the files, the olai group, Plugins and Trash in that order", async function (this: OlaiWorld) {
   const root = this.frontLane().locator(SIDEBAR)
   await root.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  // The list scrolls when the groups outgrow the column: reach the end so
+  // every part is in view before their order is measured.
+  await root.locator(SIDEBAR_BODY).evaluate((body) => { body.scrollTop = body.scrollHeight })
   const parts = [
     PLUGIN_TESTID.calendarToday,
     PLUGIN_TESTID.inboxLink,

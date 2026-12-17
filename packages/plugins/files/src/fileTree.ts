@@ -133,6 +133,36 @@ export const fileTree = (claims: Claims, files: Iterable<string>): ReadonlyArray
   return freeze(claims, root, "")
 }
 
+export interface FileGroup {
+  readonly id: "outlines" | "documents" | "folders" | "other"
+  readonly label: string
+  readonly rows: ReadonlyArray<FileRow>
+}
+
+const GROUPS: ReadonlyArray<{ readonly id: FileGroup["id"]; readonly label: string }> = [
+  { id: "outlines", label: "Outlines" },
+  { id: "documents", label: "Documents" },
+  { id: "folders", label: "Folders" },
+  { id: "other", label: "Other files" },
+]
+
+/**
+ * THE TOP LEVEL OF THE TREE, GROUPED — outlines, documents, folders, then
+ * other files. A folder stays whole: every kind inside it is drawn under it
+ * as `fileTree` returned them. Each group keeps the tree's name order and a
+ * group holding no row is not listed. The classifier is the caller's: this
+ * module knows kinds by their suffix, not what a reader calls them.
+ */
+export const fileGroups = (
+  rows: ReadonlyArray<FileRow>,
+  kindOf: (row: FileRow & { kind: "file" }) => "outlines" | "documents" | "other",
+): ReadonlyArray<FileGroup> => {
+  const groupOf = (row: FileRow): FileGroup["id"] => row.kind === "dir" ? "folders" : kindOf(row)
+  return GROUPS
+    .map((group) => ({ ...group, rows: rows.filter((row) => groupOf(row) === group.id) }))
+    .filter((group) => group.rows.length > 0)
+}
+
 /**
  * WHICH SERVED FILES THE TREE LISTS — every one a reader keeps, whatever its
  * kind, except three, each a ruling of its own:

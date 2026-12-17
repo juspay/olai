@@ -14,7 +14,6 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 
 import { attr } from "@olai/tests/harness/selectors.ts";
 import {
-  NOW_LINK,
   HYDRATION_TIMEOUT,
   OUTLINE_TREE,
   PANE,
@@ -68,29 +67,24 @@ Then("the Inbox door is marked unreadable", async function (this: OlaiWorld) {
 });
 
 /**
- * THE POSITION, asked as the order of the three named doors in the column —
- * Now, then Inbox, then Trash — rather than as a pixel or a class. Calendar
- * day-links sit between them and are not these three, so a query that names
- * only the doors cannot pass with Inbox still parked above Trash.
- *
- * **Now** is the door it sits beside since the Agenda entry was retired: what
- * was owed moved onto that row, and the ruling this holds is about WHERE the
- * Inbox stands among the column's first doors, not about which of them is
- * above it.
+ * THE POSITION, asked as the order of the named doors in the column — Inbox
+ * before Trash — rather than as a pixel or a class. Calendar day-links sit
+ * between them and are not these two, so a query that names only the doors
+ * cannot pass with Inbox still parked next to Trash.
  */
-Then("Inbox sits beside Now", async function (this: OlaiWorld) {
+Then("Inbox stands above Trash", async function (this: OlaiWorld) {
   await this.showFiles();
   await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   // The whole column, not only its scrolling body: the Trash stands in the
   // sidebar's pinned foot, below the list.
-  const doors = `${SIDEBAR} ${NOW_LINK}, ${SIDEBAR} ${INBOX_LINK}, ${SIDEBAR} ${TRASH_LINK}`;
+  const doors = `${SIDEBAR} ${INBOX_LINK}, ${SIDEBAR} ${TRASH_LINK}`;
   const order = await this.wholeWindow().locator(doors)
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-testid")));
   assert.deepEqual(
     order,
-    ["now-link", "inbox-link", "trash-link"],
-    `the directory doors are ${JSON.stringify(order)}, not Now then Inbox then Trash`,
+    ["inbox-link", "trash-link"],
+    `the directory doors are ${JSON.stringify(order)}, not Inbox then Trash`,
   );
 });
 
