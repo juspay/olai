@@ -2,7 +2,7 @@
 import { Schema } from "effect"
 import type { OutlineFormat } from "./format.ts"
 import { basenameOf } from "./paths.ts"
- 
+
 /** The data part of a claim, shared by wire readings. */
 export const ClaimData = Schema.Struct({
   kind: Schema.String, exts: Schema.NonEmptyArray(Schema.String),
@@ -73,7 +73,7 @@ export interface Claim extends Schema.Schema.Type<typeof ClaimData> {
   readonly format?: OutlineFormat
 }
 export const FileKind = Schema.String
- 
+
 /** An inert snapshot of one vault's claims, never a service or a default.
  *
  *  Every member is a LOOKUP or a short list built once with the table, so a
@@ -91,7 +91,7 @@ export interface Claims {
   /** The suffixes of every picture kind, in table order. */
   readonly pictures: ReadonlyArray<string>
 }
- 
+
 /** Build an independent snapshot. Ambiguous suffixes are refused in either
  * insertion order; the caller receives no partially built table. */
 export const claims = (list: Iterable<Claim>): Claims => {
@@ -121,13 +121,13 @@ export const claims = (list: Iterable<Claim>): Claims => {
   }
   return Object.freeze({ byKind, byExt, folded, prose: Object.freeze(prose), pictures: Object.freeze(pictures) })
 }
- 
+
 const sameClaimData = Schema.toEquivalence(ClaimData)
 /** One claim saying what another says: equal as data, and carrying the very
  *  same parser (a parser is a function, so only identity can say it is the
  *  same one). */
 const sameClaim = (a: Claim, b: Claim): boolean => a === b || (a.format === b.format && sameClaimData(a, b))
- 
+
 /**
  * TWO TABLES THAT SAY THE SAME THING — the same kinds in the same order, each
  * claim equal by {@link sameClaim}.
@@ -149,7 +149,7 @@ export const sameClaims = (a: Claims, b: Claims): boolean => {
   }
   return true
 }
- 
+
 /**
  * ONE ANSWER THE TABLE GIVES — what a reader can be said to have read off it.
  * A kind's claim, the kind a suffix names (as written, or in lower case), one
@@ -157,7 +157,7 @@ export const sameClaims = (a: Claims, b: Claims): boolean => {
  * answer about every row at once.
  */
 export type ClaimKey = `kind:${string}` | `ext:${string}` | `folded:${string}` | "prose" | "pictures" | "all"
- 
+
 /** What marks a NOTING VIEW: the table it answers from and the keys it was
  *  asked. A symbol rather than a side table, so the view carries its own
  *  bookkeeping and nothing outlives it. */
@@ -167,7 +167,7 @@ interface Noting {
   readonly asked: Set<ClaimKey>
 }
 type Viewed = Claims & { readonly [NOTING]?: Noting }
- 
+
 /** A map answering as `map` does, noting each key looked up under `prefix`
  *  and noting `all` for a walk or a count. */
 const notingMap = <V>(map: ReadonlyMap<string, V>, prefix: "kind" | "ext" | "folded", asked: Set<ClaimKey>): ReadonlyMap<string, V> => {
@@ -192,7 +192,7 @@ const notingMap = <V>(map: ReadonlyMap<string, V>, prefix: "kind" | "ext" | "fol
     [Symbol.iterator]: () => walked()[Symbol.iterator](),
   }
 }
- 
+
 /**
  * THE SAME TABLE, NOTING WHAT IS READ OFF IT — `claims` answers exactly as the
  * table does, and `asked` collects the {@link ClaimKey} of every answer read
@@ -219,17 +219,17 @@ export const asking = (claims: Claims): { readonly claims: Claims; readonly aske
   }
   return { claims: view, asked }
 }
- 
+
 /** The table a noting view answers from, and a plain table itself. */
 export const tableOf = (claims: Claims): Claims => (claims as Viewed)[NOTING]?.table ?? claims
- 
+
 /** Note `keys` as read through a noting view — what a reader that answered
  *  from memory says it read the first time. Nothing on a plain table. */
 export const noteAsked = (claims: Claims, keys: Iterable<ClaimKey>): void => {
   const noting = (claims as Viewed)[NOTING]
   if (noting !== undefined) for (const key of keys) noting.asked.add(key)
 }
- 
+
 /** What the table answers for one key, read off the table rather than off a
  *  view, so asking for it notes nothing. */
 export const answerOf = (claims: Claims, key: ClaimKey): unknown => {
@@ -245,7 +245,7 @@ export const answerOf = (claims: Claims, key: ClaimKey): unknown => {
     default: return table.folded.get(name)
   }
 }
- 
+
 /** Every key the table has an answer for. A key it has none for answers
  *  `undefined`, which is an answer too, and needs no entry. */
 export const keysOf = (claims: Claims): ReadonlyArray<ClaimKey> => {
@@ -259,7 +259,7 @@ export const keysOf = (claims: Claims): ReadonlyArray<ClaimKey> => {
     "all",
   ]
 }
- 
+
 /** Two answers to one key that say the same thing: a claim by
  *  {@link sameClaim}, a list entry by entry, the whole table by
  *  {@link sameClaims}, and a kind's name by itself. */
@@ -274,7 +274,7 @@ export const sameAnswer = (key: ClaimKey, a: unknown, b: unknown): boolean => {
   }
   return key.startsWith("kind:") && sameClaim(a as Claim, b as Claim)
 }
- 
+
 /**
  * THE CLAIM A PATH FALLS UNDER, or none.
  *
@@ -347,11 +347,10 @@ export const unkept = (claims: Claims, path: string): boolean => claimOf(claims,
 export const isFetched = (claims: Claims, path: string): boolean => claimOf(claims, path)?.fetched === true
 export const mintExt = (claims: Claims, kind: string): string | null => claims.byKind.get(kind)?.exts[0] ?? null
 export const parserFor = (claims: Claims, path: string): OutlineFormat | null => claimOf(claims, path)?.format ?? null
- 
+
 /** An unclaimed path cannot name an absent row. */
 export const noClaimFor = (path: string): string => {
   const suffix = /\.[^./]+$/.exec(path)?.[0]
   return suffix === undefined ? "no row claims a path without a suffix" : `no row claims \`${suffix}\``
 }
 export const unclaimedFileMessage = (path: string): string => `The directory holds nothing by the name ${path}. ${noClaimFor(path).replace(/^n/, "N")}.`
- 
