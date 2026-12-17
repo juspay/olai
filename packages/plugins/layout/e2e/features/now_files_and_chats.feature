@@ -47,7 +47,7 @@ Feature: The header names Now, Files and Chats
     And the room "Files" links to "/files"
     And the room "Chats" links to "/chats"
 
-  @rows-off:now
+  @scratch:good @rows-off:now
   Scenario: With Now switched off the header names two
     Given I open the app
     Then the header names the rooms "Files Chats"

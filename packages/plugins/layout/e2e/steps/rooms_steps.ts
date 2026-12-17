@@ -1,13 +1,15 @@
 import assert from "node:assert/strict"
 import { Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
-import { HYDRATION_TIMEOUT, POLL_TIMEOUT, SHORTCUTS } from "@olai/tests/harness/world.ts"
+import { POLL_TIMEOUT, SHORTCUTS, SIDEBAR } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
+import { selector } from "@olai/web/testlib"
+import { TESTID } from "../../src/testids.ts"
 
-const ROOM = '[data-testid="room"]'
-const roomsNav = (world: OlaiWorld) => world.wholeWindow().locator('nav[aria-label="Main"]').first()
+const ROOM = selector(TESTID.room)
+const roomsNav = (world: OlaiWorld) => world.wholeWindow().getByRole("navigation", { name: "Main" }).first()
 const roomOf = (world: OlaiWorld, name: string) =>
-  world.wholeWindow().locator(`nav[aria-label="Main"] ${ROOM}${attr("data-room", name.toLowerCase())}`).first()
+  roomsNav(world).locator(`${ROOM}${attr("data-room", name.toLowerCase())}`).first()
 
 Then("the header names the rooms {string}", async function (this: OlaiWorld, names: string) {
   const wanted = names.split(" ").map((one) => one.toLowerCase())
@@ -42,7 +44,7 @@ Then("the room {string} is named {string}", async function (this: OlaiWorld, nam
 })
 
 Then("the Files list is the page", async function (this: OlaiWorld) {
-  await this.frontLane().locator('[data-testid="sidebar"]').waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await this.frontLane().locator(SIDEBAR).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
 
 Then("the shortcuts list says {string} as {string}", async function (this: OlaiWorld, said: string, keys: string) {

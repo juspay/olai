@@ -42,15 +42,24 @@ export const createLayoutState = () => {
   const [withoutThumbs, setWithoutThumbs] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
   const [thumb, setThumb] = createSignal(false)
   const [typing, setTyping] = createSignal(false)
-  const [memory, setMemory] = createSignal<Memory>(parseMemory(readPreference(ROOMS_KEY)))
-  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping, memory, setMemory }
+  const seed = parseMemory(readPreference(ROOMS_KEY))
+  const [memory, setMemorySignal] = createSignal<Memory>(seed)
+  let heldMemory = seed
+  const setMemory = (next: Memory): void => { heldMemory = next; setMemorySignal(next) }
+  return { desktop, setDesktop, width, setWidth, prefs, setPreferences, drawer, setDrawer, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping, memory, setMemory, memoryNow: () => heldMemory }
 }
-const held = heldService<ReturnType<typeof createLayoutState>>()
-export const holdLayoutState = held.hold
+type LayoutState = ReturnType<typeof createLayoutState>
+const held = heldService<LayoutState>()
+let installed: LayoutState | undefined
+export const holdLayoutState = (value: LayoutState): (() => void) => {
+  installed = value
+  const release = held.hold(value)
+  return () => { if (installed === value) installed = undefined; release() }
+}
 const state = held.read
-export const roomMemory: Accessor<Memory> = () => state()?.memory() ?? {}
+export const roomMemory: Accessor<Memory> = () => installed?.memoryNow() ?? {}
 export const rememberRooms = (next: Memory): void => {
-  state()?.setMemory(next)
+  installed?.setMemory(next)
   writePreference(ROOMS_KEY, printMemory(next))
 }
 export const desktop: Accessor<boolean> = () => state()?.desktop() ?? false

@@ -12,8 +12,9 @@ export const followRooms = (all: () => readonly Room[], router: Navigation): voi
   createEffect(
     () => ({ front: frontOf(all(), paneHrefs(router)), address: hrefOfWorkspace(router.workspace()) }),
     ({ front, address }) => {
-      const next = noted(roomMemory(), front, address)
-      if (next !== roomMemory()) rememberRooms(next)
+      const memory = roomMemory()
+      const next = noted(memory, front, address)
+      if (next !== memory) rememberRooms(next)
     },
     { name: "layout.rooms" },
   )
