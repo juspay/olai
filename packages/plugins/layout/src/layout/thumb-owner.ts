@@ -49,15 +49,60 @@ export const trackTyping = (): (() => void) => {
   // `focusout` fires while the focus is still leaving, so the answer is read
   // a microtask later, once `activeElement` says where it went.
   let alive = true
-  const read = () => { if (alive) publishTyping(takesText(document.activeElement)) }
+  // A press on a button while a field is focused moves the focus on mousedown.
+  // The thumb bar stands aside while a field is focused and comes back on
+  // that move; if it came back before the press ended it would cover the
+  // control the press began on and take the release, losing the click. So the
+  // end of typing waits for the press to finish — its click, or a release with
+  // none — before the bar may return.
+  let pressing = false
+  let waits: number | undefined
+  const clearWait = () => {
+    if (waits !== undefined) {
+      window.clearTimeout(waits)
+      waits = undefined
+    }
+  }
+  const read = () => {
+    if (!alive) return
+    const typing = takesText(document.activeElement)
+    if (!typing && pressing) return
+    publishTyping(typing)
+  }
   const later = () => queueMicrotask(read)
+  const down = () => {
+    pressing = true
+    clearWait()
+  }
+  const up = () => {
+    if (!pressing) return
+    clearWait()
+    waits = window.setTimeout(() => {
+      waits = undefined
+      pressing = false
+      read()
+    }, 0)
+  }
+  const done = () => {
+    if (!pressing) return
+    clearWait()
+    pressing = false
+    read()
+  }
   read()
   document.addEventListener("focusin", read)
   document.addEventListener("focusout", later)
+  document.addEventListener("mousedown", down, true)
+  document.addEventListener("mouseup", up, true)
+  document.addEventListener("click", done)
   return () => {
     alive = false
+    clearWait()
     document.removeEventListener("focusin", read)
     document.removeEventListener("focusout", later)
+    document.removeEventListener("mousedown", down, true)
+    document.removeEventListener("mouseup", up, true)
+    document.removeEventListener("click", done)
     publishTyping(false)
   }
 }
