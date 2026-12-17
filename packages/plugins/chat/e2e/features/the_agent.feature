@@ -855,10 +855,10 @@ Feature: Talking to a node agent
     Then the agent is idle
     # 12,900 after one turn, and NOT the 12,000 of that turn's first frame: the
     # panel holds the newest report rather than the first.
-    And the panel header says the context is "13k/200k"
+    And the panel header says the context is "13k/167k"
     When I ask the agent "hello again"
     Then the agent is idle
-    And the panel header says the context is "26k/200k"
+    And the panel header says the context is "26k/167k"
 
   @scratch:chat
   Scenario: The context readout says what it counts, hovered or not
@@ -873,7 +873,7 @@ Feature: Talking to a node agent
     And the node agent's fold is ready
     And I ask the agent "hello"
     Then the agent is idle
-    And the panel header says the context is "13k/200k"
+    And the panel header says the context is "13k/167k"
     # The chip's own words are still the fraction and nothing more...
     And the context readout is called "Context used" beside the number
     And the context readout carries no native tooltip
@@ -884,29 +884,30 @@ Feature: Talking to a node agent
   Scenario: The context window itself can move, and the header follows that too
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    # Both halves of the fraction are the agent's to revise. The real adapter
-    # seeds the window from what it last learned for the model and corrects it
-    # authoritatively at the end of a turn, so the first turn after a `/model`
-    # can report the previous model's window and then the true one. A percentage
-    # would have hidden this entirely — 6% of 200k and 6% of 1M are the same
-    # number and quite different amounts of work left.
+    # The second number moves when the agent revises the window it states: at
+    # `model-limit` the limit is that window less the 33k reserve. The real
+    # adapter seeds the window from what it last learned for the model and
+    # corrects it authoritatively at the end of a turn, so the first turn after
+    # a `/model` can report the previous model's window and then the true one.
+    # A percentage would have hidden this entirely — 26k of 167k and 26k of
+    # 967k are not the same amount of work left.
     When I ask the agent "hello"
-    Then the panel header says the context is "13k/200k"
+    Then the panel header says the context is "13k/167k"
     # HELD between the turn's two usage frames, so the mid-stream state is
     # looked at rather than inferred from where the turn ended. Inferring it
     # would pin nothing about the ORDER: an agent that moved the window before
     # both frames ends in the same place.
     When I ask the agent "window 1000000 hold"
     Then the agent is working
-    # Mid-turn: the window the conversation began on, and this turn's first
+    # Mid-turn: the limit the conversation began on, and this turn's first
     # count of what it has spent.
-    And the panel header says the context is "25k/200k"
+    And the panel header says the context is "25k/167k"
     When the agent is released
     Then the agent is idle
     # ... and the correction lands on the turn's last frame, which is where the
     # adapter puts it. A panel that kept the turn's FIRST report would still be
     # showing the line above.
-    And the panel header says the context is "26k/1M"
+    And the panel header says the context is "26k/967k"
 
   @scratch:chat
   Scenario: A new conversation is not asked how full the last one was
@@ -916,7 +917,7 @@ Feature: Talking to a node agent
     # session change would be the panel answering "should I compact?" about a
     # conversation that no longer exists.
     When I ask the agent "hello"
-    Then the panel header says the context is "13k/200k"
+    Then the panel header says the context is "13k/167k"
     When I start a fresh session
     Then the agent is idle
     And the panel header says nothing about the context

@@ -187,7 +187,7 @@ describe("telling Claude Code where to compact", () => {
   if (compacting === undefined) throw new Error("the Claude engine must say how it is told where to compact")
 
   test("the session open turns auto-compaction on at the number, beside the raw-message subscription", () => {
-    const leg = compacting.at(200_000)
+    const leg = compacting.at(200_000).leg
     // THE WINDOW IS THE NUMBER PLUS kolu's 33k RESERVE, as kolu measured it:
     // Claude Code fires that far below the window it is given. ONLY THE
     // COMPACTION SETTINGS ARE SENT: agent-distro's `claude` adds its own
@@ -206,7 +206,7 @@ describe("telling Claude Code where to compact", () => {
       },
     })
     // ... UP TO THE LARGEST SIZE A PERSON CAN TYPE.
-    expect(compacting.at(1_000_000).rawMessages?.openMeta).toMatchObject({
+    expect(compacting.at(1_000_000).leg.rawMessages?.openMeta).toMatchObject({
       claudeCode: { options: { settings: { autoCompactWindow: 1_033_000 } } },
     })
     // ... AND EVERYTHING ELSE IS THE REGISTERED LEG'S, so the panel reads this
@@ -218,18 +218,37 @@ describe("telling Claude Code where to compact", () => {
     expect(leg.models).toBe(CLAUDE.models)
   })
 
-  test("the registered open carries no settings, so model-limit sends nothing", () => {
-    // Chat opens `model-limit` with the registered leg: if that ever carried
-    // session settings, the person's own Claude Code settings would not decide.
+  test("model-limit asks for a window no model has, so Claude Code compacts at the model's own", () => {
+    const options = (compacting.at("model-limit").leg.rawMessages?.openMeta["claudeCode"] as {
+      options: { settings: unknown; settingsDelivery: unknown }
+    }).options
+    expect(options.settings).toEqual({ autoCompactEnabled: true, autoCompactWindow: 1_000_033_000 })
+    expect(options.settingsDelivery).toBe("argv")
+    // ... AND THE REGISTERED LEG STILL CARRIES NONE: it is what `auto-compact`
+    // at `no` opens with, where the person's own Claude Code settings decide.
     expect(ENGINE.leg).toBe(CLAUDE)
     expect((CLAUDE.rawMessages?.openMeta["claudeCode"] as { options?: unknown } | undefined)?.options).toBeUndefined()
+  })
+
+  test("the limit is where Claude Code compacts, off the window it was told", () => {
+    // Claude Code 2.1.347's own answers: told a window, it compacts 33k below
+    // the smaller of that window and the model's. The adapter states the told
+    // window before the first reply ends and the model's window after it; the
+    // limit is the same for both.
+    expect(compacting.at("model-limit").point(1_000_000)).toBe(967_000)
+    expect(compacting.at("model-limit").point(200_000)).toBe(167_000)
+    expect(compacting.at(200_000).point(1_000_000)).toBe(200_000)
+    expect(compacting.at(200_000).point(233_000)).toBe(200_000)
+    expect(compacting.at(200_000).point(200_000)).toBe(167_000)
+    expect(compacting.at(1_000_000).point(1_000_000)).toBe(967_000)
   })
 
   test("compaction reports are not asked for, so a compaction stays the tool row the panel draws", () => {
     // Asked for, the adapter sends `compaction_update` frames instead of its
     // "Compact conversation" tool call, and the chat passes nothing that draws
     // them: a compaction would vanish from the transcript.
-    expect(compacting.at(200_000).compaction).toBeFalsy()
+    expect(compacting.at(200_000).leg.compaction).toBeFalsy()
+    expect(compacting.at("model-limit").leg.compaction).toBeFalsy()
     expect(ENGINE.leg.compaction).toBeFalsy()
   })
 
