@@ -53,8 +53,9 @@ test("the palette row opens a step listing the awake chats in the list's order, 
   })
   try {
     // AWAKE ONLY, BY NAME: the asleep chat and the item with no chat are not offered.
-    expect(view.children().map((one) => one.id)).toEqual([sayChoice("coast"), sayChoice("garden")])
-    expect(view.children()[0]!.place).toBe("Three days, trains only.")
+    // WORKING STANDS ABOVE IDLE in the Chats list, so garden comes before coast.
+    expect(view.children().map((one) => one.id)).toEqual([sayChoice("garden"), sayChoice("coast")])
+    expect(view.children().find((one) => one.id === sayChoice("coast"))!.place).toBe("Three days, trains only.")
     expect(choosing.hint).toBe("Awake chats only. 1 asleep is not offered.")
     view.setTyped("gard")
     flush()
