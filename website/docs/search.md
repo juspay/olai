@@ -30,9 +30,9 @@ A colon elsewhere is part of a word: `TODO:` and `http://…` are ordinary text.
 
 | Where | What it is |
 | --- | --- |
-| **Search** in the header | on a desktop, a button showing the palette's keys; opens the palette |
+| **Search** in the header | on a desktop, a button reading its command and showing `/` and the palette's keys; opens the palette |
 | the magnifier | the same button on a phone |
-| the palette | what `Cmd` + `K` opens, or `Ctrl` + `K` elsewhere[^palette] |
+| the palette | what `Cmd` + `K`, `Ctrl` + `K` or `/` opens[^palette] |
 | a panel under a row | the `((` mirror widget, the box for what a row waits for, the move-to picker[^panels] |
 | the chat composer's `@` list | names one row in a message ([chat.md](chat.md)) |
 | `search_nodes` | the same answer for an agent, over MCP[^agent] |
@@ -55,7 +55,7 @@ A refusal names the rule you broke, the values the operator takes, and what you 
 
 [^rank]: A result names the row, where it sits and the fields the row carries, and a `.md` document is ranked on the same scale as a row. A field that starts with your word beats one that has it buried. A finished row loses ties, since `done` and `cancelled` are not what is on your plate. A mirror, a row standing for another row, is never a result: it is a second view, not a row.
 
-[^palette]: The palette lists olai's own commands first, then the results. A query that starts with `+` is a line you are capturing rather than a lookup, and nothing is asked of the server for it ([getting-around.md](getting-around.md)).
+[^palette]: The palette lists its rows under **Commands**, **Chats**, **Rows** and **Files**, with a **Capture** row last. A line that matches nothing offers **Capture to the Inbox: the line** under **Capture**; choosing it, or pressing `Enter` on it once the search has answered, captures. A query that starts with `+` is a capture rather than a lookup ([getting-around.md](getting-around.md)).
 
 [^panels]: The three panels under a row each draw at most eight results and have no kind selector. The move-to picker draws a refusal beside a destination the row cannot be moved to ([organising.md](organising.md)).
 

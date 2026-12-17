@@ -18,7 +18,7 @@ A press on a word replaces the whole window with that room, even from a split. T
 
 On a desktop a column sits beside a page of a room that has a list. It draws the **Files** list beside a file, and the **Chats** list beside a conversation.[^list]
 
-On `/files` and `/chats` the list is the page. **Now** has no list beside it. On a phone the list is its own page, and the bar at the foot opens **Now**, **Files**, **Chats** and capture's `+`.[^bar]
+On `/files` and `/chats` the list is the page; **Now** has none. On a phone the list is its own page, and the foot bar opens **Now**, **Files**, **Chats** and capture's `+`.[^bar]
 
 The **Files** list carries Today, the inbox, the files and **Plugins**, with **Trash** at its foot.[^files] The **Chats** list holds every chat with a seat, and folds the rest under **Asleep**.[^chats]
 
@@ -28,9 +28,9 @@ A pane is one page beside another. `Alt` + click opens a link in the pane to the
 
 ## The palette and capture
 
-`Cmd` + `K` opens the palette: search, commands, pages and saying something to a chat without opening it.[^palette][^say]
+`Cmd` + `K` opens the palette, and `/` opens it when the caret is in no field: search, commands, pages and saying something to a chat without opening it.[^palette][^say]
 
-Type `+` and a line, press `Enter`, and it goes to the inbox while you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
+Type a line[^capturerow], or `+` and a line, press `Enter`, and it goes to the inbox while you stay on the page.[^capture][^inboxfile] `olai surface capture` sends a line from a terminal.[^terminal]
 
 [^rooms]: The directory is **Files**, the conversations are **Chats**, and **Now** is the front page a plugin draws at `/`. The room in front is read from the address: `/` and `/now/…` are **Now**, `/chat/…` and `/chats` are **Chats**, and every file, day, Trash and plugin page is **Files**. The list column sits beside a page, never beside that room's own list.
 
@@ -50,11 +50,13 @@ Type `+` and a line, press `Enter`, and it goes to the inbox while you stay on t
 
     A click on a link inside a chat's pane opens in the pane to its left, or in a new one to its right when there is nothing there, so the conversation stays. Below `md` the panes are a strip of tabs that stays under the header while the page scrolls.
 
-[^palette]: A page you choose in the palette opens as a press in a list does. A palette you have just opened has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type is what chooses, and `↓` is the other way in.
+[^palette]: A page you choose in the palette opens as a press in a list does. An untouched palette has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type chooses, and `↓` is the other way in. At the root rows stand under **Commands**, **Chats**, **Rows** and **Files**, with a typed line's **Capture** row last.
 
     The palette's **Keyboard shortcuts** row lists every key the app answers. What the palette offers on a zoomed row, and how its levels and refusals work, are in the closed block at the foot of this page.
 
-[^capture]: A capture moves you nowhere: the page you were reading, your scroll position and the address stay as they were, the line becomes a row, and the box empties for the next line. The palette says afterwards which line landed, and `Cmd` + `Z` takes a capture back. The **Capture to the Inbox** row in the palette does the same thing: it types the `+` and leaves the caret after it.
+[^capturerow]: A typed line with no `+` offers **Capture to the Inbox: <the line>** last under **Capture**. Choosing it, or pressing `Enter` on it once the search has answered, captures. Inside a step, a question or a prefixed line it is not offered, and `Enter` before the search answers captures nothing.
+
+[^capture]: A capture moves you nowhere: the page, scroll position and address stay as they were, the line becomes a row, and the box empties for the next line. The palette says which line landed, and `Cmd` + `Z` takes a capture back. The **Capture to the Inbox** row types the `+` and leaves the caret after it.
 
 [^inboxfile]: The line lands at the top level of the `Inbox.olai` the directory already has, wherever that file sits, or in a new `_olai/Inbox.olai` if there is none. Creating that file is part of the same operation as writing the line, so a capture that is refused leaves no file behind. The **Inbox** entry in the **Files** list opens whichever file that is.
 

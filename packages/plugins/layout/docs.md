@@ -12,7 +12,7 @@ The `layout` plugin draws the frame around every page: the header, the list colu
 | the health dot | layout |
 | who is signed in | [identity.md](identity.md) |
 
-A phone keeps the search door and who is signed in, and draws the status dot beside them.[^phone]
+A phone keeps the search door and who is signed in, and draws the status dot beside them. The `centre` face is drawn on a phone too, in the bar.[^phone]
 
 ## The health dot
 
@@ -20,7 +20,7 @@ One dot is always drawn, green, amber or red: the worst colour among the connect
 
 ## The list column
 
-On a desktop, a column of width 14rem stands beside a page of a room that has a list. It draws that room's list: the **Files** list or the **Chats** list. It is absent on **Now**, and on `/files` and `/chats` the list is the page.[^list]
+On a desktop, a 14rem column stands beside a page of a room with a list: the **Files** or **Chats** list. It is absent on **Now**; on `/files` and `/chats` the list is the page.[^list]
 
 The header is the only band above a page on a desktop.[^narrow] In a split, each pane has one quiet line with its page's name, and the pane you are in has an accent line along its top.[^pane][^inset]
 
@@ -77,7 +77,7 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 | `layout.thumbs` | a button for the phone's bar: `{ order, body }`, drawn left to right by `order` |
 | `layout.overlays` | something drawn over the page, such as the command palette |
 | `layout.content-status` | a message about the whole page, and whether its content is ready |
-| `app.header` | a place in the top bar (`place: "lead"`) or a reading in the health dot's list (`place: "cluster"`), which may declare a `status` of `tone`, `label` and `detail` |
+| `app.header` | a place in the top bar (`place: "lead"`, or `"centre"` between the room words and the status dot) or a reading in the health dot's list (`place: "cluster"`), with `status` of `tone`, `label` and `detail` |
 | `app.banner` | a banner under the header |
 | `app.viewer` | one occupant: who is signed in |
 | `app.mount` | a provider wrapped around the frame |

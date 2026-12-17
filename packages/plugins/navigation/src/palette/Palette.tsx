@@ -517,10 +517,48 @@ export function Palette(props: {
       section === "Commands" ? 0 : section === "Chats" ? 1 : section === "Capture" ? 3 : 2
     const local = filterItems(query(), commands).toSorted((a, b) => place(a.section) - place(b.section))
     const hits = hitItems(nodes)
+    // A TYPED LINE WITH NO PREFIX MAY BECOME A CAPTURE: one row per offered
+    // prefix, after the hits, labelled with the line that would land. The id
+    // never carries the text, so the row keeps its element while the words
+    // change, and its taking is the search answer's so an Enter before that
+    // answer arrives is claimed without spending anything.
+    const typed = query().trim()
+    const captures: ReadonlyArray<PaletteItem> =
+      box().kind === "filter" && typed !== "" && depth() === 0 && paletteAsking() === null
+        ? prefixes().map((prefix) => ({
+          id: `prefix-${prefix.value}`,
+          label: `${prefix.label}: ${typed}`,
+          section: "Capture",
+          search: "",
+          taking: nodes.taking,
+          action: {
+            kind: "run" as const,
+            run: async () => {
+              const submitted = queryRevision, opened = paletteRevision
+              try {
+                const line = await prefix.run(typed)
+                if (paletteRevision !== opened || !prefixes().includes(prefix)) return { keepOpen: true }
+                if (line.tone !== "alarm" && queryRevision === submitted) {
+                  setSaid(line)
+                  prime(prefix.after)
+                } else if (line.tone === "alarm") {
+                  setSaid(line)
+                }
+                return { keepOpen: true }
+              } catch (failure) {
+                console.error("Palette prefix action failed", failure)
+                if (paletteRevision === opened) setSaid({ tone: "alarm", text: "That didn't work. Try again." })
+                return { keepOpen: true }
+              }
+            },
+          },
+        }))
+        : []
     return [
       ...local,
       ...hits.filter((item) => item.section === "Rows"),
       ...hits.filter((item) => item.section !== "Rows"),
+      ...captures,
     ]
   }, { equals: sameList, name: "palette.items" })
   const rowHeading = createHeadings(items)
@@ -529,9 +567,14 @@ export function Palette(props: {
   const rootEntries = (): ReadonlyArray<RootEntry> => {
     const entries: Array<RootEntry> = []
     let index = 0
+    const seen = new Map<string, number>()
     for (const item of items()) {
       const text = rowHeading(item.id)
-      if (text !== undefined) entries.push({ kind: "section", id: `section:${text}`, text })
+      if (text !== undefined) {
+        const occurrence = seen.get(text) ?? 0
+        seen.set(text, occurrence + 1)
+        entries.push({ kind: "section", id: `section:${text}:${occurrence}`, text })
+      }
       entries.push({ kind: "item", id: item.id, item, index })
       index += 1
     }
@@ -1295,46 +1338,36 @@ export function Palette(props: {
                     }
                   >
                     {(entry) => (
-                      <Show
-                        when={entry().kind === "section"
-                          ? entry() as Extract<RootEntry, { readonly kind: "section" }>
-                          : undefined}
-                        fallback={
-                          <Show
-                            when={entry().kind === "item"
-                              ? entry() as Extract<RootEntry, { readonly kind: "item" }>
-                              : undefined}
-                          >
-                            {(row) => (
-                              <li>
-                                <Result
-                                  table={fileTable()}
-                                  href={actionHref(router.routes, row().item.action)}
-                                  onNavigate={navigated}
-                                  label={row().item.label}
-                                  mark={row().item.mark}
-                                  from={row().item.from}
-                                  needles={needles()}
-                                  hint={row().item.hint ?? (row().item.action.kind === "level" ? "›" : undefined)}
-                                  place={row().item.place}
-                                  props={row().item.props}
-                                  faces={paletteCrumbs()}
-                                  active={lit(row().index)}
-                                  testids={PALETTE_ROW}
-                                  id={row().item.id}
-                                  onHover={() => {
-                                    setChosen(true)
-                                    cursor.to(row().index)
-                                  }}
-                                  onSelect={() => runItem(row().item)}
-                                />
-                              </li>
-                            )}
-                          </Show>
-                        }
-                      >
-                        {(row) => <li><SectionHeading text={row().text} /></li>}
-                      </Show>
+                      <li>
+                        <Show
+                          when={entry().kind === "section"}
+                          fallback={
+                            <Result
+                              table={fileTable()}
+                              href={actionHref(router.routes, (entry() as Extract<RootEntry, { readonly kind: "item" }>).item.action)}
+                              onNavigate={navigated}
+                              label={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.label}
+                              mark={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.mark}
+                              from={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.from}
+                              needles={needles()}
+                              hint={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.hint ?? ((entry() as Extract<RootEntry, { readonly kind: "item" }>).item.action.kind === "level" ? "›" : undefined)}
+                              place={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.place}
+                              props={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.props}
+                              faces={paletteCrumbs()}
+                              active={lit((entry() as Extract<RootEntry, { readonly kind: "item" }>).index)}
+                              testids={PALETTE_ROW}
+                              id={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.id}
+                              onHover={() => {
+                                setChosen(true)
+                                cursor.to((entry() as Extract<RootEntry, { readonly kind: "item" }>).index)
+                              }}
+                              onSelect={() => runItem((entry() as Extract<RootEntry, { readonly kind: "item" }>).item)}
+                            />
+                          }
+                        >
+                          <SectionHeading text={(entry() as Extract<RootEntry, { readonly kind: "section" }>).text} />
+                        </Show>
+                      </li>
                     )}
                   </For>
                 </ul>

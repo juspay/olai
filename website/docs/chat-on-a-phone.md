@@ -57,4 +57,4 @@ Tap the mark beside the chat's name. The agent line opens under the name, over t
 
 [^name]: The row or document opens in the next pane along, and the conversation stays in its own pane.
 
-[^capture]: The magnifier opens the command palette. A line that starts with `+ ` goes into the inbox when you press `Enter` ([Now, Files, Chats and the palette](getting-around.md)).
+[^capture]: The magnifier opens the command palette. Type a line and choose **Capture to the Inbox: <the line>** under **Capture**, or start with `+ `; pressing `Enter` on the capture row once the search has answered puts the line in the inbox ([Now, Files, Chats and the palette](getting-around.md)).

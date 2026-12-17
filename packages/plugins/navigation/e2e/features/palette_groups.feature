@@ -17,17 +17,18 @@ Feature: The palette groups its rows under headings
     And I type "install" into the palette
     Then the palette lists the node "install the cabinets"
     And the palette lists the document "notes/install.md"
-    And the palette sections are "Commands, Chats, Rows, Files"
+    And the palette sections are "Commands, Chats, Rows, Files, Capture"
     And the palette draws "Mark: Done" under "Commands"
     And the palette draws "install the cabinets" under "Chats, Rows"
     And the palette draws "Install notes" under "Files"
+    And the palette draws "Capture to the Inbox: install" under "Capture"
     And there should be no page errors
 
   Scenario: A group with no row draws no heading
     When I press the palette shortcut
     And I type "Keyboard shortcuts" into the palette
     Then the palette offers "Keyboard shortcuts"
-    And the palette sections are "Commands"
+    And the palette sections are "Commands, Capture"
     And there should be no page errors
 
   Scenario: An untouched palette draws its rows under headings too

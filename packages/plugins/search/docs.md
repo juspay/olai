@@ -18,7 +18,7 @@ This plugin takes no settings of its own.
 
 | Where | What you get |
 | --- | --- |
-| the header, on a desktop | a button reading **Search** and the palette's keys, `⌘K` on a Mac and `Ctrl K` elsewhere, that opens the palette[^button] |
+| the header, on a desktop | a button reading `Search, run a command, or type a line to capture it` and showing `/` and the palette's keys, that opens the palette[^button] |
 | a phone | a magnifier named **Search** in the bar that opens the palette |
 | the palette | an **All** / **Rows** / **Files** selector under its box that chooses what kind of result to ask for |
 | an agent | `search_nodes`, which asks the same question of the same index |
@@ -33,4 +33,4 @@ Switching the plugin off gives that memory back. Switching it on builds a fresh 
 
 [^filter]: Narrowing a page: the filter bar over an outline, a day, the agenda or the Trash reads the page the tab already holds, and goes on working with search off.
 
-[^button]: The **Search** button: click it, or put the keyboard on it and press `Enter` or `Space`. It opens the same palette `Cmd` + `K` opens (`Ctrl` + `K` elsewhere), with the caret in its box. A screen reader reads it as **Search** and announces the keys.
+[^button]: The **Search** button sits between the room words and the status dot. Click it, or put the keyboard on it and press `Enter` or `Space`, and it opens the same palette `Cmd` + `K` or `/` opens, with the caret in its box. A screen reader reads it as **Search** and announces both keys. `/` opens the palette only when the caret is in no field and the palette is shut.

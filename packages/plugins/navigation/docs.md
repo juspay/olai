@@ -41,7 +41,7 @@ A pane says `Loading…` while the directory is read, and `Finding…` while ola
 
 ## The command palette
 
-`Cmd` + `K` opens the palette, a box labelled **Command palette**; `Cmd` is the key on a Mac and `Ctrl` elsewhere. Typing filters the rows.[^rows][^prefix][^levels]
+`Cmd` + `K` opens the palette, a box labelled **Command palette**; `Cmd` is the key on a Mac and `Ctrl` elsewhere. `/` opens it too when the caret is in no field.[^rows][^prefix][^levels]
 
 ## What other plugins add
 
@@ -72,9 +72,9 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
     Keystrokes are never saved up across pages: an edit aimed at a row of the page you have left is declined until the new page arrives, and olai does not guess what you meant for the new one. Undo stays available throughout, because each undo names the row it acts on.
 
-[^prefix]: The empty box says `Jump`, `toggle`, and each plugin's own prefix. A prefix is a single character that takes the rest of the line, such as capture's `+`. Switch that plugin off and the character is ordinary text again. Where two plugins ask for one character, the first keeps it and olai reports the clash.
+[^prefix]: The empty box says `Jump`, `toggle`, and each plugin's own prefix. A prefix is a single character that takes the rest of the line, such as capture's `+`. A typed line with no prefix offers the capture row after the hits; it is absent inside a level, behind a question and after a prefix. Where two plugins ask for one character, the first keeps it and olai reports the clash.
 
-[^rows]: Typing filters the rows this browser tab already holds, and the rows and documents a search finds arrive under them, so a late answer never pushes a row out from under the cursor. Four rows are navigation's own: **Go home**, **Go to Trash**, **Keyboard shortcuts** and **Close pane**, with their hints in the closed block below. Other plugins add rows of their own.
+[^rows]: At the root the rows stand under **Commands**, **Chats**, **Rows** and **Files**, with a typed line's **Capture** row last. Local rows are matched here and hits arrive under them, rows before documents, so a late answer never moves a local row under the cursor. Four rows are navigation's own: **Go home**, **Go to Trash**, **Keyboard shortcuts** and **Close pane**, with their hints in the closed block below. Other plugins add rows of their own.
 
 [^levels]: A further step replaces the list, puts a breadcrumb for itself before the box, and empties the box. A step is either a group of ordinary rows or a box you type a value into. The closed block below holds both kinds, the keys that move through them, how a plugin declares one, and what happens when its plugin is switched off.
 
