@@ -182,6 +182,24 @@ Feature: A line captured from a terminal arrives on the page
     And there should be no page errors
 
   @own-scratch
+  Scenario: A two-letter line captures on Enter
+    Given I open the outline "house.olai"
+    When I press the palette shortcut
+    And I type "zz" into the palette
+    And I press "Enter"
+    Then "_olai/Inbox.olai" holds exactly 1 node titled "zz"
+    And there should be no page errors
+
+  @own-scratch @rows-off:search
+  Scenario: With the search plugin off a two-letter line still captures on Enter
+    Given I open the outline "house.olai"
+    When I press the palette shortcut
+    And I type "qq" into the palette
+    And I press "Enter"
+    Then "_olai/Inbox.olai" holds exactly 1 node titled "qq"
+    And there should be no page errors
+
+  @own-scratch
   Scenario: The capture row waits for the search and names the latest line
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"

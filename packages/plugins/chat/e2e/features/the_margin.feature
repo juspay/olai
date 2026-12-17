@@ -26,9 +26,9 @@ Feature: A conversation sits in the page's margin
     When I note the edges of the row "order"
     And I click the title of "order"
     Then the row "order" keeps the edges it had
-    When I open the "claude" agent on node "install"
-    And the node agent's fold is ready
     When I note the edges of the row "install"
+    And I open the "claude" agent on node "install"
+    And the node agent's fold is ready
     And I click the title of "install"
     Then the margin holds the conversation
     And the row "install" keeps the edges it had
@@ -117,6 +117,24 @@ Feature: A conversation sits in the page's margin
     And the whole window draws one conversation
     And the margin holds the conversation
     And one margin names the conversation as shown in the margin
+
+  Scenario: A wide pane's margin and a narrow pane's fold draw one conversation
+    Given I make the window wide enough for a split margin
+    And I open the address "/s/house.olai/house.olai"
+    And I show the done nodes
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    When the window is 2400 by 1000
+    And I widen the first pane by dragging its divider
+    And I focus pane 0
+    And I click the title of "order"
+    Then there are 2 panes
+    And the page has a margin
+    And the margin holds the conversation
+    And the whole window draws one conversation
+    And the fold on "order" holds no conversation
+    And the fold on "order" says it is shown in the margin
+    And there should be no page errors
 
   Scenario: The margin's box stays inside the window at 900 tall
     Given I make the window wide enough for a split margin

@@ -19,7 +19,13 @@ Feature: Now says what is in motion and what is quietly waiting
     And I ask the agent "hold"
     Then the agent is working
     When I use the original browser tab
-    And I open the address "/"
+    And I open the outline "house.olai"
+    And I show the done nodes
+    And I open the "claude" agent on node "alcove"
+    And the node agent's fold is ready
+    And I ask the agent "hello"
+    Then the agent is idle
+    When I open the address "/"
     Then the Now page is drawn
     And In motion is drawn
     And In motion's chats are "kitchen"
@@ -50,10 +56,28 @@ Feature: Now says what is in motion and what is quietly waiting
     Then the address is "/chat/kitchen"
     And there should be no page errors
 
-  Scenario: With no awake chat In motion is not drawn
+  Scenario: With no chat in motion In motion is not drawn
     When I open the app
     Then the Now page is drawn
     And In motion is not drawn
+
+  Scenario: Now's own chat is not listed in motion
+    Given the harness keeps distinct sessions on disk
+    And the agent answers Now with "one-list"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then the Now chat is on the page
+    When I open another browser tab
+    And I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent is working
+    When I use the original browser tab
+    Then the Now page is drawn
+    And In motion is drawn
+    And In motion's chats are "kitchen"
+    And there should be no page errors
 
   @node-idle-fast
   Scenario: Quiet counts holds the Inbox count and the asleep chats with their unread

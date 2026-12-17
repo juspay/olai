@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { frontPageFor, homeHint } from "./front.ts"
+import { frontPageFor } from "./front.ts"
 import { atFile, atNode, HOME_ROUTE, zoomNode, type Route } from "./routes.ts"
 import { routingIn } from "./routes.testlib.ts"
 
@@ -28,7 +28,3 @@ test("an empty seat leaves the front page to the content handlers", () => {
   expect(frontPageFor(HOME_ROUTE, undefined)).toBeUndefined()
 })
 
-test("Go home's hint names the page the front page draws", () => {
-  expect(homeHint(undefined)).toBe("Open the first outline")
-  expect(homeHint(seat)).toBe("Open Now")
-})

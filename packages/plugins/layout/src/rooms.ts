@@ -58,7 +58,7 @@ export const stepped = (rooms: readonly Room[], front: Room | undefined, delta: 
  *  first pane. A room's own home is the list as a page, so it draws no column
  *  beside itself even when another pane holds a page. */
 export const besideOf = (front: Room | undefined, panes: readonly string[]): Room | undefined => {
-  if (front?.List === undefined) return undefined
+  if (front?.List === undefined || panes.includes(front.home)) return undefined
   const chosen = front.holds === undefined ? panes[0] : panes.find((href) => front.holds?.(href) === true)
-  return chosen !== undefined && chosen !== front.home ? front : undefined
+  return chosen !== undefined ? front : undefined
 }

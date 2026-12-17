@@ -11,23 +11,36 @@ Feature: The Now page is a briefing, read down the left with its state beside it
 
   Scenario: On a wide window the briefing and the state each keep their column in order
     Given the agent answers Now with "the-board"
+    And the harness keeps distinct sessions on disk
     And I open the app
     When I open another browser tab
     And I go to the plugin "bin-day"
     Then the plugin page is "review"
     When I press the plugin page verb
     Then the plugin page is "on"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent is working
     When I use the original browser tab
     And I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
+    And In motion's chats are "kitchen"
     And the left column of Now reads "date line, agent line, headline, day ribbon, Needs you, Agenda"
     And the right column of Now reads "In motion, Quiet counts, Later, Now chat"
     And the Now chat is to the right of the board
     And the Now page is no wider than the screen
     And there should be no page errors
 
+  Scenario: Before an agent is picked the page is one column wide
+    Given I open the app
+    Then the Now page is drawn
+    And the Now page is one column wide
+
   Scenario: In a narrow window the same briefing reads in one column
     Given the agent answers Now with "the-board"
+    And the harness keeps distinct sessions on disk
     And I open the app
     When the window is 900 by 900
     And I open another browser tab
@@ -35,6 +48,11 @@ Feature: The Now page is a briefing, read down the left with its state beside it
     Then the plugin page is "review"
     When I press the plugin page verb
     Then the plugin page is "on"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent is working
     When I use the original browser tab
     And I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"
@@ -45,12 +63,18 @@ Feature: The Now page is a briefing, read down the left with its state beside it
   @phone
   Scenario: On a phone the briefing reads in one column from date to Agenda
     Given the agent answers Now with "the-board"
+    And the harness keeps distinct sessions on disk
     And I open the app
     When I open another browser tab
     And I go to the plugin "bin-day"
     Then the plugin page is "review"
     When I press the plugin page verb
     Then the plugin page is "on"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent is working
     When I use the original browser tab
     And I pick "Claude Code" to update Now
     Then Now's widgets are "headline full, day full, list half, list half, timeline full"

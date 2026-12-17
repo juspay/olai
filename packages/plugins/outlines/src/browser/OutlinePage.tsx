@@ -29,7 +29,6 @@ import { Breadcrumbs } from "./Breadcrumbs.tsx"
 import { servedDirectory } from "./vault.ts"
 import { useInFront } from "./front.ts"
 import { PluginPageMargin, pageMarginHolds } from "./PageFaces.tsx"
-import { Backlinks } from "./backlinks/Backlinks.tsx"
 
 import type { Declared } from "./declared.ts"
 import { openFolds } from "./fold/memory.ts"

@@ -243,7 +243,7 @@ export function ChatPage(props: { readonly item: AgentItem }) {
   const roomy = createRoomy()
   // NO THUMB BAR WHILE THIS PAGE IS IN FRONT, in every state it draws — the
   // door, the conversation, a lost note. Its foot is the box somebody types
-  // in; the way out is the menu, the chat's name and Back. The claim is the
+  // in; the way out is **‹ Chats**, the chat's name and Back. The claim is the
   // shell's (`olai-plugin-layout`'s `Shell.withoutThumbs`), made for as long as
   // this page is drawn and released with it.
   const shown = useShown()

@@ -270,6 +270,25 @@ Then("the board is as wide as the page", async function (this: OlaiWorld) {
   assert.ok(Math.abs(widths.board - widths.columns) <= 1, `the board is ${widths.board}px in a ${widths.columns}px page`)
 });
 
+Then("the Now page is one column wide", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const widths = await this.page.evaluate(() => {
+    const columns = document.querySelector(".now-columns")
+    const top = document.querySelector(".now-top")
+    const side = document.querySelector(".now-side")
+    if (columns === null || top === null || side === null) throw new Error("the page has no columns, top or side")
+    return {
+      display: getComputedStyle(columns).display,
+      columns: columns.getBoundingClientRect().width,
+      top: top.getBoundingClientRect().width,
+      side: side.children.length,
+    }
+  })
+  assert.notStrictEqual(widths.display, "grid", `the columns are a ${widths.display}, not one column`)
+  assert.strictEqual(widths.side, 0, "the side column has something in it before an agent is picked")
+  assert.ok(Math.abs(widths.top - widths.columns) <= 1, `the top is ${widths.top}px in a ${widths.columns}px column`)
+});
+
 Then("the Now page is no wider than the screen", async function (this: OlaiWorld) {
   await this.waitUntil(async () => await this.page.evaluate(() =>
     document.documentElement.scrollWidth <= window.innerWidth

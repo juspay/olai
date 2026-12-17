@@ -1,6 +1,7 @@
 /**
- * THE CHATS IN MOTION ON NOW — every chat holding a seat, in the Chats list's
- * own order and words: its engine mark, its name, how it stands and the last
+ * THE CHATS IN MOTION ON NOW — every chat working, waking or waiting on you,
+ * in the Chats list's own order and words: its engine mark, its name, how it
+ * stands and the last
  * thing its agent said, on one line. A chat waiting on a person is a link to
  * its page and nothing more: Now takes no answer here.
  */
@@ -40,7 +41,7 @@ export function NowMotion() {
   })
   return (
     <Show when={rows().length > 0}>
-      <section class="mb-3">
+      <section class="now-motion mb-3">
         <h2 class={`${REGION_LABEL} mb-1`}>In motion</h2>
         <ul class="m-0 list-none p-0">
           <For each={rows()} keyed={(row) => row.id}>{(row) =>

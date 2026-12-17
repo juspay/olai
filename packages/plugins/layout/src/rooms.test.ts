@@ -11,7 +11,7 @@ const holdsChats = (href: string) => href === "/chats" || href.startsWith("/chat
 
 const NOW = room({ id: "now", order: 10, label: "Now", home: "/", holds: holdsNow })
 const FILES = room({ id: "files", order: 20, label: "Files", home: "/files", List: () => null as never })
-const CHATS = room({ id: "chats", order: 30, label: "Chats", home: "/chats", holds: holdsChats })
+const CHATS = room({ id: "chats", order: 30, label: "Chats", home: "/chats", holds: holdsChats, List: () => null as never })
 const ROOMS = [CHATS, FILES, NOW] as const
 
 describe("which room is in front", () => {
@@ -110,9 +110,19 @@ describe("whose list is drawn beside the page", () => {
     expect(besideOf(FILES, ["/files"])).toBeUndefined()
   })
 
+  test("no list when any pane shows the room's own page, in either order", () => {
+    expect(besideOf(FILES, ["/house.olai", "/files"])).toBeUndefined()
+    expect(besideOf(FILES, ["/files", "/house.olai"])).toBeUndefined()
+    expect(besideOf(CHATS, ["/chat/kitchen", "/chats"])).toBeUndefined()
+    expect(besideOf(CHATS, ["/chats", "/chat/kitchen"])).toBeUndefined()
+  })
+
   test("a room without a list has none beside its pages", () => {
     expect(besideOf(NOW, ["/now/agenda"])).toBeUndefined()
-    expect(besideOf(CHATS, ["/chat/abc"])).toBeUndefined()
     expect(besideOf(undefined, ["/house.olai"])).toBeUndefined()
+  })
+
+  test("a room with a list draws it beside a chat's page", () => {
+    expect(besideOf(CHATS, ["/chat/abc"])?.id).toBe("chats")
   })
 })

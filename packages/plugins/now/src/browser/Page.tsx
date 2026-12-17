@@ -338,7 +338,7 @@ export function NowPage(props: {
           </div>
           <aside class="now-side">
             <Show when={props.motion()}>{(Motion) =>
-              <div class="now-motion mb-3"><Dynamic component={Motion()} /></div>}</Show>
+              <Dynamic component={Motion()} />}</Show>
             <Show when={hasQuiet()}>
               <section class="now-quiet mb-3" data-testid={TESTID.nowAlso}>
                 <h2 class={HEADING}>Quiet counts</h2>

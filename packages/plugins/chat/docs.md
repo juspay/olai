@@ -56,7 +56,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^faces]: Chat draws in twelve places. The closed block below says what it draws in each.
 
-[^noteline]: A document's line sits under its path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda or the Trash. It reads only the roster, so on a page with no margin opening the document wakes no agent.
+[^noteline]: A document's line sits under its path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda or the Trash. It reads only the roster.
 
     Without a chat about that document, the line holds a box reading **Ask about plan…** where `Enter` sends, and an agent picker where more than one agent can start.
 

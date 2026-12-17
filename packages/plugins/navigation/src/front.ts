@@ -17,7 +17,3 @@ export { isFrontPage }
  *  handlers do. */
 export const frontPageFor = <T>(route: Route, seated: T | undefined): T | undefined =>
   seated !== undefined && isFrontPage(route) ? seated : undefined
-
-/** **Go home**'s hint, true of whichever page `/` draws. */
-export const homeHint = (seated: { readonly title: string } | undefined): string =>
-  seated === undefined ? "Open the first outline" : `Open ${seated.title}`

@@ -496,8 +496,8 @@ Feature: Going to a place opens it where you are
     Then the address is "/work.olai"
     And there should be no page errors
 
-  # The chat's place is a pair, not a page: in place on a phone, it is the
-  # chat with its question on screen, and Back returns to the outline.
+  # The chat's place opens in place on a phone: it is the chat with its
+  # question on screen, and Back returns to the outline.
   @scratch:chat @alerts @phone
   Scenario: On a phone chat's "needs you" pressed goes in place, with the question on screen, and Back returns
     Given I open the outline "house.olai"
@@ -514,7 +514,7 @@ Feature: Going to a place opens it where you are
     Then the address is "/house.olai"
     And there should be no page errors
 
-  # ── on a desk ────────────────────────────────────────────────────────
+  # ── on a desktop ─────────────────────────────────────────────────────
 
   @scratch:good
   Scenario: A press in the sidebar goes in place

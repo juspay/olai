@@ -55,7 +55,7 @@ Switching `markdown` off takes away document pages and the read and write proced
 
 [^referrers]: The referrers section is closed until you open it, and splits what it found across four rows: **Sees this**, **Mentions this**, **Links to this** and **Names this in a property**. A row that links to this document from its title or its note opens that row's page; a document whose prose links here opens that file. A row whose declared property names this document is in the fourth row ([../documents-and-kinds.md](../documents-and-kinds.md)).
 
-[^foot]: What plugins draw under a document's text is hung in the slot `document.page.foot` ([../dynamic-plugins-faces.md](../dynamic-plugins-faces.md)). A wide page draws that slot's faces in neither the foot nor the margin; `document.page.margin` faces go in the right margin instead.
+[^foot]: What plugins draw under a document's text is hung in the slot `document.page.foot` ([../dynamic-plugins-faces.md](../dynamic-plugins-faces.md)). Its faces are drawn under the text at every width; `document.page.margin` faces go in the right margin on a wide page.
 
 [^missing]: An address naming no such file says `Page not found`, with the detail `There is no document named notes/plan.md.`
 
