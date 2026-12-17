@@ -619,6 +619,7 @@ function BranchAt(props: {
           window.clearTimeout(pointerUpTimer)
           pointerUpTimer = undefined
         }
+        if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
         if (
           event.target.closest(`[data-testid="${TESTID.newRow}"]`) !== null ||
           event.target.closest(`[data-testid="${TESTID.zoom}"]`) !== null ||

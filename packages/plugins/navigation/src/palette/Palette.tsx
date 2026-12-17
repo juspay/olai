@@ -129,6 +129,13 @@ import { PALETTE_ROW } from "./row-testids.ts"
 import { SectionHeading, withSections } from "./sections.tsx"
 import { Shortcuts } from "./Shortcuts.tsx"
 
+/** The capture row is mounted while its search is in flight but is not offered
+ *  yet: hidden, and without the testid that makes it a palette item. Keeping
+ *  the element standing across the answer stops a letter typed past a settled
+ *  list from tearing its row down; taking its testid until settled keeps the
+ *  unoffered row out of every list of offered rows. */
+const UNOFFERED_CAPTURE_ROW = { ...PALETTE_ROW, row: "" }
+
 /** WHERE an alarm sits in this panel: a full-width band between the box and
  *  the list, at this door's own gutter. The alarm's SKIN is
  *  `../SaidLine.tsx`'s (`ALARM_BAND`, shared with the two narrower
@@ -509,11 +516,6 @@ export function Palette(props: {
     // as hits arrive; its Enter takes it at once for the same reason. When the
     // typed row is offered, the bare row for that prefix is not.
     const typed = query().trim()
-    // THE CAPTURE ROW STANDS FOR THE WHOLE TIME SOMEBODY TYPES: hiding it while
-    // the answer settles tore the row down and rebuilt it on every keystroke,
-    // under a reader who had already seen it. Its `taking` waits for the
-    // answer instead, so Enter before the search answers still captures
-    // nothing (`../settled.ts`'s Taking, spent by `confirm`).
     const captures: ReadonlyArray<PaletteItem> =
       box().kind === "filter" && typed !== "" && depth() === 0 && paletteAsking() === null
         ? prefixes().map((prefix) => ({
@@ -1312,7 +1314,7 @@ export function Palette(props: {
                   >
                     {(entry) => (
                       <Show when={entry().heading} fallback={
-                        <li>
+                        <li hidden={entry().item!.action.kind === "capture" && !nodes.settled()}>
                           <Result
                             table={fileTable()}
                             href={actionHref(router.routes, entry().item!.action)}
@@ -1326,7 +1328,7 @@ export function Palette(props: {
                             props={entry().item!.props}
                             faces={paletteCrumbs()}
                             active={lit(entry().index!)}
-                            testids={PALETTE_ROW}
+                            testids={entry().item!.action.kind === "capture" && !nodes.settled() ? UNOFFERED_CAPTURE_ROW : PALETTE_ROW}
                             id={entry().item!.id}
                             onHover={() => {
                               setChosen(true)

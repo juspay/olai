@@ -225,6 +225,7 @@ Feature: What a plugin tells you, and what it waits to tell you
 
     When the server stops
     And the server starts again on the same port
+    And I open the app
     And I go to the plugin "timer"
     # NOBODY SAYS IT AGAIN: the serve read the word off the file it was written
     # to, so the page a person comes back to is the one they left.
