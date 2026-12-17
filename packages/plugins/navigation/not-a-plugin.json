@@ -1,6 +1,5 @@
 {
   "//layout": "Workspace tree fields use layout vocabulary, not a lookup of the layout plugin.",
-  "//tabs": "A LinkTarget carries the optional navigation-owned tab capability, not a plugin lookup.",
   "files": {
     "src/PageView.tsx": 4,
     "src/browser.tsx": 4,
@@ -31,9 +30,6 @@
   "sidebar": {
     "src/palette/Palette.tsx": 3,
     "src/palette/items.ts": 10
-  },
-  "tabs": {
-    "src/routing.tsx": 6
   },
   "trash": {
     "src/address/address.ts": 2,

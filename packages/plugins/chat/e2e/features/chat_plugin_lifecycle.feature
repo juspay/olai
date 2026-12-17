@@ -90,10 +90,10 @@ Feature: Chat remains usable as the plugin runtime changes
     When I press the agent "kitchen"
     Then the opened conversation carries the title "the last conversation"
     When I type "only for the last conversation" into the chat
-    # AWAY AND BACK: the press opened this conversation's own tab, so leaving
-    # it is going to the outline's tab — the draft is the conversation's, not
-    # the frame's, and it is still there when the chat comes back in front.
-    And I press tab 0
+    # AWAY AND BACK: the press opened this conversation's page, so leaving it
+    # is Back to the outline — the draft is the conversation's, not the
+    # frame's, and it is still there when the chat comes back in front.
+    And I go back
     And I press the agent "kitchen"
     Then the chat input reads "only for the last conversation"
     When I open the fold history
@@ -105,7 +105,7 @@ Feature: Chat remains usable as the plugin runtime changes
     Then the chat input reads "only for the last conversation"
     When I send the chat message
     Then the agent's answer mentions "you said: only for the last conversation"
-    When I press tab 0
+    When I go back
     And I press the agent "kitchen"
     Then the chat input reads ""
     And there should be no page errors

@@ -61,14 +61,14 @@ test("a failed retry requires reload and does not make a third attempt", async (
 test("a vault chunk that declares another word is not mounted, and its row says both words", async () => {
   const named = (name: string) => ({ default: { name } })
   const result = await loadRows([
-    { id: "reader", load: heldToWord("reader", async () => named("tabs")) },
+    { id: "reader", load: heldToWord("reader", async () => named("trash")) },
     { id: "swatch", load: heldToWord("swatch", async () => named("swatch")) },
   ])
   expect(result.loaded).toEqual([named("swatch")])
   expect([...result.failed.keys()]).toEqual(["reader"])
   const said = result.failed.get("reader") ?? ""
   expect(said).toContain(`"reader"`)
-  expect(said).toContain(`"tabs"`)
+  expect(said).toContain(`"trash"`)
   expect(result.reloadRequired.size).toBe(0)
 })
 
@@ -82,7 +82,7 @@ test("the word is read once: the half handed on is stamped with the roster's wor
   // A name that answers the roster's word when it is checked and another word
   // after: the mount must not get to read it a second time.
   let reads = 0
-  const shifting = { default: { get name() { reads += 1; return reads === 1 ? "reader" : "tabs" } } }
+  const shifting = { default: { get name() { reads += 1; return reads === 1 ? "reader" : "trash" } } }
   const result = await loadRows([{ id: "reader", load: heldToWord("reader", async () => shifting) }])
   const [half] = result.loaded as ReadonlyArray<{ readonly default: { readonly name: string } }>
   expect(half?.default.name).toBe("reader")

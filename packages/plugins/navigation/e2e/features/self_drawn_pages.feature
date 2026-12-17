@@ -4,21 +4,21 @@ Feature: A plugin page that draws itself
   A plugin may own a page that is not made of nodes: a component over its own
   address, mounted by navigation in the pane. It is an ordinary page of this
   app all the same — an address that opens it and survives a reload, links that
-  go in place, to the right or into a new pane, a tab title from its
+  go in place, to the right or into a new pane, a window title from its
   breadcrumb, a palette row, and history.
 
   The page here is the `test-page` fixture's `/fixture/<word>`, registered in
   `app.route` with `defineSelfDrawnPage`, as any plugin would.
 
-  Scenario: The address opens the page, its tab wears its breadcrumb, and a reload keeps it
+  Scenario: The address opens the page, the window wears its breadcrumb, and a reload keeps it
     When I open the address "/fixture/alpha"
     Then pane 0 draws the fixture page for "alpha"
     And pane 0 is showing "/fixture/alpha"
-    And tab 0 is titled "Fixture alpha"
+    And the document is titled "Fixture alpha"
     When I reload the page
     Then pane 0 draws the fixture page for "alpha"
     And the address is "/fixture/alpha"
-    And tab 0 is titled "Fixture alpha"
+    And the document is titled "Fixture alpha"
     And there should be no page errors
 
   Scenario: A malformed word under the claimed prefix opens the front page, not a file
@@ -34,7 +34,7 @@ Feature: A plugin page that draws itself
     Then pane 0 draws the fixture page for "beta"
     And the address is "/fixture/beta"
     And there are 1 panes
-    And tab 0 is titled "Fixture beta"
+    And the document is titled "Fixture beta"
     When I go back
     Then pane 0 draws the fixture page for "alpha"
     And the address is "/fixture/alpha"

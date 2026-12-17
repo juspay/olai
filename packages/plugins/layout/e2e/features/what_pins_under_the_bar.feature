@@ -1,18 +1,7 @@
-Feature: The tabs stand in the bar, and a page starts under it
-  On a desktop the tabs are drawn in the app header, between the app's name
-  and its tools, so the bar is the one band above a page. Everything a page
-  pins (a section heading, a node's head, a menu, a tip) clears the bar's
-  bottom edge and nothing more.
-
-  @corpus:good
-  Scenario: The tab in front is the top of its page
-    Given I open the outline "house.olai"
-    When I choose "Open in new tab" from the menu of the outline link "garden.olai"
-    Then the tabs stand in the app header
-    And the front tab meets the page
-    When I press tab 1
-    Then the front tab meets the page
-    And there should be no page errors
+Feature: What pins under the bar
+  On a desktop and on a phone, the header is the one band above a page.
+  Everything a page pins (a section heading, a node's head, a menu, a tip)
+  clears the bar's bottom edge and nothing more.
 
   @corpus:good
   Scenario: A section pins below the bar
@@ -21,8 +10,7 @@ Feature: The tabs stand in the bar, and a page starts under it
     And the window is shorter than the page
     And I read the outline with Notes on "open"
     When I scroll to the end of the outline
-    Then the tabs stand in the app header
-    And the section heading of "kitchen" is pinned under the main-column chrome
+    Then the section heading of "kitchen" is pinned under the main-column chrome
     And there should be no page errors
 
   @corpus:good
@@ -37,7 +25,6 @@ Feature: The tabs stand in the bar, and a page starts under it
     Given I open the outline "house.olai"
     When I alt-click the zoom of "install"
     Then there are 2 panes
-    And the tabs stand in the app header
     And the split fills the viewport below the bar
     And there should be no page errors
 
@@ -48,13 +35,12 @@ Feature: The tabs stand in the bar, and a page starts under it
     And the window is shorter than the page
     And I read the outline with Notes on "open"
     When I scroll to the end of the outline
-    Then there is no tab strip
-    And the main-column reserve equals the visible chrome
+    Then the main-column reserve equals the visible chrome
     And the section heading of "kitchen" is pinned under the main-column chrome
     And there should be no page errors
 
   @agent-review @scratch:chat
-  Scenario: A long chat page keeps the tabs reachable
+  Scenario: A long chat page keeps the header reachable
     Given I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
@@ -64,10 +50,7 @@ Feature: The tabs stand in the bar, and a page starts under it
     And the page transcript is unbounded and its composer is on screen
     When I scroll to the bottom of the page
     Then the page is at the bottom
-    And the tabs stand in the app header
-    When I press the new tab button
-    Then tab 1 is in front
-    And the address is "/"
+    And the app header is at the top of the viewport
     And there should be no page errors
 
   @scratch:good

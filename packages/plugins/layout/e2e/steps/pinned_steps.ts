@@ -1,7 +1,7 @@
-/** Geometry of the tabs in the bar and the reading beneath it. These checks
- * measure rendered boxes independently of the CSS tokens under test: the bar
- * is the one band above a page, the tabs stand inside it, and everything a
- * page pins clears the bar's bottom edge and nothing more. */
+/** Geometry of the bar and the reading beneath it. These checks measure
+ * rendered boxes independently of the CSS tokens under test: the bar is the
+ * one band above a page, and everything a page pins clears its bottom edge
+ * and nothing more. */
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { attr } from "@olai/tests/harness/selectors.ts";
@@ -11,48 +11,13 @@ import {
   ZOOM_TITLE, POLL_TIMEOUT, ZOOM,
 } from "@olai/tests/harness/world.ts";
 import type { Box, OlaiWorld } from "@olai/tests/harness/world.ts";
-import { TESTID as LAYOUT_TESTID } from "olai-plugin-layout/testids";
-import { selector } from "@olai/web/testlib";
 
-import { TAB } from "../selectors.ts";
-
-const stripOf = (world: OlaiWorld) => world.wholeWindow().locator(selector(LAYOUT_TESTID.mainStrip));
 const barBox = (world: OlaiWorld) => world.box(world.wholeWindow().locator(APP_HEADER), "the bar");
 const bottom = (box: Box): number => box.y + box.height;
 const readingMenu = (world: OlaiWorld, pane: number, row: number) =>
   world.pane(pane).locator(`${NODE}${attr("data-node-id", `pinned-child-${row}`)} ${NODE_MENU}`);
 
-/** THE TABS ARE IN THE BAR: the seat's box lies inside the header's, the
- *  header is at the top of the window, and the seat is what the pointer finds
- *  there — a page scrolling under the bar must not paint over a tab. */
-Then("the tabs stand in the app header", async function (this: OlaiWorld) {
-  await this.waitUntil(async () => {
-    const header = await barBox(this);
-    const strip = await stripOf(this).boundingBox();
-    return strip !== null && strip.height > 0 && Math.abs(header.y) <= 1
-      && strip.y >= header.y - 1 && bottom(strip) <= bottom(header) + 1;
-  }, "the tabs to stand inside the bar at the top of the window");
-  assert.ok(await stripOf(this).evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    return element.contains(document.elementFromPoint(box.x + 12, box.y + box.height / 2));
-  }), "the tabs must take the pointer above scrolling content");
-});
-
-/** THE TAB IN FRONT IS THE TOP OF ITS PAGE: its foot is the bar's foot, and
- *  at its foot the pointer finds the tab rather than the bar's hairline. */
-Then("the front tab meets the page", async function (this: OlaiWorld) {
-  const tab = this.wholeWindow().locator(`${TAB}[data-tab-front="true"]`);
-  const header = await barBox(this);
-  const box = await this.box(tab, "the front tab");
-  assert.ok(Math.abs(bottom(box) - bottom(header)) <= 1,
-    `the front tab ends at y=${bottom(box)} and the bar at y=${bottom(header)}`);
-  assert.ok(await tab.evaluate((element) => {
-    const at = element.getBoundingClientRect();
-    return element.contains(document.elementFromPoint(at.x + at.width / 2, at.bottom - 0.5));
-  }), "the bar's hairline is drawn across the front tab's foot");
-});
-
-/** WHAT A JUMP CLEARS is the bar: one band, whatever the tabs are doing. */
+/** WHAT A JUMP CLEARS is the bar: one band above the page. */
 Then("the main-column reserve equals the visible chrome", async function (this: OlaiWorld) {
   await this.waitUntil(async () => {
     const header = await barBox(this);

@@ -23,11 +23,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { Then, When } from "@olai/tests/harness/runner.ts";
-import { selector } from "@olai/web/testlib";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { expectedClient } from "@olai/tests/harness/solid_diagnostics.ts";
-import { CHAT_INPUT, CHAT_PANEL, FRONT_LANE, type OlaiWorld } from "@olai/tests/harness/world.ts";
-import { TESTID as LAYOUT } from "olai-plugin-layout/testids";
+import { CHAT_INPUT, FRONT_LANE, type OlaiWorld } from "@olai/tests/harness/world.ts";
 import { CHAT_ENTRY, CHAT_PAGE, CHAT_TOOL_FOLD } from "../selectors.ts";
 import { chatRow, CHATS_ROSTER, CHATS_ROW } from "../chats_rows.ts";
 
@@ -126,21 +124,6 @@ When("I time one press on each of the Chats rows {string} as {string}", { timeou
 
 When("I time one press on each of the Chats rows {string} as {string}, each at most {int} ms on the shipped build", { timeout: 600_000 }, async function (this: OlaiWorld, list: string, label: string, bound: number) {
   await timeEach(this, list, label, bound);
-});
-
-/**
- * TABS DRAWN AHEAD, READY: lanes behind the one in front that say on their own
- * element they are laid out (`olai-plugin-layout`'s `Panes.tsx`,
- * `data-laid-out`), each holding a chat page whose conversation has arrived —
- * its panel names its session, which comes with the conversation's rows. What
- * a reload waits on before its first press counts as a switch.
- */
-Then("the tabs drawn ahead and laid out with their conversations number {int}", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
-  const lanes = this.wholeWindow().locator(`${selector(LAYOUT.lane)}${attr("data-lane-front", "false")}${attr("data-laid-out", "true")}`)
-  const ready = lanes.filter({ has: this.wholeWindow().locator(`${CHAT_PAGE} ${CHAT_PANEL}[data-session-id]`) })
-  await this.waitUntil(async () => await ready.count() === count, `${count} tabs to be drawn ahead and laid out with their conversations`, 60_000);
-  // ...and one frame more, so what the browser laid out is behind it.
-  await this.waitForFrame();
 });
 
 /**

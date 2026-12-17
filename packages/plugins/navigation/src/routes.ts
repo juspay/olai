@@ -889,8 +889,7 @@ export interface Routing {
  * tenant's own breadcrumb, which is why this reads the roster.
  *
  * It was `olai-plugin-layout`'s `labelOf`, over a holder of this row's routing;
- * it moved here when a second row (`olai-plugin-tabs`) needed the same name, so
- * both read it off `navigation.state`.
+ * a second row needed the same name, so both read it off `navigation.state`.
  */
 export const labelIn = (pages: MountedPages, route: Route): string => {
   if (route.kind === "at") {

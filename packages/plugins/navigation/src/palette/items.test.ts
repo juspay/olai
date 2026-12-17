@@ -228,14 +228,14 @@ test("a plugin's chord over one the app already answers is refused, and the firs
     const again = chord(".", true, "another next")
     const bare = chord("w", false, "bare w")
     const kept = chordsIn(
-      [hung("tabs", closePane), hung("tabs", next), hung("other", again), hung("other", bare)],
+      [hung("trash", closePane), hung("trash", next), hung("other", again), hung("other", bare)],
       [{ key: "w", shift: true, action: "closePane" }],
     )
     expect(kept).toEqual([next, bare])
     expect(said).toHaveLength(2)
     expect(said[0]).toContain("closePane")
-    expect(said[0]).toContain("tabs")
-    expect(said[1]).toContain("the plugin \"tabs\"")
+    expect(said[0]).toContain("trash")
+    expect(said[1]).toContain("the plugin \"trash\"")
   } finally {
     console.warn = warned
   }

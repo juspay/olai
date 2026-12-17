@@ -53,11 +53,10 @@ Feature: An open document recovers when an externally removed file returns
     And the document renders bold text "restored while reading the row"
     When I start editing the document
     Then the document editor holds no text containing "draft abandoned by navigation"
-    And there is 1 tab
     And the page has not reloaded
     And there should be no page errors
 
-  Scenario: A draft left standing in its tab refuses to overwrite the file that came back different
+  Scenario: A draft left standing in its pane refuses to overwrite the file that came back different
     Given I open the document "notes/palette.md"
     And I mark the page
     When I start editing the document
@@ -67,8 +66,8 @@ Feature: An open document recovers when an externally removed file returns
       """
     And I remove the served file "notes/palette.md"
     Then the main pane says there is no document "notes/palette.md"
-    When I click the outline "garden.olai"
-    Then there are 2 tabs
+    When I alt-click the outline "garden.olai"
+    Then there are 2 panes
     When I rewrite "notes/palette.md" as:
       """
       **restored while reading the garden**
@@ -76,9 +75,8 @@ Feature: An open document recovers when an externally removed file returns
     And I expand the folder "notes"
     Then the document link "notes/palette.md" is shown
     And the node "herbs" is shown
-    When I click the document "notes/palette.md"
-    Then there are 2 tabs
-    And the document editor holds text containing "draft abandoned by navigation"
+    When I focus pane 0
+    Then the document editor holds text containing "draft abandoned by navigation"
     And the editor notices the file changed on disk
     When I save the document
     Then the save is refused saying "has changed since it was read"

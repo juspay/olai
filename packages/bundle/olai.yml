@@ -237,11 +237,6 @@
   section: Interface
   label: Layout
   quiet: true
-- id: tabs
-  name: olai-plugin-tabs
-  section: Interface
-  label: Tabs
-  quiet: true
 - id: sidebar
   name: olai-plugin-sidebar
   section: Interface

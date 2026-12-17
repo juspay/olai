@@ -1,7 +1,7 @@
 @scratch:good
 Feature: New-file forms keep the next filename while an earlier write is pending
-  # ONE PANE'S HISTORY, walked inside the tab in front: the pane moves by
-  # reading on (a zoom), so Back has an entry in this tab to go back to.
+  # ONE PANE'S HISTORY, walked in the window: the pane moves by reading on (a
+  # zoom), so Back has an entry to go back to.
   Scenario Outline: Browser Back during creation keeps the restored history entry
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"
@@ -14,9 +14,8 @@ Feature: New-file forms keep the next filename while an earlier write is pending
     And I release incoming updates to the original browser tab
     Then the new <kind> box is gone
     And the address is "/house.olai"
-    # The answer arrived after the pane had moved, so it opens nothing: not
-    # over the page Back restored, and not in a tab of its own either.
-    And there is 1 tab
+    # The answer arrived after the pane had moved, so it opens nothing over
+    # the page Back restored.
     And the file "created.<suffix>" has been created
     And there should be no page errors
 
@@ -26,22 +25,20 @@ Feature: New-file forms keep the next filename while an earlier write is pending
       | document | md     |
 
   # The same answer arriving late with nobody having moved: the new file is a
-  # place, so it opens in a tab of its own and the tab it was made from keeps
-  # its page.
-  Scenario Outline: A late creation response with nothing moved opens the new file in a tab of its own
+  # place, so it opens where the reader is, and Back returns to the page it
+  # was made from.
+  Scenario Outline: A late creation response with nothing moved opens the new file in place
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"
     When I open the new <kind> box
     And I fill the new <kind> box with "created.<suffix>"
     And I hold incoming updates to the original browser tab
     And I submit the new <kind> box while updates are delayed
-    Then there is 1 tab
+    Then the address is "/house.olai"
     When I release incoming updates to the original browser tab
     Then the new <kind> box is gone
     And the address is "/created.<suffix>"
-    And there are 2 tabs
-    And tab 1 is in front
-    When I press tab 0
+    When I go back
     Then the address is "/house.olai"
     And there should be no page errors
 

@@ -31,7 +31,7 @@ Feature: Chat references share the app link vocabulary
     And the unified "<surface>" link leaves "middle" to the browser
     And the unified "<surface>" link previews "order the new cabinets"
     When I open the unified "<surface>" link menu
-    Then the unified link menu offers Open in new tab
+    And I press "Escape"
 
     Examples:
       | surface |
@@ -86,7 +86,7 @@ Feature: Chat references share the app link vocabulary
     And the unified "chat-written" link leaves "middle" to the browser
     And the unified "chat-written" link previews "order the new cabinets"
     When I open the unified "chat-written" link menu
-    Then the unified link menu offers Open in new tab
+    And I press "Escape"
 
   Scenario: Roster anchors retain browser gestures, preview and the tab menu
     # THE ROW CARRIES THE PAIR, so a gesture the browser keeps opens the node
@@ -97,7 +97,7 @@ Feature: Chat references share the app link vocabulary
     And the unified "roster" link leaves "middle" to the browser
     And the unified "roster" link previews "kitchen"
     When I open the unified "roster" link menu
-    Then the unified link menu offers Open in new tab
+    And I press "Escape"
 
   Scenario Outline: Chat local fragments stay outside navigation and tab menus
     When I ask the agent "fragments"

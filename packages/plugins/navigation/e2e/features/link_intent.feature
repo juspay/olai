@@ -31,9 +31,9 @@ Feature: Every link has one destination and one gesture vocabulary
   Scenario Outline: Links keep the link menu even inside an outline row
     Given I open the outline "preview.olai"
     And I open the note of "preview-source"
-    And the unified "<surface>" link leaves "middle" to the browser
     When I open the unified "<surface>" link menu
-    Then the unified link menu offers Open in new tab
+    And I press "Escape"
+    Then the unified "<surface>" link leaves "middle" to the browser
 
     Examples:
       | surface |
@@ -93,11 +93,11 @@ Feature: Every link has one destination and one gesture vocabulary
 
   Scenario Outline: Browser modifiers and link menus do not select an outline row
     Given I prepare the unified "<surface>" surface
+    When I open the unified "<surface>" link menu
+    And I press "Escape"
     Then the unified "<surface>" link leaves "Ctrl" to the browser
     And the unified "<surface>" link leaves "Meta" to the browser
     And the unified "<surface>" link leaves "middle" to the browser
-    When I open the unified "<surface>" link menu
-    Then the unified link menu offers Open in new tab
 
     Examples:
       | surface |
@@ -165,14 +165,12 @@ Feature: Every link has one destination and one gesture vocabulary
       | Alt | 1 |
       | Alt-Shift | 1 |
 
-  Scenario: Old background tabs and layout segments retain zoom destinations
+  Scenario: Old layout segments retain zoom destinations
     Given I open the outline "house.olai"
-    And legacy zoom tabs are stored
-    Then there are 3 tabs
-    When I press tab 1
+    When I open the address "/#install"
     Then the zoomed node is "install"
     And the address is exactly "/zoom/#install"
-    When I press tab 2
+    When I open the address "/s/house.olai/%23order"
     Then the zoomed node in pane 1 is "order"
 
   Scenario: A restored legacy history entry keeps its zoom destination
@@ -275,8 +273,7 @@ Feature: Every link has one destination and one gesture vocabulary
     Then holding the dated link does not open the row menu
     And the dated link leaves its row unselected on Ctrl-click
     When I open the unified "dated" link menu
-    Then the unified link menu offers Open in new tab
-    When I press "Escape"
+    And I press "Escape"
     And I activate the unified "dated" link with "click"
     Then the unified destination row "preview-target" is selected
     Examples:

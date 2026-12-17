@@ -58,9 +58,6 @@ When("I activate the unified {string} link with {string}", async function(this: 
 When("I open the unified {string} link menu", async function(this: OlaiWorld, surface: string) {
   await link(this, surface).click({ button: "right" })
 })
-Then("the unified link menu offers Open in new tab", async function(this: OlaiWorld) {
-  await this.wholeWindow().getByRole("menuitem", { name: "Open in new tab", exact: true }).waitFor({ state: "visible" })
-})
 /** THE ROW ITSELF, asked wherever it is drawn: a tree row says it is the one
  *  with `data-focused`, and a dated row — on a day's page or on the Agenda
  *  part of **Now**, where a row has no bullet to zoom from — says it with
@@ -173,15 +170,6 @@ Then("the unified {string} link previews {string}", async function(this: OlaiWor
   await this.waitUntil(async () => (await this.wholeWindow().getByTestId("link-preview").textContent())?.includes(text) === true, `preview ${text}`)
 })
 
-Given("legacy zoom tabs are stored", async function(this: OlaiWorld) {
-  await this.page.evaluate(() => {
-    localStorage.setItem("olai.tabs", JSON.stringify({ v: 1, front: "front", tabs: [
-      { id: "front" }, { id: "old", href: "/#install", title: "install" },
-      { id: "layout", href: "/s/house.olai/%23order", title: "old layout" },
-    ] }))
-  })
-  await this.page.reload()
-})
 Given("a legacy zoom history entry is restored", async function(this: OlaiWorld) {
   await this.page.evaluate(() => history.replaceState({ key: "legacy", lane: null, at: 0 }, "", "/#install"))
   await this.page.reload()

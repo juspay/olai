@@ -22,13 +22,9 @@ import {
   HEADINGS,
   POLL_TIMEOUT,
   HEADER_SEARCH_OPEN,
-  SIDEBAR,
-  SIDEBAR_RAIL,
-  WORDMARK,
 } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { MAIN_STRIP } from "../selectors.ts";
 
 /** How far off the top edge counts as "at the top". A CSS pixel of rounding on
  *  a fractional device scale, and nothing else — a bar that has begun to leave
@@ -228,8 +224,8 @@ Then("nothing stands between the app header and the page", async function (this:
   }, "the page in front to start at the bar's bottom edge");
 });
 
-/** The bar is as tall as its own token says, whether or not tabs fill its
- *  seat: an empty seat must not collapse it, and a filled one must not grow it. */
+/** The bar is as tall as its own token says, whatever fills its seats: an
+ *  empty seat must not collapse it, and a filled one must not grow it. */
 Then("the app header wears its own height", async function (this: OlaiWorld) {
   const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
   const token = Number.parseFloat(await resolvedStyle(this, "height:var(--height-header)", "height"));
@@ -238,33 +234,3 @@ Then("the app header wears its own height", async function (this: OlaiWorld) {
     `the bar is ${header.height}px tall and its token says ${token}px`);
 });
 
-/**
- * THE BAR'S CELLS STAND OVER THE COLUMNS: the app's name over the sidebar (or
- * the rail, minimized), as wide as it, and the tabs starting where the page
- * does. Measured against the column and the page rather than the width token,
- * because the token and the column disagreeing is one of the things this
- * catches. Over the rail the cell is the leaf alone, and the LEAF is measured
- * too: a cell of the right width can still hold its leaf off-centre, which is
- * what padding left over from the open state did.
- */
-Then(
-  "the app's name stands over the {word} and the tabs start where the page does",
-  async function (this: OlaiWorld, column: string) {
-    const under = column === "rail" ? SIDEBAR_RAIL : SIDEBAR;
-    await this.waitUntil(async () => {
-      const side = await this.box(this.wholeWindow().locator(under), `the ${column}`);
-      const name = await this.box(this.wholeWindow().locator(WORDMARK).locator(".."), "the name's cell");
-      const tabs = await this.box(this.wholeWindow().locator(MAIN_STRIP), "the tabs");
-      const page = await this.box(this.frontLane(), "the page in front");
-      const centred = column !== "rail" || await (async () => {
-        const leaf = await this.box(this.wholeWindow().locator(WORDMARK).locator("svg").first(), "the leaf");
-        return Math.abs((leaf.x + leaf.width / 2) - (side.x + side.width / 2)) <= EDGE;
-      })();
-      return Math.abs(name.x - side.x) <= EDGE
-        && Math.abs(name.width - side.width) <= EDGE
-        && Math.abs(tabs.x - page.x) <= EDGE
-        && Math.abs(name.x + name.width - page.x) <= EDGE
-        && centred;
-    }, `the name's cell to stand over the ${column}${column === "rail" ? " with the leaf at the rail's centre" : ""}, and the tabs to start at the page's left edge`);
-  },
-);

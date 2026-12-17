@@ -35,7 +35,6 @@ Feature: A selection belongs to the open page through plugin rebuilds
     When I go back
     Then the node "handles" is shown
     And no rows are picked
-    And there is 1 tab
     When I pick the title of "handles"
     Then 1 rows are picked
     And the row "hinges" is not picked
@@ -45,15 +44,10 @@ Feature: A selection belongs to the open page through plugin rebuilds
     And the page has not reloaded
     And there should be no page errors
 
-  Scenario: A sidebar press leaves the pick standing in the tab that holds it
+  Scenario: A page opened beside it leaves the pick standing in the pane that holds it
     Then 2 rows are picked
-    When I click the outline "garden.olai"
-    Then there are 2 tabs
-    And no rows are picked in the tab in front
-    When I press "Tab"
-    And I press "Escape"
-    And I click the outline "house.olai"
-    Then there are 2 tabs
+    When I alt-click the outline "garden.olai"
+    Then there are 2 panes
     And 2 rows are picked
     And the row "hinges" is picked
     And the row "knobs" is picked

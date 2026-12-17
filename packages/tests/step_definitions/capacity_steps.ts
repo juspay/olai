@@ -51,7 +51,6 @@ import {
   chooseFromNodeMenu,
   openNodeMenu,
 } from "../../plugins/outlines/e2e/steps/menu_steps.ts";
-import { pressTab } from "../../plugins/tabs/e2e/steps/tabs_steps.ts";
 
 /** One more than the pool's room, which is the whole point of the fixture. */
 const TASKS = 9;
@@ -125,14 +124,15 @@ const MODES: Readonly<
     await openOutline(world, "yard.olai");
     await openOutline(world, "capacity.olai");
   },
-  "answered, with its fold closed, then its chat page and back by the tab": async (
+  "answered, with its fold closed, then its chat page and Back": async (
     world,
     task,
   ) => {
     await answered(world, task);
     await pressChatsRow(world, nodeOf(task));
     await chatPageConversationIsReady(world);
-    await pressTab(world, 0);
+    await world.page.goBack();
+    await world.waitForFrame();
   },
 };
 

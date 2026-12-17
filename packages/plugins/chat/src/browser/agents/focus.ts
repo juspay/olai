@@ -1,23 +1,16 @@
 /**
- * WHERE A CHAT GOES WHEN SOMEBODY PRESSES IT — its desk.
+ * WHERE A CHAT GOES WHEN SOMEBODY PRESSES IT.
  *
- * A DESK is a tab whose workspace holds a chat's page. It is not a new kind of
- * thing: it is a tab, found by what it shows. A press on a chat is going to a
- * place, by navigation's one rule (`olai-plugin-navigation/places`), and all
- * chat says is WHAT the place is:
+ * A press on a chat is going to a place, by navigation's one rule
+ * (`olai-plugin-navigation/places`), and all chat says is WHAT the place is:
  *
  * - it is FOUND by the chat's own page — wherever a pane already draws the
- *   conversation, in the tab in front or another, that pane is where the
- *   press goes (the drawn-once rule);
+ *   conversation, that pane is where the press goes (the drawn-once rule);
  * - it is OPENED as the pair: the chat's subject on the left and the chat on
  *   the right with the caret ({@link pairOf}).
  *
- * Which of the rule's three answers it gets — that tab brought forward, a new
- * tab, or in place where no strip draws tabs — is navigation's to say, and
- * chat holds none of the router's verbs to say it with.
- *
- * CHAT DOES NOT IMPORT THE TABS PLUGIN, and does not reach the doors it lends
- * navigation: only navigation asks them.
+ * How the press lands is navigation's to say, and chat holds none of the
+ * router's verbs to say it with.
  *
  * ## One door for every press
  *
@@ -73,8 +66,8 @@ export const placeOf = (item: AgentItem): { readonly found: Finding; readonly op
 /** The one door a press spends: navigation's, for going to a place. */
 export type PressDoors = Pick<NavigationRouter, "goTo">
 /** THE PRESS, and the visit it marks. It unfolds nothing under the chat's
- *  row: the conversation is on its own page in its own tab, and a fold left
- *  open in the subject's outline would draw it a second time there. */
+ *  row: the conversation is on its own page, and a fold left open in the
+ *  subject's outline would draw it a second time there. */
 export const focusAgent = (nav: PressDoors, row: Row): void => {
   const place = placeOf(itemOf(row.id))
   nav.goTo(place.found, place.open)

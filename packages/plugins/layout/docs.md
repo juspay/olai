@@ -7,7 +7,6 @@ The `layout` plugin draws the frame around every page: the header, the left colu
 | On a desktop, left to right | Drawn by |
 | --- | --- |
 | `olai` and this server's name, as wide as the sidebar under it | layout |
-| the tabs, over the pages they hold | [tabs.md](tabs.md)[^strip] |
 | **Search**, which opens the palette | [search.md](search.md) |
 | the health dot | layout |
 | who is signed in | [identity.md](identity.md) |
@@ -81,7 +80,6 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 | Place | Takes |
 | --- | --- |
 | `layout.sidebar` | one occupant: the column and its strip of icons ([sidebar.md](sidebar.md)) |
-| `layout.strip` | one occupant: the tabs in the header, on a desktop |
 | `layout.tools` | a control, with its own desktop and mobile order. Its `desktop` place is `header` (the top bar) or `health` (the foot of the health dot's list) |
 | `layout.thumbs` | a button for the phone's bar: `{ order, body }`, drawn left to right by `order` |
 | `layout.overlays` | something drawn over the page, such as the command palette |
@@ -111,7 +109,7 @@ When layout starts again it re-reads the stored widths and preferences, includin
 <details>
 <summary>What a tab keeps when you switch tabs</summary>
 
-The frame keeps one place in the page for each open page and one for each pane, so switching tabs hides and shows pages rather than loading them again. One tab you have not opened yet can be built off screen while the browser is idle, so your first press on it draws at once ([tabs.md](tabs.md)).
+The frame keeps one place in the page for each open page and one for each pane, so switching tabs hides and shows pages rather than loading them again.
 
 Splitting a pane, reordering panes, closing a neighbouring pane, collapsing a pane and crossing between phone and desktop width all leave the surviving pages loaded.
 

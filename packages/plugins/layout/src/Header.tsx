@@ -111,7 +111,6 @@ import { PluginViewer } from "./Seats.tsx"
 import { connectionReadout } from "@olai/web/client/wire.ts"
 import { desktop, sidebarOpen } from "./layout/live.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
-import { strip } from "./index.ts"
 import { Tools } from "./Tools.tsx"
 
 export function Header(props: {
@@ -186,17 +185,10 @@ export function Header(props: {
         </h1>
       </div>
 
-      {/* THE TABS, in the bar over the pages they hold: layout's seat
-          (`./index.ts`'s `strip`), drawn on a desktop between the name and
-          the tools. Empty, the cell still takes the width between them, so
-          the tools keep the right edge and the bar keeps its height. */}
+      {/* The cell between the name and the tools takes the width between
+          them, so the tools keep the right edge and the bar keeps its height. */}
       <Show when={desktop()}>
         <div class="min-w-0 flex-1">
-          <Show when={props.slots.read(strip).length > 0}>
-            <div data-testid={TESTID.mainStrip} class="h-full min-w-0">
-              <For each={props.slots.read(strip)}>{({ value: Strip }) => <Strip />}</For>
-            </div>
-          </Show>
         </div>
       </Show>
 

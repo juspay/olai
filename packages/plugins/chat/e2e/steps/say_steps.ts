@@ -397,18 +397,6 @@ When("I press Send and open", async function (this: OlaiWorld) {
   await this.press(this.wholeWindow().locator(SECOND));
 });
 
-Then("no new tab was opened", async function (this: OlaiWorld) {
-  const was = noted.get(this);
-  assert.ok(was !== undefined, "nothing was noted");
-  assert.equal((await whereAmI(this)).lanes, was.lanes, "a tab was opened");
-});
-
-Then("a new tab was opened", async function (this: OlaiWorld) {
-  const was = noted.get(this);
-  assert.ok(was !== undefined, "nothing was noted");
-  await this.waitUntil(async () => (await whereAmI(this)).lanes === was.lanes + 1, "one new tab to open");
-});
-
 /** A row's own words, read where they are drawn once nobody is typing them —
  *  or off the editor while somebody still is. */
 Then("the row {string} still reads {string}", async function (this: OlaiWorld, id: string, words: string) {

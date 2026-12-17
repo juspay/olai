@@ -15,10 +15,13 @@ Feature: Reading olai from another machine over plain http
     And pane 1 is focused
     And there should be no page errors
 
-  Scenario: A tab's address is offered to copy by hand
+  # The row's own **Copy link** is the one way to take an address away from the
+  # page, and the browser withholds the clipboard here, so the page has to SAY
+  # the copy did not happen rather than look exactly like one that did.
+  Scenario: A copy the browser withholds is said on the page
     Given I open the outline "house.olai"
-    When I choose "Open in new tab" from the menu of the outline link "garden.olai"
-    And I choose "Copy address" from the menu of tab 1
-    Then the page offers the link to "/garden.olai" to copy by hand
-    And there are 2 tabs
+    Then this page is not a secure context
+    When I open the node menu of "kitchen"
+    And I choose "More › Copy link" from the node menu
+    Then the node menu of "kitchen" says "“Copy link” didn’t work"
     And there should be no page errors

@@ -88,17 +88,16 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And the agent "order" remains "asleep" across two idle deadlines
     And there should be no page errors
 
-  # ── a chat whose own tab is behind ───────────────────────────────────
+  # ── a chat the reader has left ───────────────────────────────────────
   #
-  # A Chats press makes a tab for the chat it goes to. A tab that is not in
-  # front keeps its conversation loaded and holds no seat: only a chat on
-  # screen, work that is running or a question waiting keeps an agent awake.
-  # A fold folded shut is not on screen either. The outline a chat was started
-  # in is left, as a person leaves it: a press in the sidebar goes to another
-  # page in a tab of its own, and a Chats press puts the outline's tab behind.
+  # A chat the reader has gone away from keeps its conversation loaded and
+  # holds no seat: only a chat on screen, work that is running or a question
+  # waiting keeps an agent awake. A fold folded shut is not on screen either.
+  # The outline a chat was started in is left, as a person leaves it, and Back
+  # is the way to the conversation again.
 
   @node-idle-fast
-  Scenario: A chat whose own tab is behind sleeps at its deadline, and its tab answers a send
+  Scenario: A chat the reader has left sleeps at its deadline, and answers a send when Back reaches it
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
@@ -108,27 +107,23 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     When I close the agent fold
     And I press the Chats row "install"
     Then the chat page conversation is ready
-    And there are 2 tabs
-    When I press tab 0
-    And I click the outline "yard.olai"
-    Then there are 3 tabs
-    And tab 1 is in front
+    When I click the outline "yard.olai"
     Then the Asleep fold is folded over 1 chat
     And the agent "install" stands "asleep"
-    # ITS TAB STILL SHOWS THE CONVERSATION, and a send from it wakes the chat.
-    # The yard opened right after the outline's tab, so the chat's is third.
-    When I press tab 2
-    Then the agent has answered "before the deadline" exactly once
+    # BACK IS THE CONVERSATION AGAIN, and a send from it wakes the chat.
+    When I go back
+    Then the chat page conversation is ready
+    And the agent has answered "before the deadline" exactly once
     When I ask the agent "after the deadline"
     Then the agent has answered "after the deadline" exactly once
     And the agent has answered "before the deadline" exactly once
     And there should be no page errors
 
-  Scenario: Eight chats each in a tab of their own: a ninth starts and the one used longest ago sleeps
+  Scenario: Eight chats each opened on their own page: a ninth starts and the one used longest ago sleeps
     Given the harness keeps distinct sessions on disk
     And I rewrite "capacity.olai" as its nine tasks
     And I open the outline "capacity.olai"
-    When I start chats on tasks 1 to 7, each "answered, with its fold closed, then its chat page and back by the tab"
+    When I start chats on tasks 1 to 7, each "answered, with its fold closed, then its chat page and Back"
     When I open the node menu of "task-8"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 8"
@@ -138,11 +133,10 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     When I close the agent fold
     And I press the Chats row "task-8"
     Then the chat page conversation is ready
-    # BACK TO THE OUTLINE BY ITS TAB, its eight folds shut: none of them holds
-    # a seat, so nothing on the page in front keeps a chat awake.
-    When I press tab 0
-    Then there are 9 tabs
-    And the agent "task-1" stands "idle"
+    # BACK TO THE OUTLINE, its eight folds shut: none of them holds a seat, so
+    # nothing on the page in front keeps a chat awake.
+    When I go back
+    Then the agent "task-1" stands "idle"
     And the agent "task-8" stands "idle"
     When I open the node menu of "task-9"
     And I choose "Start an agent" from the node menu
@@ -156,7 +150,7 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And there should be no page errors
 
   @node-idle-fast
-  Scenario: A chat working in a tab behind is not put to sleep
+  Scenario: A chat working on a page the reader has left is not put to sleep
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
@@ -166,8 +160,7 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     When I close the agent fold
     And I press the Chats row "install"
     Then the chat page conversation is ready
-    When I press tab 0
-    And I click the outline "yard.olai"
+    When I click the outline "yard.olai"
     Then the agent "install" stands "working"
     And the agent "install" remains "working" across two idle deadlines
     And there should be no page errors
@@ -178,13 +171,12 @@ Feature: A chat kept loaded for the Chats list is read by nobody
   # loaded, sleeps at its deadline like any chat nobody is reading, and wakes
   # when the fold is opened or when something is sent to it.
 
-  Scenario: Eight chats from one outline, their folds shut, allow a ninth, with the outline's tab left open
+  Scenario: Eight chats from one outline, their folds shut, allow a ninth, with the outline never left
     Given the harness keeps distinct sessions on disk
     And I rewrite "capacity.olai" as its nine tasks
     And I open the outline "capacity.olai"
     When I start chats on tasks 1 to 8, each "answered, with its fold closed"
     # NEVER LEFT: the outline stays in front, its eight folds shut.
-    Then there is 1 tab
     When I open the node menu of "task-9"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 9"
@@ -194,17 +186,15 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And the agent "task-1" stands "asleep"
     And the agent "task-2" stands "idle"
     And the agent "task-9" stands "idle"
-    And there is 1 tab
     And there should be no page errors
 
-  Scenario: Eight chats from one outline, their folds shut, away by the sidebar and back by the outline's tab, allow a ninth
+  Scenario: Eight chats from one outline, their folds shut, away by the sidebar and Back again, allow a ninth
     Given the harness keeps distinct sessions on disk
     And I rewrite "capacity.olai" as its nine tasks
     And I open the outline "capacity.olai"
     When I start chats on tasks 1 to 8, each "answered, with its fold closed"
     When I click the outline "yard.olai"
-    Then there are 2 tabs
-    When I press tab 0
+    And I go back
     And I open the node menu of "task-9"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 9"
@@ -226,7 +216,6 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     Then the agent has answered "before the deadline" exactly once
     When I close the agent fold
     Then the agent "install" stands "asleep"
-    And there is 1 tab
     And there should be no page errors
 
   # SOMETHING SAID FIRST, so the conversation is one the agent can load again

@@ -58,7 +58,7 @@ On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] 
 
 [^tabstate]: The tab in front is the one the address bar, Back and every pane gesture act on, while the sidebar and the palette are shared by every tab. A tab opened from a link opens behind the one in front, and closing the last tab leaves one tab on the front page. Back and Forward move within the tab in front, and closing a tab takes its pages out of them.
 
-[^tabsback]: The open tabs are remembered in this browser, so a reload brings them back, though each tab's Back history starts fresh. A phone has no strip of tabs: **Open in new tab** shows the page straight away, and the tabs from your desk are kept for when you come back to it ([plugins/tabs.md](plugins/tabs.md)).
+[^tabsback]: The open tabs are remembered in this browser, so a reload brings them back, though each tab's Back history starts fresh.
 
 [^palette]: A page you choose in the palette opens as a click in the sidebar does. A palette you have just opened has nothing chosen, so `Cmd` + `K` and then `Enter` does nothing: the first character you type is what chooses, and `↓` is the other way in.
 

@@ -13,7 +13,13 @@ import { CONFIGURATION_FILE } from "@olai/plugin-api/configuration";
 
 import { pointAway } from "../support/paint.ts";
 import { saveScreenshot } from "../support/screenshot.ts";
-import { emptyPage, HYDRATION_TIMEOUT, oneLine, ROOT } from "../support/world.ts";
+import {
+  emptyPage,
+  HYDRATION_TIMEOUT,
+  oneLine,
+  POLL_TIMEOUT,
+  ROOT,
+} from "../support/world.ts";
 import type { OlaiWorld } from "../support/world.ts";
 
 /** ONE WAY TO TAKE THE POINTER OFF the page's controls, for every scenario
@@ -30,6 +36,20 @@ When("I open the app", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(ROOT)
     .waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
 });
+
+/** THE WORDS THE WINDOW ITSELF WEARS, which a page sets from its breadcrumb:
+ *  what a bookmark and the browser's own list of windows show. Waited for,
+ *  because the title is written after the page mounts. */
+Then(
+  "the document is titled {string}",
+  async function (this: OlaiWorld, title: string) {
+    await this.waitUntil(
+      async () => (await this.page.title()) === title,
+      `the document's title to become "${title}"`,
+      POLL_TIMEOUT,
+    );
+  },
+);
 
 Then(
   "I save a screenshot as {string}",

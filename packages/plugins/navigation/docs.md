@@ -58,11 +58,10 @@ A plugin can add a page, a palette row, a prefix, a link preview or a keyboard s
 
 [^pane]: Anything outside every pane, such as the header, acts on the pane you last used. A link to a place on the page you are already on stays with the content that drew it, and so do `download` links and links aimed at another window.
 
-    A hover preview ([link-preview.md](link-preview.md)) and the tab strip's link menu ([tabs.md](tabs.md)) read the same rules, so all three agree about where a link goes.
 
 [^chat]: A pane drawing a conversation keeps it: a link pressed there opens in the pane to its left, or in one opened to its right where there is nothing on the left. So an agent's answer stays on screen while you read what it points at. **Open beside ›**, on the chat's own page and wherever chat names a conversation, is the same arrangement made by hand ([chat.md](chat.md)).
 
-[^back]: A plugin that keeps several layouts open, such as the tab strip ([tabs.md](tabs.md)), gives the one in front a history list of its own, and Back and Forward then walk that list alone. A step that meets another list's entry keeps going the same way without drawing anything, and returns to where it started when this list has nothing further. Nothing on screen changes while it travels.
+[^back]: A step that meets another list's entry keeps going the same way without drawing anything, and returns to where it started when this list has nothing further. Nothing on screen changes while it travels.
 
     History belongs to the loaded document: after a reload every earlier entry is dead, and each browser tab starts with an empty history. Bringing a layout to the front is not a history step.
 

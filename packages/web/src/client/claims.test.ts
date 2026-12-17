@@ -459,7 +459,6 @@ test("only the chunked menu names @kobalte/core's dropdown-menu", () => {
     "plugins/outlines/src/browser/menu/Confirm.tsx",
     "plugins/outlines/src/browser/menu/Dropdown.tsx",
     "plugins/outlines/src/browser/menu/Panel.tsx",
-    "plugins/tabs/src/Menu.tsx",
     // The `•••` on a plugin's own page, behind the same `import()`: one page
     // draws one of these and the overwhelmingly common visit presses the
     // primary button and leaves, so the primitive stays off the first paint
@@ -486,7 +485,6 @@ test("a menu's open focus comes from one door", () => {
     "plugins/files/src/NewMenu.tsx",
     "plugins/outlines/src/browser/menu/Dropdown.tsx",
     "plugins/outlines/src/browser/menu/Panel.tsx",
-    "plugins/tabs/src/Menu.tsx",
     "plugins/vault-plugins/src/browser/page/MorePanel.tsx",
   ])
   expect(menus.filter(one => !one.code.includes("@olai/web/client/menu-focus.ts")).map(one => one.file)).toEqual([])
@@ -611,7 +609,6 @@ test("every dynamic import() the client spells takes a literal the bundler can r
     "plugins/files/src/Files.tsx",
     "plugins/kolu/src/appliance/props/LivePane.tsx",
     "plugins/outlines/src/browser/menu/chunk.ts",
-    "plugins/tabs/src/chunk.ts",
     // The plugin page's `•••` panel, lazily: a literal specifier the bundler
     // reads and splits, which is the whole of what this claim asks.
     "plugins/vault-plugins/src/browser/page/Verbs.tsx",
@@ -672,7 +669,6 @@ test("the stack is joined directly only where the gestures are not dismissOn's",
     "plugins/navigation/src/palette/Palette.tsx",
     "plugins/navigation/src/palette/Shortcuts.tsx",
     "plugins/outlines/src/browser/menu/Dropdown.tsx",
-    "plugins/tabs/src/Menu.tsx",
     // The plugin page's `•••`, which is the same Kobalte menu as the three
     // above and takes its dismissal the same way: it is on the tab's one
     // stack, so Escape over it shuts it and not whatever is under it.

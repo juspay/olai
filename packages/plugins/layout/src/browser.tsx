@@ -20,7 +20,7 @@ import { content,navigation,paletteAdapters } from "olai-plugin-navigation/contr
 import { rendererSlots,root } from "olai-plugin-ui-renderer/contract"
 import { createEffect,createRoot,createSignal,Errored,runWithOwner,Show } from "solid-js"
 import Frame from "./Frame.tsx"
-import { contentStatus,name,overlays,type Shell,sidebar,strip,thumbs,tools } from "./index.ts"
+import { contentStatus,name,overlays,type Shell,sidebar,thumbs,tools } from "./index.ts"
 import { trackDesktop } from "./layout/media-owner.ts"
 import { trackThumb, trackTyping } from "./layout/thumb-owner.ts"
 import {
@@ -83,7 +83,7 @@ export default definePlugin({
         return <Fault text={String(error())} />
       }}><Frame slots={slots} router={router} /></Errored>
     }>{(text) => <Fault text={text()} />}</Show>, {
-      children: [sidebar, tools, contentStatus, overlays, strip, thumbs, content, paletteAdapters, ...Object.values(slotContracts), ...Object.values(navigationSlots)],
+      children: [sidebar, tools, contentStatus, overlays, thumbs, content, paletteAdapters, ...Object.values(slotContracts), ...Object.values(navigationSlots)],
       activate: Effect.gen(function*() {
         for (const start of [trackVisibleViewport, trackDesktop, trackThumb, trackTyping, followLayout]) {
           yield* Effect.acquireRelease(Effect.sync(start), (stop) => Effect.sync(stop))

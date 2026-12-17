@@ -1,5 +1,4 @@
 {
-  "//tabs": "A shortlist's Tab key, not the tabs row.",
   "capture": {
     "src/client/Tip.tsx": 1
   },
@@ -13,9 +12,6 @@
   },
   "sidebar": {
     "src/client/keys.ts": 3
-  },
-  "tabs": {
-    "src/client/keys.ts": 4
   },
   "//now": "The time word (a variable or Date.now()), never the Now plugin.",
   "now": {

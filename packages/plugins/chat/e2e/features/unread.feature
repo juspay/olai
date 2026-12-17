@@ -1,10 +1,9 @@
 @scratch:chat
 Feature: The conversations you have not read yet
   An agent that answers while nobody is looking at its conversation goes on
-  saying so: its row in the sidebar is drawn bold and marked, and a tab holding
-  that conversation wears a quieter dot than the one for a question. Looking at
-  it takes both away — in every tab at once, and across a reload — and a turn
-  that finishes in front of you is read as it lands.
+  saying so: its row in the sidebar is drawn bold and marked. Looking at it
+  takes the mark away — in every browser tab at once, and across a reload —
+  and a turn that finishes in front of you is read as it lands.
 
   Nothing rings for either. A turn merely FINISHING is silent on purpose, and
   the mark is bookkeeping about a person's attention rather than a request, so
@@ -12,7 +11,7 @@ Feature: The conversations you have not read yet
 
   What "looking at it" means is chat's own answer, shared with the alerts: the
   conversation is the page in FRONT of this window, in a document the browser is
-  showing. A folded conversation, a tab behind another tab and a window behind
+  showing. A folded conversation, a page the reader has left and a window behind
   an editor are all the same thing here.
 
   Background:
@@ -48,52 +47,24 @@ Feature: The conversations you have not read yet
     And the Chats row "kitchen" is not unread
 
   @scratch:chat @alerts @wire
-  Scenario: A tab holding that conversation wears the quieter dot while you are elsewhere
-    # THE DOT IS FOR THE TAB THAT HAS IT AND IS NOT BEING LOOKED AT. The fold
-    # stays UNFOLDED, so this page is the conversation's page by chat's own
-    # predicate — and the tab in front is another file's, so nobody is looking.
+  Scenario: Another pane reading the conversation reads it for the whole window
+    # THE OTHER PAGE A CONVERSATION IS DRAWN ON is the node's own, and it is
+    # reached in a pane beside the outline — so the read comes from somewhere
+    # other than the fold the answer landed behind.
     When I ask the agent "hold"
-    And I choose "Open in new tab" from the menu of the outline link "yard.olai"
-    And I press tab 1
+    And I close the agent fold
     And I mark the wire
     And the agent is released
     Then the Chats row "kitchen" is unread
-    And tab 0 wears the unread dot
     And the tab has not marked the conversation as read
-    # COMING BACK TO IT IS WHAT READS IT, and it reads it where the mark is: the
-    # row and the dot both go, in this tab and in every other one.
+    # AND THE NODE'S PAGE READS IT, which the row clearing is what says: the
+    # acknowledgement comes from a page that has the same conversation on
+    # screen, and the mark is the window's rather than one fold's.
     When I mark the wire
-    And I press tab 0
-    Then the tab has marked the conversation as read
-    And the Chats row "kitchen" is not unread
-    And tab 0 wears no dot
-
-  @scratch:chat @alerts @wire
-  Scenario: Another tab reading the conversation reads it for this one
-    # THREE TABS IS WHAT MAKES THIS A CLAIM ABOUT A TAB THAT IS NOT FRONT: the
-    # node's own page (the other page a conversation is drawn on) and a file's
-    # page are opened behind, and the FILE is brought forward — so the tab that
-    # holds the conversation is behind another one, and the read comes from a tab
-    # whose page has no dot of its own to lose.
-    When I ask the agent "hold"
-    And I open node "kitchen" in another tab
-    And I choose "Open in new tab" from the menu of the outline link "yard.olai"
-    And there are 3 tabs
-    And I press tab 1
-    And I mark the wire
-    And the agent is released
-    Then the Chats row "kitchen" is unread
-    And tab 0 wears the unread dot
-    And the tab has not marked the conversation as read
-    # AND THE THIRD TAB READS IT FOR THE FIRST, which the first one's own dot is
-    # what says: nobody is looking, the mark is up, and the acknowledgement comes
-    # from a tab that has the same conversation on screen instead.
-    When I mark the wire
-    And I press tab 2
+    And I alt-click the zoom of "kitchen"
     Then the node page conversation is ready for "kitchen"
     And the tab has marked the conversation as read
     And the Chats row "kitchen" is not unread
-    And tab 0 wears no dot
 
   @scratch:chat @alerts @wire
   Scenario: What you have read stays read after a reload

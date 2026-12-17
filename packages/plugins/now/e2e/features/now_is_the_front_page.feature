@@ -1,6 +1,6 @@
 Feature: olai opens on Now
   The front page is Now: what is waiting on you, gathered from your plugins
-  and updated by an agent you pick. Every way home lands there, and its tab
+  and updated by an agent you pick. Every way home lands there, and the window
   reads `Now`. Switched off, the front page is the first outline again, with
   no reload; `/?q=…` and `/#<id>` stay the first outline's whichever plugin
   draws `/`.
@@ -13,7 +13,7 @@ Feature: olai opens on Now
     And Now shows no widget
     And Now's frame has no "Also waiting"
     And the address is "/"
-    And tab 0 is titled "Now"
+    And the document is titled "Now"
     And the sidebar's first entry is Now
     And there should be no page errors
 
@@ -26,27 +26,7 @@ Feature: olai opens on Now
     When I choose "Go home" from the palette
     Then the address is "/"
     And the Now page is drawn
-    And there are 2 tabs
-    And tab 1 is in front
-    And tab 1 is titled "Now"
-    And there should be no page errors
-
-  @corpus:good
-  Scenario: A new tab, and closing the last tab, land on Now
-    Given I open the outline "house.olai"
-    When I press the new tab button
-    Then there are 2 tabs
-    And tab 1 is in front
-    And tab 1 is titled "Now"
-    And the Now page is drawn
-    When I press the "close tab" chord
-    Then there is 1 tab
-    And tab 0 holds "/house.olai"
-    When I press the "close tab" chord
-    Then there is 1 tab
-    And tab 0 holds "/"
-    And tab 0 is titled "Now"
-    And the Now page is drawn
+    And the document is titled "Now"
     And there should be no page errors
 
   @corpus:good

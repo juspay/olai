@@ -3,8 +3,8 @@
  * lane is in force, and nothing else.
  *
  * The browser keeps one history stack per window. A row that keeps several
- * workspaces open (`olai-plugin-tabs`) wants Back to walk only the entries of
- * the workspace in front, so the router stamps every entry it writes with the
+ * workspaces open wants Back to walk only the entries of the workspace in
+ * front, so the router stamps every entry it writes with the
  * lane it was written under and a POSITION in the stack, and keeps a table of
  * both for the entries this document created. What a traversal then does is a
  * pure function of that table, which is this module; `./router.tsx` is the

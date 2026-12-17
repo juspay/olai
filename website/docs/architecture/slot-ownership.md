@@ -68,7 +68,7 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 | Navigation | `app.route`, `app.keys`, `app.palette` |
 | Navigation | `navigation.content`, `navigation.front-page`, `navigation.pages`, `navigation.palette-adapters`, `navigation.link-previews` |
 | Layout | `app.header`, `app.banner`, `app.viewer`, `app.mount` |
-| Layout | `layout.sidebar`, `layout.strip`, `layout.tools`, `layout.thumbs`, `layout.overlays`, `layout.content-status` |
+| Layout | `layout.sidebar`, `layout.tools`, `layout.thumbs`, `layout.overlays`, `layout.content-status` |
 | Sidebar | `sidebar.entry`, `sidebar.section`, `sidebar.regions`, `sidebar.rail` |
 | Chat | `conversation.wake`, `delivery.mark`, `tool.reply` |
 | Markdown | `markdown.body`, `markdown.properties`, `markdown.note-line` |

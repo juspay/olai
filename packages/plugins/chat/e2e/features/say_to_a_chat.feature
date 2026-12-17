@@ -7,8 +7,8 @@ Feature: Saying something to a chat without opening it
   until the person aims it; **Say** on a row arrives aimed at that row's chat.
 
   While it is aimed the step names its chat in its crumb, in the line above
-  `Enter`, and on the send's hint. `Enter` sends and stays: the page, the tab in
-  front and the pane with the caret are what they were, the line empties, and
+  `Enter`, and on the send's hint. `Enter` sends and stays: the page and the
+  pane with the caret are what they were, the line empties, and
   the chat's row says **Sent** before it goes back to saying how the chat
   stands.
 
@@ -94,6 +94,7 @@ Feature: Saying something to a chat without opening it
     When I press Say on the Chats row "order"
     And I press Open this chat
     Then the command palette is closed
+    And the chat "order" is open as a press opens it
     And the Chats row "order" is current
 
   # ── the last two turns, live ──────────────────────────────────────────
@@ -327,26 +328,24 @@ Feature: Saying something to a chat without opening it
     Then the Enter hint reads "Send to order the new cabinets, stay here"
     And the second hint reads "Send and open order the new cabinets"
 
-  Scenario: Cmd/Ctrl + Enter sends and opens a chat that has no tab of its own yet
-    When I note where I am
-    And I press Say on the Chats row "order"
+  Scenario: Cmd/Ctrl + Enter sends and opens a chat that is not on screen
+    When I press Say on the Chats row "order"
     And I type "hello, and open" into the palette
     And I press "ControlOrMeta+Enter"
     Then the command palette is closed
-    And a new tab was opened
+    And the chat "order" is open as a press opens it
     And the Chats row "order" is current
     And the agent's answer mentions "hello, and open"
 
-  Scenario: Cmd/Ctrl + Enter brings forward the tab a chat already has
+  Scenario: Cmd/Ctrl + Enter opens a chat the reader has already been to
     When I press the Chats row "order"
     Then the Chats row "order" is current
-    When I press tab 0
-    And I note where I am
+    When I go back
     And I press Say on the Chats row "order"
     And I type "hello again" into the palette
     And I press "ControlOrMeta+Enter"
     Then the command palette is closed
-    And no new tab was opened
+    And the chat "order" is open as a press opens it
     And the Chats row "order" is current
     And the agent's answer mentions "hello again"
 

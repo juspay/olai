@@ -16,10 +16,9 @@ Feature: The Chats list is the first thing in the column
   icons each seated chat keeps a mark there; on a phone the list is in the
   drawer, one tap from the thumb bar.
 
-  A plain press on any of them goes to that chat's desk: the tab holding its
-  page if there is one, and otherwise a new tab with the chat's subject on the
-  left and the conversation on its right. Where no strip draws tabs — a phone,
-  the tabs row off — that same pair opens in place.
+  A plain press on any of them goes to that chat's desk, in place: the chat's
+  subject on the left and the conversation on its right. On a phone, where one
+  pane is shown at a time, that same pair is a strip of pane tabs.
 
   # ── the list, and what never moves it ────────────────────────────────
 
@@ -222,15 +221,16 @@ Feature: The Chats list is the first thing in the column
     Then the Chats row "hinges" is current
     # WHILE TYPING, which is the half most chords give up: a person who is
     # writing a row is exactly the person an agent interrupts.
-    When I press tab 0
+    When I go back
+    And I go back
     And I click the title of "gate"
     And I press "ControlOrMeta+j"
     Then the Chats row "install" is current
     # ...AND THE ROW KEEPS ITS WORDS: the key went to a chat rather than into
     # the line somebody was writing, which is read where they would read it —
-    # the box they are still typing in, back on its own tab.
-    When I press tab 0
-    Then the open row reads "oil the gate hinge"
+    # the row itself, where Back puts the reader again.
+    When I go back
+    Then the row "gate" still reads "oil the gate hinge"
     And there should be no page errors
 
   Scenario: The palette offers the same walk in words
@@ -258,11 +258,10 @@ Feature: The Chats list is the first thing in the column
     And Chats lists "install"
     And the Chats count is not drawn
     # THE KEY IS A COMMAND THAT IS ALWAYS THERE, so this is the case it has to
-    # answer by doing nothing at all: the same page, in the same one tab.
+    # answer by doing nothing at all: the same page, in the same one pane.
     When I press "ControlOrMeta+j"
     Then there are 1 panes
     And pane 0 is showing "/house.olai"
-    And there is 1 tab
     And there should be no page errors
 
   # ── the same list, one column narrower ───────────────────────────────
@@ -285,12 +284,10 @@ Feature: The Chats list is the first thing in the column
     And the Chats strip mark "install" stands "working"
     And the Chats strip mark "hinges" stands "idle"
     And the Chats strip mark "hinges" is named "pick the hinges"
-    # A PRESS IS THE ROW'S PRESS: the chat's desk, which here is a new tab
-    # holding the node on the left and the conversation on its right.
+    # A PRESS IS THE ROW'S PRESS: the chat's desk, the node on the left and
+    # the conversation on its right.
     When I press the Chats strip mark "hinges"
-    Then there are 2 tabs
-    And tab 1 is in front
-    And there are 2 panes
+    Then there are 2 panes
     And pane 0 is showing "/zoom/#hinges"
     And pane 1 is showing "/chat/hinges"
     And pane 1 is focused
@@ -299,30 +296,11 @@ Feature: The Chats list is the first thing in the column
 
   # ── every way of opening a row lands on the same pair ────────────────
   #
-  # A row is a link, and a link has gestures a press handler never sees: the
-  # menu the right button opens, `Ctrl`/`Cmd` + click, the middle button. Each
-  # of them is the browser following the row's href, so the href must spell
-  # the PAIR the plain press opens. A row whose href were the conversation
-  # alone would leave a tab with no subject beside it, and every later press
-  # would bring that lone tab forward.
-
-  Scenario: Open in new tab on a row opens the subject beside the conversation
-    Given the harness keeps distinct sessions on disk
-    And I open the outline "house.olai"
-    When I open the "claude" agent on node "hinges"
-    And the node agent's fold is ready
-    Then there is 1 tab
-    When I open the link menu of the Chats row "hinges"
-    And I choose "Open in new tab" from the Chats row's link menu
-    Then there are 2 tabs
-    # BEHIND, as that entry always opens: the outline is still in front.
-    And tab 0 is in front
-    # ...AND WHAT IS IN IT is the desk a plain press opens, both panes.
-    When I press tab 1
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#hinges"
-    And pane 1 is showing "/chat/hinges"
-    And there should be no page errors
+  # A row is a link, and a link has gestures a press handler never sees:
+  # `Ctrl`/`Cmd` + click and the middle button. Each of them is the browser
+  # following the row's href, so the href must spell the PAIR the plain press
+  # opens: a row whose href were the conversation alone would open a window
+  # with no subject beside it.
 
   Scenario: A modifier click and a middle click open the same pair in a browser tab
     Given the harness keeps distinct sessions on disk
@@ -351,10 +329,8 @@ Feature: The Chats list is the first thing in the column
     When I tap the thumb "Chats"
     Then the caret is on Chats, in view
     And Chats lists "install"
-    # NO STRIP DRAWS TABS HERE, so the pair opens in place — as a strip of pane
-    # tabs over one screen rather than as a second olai tab.
+    # THE PAIR OPENS IN PLACE — as a strip of pane tabs over one screen.
     When I press the Chats row "install"
-    Then there is no tab strip
     # ONE PANE AT A TIME ON THIS SCREEN, so the pair is two pane tabs over the
     # one that is shown — and the one shown is the conversation.
     And the pane tabs are shown
@@ -365,22 +341,15 @@ Feature: The Chats list is the first thing in the column
     And pane 1 is focused
     And there should be no page errors
 
-  # ── with a row switched off ──────────────────────────────────────────
+  # ── a press on a desktop ─────────────────────────────────────────────
 
-  Scenario: With the tabs row off a press opens the pair in place
+  Scenario: A press on a row opens the pair in place
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
-    When I open the plugins panel
-    And I switch the plugin "tabs" off
-    And I close the plugins panel
-    Then there is no tab strip
     When I press the Chats row "install"
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
-    And pane 1 is focused
+    Then the chat "install" is open as a press opens it
     And there should be no page errors
 
   Scenario: With the column off the key still goes to the chat that needs you
@@ -467,11 +436,9 @@ Feature: The Chats list is the first thing in the column
     And I open the outline "house.olai"
     # THE SWITCH IS GONE AND SO IS THE READING: every chat opens the same way
     # now, which for a note is its page on the left and the conversation on
-    # the right, in a tab of their own.
+    # the right.
     When I press the Chats row "plan-chat"
-    Then there are 2 tabs
-    And tab 1 is in front
-    And there are 2 panes
+    Then there are 2 panes
     And pane 0 is showing "/notes/plan.md"
     And pane 1 is showing "/chat/notes/plan.md"
     And pane 1 is focused

@@ -97,7 +97,6 @@
         "olai-plugin-search": "workspace:*",
         "olai-plugin-settings": "workspace:*",
         "olai-plugin-sidebar": "workspace:*",
-        "olai-plugin-tabs": "workspace:*",
         "olai-plugin-test-counter": "workspace:*",
         "olai-plugin-test-layout": "workspace:*",
         "olai-plugin-test-page": "workspace:*",
@@ -1036,26 +1035,6 @@
         "@olai/web": "workspace:*",
         "@solidjs/web": "^2.0.4",
         "effect": "4.1.5",
-        "olai-plugin-layout": "workspace:*",
-        "olai-plugin-navigation": "workspace:*",
-        "olai-plugin-ui-renderer": "workspace:*",
-        "solid-js": "^2.0.4",
-      },
-      "devDependencies": {
-        "@olai/tests": "workspace:*",
-      },
-    },
-    "packages/plugins/tabs": {
-      "name": "olai-plugin-tabs",
-      "version": "0.1.0",
-      "dependencies": {
-        "@kobalte/core": "^2.1.1",
-        "@olai/plugin-api": "workspace:*",
-        "@olai/ui-primitives": "workspace:*",
-        "@olai/web": "workspace:*",
-        "@solidjs/web": "^2.0.4",
-        "effect": "4.1.5",
-        "olai-plugin-chat": "workspace:*",
         "olai-plugin-layout": "workspace:*",
         "olai-plugin-navigation": "workspace:*",
         "olai-plugin-ui-renderer": "workspace:*",
@@ -2341,8 +2320,6 @@
     "olai-plugin-settings": ["olai-plugin-settings@workspace:packages/plugins/settings"],
 
     "olai-plugin-sidebar": ["olai-plugin-sidebar@workspace:packages/plugins/sidebar"],
-
-    "olai-plugin-tabs": ["olai-plugin-tabs@workspace:packages/plugins/tabs"],
 
     "olai-plugin-test-counter": ["olai-plugin-test-counter@workspace:packages/plugins/test-counter"],
 

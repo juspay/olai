@@ -12,10 +12,12 @@
 import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 
+import { attr } from "@olai/tests/harness/selectors.ts";
 import {
   NOW_LINK,
   HYDRATION_TIMEOUT,
   OUTLINE_TREE,
+  PANE,
   POLL_TIMEOUT,
   SIDEBAR,
   SIDEBAR_BODY,
@@ -138,6 +140,7 @@ When("I open the Inbox from the sidebar", async function (this: OlaiWorld) {
   // the file list: waiting for it here means the address step after this one
   // reads a page that has arrived.
   await this.frontLane()
+    .locator(`${PANE}${attr("data-pane-focused", "true")}`)
     .locator(OUTLINE_TREE)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitForFrame();

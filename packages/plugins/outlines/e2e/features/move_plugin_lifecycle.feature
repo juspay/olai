@@ -67,7 +67,6 @@ Feature: Preparing a move survives rebuilding the same page
     When I go back
     Then the node "knobs" is shown
     And no move picker is open
-    And there is 1 tab
     When I click the title of "knobs"
     And I press "ControlOrMeta+Shift+m"
     Then the move picker is open on "knobs"
@@ -75,17 +74,14 @@ Feature: Preparing a move survives rebuilding the same page
     And the page has not reloaded
     And there should be no page errors
 
-  Scenario: A sidebar press leaves a prepared move standing in the tab that holds it
+  Scenario: A page opened beside it leaves a prepared move standing in the pane that holds it
     Given I open the outline "house.olai"
     And I mark the page
     When I click the title of "knobs"
     And I press "ControlOrMeta+Shift+m"
     And I search the move picker for "compost"
-    And I click the outline "garden.olai"
-    Then there are 2 tabs
-    And no move picker is open in the tab in front
-    When I click the outline "house.olai"
-    Then there are 2 tabs
+    And I alt-click the outline "garden.olai"
+    Then there are 2 panes
     And the move picker is open on "knobs"
     And the move picker search reads "compost"
     And the page has not reloaded

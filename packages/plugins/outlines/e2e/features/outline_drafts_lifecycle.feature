@@ -97,10 +97,9 @@ Feature: Unfinished outline rows survive an unrelated plugin change
     And I go back
     Then the node "handles" is shown
     And 0 new rows are being typed
-    And there is 1 tab
     And there should be no page errors
 
-  Scenario: A sidebar press leaves the parked row standing in the tab that holds it
+  Scenario: A page opened beside it leaves the parked row standing in the pane that holds it
     Given I open the outline "house.olai"
     When I click the title of "handles"
     And I press "Enter"
@@ -108,9 +107,7 @@ Feature: Unfinished outline rows survive an unrelated plugin change
     And I switch the plugin "journal" off
     And I close the plugins panel
     Then a new row is being typed
-    When I click the outline "garden.olai"
-    Then there are 2 tabs
-    When I click the outline "house.olai"
-    Then there are 2 tabs
+    When I alt-click the outline "garden.olai"
+    Then there are 2 panes
     And 1 new rows are being typed
     And there should be no page errors

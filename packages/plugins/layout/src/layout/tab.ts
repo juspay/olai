@@ -1,6 +1,5 @@
-/** ONE TAB SHAPE for the frame's two rows of tabs: the desktop's tabs in the
- *  header (`olai-plugin-tabs`' strip) and a phone's pane tabs (`../pane/Panes.tsx`).
- *  Each row sets its own size and padding; what makes a tab a tab is here.
+/** ONE TAB SHAPE for the phone's pane tabs (`../pane/Panes.tsx`). The row
+ *  sets its own size and padding; what makes a tab a tab is here.
  *
  *  The tab in front is paper with a rule round its top and sides, standing on
  *  the row's hairline and painting over it where it meets its page; one

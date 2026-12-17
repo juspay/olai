@@ -2147,24 +2147,12 @@ export class OlaiWorld extends World {
   }
 
   /**
-   * BACK TO A PLACE the reader left by going somewhere else — the way a
-   * person would get there, which is decided by one fact of the scenario:
-   * whether a strip of tabs is drawn.
-   *
-   * Going to a place opens or brings forward a tab
-   * (`olai-plugin-navigation/places`), so where a strip is drawn the place
-   * left behind is still in a tab of its own, and that tab is the way back —
-   * there must be one, and a scenario whose going stopped opening a tab fails
-   * here rather than finding another way. Where no strip is drawn (a phone,
-   * the tabs plugin off) the going replaced the pane, and Back is the way.
+   * BACK TO A PLACE the reader left by going somewhere else. Going to a place
+   * replaces the page in front, so Back is the way.
    */
   async returnTo(place: string): Promise<void> {
     if (this.place() === place) return;
-    if (await this.page.locator(selector(PLUGIN_TESTID.tabsStrip)).isVisible()) {
-      await this.press(this.page.locator(`${selector(PLUGIN_TESTID.tabsTab)}${attr("data-href", place)}`).first());
-    } else {
-      await this.page.goBack();
-    }
+    await this.page.goBack();
     await this.waitUntil(() => Promise.resolve(this.place() === place), `to be back at ${place}`);
   }
 
