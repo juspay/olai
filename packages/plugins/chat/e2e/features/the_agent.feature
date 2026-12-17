@@ -304,6 +304,7 @@ Feature: Talking to a node agent
     When I ask the agent "edit"
     Then the chat shows a diff of "notes.md"
     And the diff is trimmed
+    And the agent is idle
     When I expand the diff
     Then the diff is expanded
     And the diff shows the line "- a walnut worktop, ordered on the tenth" as added
@@ -369,6 +370,7 @@ Feature: Talking to a node agent
     And the diff is trimmed
     And the diff does not scroll sideways
     And a wrapped diff line keeps its gutter
+    And the agent is idle
     When I expand the diff
     Then the diff is expanded
     And the diff does not scroll sideways
@@ -382,6 +384,7 @@ Feature: Talking to a node agent
     Then the chat shows a diff of "long.md"
     And the diff does not scroll sideways
     And a wrapped diff line keeps its gutter
+    And the agent is idle
     When I expand the diff
     Then the diff is expanded
     And the diff does not scroll sideways

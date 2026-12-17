@@ -246,7 +246,12 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
   const at = () => ({ session: chat()?.state().session?.id, model: chat()?.state().model })
   const controls = createInlinePicker({
     opening: at,
-    stale: (was) => { const is = at(); return is.session !== was.session },
+    // A session arriving for the first time is the conversation becoming
+    // readable, not the thing the panel was opened over being replaced.
+    stale: (was) => {
+      const is = at()
+      return was.session !== undefined && is.session !== was.session
+    },
   })
   const controlsPanel: AgentLineControls = {
     open: controls.open,

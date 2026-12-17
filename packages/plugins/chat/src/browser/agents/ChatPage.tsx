@@ -165,7 +165,13 @@ function LineDoor(props: { readonly row: Row; readonly node: string }) {
   const at = () => ({ session: chat()?.state().session?.id, model: chat()?.state().model })
   const panel = createInlinePicker({
     opening: at,
-    stale: (was) => { const is = at(); return is.session !== was.session || is.model !== was.model },
+    // The first session or model arriving is the conversation becoming
+    // readable, not the thing the panel was opened over being replaced.
+    stale: (was) => {
+      const is = at()
+      return (was.session !== undefined && is.session !== was.session) ||
+        (was.model !== undefined && is.model !== was.model)
+    },
   })
   const List = () => {
     const bind = panel.listRef()
