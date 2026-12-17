@@ -22,8 +22,9 @@
     "src/server.ts": 7,
     "src/tools.ts": 1
   },
-  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "//now": "The time word (a variable or Date.now()) in `src/tools.ts`, and the Now plugin’s declared seats in `src/browser.tsx`: its `nowRunning` service, the `nowCounts` contribution from capture’s own component keyed `now`, and the words about Now’s page.",
   "now": {
-    "src/tools.ts": 1
+    "src/tools.ts": 1,
+    "src/browser.tsx": 10
   }
 }

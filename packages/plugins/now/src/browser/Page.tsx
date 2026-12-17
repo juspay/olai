@@ -16,10 +16,11 @@ import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
 import { CATALOGUE, feltOn, type Shown } from "@olai/widgets"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { Dynamic, type JSX } from "@solidjs/web"
 import { createMemo, createSignal, For, Show, snapshot, untrack } from "solid-js"
 
-import type { AgentLineProps, NowChatProps, NowLineAct, NowPart } from "../index.ts"
+import type { AgentLineProps, NowChatProps, NowCount, NowLineAct, NowPart } from "../index.ts"
 import { name, NOTE } from "../index.ts"
 import { openingOf } from "../lines.ts"
 import { alsoSaid, frameOf } from "../frame.ts"
@@ -27,7 +28,7 @@ import { clockOf, stampAt } from "../reading.ts"
 import { stateOf } from "../state.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
-import type { Now, PlacedLine } from "../wire.ts"
+import type { ListCount, Now, PlacedLine } from "../wire.ts"
 import { Line } from "./Line.tsx"
 import { panelDoor } from "./panel-door.ts"
 
@@ -38,6 +39,7 @@ const ITEM = { kind: "note", path: NOTE } as const
 
 const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
 const BUTTON = "rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
+const NO_COUNTS: ReadonlyArray<ListCount> = []
 
 /** What the line says while a press waits for its lists. */
 const READING_SAID = "Reading your lists…"
@@ -206,6 +208,10 @@ export function NowPage(props: {
   readonly parts: () => ReadonlyArray<NowPart>
   /** Actions a Needs-you line can offer (`now.line-act`). */
   readonly acts: () => ReadonlyArray<NowLineAct>
+  /** What is in motion (`now.in-motion`), or nothing. */
+  readonly motion: () => (() => JSX.Element) | undefined
+  /** Counts other plugins add under **Quiet counts** (`now.quiet-count`). */
+  readonly counts: () => ReadonlyArray<NowCount>
   /** The part this address opens, by its word, and its filter. */
   readonly arrived: () => string | undefined
   readonly filter: () => string
@@ -225,11 +231,12 @@ export function NowPage(props: {
   }
   const partOf = (key: string) => props.parts().find((one) => one.key === key)
   /** Every part, in the lists' order, then any whose list Now does not hold. */
-  const parts = () => {
+  const parts = createMemo(() => {
     const order = props.now().lists.map((one) => one.key)
     const at = (key: string) => order.includes(key) ? order.indexOf(key) : order.length
     return [...props.parts()].sort((a, b) => at(a.key) - at(b.key))
-  }
+  }, { equals: sameList })
+  const acts = createMemo(() => props.acts(), { equals: sameList })
   /** A source with a part is drawn by its owner, in its place. */
   const Part = (part: { readonly part: NowPart; readonly wide?: boolean }) => (
     <div data-testid={TESTID.nowPart} data-key={part.part.key}
@@ -255,6 +262,11 @@ export function NowPage(props: {
   const boardShown = createMemo(() => (frame()?.shown ?? []).filter((one) =>
     one.kind === "headline" || one.kind === "day" || one.kind === "tally" || one.kind === "timeline"), { equals: sameShown })
   const allShown = createMemo(() => frame()?.shown ?? [], { equals: sameShown })
+  /** Now's own per-list counts, and every contributed count above zero. */
+  const ownCounts = createMemo(() => frame()?.counts ?? NO_COUNTS, { equals: sameList })
+  const quietCounts = createMemo(() =>
+    props.counts().filter((one) => one.count() > 0).toSorted((a, b) => a.key.localeCompare(b.key)), { equals: sameList })
+  const hasQuiet = () => ownCounts().length > 0 || quietCounts().length > 0
   /** One kind, keeping every widget's place in the agent's order. */
   const oneKind = (kind: string) => allShown().map((widget) => widget.kind === kind ? widget : hiddenInGrid(widget))
   const hasKind = (kind: string) => boardShown().some((one) => one.kind === kind)
@@ -296,7 +308,7 @@ export function NowPage(props: {
                   <Show when={shown().nothing}>
                     <Empty line="Nothing needs you right now." />
                   </Show>
-                  <NeedsYou shown={allShown()} items={props.now().items} acts={props.acts()} />
+                  <NeedsYou shown={allShown()} items={props.now().items} acts={acts()} />
                   <Show when={hasKind("tally")}>
                     <div class="now-tally"><WidgetGrid shown={oneKind("tally")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} /></div>
                   </Show>
@@ -305,27 +317,26 @@ export function NowPage(props: {
             </Show>
           </div>
           <aside class="now-side">
-            <Show when={frame()}>
-              {(shown) => (
-                <>
-                  <div class="now-motion" />
-                  <Show when={shown().counts.length > 0}>
-                    <section class="now-quiet mb-3" data-testid={TESTID.nowAlso}>
-                      <h2 class={HEADING}>Quiet counts</h2>
-                      <ul class="m-0 list-none p-0">
-                        <For each={shown().counts} keyed={(one) => one.key}>{(one) =>
-                          <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
-                        </For>
-                      </ul>
-                    </section>
-                  </Show>
-                  <Show when={hasKind("timeline")}>
-                    <div class="now-later mb-3">
-                      <WidgetGrid shown={oneKind("timeline")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} />
-                    </div>
-                  </Show>
-                </>
-              )}
+            <div class="now-motion">
+              <Show when={props.motion()}>{(Motion) => <Dynamic component={Motion()} />}</Show>
+            </div>
+            <Show when={hasQuiet()}>
+              <section class="now-quiet mb-3" data-testid={TESTID.nowAlso}>
+                <h2 class={HEADING}>Quiet counts</h2>
+                <ul class="m-0 list-none p-0">
+                  <For each={ownCounts()} keyed={(one) => one.key}>{(one) =>
+                    <li><Line line={{ id: one().key, label: one().said, detail: alsoSaid(one()), ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
+                  </For>
+                  <For each={quietCounts()} keyed={(one) => one.key}>{(one) =>
+                    <li><Line line={{ id: one().key, label: `${one().count()} ${one().said()}`, ...(one().href === undefined ? {} : { href: one().href }) }} /></li>}
+                  </For>
+                </ul>
+              </section>
+            </Show>
+            <Show when={hasKind("timeline")}>
+              <div class="now-later mb-3">
+                <WidgetGrid shown={oneKind("timeline")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} />
+              </div>
             </Show>
             <Show when={card()}>
               {(chat) => (

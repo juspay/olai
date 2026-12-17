@@ -83,6 +83,30 @@ export interface NowLineAct {
 export const nowLineAct = location<NowLineAct>("now.line-act", "many")
 
 /**
+ * WHAT IS IN MOTION ON NOW — one occupant: the chats awake now, drawn by the
+ * plugin that owns them with their heading. With nobody contributing there is
+ * nothing in motion and the page draws no line of it.
+ */
+export const nowMotion = location<() => JSX.Element>("now.in-motion", "one")
+
+/**
+ * A COUNT OF SOMETHING QUIETLY WAITING — many occupants under **Quiet counts**
+ * on Now, each naming its `key` and the words its count is said with. The page
+ * draws its own per-list counts first, then every contributed count above zero,
+ * ordered by `key`.
+ */
+export interface NowCount {
+  readonly key: string
+  /** The words the count is said with, e.g. `captured lines in the Inbox`. */
+  readonly said: () => string
+  /** How many; `0` draws no line. */
+  readonly count: () => number
+  /** Where the whole list is, when it has a page. */
+  readonly href?: string
+}
+export const nowCounts = location<NowCount>("now.quiet-count", "many")
+
+/**
  * WHAT ANOTHER PLUGIN HANGS ON NOW'S ROOM: one occupant. The words the room is
  * said with, the number on its badge, and facts for a scenario. Now knows
  * nothing of what they mean.

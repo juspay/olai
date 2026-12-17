@@ -55,6 +55,7 @@ Feature: Now says what is in motion and what is quietly waiting
     Then the Now page is drawn
     And In motion is not drawn
 
+  @node-idle-fast
   Scenario: Quiet counts holds the Inbox count and the asleep chats with their unread
     Given the harness keeps distinct sessions on disk
     And I open the app

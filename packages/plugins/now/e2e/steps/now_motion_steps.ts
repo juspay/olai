@@ -2,14 +2,14 @@
  *  chats' own data facts. */
 import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
-import { oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { attr, oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { NOW_ALSO, NOW_LINE, NOW_PAGE } from "../selectors.ts";
 
 const motion = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} .now-motion`);
 const motionHeading = (world: OlaiWorld) => motion(world).getByRole("heading", { name: "In motion", exact: true });
-const motionRow = (world: OlaiWorld, id: string) => motion(world).locator(`[data-agent="${id}"]`);
+const motionRow = (world: OlaiWorld, id: string) => motion(world).locator(attr("data-agent", id));
 
 Then("In motion is drawn", async function (this: OlaiWorld) {
   await motionHeading(this).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -35,7 +35,7 @@ Then("In motion's chats are {string}", async function (this: OlaiWorld, wanted: 
 Then("the In motion row {string} has the mark {string}", async function (this: OlaiWorld, id: string, mark: string) {
   const row = motionRow(this, id);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.waitUntil(async () => await row.locator(`[data-mark="${mark}"]`).count() > 0,
+  await this.waitUntil(async () => await row.locator(attr("data-mark", mark)).count() > 0,
     `the In motion row ${JSON.stringify(id)} to wear the ${mark} mark`);
 });
 
@@ -80,7 +80,7 @@ Then("Now takes no answer", async function (this: OlaiWorld) {
 });
 
 const quietLine = (world: OlaiWorld, id: string) =>
-  world.wholeWindow().locator(`${NOW_PAGE} ${NOW_ALSO} ${NOW_LINE}[data-line-id="${id}"]`);
+  world.wholeWindow().locator(`${NOW_PAGE} ${NOW_ALSO} ${NOW_LINE}${attr("data-line-id", id)}`);
 
 Then("Quiet counts' line {string} reads {string}", async function (this: OlaiWorld, id: string, wanted: string) {
   const line = quietLine(this, id);

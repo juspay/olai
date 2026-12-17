@@ -32,6 +32,7 @@
     "@olai/edit-intents": "workspace:*",
     "@olai/ui-primitives": "workspace:*",
     "olai-plugin-layout": "workspace:*",
+    "olai-plugin-now": "workspace:*",
     "olai-plugin-vault": "workspace:*",
     "@olai/edit-history": "workspace:*"
   },

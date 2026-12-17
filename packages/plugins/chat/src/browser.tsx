@@ -1,8 +1,9 @@
 import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
-import { agentLine, nowChat, nowRunning } from "olai-plugin-now/contract"
+import { agentLine, nowChat, nowCounts, nowMotion, nowRunning } from "olai-plugin-now/contract"
 import { NowSeat } from "./browser/agents/NowSeat.tsx"
 import { NowChat } from "./browser/agents/NowChat.tsx"
+import { NowMotion } from "./browser/agents/NowMotion.tsx"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
 import { BESIDE, type BesideDoor } from "./beside.ts"
 import { ChatLinkPreview, previewNode } from "./browser/LinkPreview.tsx"
@@ -342,6 +343,26 @@ export const components = {
     yield* renderer.contribute(nowChat, props =>
       <Show when={roster()} keyed>{agents =>
         <AgentsProvider value={agents}><NowChat item={props.item} /></AgentsProvider>}</Show>)
+    // ...what is in motion on the page: every chat holding a seat, drawn by
+    // the roster's own order and words.
+    yield* renderer.contribute(nowMotion, () =>
+      <Show when={roster()} keyed>{agents =>
+        <AgentsProvider value={agents}><NowMotion /></AgentsProvider>}</Show>)
+    // ...and the chats asleep, with however many are unread, under **Quiet
+    // counts**; a zero count is not drawn by the page.
+    const list = () => {
+      const agents = roster()
+      return agents === undefined ? undefined : chatsOf(agents)
+    }
+    yield* renderer.contribute(nowCounts, {
+      key: "chats",
+      count: () => list()?.asleepCount ?? 0,
+      said: () => {
+        const unread = list()?.asleepUnread ?? 0
+        return unread > 0 ? `chats asleep, ${unread} unread` : "chats asleep"
+      },
+      href: "/chats",
+    })
   }) }),
   /** THE SHELL'S BREAKPOINT, DECLARED — a component of its own, so the chat
    *  page keeps drawing under another layout (`./browser/shell.ts`). Below
