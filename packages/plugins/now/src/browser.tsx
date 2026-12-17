@@ -16,7 +16,7 @@ import { clientOf, Clocks, definePlugin, Offers, Slots, Wired } from "@olai/plug
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import { nextConnection, throughDoor as throughConnection } from "@olai/web/client/again.ts"
 import { connection } from "@olai/web/client/wire.ts"
-import { rooms, thumbs } from "olai-plugin-layout/contract"
+import { rooms } from "olai-plugin-layout/contract"
 import { frontPage } from "olai-plugin-navigation/contract"
 import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
 import { useRouter } from "olai-plugin-navigation/routing"
@@ -26,7 +26,6 @@ import type {} from "olai-plugin-sidebar/slots"
 import { Effect, Result } from "effect"
 import { createEffect, createRoot, runWithOwner } from "solid-js"
 
-import { NowEntry, NowRail, NowThumb } from "./browser/Entry.tsx"
 import { NowPage } from "./browser/Page.tsx"
 import { holdPanelDoor } from "./browser/panel-door.ts"
 import { agentLine, entryMark, nowChat, nowPart, type NowRunning } from "./index.ts"
@@ -121,8 +120,6 @@ export default definePlugin({
       href: "/",
     })
     yield* (yield* Offers).own("running", (): NowRunning => ({}))
-    yield* registry.register("sidebar.entry", { place: "top", body: () => <NowEntry mark={mark} />, rail: () => <NowRail mark={mark} /> })
-    yield* slots.contribute(thumbs, { order: 20, body: () => <NowThumb mark={mark} /> })
     yield* slots.contribute(rooms, {
       id: "now",
       order: 10,

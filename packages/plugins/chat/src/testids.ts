@@ -276,10 +276,6 @@ export const TESTID = {
    *  state rather than on a spinner's styling. `data-drawn` says which of the
    *  two arrangements it is: `page` or `fold`. */
   chatPanel: "chat-panel",
-  /** The phone's thumb to the chats: opens the drawer and puts the caret on
-   *  the sidebar's **Chats** list, and carries `data-waiting`, the count of
-   *  conversations that need somebody. */
-  thumbChats: "thumb-chats",
 
   // ── the conversation's header, and the transcript drawn under it ──
   chatTitle: "chat-title",

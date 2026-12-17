@@ -3,6 +3,7 @@ import { CountChip } from "@olai/ui-primitives/CountChip.tsx"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { PRESSES_OPEN_THE_WINDOW } from "olai-plugin-navigation/places"
 import { useMaybeRouter } from "olai-plugin-navigation/routing"
+import { Thumb } from "./contracts/Thumb.tsx"
 import { rooms } from "./index.ts"
 import { roomMemory } from "./layout/live.ts"
 import { frontOf, hrefOf, inOrder } from "./rooms.ts"
@@ -38,5 +39,32 @@ export function RoomWords(props: { readonly slots: RendererSlots }) {
         )
       }}</For>
     </nav>
+  )
+}
+
+export function RoomThumbs(props: { readonly slots: RendererSlots }) {
+  const router = useMaybeRouter()
+  if (router === undefined) return null
+  const all = () => props.slots.read(rooms).map((one) => one.value)
+  const ordered = () => inOrder(all())
+  const front = () => frontOf(all(), router.panes().map((pane) => router.routes.href(pane.route())))
+  return (
+    <For each={ordered()}>{room => {
+      const current = () => front()?.id === room.id
+      const count = () => room.count?.() ?? 0
+      const Glyph = room.Glyph
+      return (
+        <Thumb
+          label={room.label}
+          testid={TESTID.room}
+          href={hrefOf(room, front(), roomMemory())}
+          current={current()}
+          data={{ "data-room": room.id, ...(room.data?.() ?? {}) }}
+          badge={<Show when={count() > 0}>{count()}</Show>}
+        >
+          <Glyph />
+        </Thumb>
+      )
+    }}</For>
   )
 }

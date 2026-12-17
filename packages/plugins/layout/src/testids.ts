@@ -5,8 +5,6 @@ export const TESTID = {
   thumbs: "thumbs",
   appHeader: "app-header",
   appChrome: "app-chrome",
-  sidebarToggle: "sidebar-toggle",
-  sidebarResize: "sidebar-resize",
   connection: "connection",
   /** The bar's one health dot (desktop). `data-health` is `healthy` / `notice` /
    *  `alarm` — the state, never the colour. */
@@ -27,6 +25,7 @@ export const TESTID = {
   paneTab: "pane-tab",
   rooms: "rooms",
   room: "room",
+  column: "column",
 } as const
 
 export type TestId = (typeof TESTID)[keyof typeof TESTID]

@@ -1,17 +1,14 @@
 Feature: The thumb bar — a phone's four doors at the foot of the screen
 
-  A phone has no sidebar on screen and no ⌘K, so everything a person does
-  most — look at today, see what is owed, find the agent that is waiting on
-  them, write a thought down — was a burger, a scroll and a tap away. The
-  frame pins a bar to the foot of a phone's screen (`layout.thumbs`, in
-  `src/Frame.tsx`) and the plugins that own those four doors put a thumb in
-  it: journal's Today, the Now row's own door, chat's Chats, capture's `+`. A desktop has
-  the sidebar and the palette and draws no bar.
+  A phone has no list on screen and no ⌘K. The frame pins a bar to the foot of
+  a phone's screen (`layout.thumbs`, in `src/Frame.tsx`): the three rooms —
+  Now, Files, Chats — and capture's `+`. A desktop has the header's three
+  words and the palette, and draws no bar.
 
   @phone
-  Scenario: A phone draws the four thumbs at the foot of the screen
+  Scenario: A phone draws Now, Files, Chats and Capture at the foot of the screen
     Given I open the outline "house.olai"
-    Then the thumb bar holds "Today Now Chats Capture"
+    Then the thumb bar holds "Now Files Chats Capture"
     And the thumb bar is a finger's height at the foot of the screen
     And the frame reserves the thumb bar's height under the page
     And there should be no page errors
@@ -22,28 +19,34 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And there should be no page errors
 
   @phone
-  Scenario: Today and Now are one tap away, and the one open is lit
+  Scenario: A phone has no menu button and no drawer
     Given I open the outline "house.olai"
-    Then no thumb is current
-    When I tap the thumb "Today"
-    Then the day open is today
-    And the thumb "Today" is current
+    Then a phone has no menu button and no drawer
+    And there should be no page errors
+
+  @phone
+  Scenario: Now and Files are one tap away, and the one open is lit
+    Given I open the outline "house.olai"
+    Then the thumb "Files" is current
     And the thumb "Now" is not current
     When I tap the thumb "Now"
     Then the Now page is open from the bar
     And the thumb "Now" is current
-    And the thumb "Today" is not current
+    And the thumb "Files" is not current
+    When I tap the thumb "Files"
+    Then the address is "/files"
+    And the thumb "Files" is current
+    And the thumb "Now" is not current
     And there should be no page errors
 
   @phone
-  Scenario: The Chats thumb opens the drawer on the conversations
+  Scenario: The Chats thumb opens the page of conversations
     Given I open the outline "house.olai"
     Then the Chats thumb counts nobody
     When I tap the thumb "Chats"
-    Then the directory drawer is open with a scrim
-    # The thumb lands on the Chats list whether or not a chat is waiting, and
-    # the drawer scrolls to it.
-    And the caret is on Chats, in view
+    Then the address is "/chats"
+    And the Chats page is open
+    And the thumb "Chats" is current
     And there should be no page errors
 
   @phone @scratch:chat
@@ -60,8 +63,9 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And I put the keyboard down
     And the Chats thumb counts 1 waiting
     When I tap the thumb "Chats"
-    Then the directory drawer is open with a scrim
-    And the caret is on Chats, in view
+    Then the address is "/chats"
+    And the Chats page is open
+    And the thumb "Chats" is current
     And there should be no page errors
 
   # A chat whose agent has stopped is owed nothing: it keeps its seat in the
@@ -82,8 +86,8 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And I put the keyboard down
     And the Chats thumb counts nobody
     When I tap the thumb "Chats"
-    Then the directory drawer is open with a scrim
-    And the caret is on Chats, in view
+    Then the address is "/chats"
+    And the Chats page is open
     And the Chats row "install" says "Not running"
     And there should be no page errors
 

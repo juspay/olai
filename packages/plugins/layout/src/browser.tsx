@@ -20,16 +20,14 @@ import { content,navigation,paletteAdapters } from "olai-plugin-navigation/contr
 import { rendererSlots,root } from "olai-plugin-ui-renderer/contract"
 import { createEffect,createRoot,createSignal,Errored,runWithOwner,Show } from "solid-js"
 import Frame from "./Frame.tsx"
-import { contentStatus,name,overlays,rooms,type Shell,sidebar,thumbs,tools } from "./index.ts"
+import { contentStatus,name,overlays,rooms,type Shell,thumbs,tools } from "./index.ts"
 import { trackDesktop } from "./layout/media-owner.ts"
 import { trackThumb, trackTyping } from "./layout/thumb-owner.ts"
 import {
-  createLayoutState, holdLayoutState, desktop, resetSidebarWidth,
-  revealSidebar, setSidebarOpen, setSidebarWidth, sidebarOpen, sidebarWidth, thumb, withoutThumbsClaim, toggleSidebar, roomMemory,
+  createLayoutState, holdLayoutState, desktop, thumb, withoutThumbsClaim, roomMemory,
 } from "./layout/live.ts"
-import { followLayout } from "./layout/prefs-owner.ts"
 import { followRooms, paneHrefs } from "./rooms-owner.ts"
-import { frontOf, hrefOf, stepped } from "./rooms.ts"
+import { besideOf, frontOf, hrefOf, stepped } from "./rooms.ts"
 import { workspaceFor } from "olai-plugin-navigation/workspace"
 
 export default definePlugin({
@@ -43,6 +41,15 @@ export default definePlugin({
     const slots = yield* rendererSlots
     const registry = yield* Slots
     const router = yield* navigation
+    const revealList = (): void => {
+      const all = slots.read(rooms).map((one) => one.value)
+      const panes = paneHrefs(router)
+      if (desktop() && besideOf(frontOf(all, panes), panes) !== undefined) return
+      const room = all.find((one) => one.holds === undefined) ?? all.find((one) => one.List !== undefined)
+      if (room === undefined) return
+      const target = router.routes.destinationIn(room.home)
+      if (target !== null) router.open(workspaceFor(target))
+    }
     const stepRoom = (delta: 1 | -1): void => {
       const all = slots.read(rooms).map((one) => one.value)
       const front = frontOf(all, paneHrefs(router))
@@ -69,8 +76,7 @@ export default definePlugin({
     // `./layout/live.ts`). The readings are installed by the root
     // contribution's `activate` below, on this same activation.
     yield* (yield* Offers).own("shell", (): Shell => ({
-      desktop, sidebarOpen, setSidebarOpen, toggleSidebar, revealSidebar, sidebarWidth, setSidebarWidth,
-      resetSidebarWidth, withoutThumbs: withoutThumbsClaim, thumb,
+      desktop, revealList, withoutThumbs: withoutThumbsClaim, thumb,
     }))
     // THE SHELL'S FAULT IS LATCHED, and the latch is the point.
     //
@@ -101,13 +107,13 @@ export default definePlugin({
         return <Fault text={String(error())} />
       }}><Frame slots={slots} router={router} /></Errored>
     }>{(text) => <Fault text={text()} />}</Show>, {
-      children: [sidebar, tools, contentStatus, overlays, thumbs, rooms, content, paletteAdapters, ...Object.values(slotContracts), ...Object.values(navigationSlots)],
+      children: [tools, contentStatus, overlays, thumbs, rooms, content, paletteAdapters, ...Object.values(slotContracts), ...Object.values(navigationSlots)],
       activate: Effect.gen(function*() {
-        for (const start of [trackVisibleViewport, trackDesktop, trackThumb, trackTyping, followLayout]) {
+        for (const start of [trackVisibleViewport, trackDesktop, trackThumb, trackTyping]) {
           yield* Effect.acquireRelease(Effect.sync(start), (stop) => Effect.sync(stop))
         }
         yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot((dispose) => {
-          publishLayoutCss(() => slots.read(thumbs).length > 0)
+          publishLayoutCss(() => slots.read(rooms).length > 0 || slots.read(thumbs).length > 0)
           followRooms(() => slots.read(rooms).map((one) => one.value), router)
           return dispose
         }))), (dispose) => Effect.sync(dispose))

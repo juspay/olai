@@ -1,7 +1,6 @@
 import type { Router } from "olai-plugin-navigation/routing"
 import type { Attention } from "../../../attention.ts"
 import { agentReadings } from "../../agents/reading.ts"
-import { chatsLanding } from "../../agents/landing.ts"
 import { reveals } from "../../agents/reveals.ts"
 import { goToNextNeeding } from "../../agents/focus.ts"
 
@@ -20,10 +19,7 @@ export const createReveal = (router: Router, isCurrent: Attention["isCurrent"]) 
     const held = agentReadings()
     if (held === undefined) return
     const went = goToNextNeeding(router, held.agents, isCurrent)
-    if (went === undefined) {
-      chatsLanding()?.focus()
-      return
-    }
+    if (went === undefined) return
     reveals()?.reveal(went.id)
   }
 }

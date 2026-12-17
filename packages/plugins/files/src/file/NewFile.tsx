@@ -159,7 +159,6 @@ export function NewFile(props: {
           // date picker's own field uses — a timer here would be a third
           // spelling of one gesture.
           ref={(box) => queueMicrotask(() => box.focus())}
-          onClick={(event) => event.stopPropagation()}
           onInput={(event) => {
             draft.revision++
             setPath(event.currentTarget.value)

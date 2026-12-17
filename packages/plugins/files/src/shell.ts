@@ -27,8 +27,6 @@ const provider = heldService<Shell>()
 /** Told by ``./browser.tsx`'s `shell` component`, for that activation. */
 export const holdShell = provider.hold
 
-export const setSidebarOpen = (open: boolean): void => provider.read()?.setSidebarOpen(open)
-
-/** Put the sidebar in view — the drawer on a phone — so a box opened from a
+/** Put the list in view — the Files page on a phone — so a box opened from a
  *  page (`files.state`'s `open`) is a box a person can see. */
-export const revealSidebar = (): void => provider.read()?.revealSidebar()
+export const revealList = (): void => provider.read()?.revealList()

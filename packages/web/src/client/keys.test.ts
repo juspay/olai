@@ -31,7 +31,6 @@ test("on Apple, Meta bindings fire and bare Ctrl does not", () => {
   expect(matchKey(key("k", { ctrl: true }), "MacIntel")).toBeNull()
   // ⌘J left with the chat dock: it is no chord at all now, so the browser keeps it.
   expect(matchKey(key("j", { meta: true }), "MacIntel")).toBeNull()
-  expect(matchKey(key("\\", { meta: true }), "MacIntel")?.action).toBe("sidebar")
 })
 
 test("elsewhere, Ctrl bindings fire and bare Meta does not", () => {

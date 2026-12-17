@@ -7,7 +7,7 @@ import { Cause, Effect, Exit } from "effect"
 import { type EntryMark, entryMark } from "./index.ts"
 
 const markBy = (said: string): EntryMark => ({
-  said: () => said, ink: () => "", Chip: () => null, count: () => 0, data: () => ({}), dot: () => "", Fold: () => null, Body: () => null,
+  said: () => said, count: () => 0, data: () => ({}),
 })
 
 test("the entry's seat holds one occupant and refuses a second by name; empty, the row is plain", () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {

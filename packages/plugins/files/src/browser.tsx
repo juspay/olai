@@ -11,17 +11,16 @@ import { connection } from "@olai/web/client/wire.ts"
 import { fileAccess } from "olai-plugin-vault/contract"
 import { holdServed, servedDirectory } from "./vault.ts"
 import { shell as appShell } from "olai-plugin-layout/contract"
-import { holdShell,revealSidebar } from "./shell.ts"
+import { holdShell,revealList } from "./shell.ts"
 import { DeleteFile } from "./file/DeleteFile.tsx"
 import { clearNewFileMemory,NewFile,openNewFile } from "./file/NewFile.tsx"
 import { definePlugin,Offers } from "@olai/plugin-api"
 import { Effect } from "effect"
 import { navigation,paletteAdapters } from "olai-plugin-navigation/contract"
 import { fileNamed } from "olai-plugin-navigation/routes"
-import { railEntries,regions } from "olai-plugin-sidebar/contract"
+import { regions } from "olai-plugin-sidebar/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { Files } from "./Files.tsx"
-import { FileRail } from "./Rail.tsx"
 import { fileState,fileTypes,fileKinds } from "./contract.ts"
 import { newFileRows } from "./file/palette.ts"
 import { followFolders } from "./fold/folders.ts"
@@ -49,7 +48,7 @@ export default definePlugin({name:"files", needs: [Landings, Wired, Offers, Edit
  // `open` is pressed from OUTSIDE the sidebar (an empty page's `New outline`),
  // so it also brings the sidebar into view: on a phone the box would otherwise
  // open inside a shut drawer, and the press would look like it did nothing.
- yield* (yield* Offers).own("state",()=>({Delete:DeleteFile,New:NewFile,open:(of:Parameters<typeof openNewFile>[0])=>{openNewFile(of);revealSidebar()}}))
+ yield* (yield* Offers).own("state",()=>({Delete:DeleteFile,New:NewFile,open:(of:Parameters<typeof openNewFile>[0])=>{openNewFile(of);revealList()}}))
 })})
 export const components = {
  /** The shell's geometry, DECLARED — a component of its own because content
@@ -61,7 +60,6 @@ export const components = {
  sidebar: definePlugin({name:"sidebar", needs:[fileState,fileAccess, rendererSlots, navigation], apply:Effect.gen(function*(){
  const nav=yield* navigation, slots=yield* rendererSlots
  yield* Effect.acquireRelease(Effect.sync(()=>holdKindDrawings(slots.read)),stop=>Effect.sync(stop))
- yield* slots.contribute(railEntries,FileRail)
  // THE TWO NEW-FILE ROWS, from the kinds that can mint right now — the same
  // `files.types` the `+` menu lists, so a kind whose `making` is undefined
  // (`undefined` outline row) has neither a menu item nor a palette row. The

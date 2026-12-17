@@ -1,12 +1,15 @@
 import assert from "node:assert/strict"
 import { Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
 import { POLL_TIMEOUT, SHORTCUTS, SIDEBAR } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { selector } from "@olai/web/testlib"
 import { TESTID } from "../../src/testids.ts"
 
 const ROOM = selector(TESTID.room)
+const COLUMN = selector(TESTID.column)
+const ROSTER = selector(PLUGIN_TESTID.agentRoster)
 const roomsNav = (world: OlaiWorld) => world.wholeWindow().getByRole("navigation", { name: "Main" }).first()
 const roomOf = (world: OlaiWorld, name: string) =>
   roomsNav(world).locator(`${ROOM}${attr("data-room", name.toLowerCase())}`).first()
@@ -45,6 +48,45 @@ Then("the room {string} is named {string}", async function (this: OlaiWorld, nam
 
 Then("the Files list is the page", async function (this: OlaiWorld) {
   await this.frontLane().locator(SIDEBAR).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+})
+
+Then("there is no list column", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => await this.wholeWindow().locator(COLUMN).count() === 0, "no list column to be drawn")
+})
+
+Then("the column beside the page is the {string} list", async function (this: OlaiWorld, room: string) {
+  await this.wholeWindow().locator(`${COLUMN}${attr("data-room", room.toLowerCase())}`)
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+})
+
+Then("the Files list column holds Today, Inbox, the files and Trash", async function (this: OlaiWorld) {
+  const column = this.wholeWindow().locator(`${COLUMN}${attr("data-room", "files")}`)
+  for (const id of ["calendar-today", "inbox-link", "sidebar-files", "trash-link"]) {
+    await column.locator(selector(id)).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  }
+})
+
+Then("the column draws no Now row and no Chats heading", async function (this: OlaiWorld) {
+  const column = this.wholeWindow().locator(`${COLUMN}${attr("data-room", "files")}`)
+  assert.equal(await column.getByRole("link", { name: "Now", exact: true }).count(), 0, "the column draws a Now row")
+  assert.equal(await column.getByRole("heading", { name: "Chats", exact: true }).count(), 0, "the column draws a Chats heading")
+})
+
+Then("the Chats list is drawn in the column", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(`${COLUMN}${attr("data-room", "chats")} ${ROSTER}`).first()
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+})
+
+Then("a phone has no menu button and no drawer", async function (this: OlaiWorld) {
+  assert.equal(await this.wholeWindow().getByRole("button", { name: "Show sidebar" }).count(), 0, "the phone bar draws a menu button")
+  assert.equal(await this.wholeWindow().getByRole("button", { name: "Hide sidebar" }).count(), 0, "the phone bar draws a hide button")
+  assert.equal(await this.wholeWindow().getByRole("button", { name: "Close sidebar" }).count(), 0, "the phone draws a drawer scrim")
+})
+
+Then("the column has no resize handle or collapse button", async function (this: OlaiWorld) {
+  const column = this.wholeWindow().locator(`${COLUMN}${attr("data-room", "files")}`)
+  assert.equal(await column.getByRole("button", { name: "Collapse sidebar" }).count(), 0, "the column draws a collapse button")
+  assert.equal(await column.getByRole("button", { name: "Resize sidebar" }).count(), 0, "the column draws a resize handle")
 })
 
 Then("the shortcuts list says {string} as {string}", async function (this: OlaiWorld, said: string, keys: string) {

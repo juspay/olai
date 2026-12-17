@@ -23,7 +23,6 @@
  * what an address cannot: find the tab that already holds this chat.
  */
 import { ChatName } from "./ChatName.tsx"
-import { surfaceOf } from "./landing.ts"
 import { sentMarks } from "./sent.ts"
 import { openSay } from "./say.tsx"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
@@ -157,7 +156,7 @@ function ChatRow(props: {
             SHOWN_WITHOUT_HOVER, "[@media(hover:none)]:min-h-11"]}
           data-testid={TESTID.chatSayButton} data-agent={props.row.id}
           aria-label={`Say to ${agents.named(props.row).name}`}
-          onClick={(event) => { event.stopPropagation(); event.preventDefault(); openSay(props.row.id) }}>
+          onClick={(event) => { event.preventDefault(); openSay(props.row.id) }}>
           Say
         </button>
       </Show>
@@ -179,13 +178,7 @@ export function Chats() {
     const nav = navigation()
     if (nav !== undefined) focusNextNeeding(nav, list().seated, (row) => current.has(row.id))
   }
-  // `tabindex={-1}` so a door can put the caret here (`./ChatsThumb.tsx`), which
-  // scrolls the list into view; Tab still walks its rows. A `ref` callback has
-  // no owner in Solid 2: the surface registers here, and the ref keeps the
-  // element.
-  let surface: HTMLElement | undefined
-  surfaceOf(() => surface, shown)
-  return <section ref={element => { surface = element }} class={REGION} data-testid={TESTID.agentRoster} tabindex={-1}>
+  return <section class={REGION} data-testid={TESTID.agentRoster}>
     <div class={REGION_HEAD}>
       <h2 class={REGION_LABEL}>Chats</h2>
       <span class="flex-1" />
@@ -193,7 +186,7 @@ export function Chats() {
         <Tip text="Go to the next chat that needs you">
           <button type="button" class={`${CHIP_QUIET} cursor-pointer text-doing`} data-testid={TESTID.agentNeedCount}
             data-count={needing()}
-            onClick={(event) => { event.stopPropagation(); goToNext() }}>
+            onClick={() => goToNext()}>
             {needing() === 1 ? "1 needs you" : `${needing()} need you`}
           </button>
         </Tip>
@@ -205,9 +198,7 @@ export function Chats() {
       <ChatRow row={row()} current={current.has(row().id)} ago={ago} ticking={ticking} />}</For></ul>
     <Show when={list().asleepCount > 0}>
       {/* ONE FOLDED LINE for every chat holding no seat, remembered per
-          browser (`./asleep-fold.ts`). A press is not leaving, so it stops
-          here: the sidebar body puts the phone's drawer away on anything
-          that reaches it.
+          browser (`./asleep-fold.ts`).
 
           HOW MANY OF THEM ARE UNREAD, folded or open: the rows' own mark,
           summed over all of them (`./chats-order.ts`), in the weight an
@@ -216,7 +207,7 @@ export function Chats() {
       <button type="button" class={`${ENTRY_SHAPE} ${QUIET_INK} w-full gap-2 text-left`} data-testid={TESTID.agentAsleepFold}
         data-count={list().asleepCount} data-unread={list().asleepUnread > 0 ? list().asleepUnread : undefined}
         aria-expanded={asleepFolded() ? "false" : "true"}
-        onClick={(event) => { event.stopPropagation(); setAsleepFolded(!asleepFolded()) }}>
+        onClick={() => setAsleepFolded(!asleepFolded())}>
         <svg viewBox="0 0 16 16" class={["size-3.5 shrink-0 transition-transform duration-100", { "rotate-90": !asleepFolded() }]}
           aria-hidden="true" fill="currentColor">
           <path d="M6.22 3.22a.75.75 0 0 1 1.06 0l4 4a.75.75 0 0 1 0 1.06l-4 4a.75.75 0 1 1-1.06-1.06L9.44 8 6.22 4.28a.75.75 0 0 1 0-1.06z" />

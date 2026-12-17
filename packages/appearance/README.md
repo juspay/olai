@@ -9,7 +9,7 @@ own catalog and build conversion in `@olai/fonts`.
 ## The interface scale — the rule for chrome
 
 Everything that is interface chrome rather than a reader's own content — the
-header, the sidebar, menus, popovers, panels, dialogs, rows of controls — is
+header, the room list, menus, popovers, panels, dialogs, rows of controls — is
 drawn from one small scale, declared in `src/tokens.css`'s `@theme` and named
 for the job each step does, so a call site says what a thing IS and never how
 big it happens to be. A new surface picks from this scale; it does not spell a
@@ -24,7 +24,7 @@ caption.
 | --- | --- |
 | `text-caption` | counts, small-caps section headings, the smallest labels |
 | `text-label` | secondary text beside a control: hints, notes, a status word, a panel's headings |
-| `text-body` | the default for controls, menu items and sidebar rows |
+| `text-body` | the default for controls, menu items and list rows |
 | `text-title` | a panel's or dialog's own name |
 | `text-display` | a page's own name: Agenda, a day, the Trash |
 

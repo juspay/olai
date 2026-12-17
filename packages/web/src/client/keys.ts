@@ -38,7 +38,6 @@
 
 export type KeyAction =
   | "palette"
-  | "sidebar"
   | "undo"
   | "redo"
   | "closePane"
@@ -67,7 +66,6 @@ const onApple = (platform?: string): boolean =>
  * The reserved chords, as a table.
  *
  *   ⌘K / Ctrl+K   — command palette
- *   ⌘\ / Ctrl+\   — toggle sidebar
  *   ⌘Z / Ctrl+Z   — undo the last edit this tab made
  *   ⌘⇧Z / Ctrl+⇧Z — redo it
  *
@@ -99,7 +97,6 @@ export const CHORDS: ReadonlyArray<
   KeyMatch & { readonly key: string; readonly shift?: boolean }
 > = [
   { key: "k", action: "palette", whileEditing: true },
-  { key: "\\", action: "sidebar", whileEditing: false },
   { key: "z", action: "undo", whileEditing: false },
   { key: "z", action: "redo", whileEditing: false, shift: true },
   // The browser owns bare ⌘W / Ctrl+W (close the tab). This is the
@@ -687,7 +684,6 @@ export const SHORTCUTS: ReadonlyArray<{
     group: "Anywhere",
     keys: [
       { keys: "⌘K / Ctrl+K", what: "Command palette" },
-      { keys: "⌘\\ / Ctrl+\\", what: "Show or hide the sidebar" },
       { keys: "⌘Z / Ctrl+Z", what: "Undo your last edit on this outline" },
       { keys: "⌘⇧Z / Ctrl+⇧Z", what: "Redo" },
       { keys: "⌘⇧W / Ctrl+⇧W", what: "Close the focused pane" },

@@ -50,18 +50,3 @@ export function PluginEntries(props: { readonly place: SidebarPlace }) {
   )
 }
 
-/** The collapsed drawing that travels with the same directory entry. */
-export function PluginRailEntries(props: { readonly place: SidebarPlace }) {
-  const entries = createMemo(() =>
-    hung("sidebar.entry").filter((one) => one.face.place === props.place), { equals: sameList }
-  )
-  return (
-    <For each={entries()}>
-      {(one) => {
-        const Rail = one.face.rail
-        return Rail === undefined ? null : <Rail />
-      }}
-    </For>
-  )
-}
-

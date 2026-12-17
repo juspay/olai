@@ -11,12 +11,12 @@
 import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
+import { attr } from "@olai/tests/harness/selectors.ts";
 import { selector } from "@olai/web/testlib";
 import { keysSettled } from "@olai/tests/harness/settling.ts";
 import {
   PALETTE_INPUT,
   POLL_TIMEOUT,
-  SIDEBAR_BODY,
 } from "@olai/tests/harness/world.ts";
 import type { ElementHandle } from "@olai/tests/harness/playwright.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
@@ -24,9 +24,11 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { TESTID } from "../../src/testids.ts";
 
 const BAR = selector(TESTID.thumbs);
-const CHATS = selector(PLUGIN_TESTID.thumbChats);
+const ROOM = selector(TESTID.room);
 const ROSTER = selector(PLUGIN_TESTID.agentRoster);
 const NOW_PAGE = selector(PLUGIN_TESTID.nowPage);
+const CHATS = `${BAR} ${ROOM}${attr("data-room", "chats")}`;
+const chatThumb = (world: OlaiWorld) => world.wholeWindow().locator(CHATS).first();
 
 /** What the frame reserves under every page for the bar, as it RESOLVES. */
 const reserved = (world: OlaiWorld): Promise<number> => world.lengthOf("var(--height-bottom-chrome, 0px)");
@@ -150,31 +152,19 @@ Then("the Now page is open from the bar", async function (this: OlaiWorld) {
  *  — the chats standing `needs-you`, and nothing else: a chat whose agent has
  *  gone is owed no answer. It is drawn only while it is not zero. */
 Then("the Chats thumb counts {int} waiting", async function (this: OlaiWorld, count: number) {
-  await this.waitUntil(async () => (await this.wholeWindow().locator(CHATS).getAttribute("data-waiting")) === String(count),
+  await this.waitUntil(async () => (await chatThumb(this).getAttribute("data-waiting")) === String(count),
     `the Chats thumb to count ${count} waiting`);
-  assert.strictEqual((await this.wholeWindow().locator(CHATS).innerText()).replace(/\s+/g, " ").trim(), `${count} Chats`, "the badge is the count and nothing else");
+  assert.strictEqual((await chatThumb(this).innerText()).replace(/\s+/g, " ").trim(), `${count} Chats`, "the badge is the count and nothing else");
 });
 
 Then("the Chats thumb counts nobody", async function (this: OlaiWorld) {
-  await this.waitUntil(async () => (await this.wholeWindow().locator(CHATS).getAttribute("data-waiting")) === "0",
+  await this.waitUntil(async () => (await chatThumb(this).getAttribute("data-waiting")) === "0",
     "the Chats thumb to count nobody");
-  assert.strictEqual((await this.wholeWindow().locator(CHATS).innerText()).trim(), "Chats", "a zero is a number nobody acts on, so none is drawn");
+  assert.strictEqual((await chatThumb(this).innerText()).trim(), "Chats", "a zero is a number nobody acts on, so none is drawn");
 });
 
-/** The caret is on the Chats list, and the drawer has scrolled it onto the
- *  screen — whether or not a chat waits on an answer, the list is where the
- *  thumb lands. */
-Then("the caret is on Chats, in view", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.waitUntil(
-    () => this.page.evaluate((roster) => {
-      const list = document.querySelector(roster);
-      if (list === null || !list.contains(document.activeElement)) return false;
-      const box = list.getBoundingClientRect();
-      return box.top < innerHeight && box.bottom > 0;
-    }, ROSTER),
-    "the caret to land on the Chats list, scrolled into view",
-  );
+Then("the Chats page is open", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(ROSTER).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 Then("the palette box reads {string}", async function (this: OlaiWorld, text: string) {

@@ -2,8 +2,6 @@
  * this static contract; no provider state or activation is loaded with it. */
 export const TESTID = {
   fileLink: "file-link",
-  /** The rail's one icon for the files: tip `Files`, name `Open files`. */
-  railFiles: "rail-files",
   sidebarFiles: "sidebar-files",
   /** The one tree of every file the reader keeps, under the Files heading. */
   fileList: "file-list",

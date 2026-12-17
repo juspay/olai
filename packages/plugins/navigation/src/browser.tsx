@@ -157,5 +157,5 @@ export const components = {
  const clock=yield* Clocks
  yield* Effect.acquireRelease(Effect.sync(()=>holdClocks(clock)),stop=>Effect.sync(stop))
  const nav=yield* navigation
- yield* (yield* rendererSlots).contribute(overlays,props=><RouterProvider router={nav}><Palette goTo={nav.goTo} toggleDirectory={props.toggleDirectory}/></RouterProvider>)
+ yield* (yield* rendererSlots).contribute(overlays,()=><RouterProvider router={nav}><Palette goTo={nav.goTo}/></RouterProvider>)
 })}),}

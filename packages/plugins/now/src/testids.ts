@@ -8,14 +8,7 @@ export const TESTID = {
   nowLine: "now-line",
   /** A line's quieter words. */
   nowLineDetail: "now-line-detail",
-  /** The sidebar's entry, and its icon on the rail. */
-  nowLink: "now-link",
-  nowRail: "now-rail",
-  /** The sidebar row's wrapper, carrying the seat's facts; the word; the
-   *  phone's Now button; a source's part on the page. */
-  nowEntry: "now-entry",
-  nowWord: "now-word",
-  nowThumb: "now-thumb",
+  /** A source's part on the page. */
   nowPart: "now-part",
   /** The agent's line under the heading; `data-state` is `no-agent`, `pick`,
    *  `reading`, `updating`, `failed` or `updated`. */

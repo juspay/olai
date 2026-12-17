@@ -38,18 +38,13 @@
   --color-doing: #8A5800;
   --color-alarm: #C0313F;
 
-  /* Column widths. The reader owns the live value: layout/css.ts writes a
-   * pixel length onto `:root` from the stored preference, and both the sidebar
-   * column and the padding the app reserves for it read the same custom
-   * property so they cannot drift. The rail is not a preference — it is the
-   * fixed collapsed face of the sidebar. The sidebar is 17rem: a column of
-   * names and counts, not a second page. */
-  --width-sidebar: 17rem;
-  --width-rail: 3rem;
+  /* The room list beside a page. One fixed width shared by the column and the
+   * app name over it: a list of names and counts, not a second page. */
+  --width-list: 14rem;
 
   /* The app header's height, and the ONLY spelling of it. The bar WEARS this
    * (`h-[var(--height-header)]`); everything that sits under the bar subtracts
-   * it — the sidebar column, the rail and the page sheet. Main-column
+   * it — the room list and the page sheet. Main-column
    * sticky rows use --height-chrome below. No consumer carries a fallback
    * literal: a `4rem` beside every `var()` is a second spelling of this line,
    * and it can only fire on a page where this sheet failed to load, which has

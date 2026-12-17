@@ -9,18 +9,6 @@
     "src/pane/Panes.tsx": 3,
     "src/rooms-owner.ts": 3
   },
-  "sidebar": {
-    "src/Frame.tsx": 11,
-    "src/Header.tsx": 6,
-    "src/browser.tsx": 6,
-    "src/index.ts": 9,
-    "src/layout/Handle.tsx": 12,
-    "src/layout/css.ts": 6,
-    "src/layout/live.ts": 15,
-    "src/layout/prefs-owner.ts": 16,
-    "src/layout/prefs.ts": 13,
-    "src/testids.ts": 4
-  },
   "//search": "An input's type (`<input type=\"search\">`), never the Search plugin.",
   "search": {
     "src/layout/thumb-owner.ts": 1

@@ -64,6 +64,40 @@ Feature: The header names Now, Files and Chats
     And the room "Chats" waits on 1
     And the room "Chats" is named "Chats, 1 needs you"
 
+  @scratch:good
+  Scenario: Beside Now there is no list
+    Given I open the app
+    Then there is no list column
+
+  @scratch:good
+  Scenario: Beside an outline the list is Files
+    Given I rewrite "_olai/Inbox.olai" as:
+      """
+      {"id":"captured","ord":"a0","title":"a line captured earlier"}
+      """
+    And I open the outline "house.olai"
+    Then the column beside the page is the "Files" list
+    And the Files list column holds Today, Inbox, the files and Trash
+    And the column draws no Now row and no Chats heading
+
+  Scenario: Beside a chat the list is Chats
+    Given I open the address "/chat/kitchen"
+    Then the column beside the page is the "Chats" list
+    And the Chats list is drawn in the column
+
+  Scenario: On /files the list is the page and no column is drawn
+    Given I open the address "/files"
+    Then the Files list is the page
+    And there is no list column
+
+  Scenario: The column keeps its width
+    Given I open the outline "house.olai"
+    Then the column beside the page is the "Files" list
+    And the column has no resize handle or collapse button
+    When I press "ControlOrMeta+Backslash"
+    Then the column beside the page is the "Files" list
+    And the address is "/house.olai"
+
   Scenario: Cmd + Shift + . steps forward, and , steps back
     Given I open the app
     When I press "ControlOrMeta+Shift+Period"

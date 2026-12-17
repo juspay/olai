@@ -1,25 +1,19 @@
-/** The sidebar occupies a layout-owned location; it does not provide layout.
- * Only the renderer service is required to register: an absent layout leaves
- * this entry waiting while the plugin stays independent. The column and rail
- * are two presentations of one entry, sharing its child locations. Those child
- * declarations are available only while this entry is active, so withdrawal
- * drains dependent integrations before removing their container. Solid owns
- * subscriptions made while rendering; the renderer owns the integration scope.
- * The content pane is a sibling and keeps its identity when this row leaves.
- * Notebook readings inside Sidebar remain an explicit Phase 18 extraction. */
+/** The sidebar capability owns the Files room's list. Only the renderer
+ * service is required to register: an absent layout leaves this entry waiting
+ * while the plugin stays independent. The child declarations are available only
+ * while this entry is active, so withdrawal drains dependent integrations
+ * before removing their container. The content pane is a sibling and keeps its
+ * identity when this row leaves. */
 import { slotContracts } from "./slots.ts"
 import { definePlugin, Faces, Slots } from "@olai/plugin-api"
 import { holdFaces } from "./faces.ts"
-import { shell as appShell, rooms } from "olai-plugin-layout/contract"
-import { holdShell } from "./shell.ts"
+import { rooms } from "olai-plugin-layout/contract"
 import { Effect } from "effect"
-import { sidebar } from "olai-plugin-layout/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { defineSelfDrawnPage, defineSelfDrawnRoute } from "olai-plugin-navigation/routes"
-import { Rail } from "./Rail.tsx"
-import { Sidebar } from "./Sidebar.tsx"
 import { FilesPage } from "./FilesPage.tsx"
-import { railEntries,regions } from "./contract.ts"
+import { FilesList } from "./FilesList.tsx"
+import { regions } from "./contract.ts"
 import { name } from "./index.ts"
 
 function FilesGlyph() {
@@ -32,9 +26,6 @@ export default definePlugin({
     yield* holdFaces(yield* Faces)
     const slots = yield* rendererSlots
     const registry = yield* Slots
-    yield* slots.contribute(sidebar, { Sidebar: (props) => <Sidebar {...props} slots={slots} />, Rail: () => <Rail slots={slots} /> }, {
-      children: [regions, railEntries, slotContracts["sidebar.entry"], slotContracts["sidebar.section"]],
-    })
     const filesPage = defineSelfDrawnRoute<{}>({
       claims: [{ kind: "exact", path: "/files" }],
       parse: (pathname) => pathname === "/files" ? {} : null,
@@ -48,7 +39,10 @@ export default definePlugin({
       order: 20,
       label: "Files",
       home: "/files",
+      List: () => <FilesList slots={slots} column />,
       Glyph: FilesGlyph,
+    }, {
+      children: [regions, slotContracts["sidebar.entry"], slotContracts["sidebar.section"]],
     })
     yield* registry.register("app.palette", {
       id: "nav-files",
@@ -59,12 +53,3 @@ export default definePlugin({
     })
   }),
 })
-
-/** The shell's geometry, DECLARED — a component of its own because content
- *  runs under another layout entirely (`./shell.ts`). */
-export const components = {
-  shell: definePlugin({ name: "shell", needs: [appShell], apply: Effect.gen(function*() {
-    const geometry = yield* appShell
-    yield* Effect.acquireRelease(Effect.sync(() => holdShell(geometry)), stop => Effect.sync(stop))
-  }) }),
-}

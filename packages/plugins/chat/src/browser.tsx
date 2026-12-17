@@ -40,8 +40,6 @@ import { createDrawnTitles, holdDrawnTitles } from "./browser/agents/called.ts"
 import { createHistory, holdHistory } from "./browser/agents/history.ts"
 import { Chats } from "./browser/agents/Agents.tsx"
 import { followAsleepFold } from "./browser/agents/asleep-fold.ts"
-import { ChatsRail } from "./browser/agents/ChatsRail.tsx"
-import { railEntries } from "olai-plugin-sidebar/contract"
 import { AgentsProvider, createAgents } from "./browser/agents/answered.tsx"
 import { rowVerbs } from "./browser/verbs.tsx"
 import { agentAboveOf } from "./browser/agents/above.ts"
@@ -61,7 +59,6 @@ import { holdPages } from "./browser/pages.ts"
 import { agentReadings, createAgentReadings, holdAgentReadings } from "./browser/agents/reading.ts"
 import { createUnsentWords, holdUnsentWords } from "./browser/chat/unsent.ts"
 import { createSentMarks, holdSentMarks } from "./browser/agents/sent.ts"
-import { createChatsLanding, holdChatsLanding } from "./browser/agents/landing.ts"
 import { createReveals, holdReveals } from "./browser/agents/reveals.ts"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { createAgentPalette } from "./browser/agents/AgentPalette.ts"
@@ -134,8 +131,8 @@ export default definePlugin({
         unsent,
         // ...a chat's row saying **Sent** for a moment, where a door lands on
         // the Chats list, and the banner presses a transcript is to answer
-        // (`./browser/agents/sent.ts`, `landing.ts`, `reveals.ts`).
-        sent: createSentMarks(), landing: createChatsLanding(), reveals: createReveals(),
+        // (`./browser/agents/sent.ts`, `reveals.ts`).
+        sent: createSentMarks(), reveals: createReveals(),
         // WHICH CHATS THIS READER CLOSED, for the page that would otherwise
         // offer a person their own press back (`./browser/agents/closing.ts`).
         closes: createCloses(),
@@ -151,7 +148,6 @@ export default definePlugin({
     yield* Effect.acquireRelease(Effect.sync(() => holdAgentReadings(state.readings)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdUnsentWords(state.unsent)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdSentMarks(state.sent)), stop => Effect.sync(stop))
-    yield* Effect.acquireRelease(Effect.sync(() => holdChatsLanding(state.landing)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdReveals(state.reveals)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdFolding(state.folding)), stop => Effect.sync(stop))
     yield* Effect.acquireRelease(Effect.sync(() => holdCloses(state.closes)), stop => Effect.sync(stop))
@@ -199,18 +195,9 @@ export default definePlugin({
       search: "go to chats conversations agents list",
       href: "/chats",
     })
-    // THE CHATS, FIRST AMONG THE SECTIONS: every chat holding a seat, and the
-    // rest folded under them (`./browser/agents/Agents.tsx`). Above the pins
-    // and the files, because it is where a person running several
-    // conversations goes between them; its count is the column's alarm for an
-    // agent waiting on an answer.
-    yield* slots.register("sidebar.section", { said: SECTION, place: "top", body: () => <AgentsProvider value={state.agents}><Chats /></AgentsProvider> })
     // ...and whether its **Asleep** line is folded, followed for as long as this
     // activation stands (`./browser/agents/asleep-fold.ts`).
     yield* Effect.acquireRelease(Effect.sync(followAsleepFold), stop => Effect.sync(stop))
-    // THE SAME CHATS ON THE FOLDED STRIP, one mark each with its dot, for as
-    // long as this activation stands (`./browser/agents/ChatsRail.tsx`).
-    yield* (yield* rendererSlots).contribute(railEntries, () => <AgentsProvider value={state.agents}><ChatsRail /></AgentsProvider>)
     // `Cmd`/`Ctrl` + `J`, AND ITS PALETTE ROW: the next chat that needs you,
     // after the one in front, in the list's order. A command rather than a
     // face, so it works with the sidebar off and goes with chat.
@@ -294,8 +281,7 @@ import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { holdPluginsDoor } from "./browser/plugins-door.ts"
 import { createAttention } from "./browser/chat/attention/attention.ts"
 import { createRoot, runWithOwner, Show } from "solid-js"
-import { shell as appShell, thumbs as thumbSeats } from "olai-plugin-layout/contract"
-import { ChatsThumb } from "./browser/agents/ChatsThumb.tsx"
+import { shell as appShell } from "olai-plugin-layout/contract"
 import { isCurrentHere } from "./browser/agents/here.ts"
 import { holdShell } from "./browser/shell.ts"
 function ChatsGlyph() {
@@ -319,6 +305,7 @@ export const components = {
       label: "Chats",
       home: "/chats",
       holds: (href) => href === "/chats" || href.startsWith("/chat/"),
+      List: () => <Show when={roster()} keyed>{agents => <AgentsProvider value={agents}><Chats /></AgentsProvider>}</Show>,
       Glyph: ChatsGlyph,
       count: waiting,
       said: () => {
@@ -326,22 +313,6 @@ export const components = {
         return count === 0 ? undefined : count === 1 ? "Chats, 1 needs you" : `Chats, ${count} need you`
       },
       data: () => ({ "data-waiting": String(waiting()) }),
-    })
-  }) }),
-  /** THE PHONE'S THUMB, DECLARED — a component of its own because it needs
-   *  the shell (to open the drawer) and nothing else of this row's does. */
-  thumb: definePlugin({ name: "thumb", needs: [appShell, rendererSlots], apply: Effect.gen(function*() {
-    const geometry = yield* appShell
-    const renderer = yield* rendererSlots
-    const roster = () => agentReadings()?.agents
-    yield* renderer.contribute(thumbSeats, {
-      order: 30,
-      // KEYED, because the roster is a CONTEXT VALUE: a provider reads its
-      // value once, in its own body, so handing it the `<Show>`'s narrowed
-      // accessor is a read that never updates. Keyed, the callback is given
-      // the roster itself and the subtree is rebuilt when a replacement
-      // activation installs one — which is what a new context value is.
-      body: () => <Show when={roster()} keyed>{agents => <AgentsProvider value={agents}><ChatsThumb reveal={geometry.revealSidebar} /></AgentsProvider>}</Show>,
     })
   }) }),
   /** THIS ROW'S PART OF THE NOW PAGE'S LINE, DECLARED — both halves of it:

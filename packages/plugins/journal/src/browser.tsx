@@ -21,11 +21,9 @@ import type { Shown } from "@olai/format"
 import { Effect } from "effect"
 
 import { DayPage } from "./browser/day/DayPage.tsx"
-import { JournalRail, TodayEntry } from "./browser/sidebar.tsx"
-import { TodayThumb } from "./browser/thumbs.tsx"
-import { thumbs } from "olai-plugin-layout/contract"
+import { TodayEntry } from "./browser/sidebar.tsx"
 import { followCalendar } from "./browser/calendar/fold.ts"
-import { followAgendaPart, followAgendaRows } from "./browser/agenda/fold.ts"
+import { followAgendaPart } from "./browser/agenda/fold.ts"
 import { agenda as agendaKind, day as dayKind, dayRoute } from "./browser/routes.ts"
 import { entryMark, name as nowRow, nowPart, nowPartHref, nowRunning } from "olai-plugin-now/contract"
 import { AgendaPart } from "./browser/agenda/Part.tsx"
@@ -103,16 +101,10 @@ export default definePlugin({
     // THE AGENDA'S DOOR IS NOT HERE ANY MORE: what is owed hangs on the **Now**
     // row, out of the seat that row offers (`./browser/agenda/entry.tsx`), and
     // the rail icon and the phone button go with it.
-    yield* slots.register("sidebar.entry", { place: "top", body: TodayEntry, rail: JournalRail })
-    // ...AND THE SAME DOOR UNDER A THUMB, on a phone (`./browser/thumbs.tsx`).
-    yield* locations.contribute(thumbs, { order: 10, body: TodayThumb })
+    yield* slots.register("sidebar.entry", { place: "top", body: TodayEntry })
     yield* Effect.acquireRelease(Effect.sync(followCalendar), stop => Effect.sync(stop))
-    // ...and the two folds what is owed is drawn under — the list beneath the
-    // **Now** row and the Agenda part on the page itself
-    // (`./browser/agenda/fold.ts`) — followed across this browser's tabs for as
-    // long as this activation stands. Folding is drawing, never the reading:
-    // the owed stream above keeps running either way.
-    yield* Effect.acquireRelease(Effect.sync(followAgendaRows), stop => Effect.sync(stop))
+    // ...and the Agenda part's fold on the page itself (`./browser/agenda/fold.ts`)
+    // is followed across this browser's tabs for as long as this activation stands.
     yield* Effect.acquireRelease(Effect.sync(followAgendaPart), stop => Effect.sync(stop))
     yield* slots.register("app.palette", {
       id: "nav-today",

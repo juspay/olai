@@ -96,7 +96,6 @@ import { atOnce,spend } from "@olai/web/client/settled.ts"
 import { useToday } from "./clock.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 import { claimCloseRequest, lightDismiss } from "@olai/web/client/dismiss.ts"
-import { resetSidebarWidth } from "./shell.ts"
 import { PRESSES_GO_TO_PLACES, type Finding } from "../places.ts"
 import { BOX_HEIGHT, LIST_ROOM } from "./box.ts"
 import { useRouter } from "olai-plugin-navigation/routing"
@@ -165,7 +164,6 @@ export function Palette(props: {
    * Toggle the directory panel in a mode-aware way: desktop sidebar open/rail,
    * or the mobile drawer. Owned by App because the mobile state is ephemeral.
    */
-  readonly toggleDirectory: () => void
 }) {
   const adapters = () => readLocation(paletteAdapters).map(entry=>entry.value) ?? []
   const router = useRouter()
@@ -742,8 +740,6 @@ export function Palette(props: {
     // control it records as ITS hand-back is the one the reader came from
     // rather than an input that unmounts a moment later (`handBack`).
     else if (action.kind === "shortcuts") wantKeys = true
-    else if (action.kind === "toggle-sidebar") props.toggleDirectory()
-    else if (action.kind === "reset-sidebar-width") resetSidebarWidth()
     else if (action.kind === "close-pane") router.close()
     close()
   }
@@ -944,7 +940,6 @@ export function Palette(props: {
       if (!match.whileEditing && isEditingTarget(event.target)) return
       event.preventDefault()
       if (match.action === "palette") return // Navigation owns this shortcut.
-      if (match.action === "sidebar") props.toggleDirectory()
       // Reached only with the caret nowhere — both chords are
       // `whileEditing: false`, so a draft keeps the platform's own undo and
       // Escape keeps abandoning.

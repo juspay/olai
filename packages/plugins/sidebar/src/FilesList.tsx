@@ -9,15 +9,10 @@ function Regions(props: { readonly at: string; readonly region: SidebarRegionPro
   return <For each={props.region.slots.read(regions).filter(({ value }) => value.at === props.at)}>{({ value }) => <value.Body {...props.region} />}</For>
 }
 
-export function FilesList(props: { readonly slots: RendererSlots }) {
-  const region = (): SidebarRegionProps => ({
-    slots: props.slots,
-    Resize: () => <></>,
-    open: true,
-    onClose: () => {},
-  })
+export function FilesList(props: { readonly slots: RendererSlots; readonly column?: boolean }) {
+  const region = (): SidebarRegionProps => ({ slots: props.slots })
   return (
-    <div class="flex h-full min-h-0 flex-col" data-testid={TESTID.sidebar} {...PRESSES_GO_TO_PLACES}>
+    <div class={["flex min-h-0 flex-col", { "h-full": props.column === true }]} data-testid={TESTID.sidebar} {...PRESSES_GO_TO_PLACES}>
       <div class="olai-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2" data-testid={TESTID.sidebarBody}>
         <PluginEntries place="top" />
         <Regions at="primary" region={region()} />

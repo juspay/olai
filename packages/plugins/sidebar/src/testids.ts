@@ -4,10 +4,6 @@ export const TESTID = {
   sidebar: "sidebar",
   sidebarBody: "sidebar-body",
   sidebarFoot: "sidebar-foot",
-  sidebarScrim: "sidebar-scrim",
-  sidebarCollapse: "sidebar-collapse",
-  sidebarExpand: "sidebar-expand",
-  sidebarRail: "sidebar-rail",
 } as const
 
 export type TestId = (typeof TESTID)[keyof typeof TESTID]

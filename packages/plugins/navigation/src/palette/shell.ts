@@ -1,9 +1,7 @@
-/**
- * THE SHELL'S GEOMETRY, as the palette reads it — held for the activation that
+/** THE SHELL'S GEOMETRY, as the palette reads it — held for the activation that
  * declared it.
  *
- * One verb and a reading: putting the directory column back to its default
- * width, and whether this is a phone.
+ * One reading: whether this is a phone.
  *
  * It arrives on `layout.shell` (`olai-plugin-layout/contract`), declared on
  * ``../browser.tsx`'s `palette` component`. It used to arrive as bare accessors imported from
@@ -27,8 +25,6 @@ const provider = heldService<Shell>()
 
 /** Told by ``../browser.tsx`'s `palette` component`, for that activation. */
 export const holdShell = provider.hold
-
-export const resetSidebarWidth = (): void => provider.read()?.resetSidebarWidth()
 
 /** Is the viewport at the phone/desktop split? */
 export const desktop: Accessor<boolean> = () => provider.read()?.desktop() ?? false

@@ -17,7 +17,7 @@ import { createRoot, runWithOwner } from "solid-js"
 import { holdTrashUndo } from "./browser/history.ts"
 import { TrashPageView } from "./browser/PageView.tsx"
 import { trashState } from "./contract.ts"
-import { Trash, TrashRail } from "./Entry.tsx"
+import { Trash } from "./Entry.tsx"
 export default definePlugin({name:"trash", needs:[Wired, Offers, Edits], apply:Effect.gen(function*(){
   const ownWire = yield* Wired
   yield* Effect.acquireRelease(Effect.sync(() => holdClient(() => ownWire.client() as Client)), stop => Effect.sync(stop))
@@ -51,7 +51,7 @@ export const components={content:definePlugin({name:"content",needs:[navigation,
   *  component — it no longer hangs inside the files row's vault group, whose
   *  lifetime it used to share. */
  sidebar:definePlugin({name:"sidebar", needs:[Slots,navigation,trashState], apply:Effect.gen(function*(){
- yield* (yield* Slots).register("sidebar.entry", { place: "foot", body: Trash, rail: TrashRail })
+ yield* (yield* Slots).register("sidebar.entry", { place: "foot", body: Trash })
 })})}
 
 export { surface } from "./surface.ts"

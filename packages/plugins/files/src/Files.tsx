@@ -57,7 +57,6 @@ const DIR = `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP}`
 const NO_BROKEN: ReadonlyMap<string, BrokenFile> = new Map()
 
 interface TreeView {
-  readonly closeDrawer: () => void
   readonly isActive: (file: string) => boolean
   readonly broken: ReadonlyMap<string, BrokenFile>
   /** Directories the reader has unfolded, and this browser remembers. Absent =
@@ -122,7 +121,6 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
   const toggle = (path: string) => toggleFolder(path, dirsIn(tree()))
 
   const view: TreeView = {
-    closeDrawer: () => props.onClose(),
     isActive,
     get broken() {
       return (servedDirectory()?.broken() ?? NO_BROKEN)
@@ -241,9 +239,6 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
         onFocus={() => { void NewMenu.preload() }}
         onPointerDown={() => { shutting = menu() !== null }}
         onClick={(event) => {
-          // The sidebar body puts the phone drawer away on any click that
-          // bubbles to it; opening a menu is not leaving.
-          event.stopPropagation()
           if (shutting) { shutting = false; setMenu(null); return }
           if (menu() !== null) { setMenu(null); return }
           openMenu(event.currentTarget, openingOfPress(event))
@@ -429,10 +424,7 @@ function Dir(props: {
           data-testid={TESTID.fileDirToggle}
           aria-expanded={folded() ? "false" : "true"}
           aria-label={folded() ? `Expand ${props.row.name}` : `Collapse ${props.row.name}`}
-          onClick={(event) => {
-            event.stopPropagation()
-            props.view.toggle(props.row.path)
-          }}
+          onClick={() => props.view.toggle(props.row.path)}
         >
           <span class={`${CONTROL} text-muted`} aria-hidden="true">
             {/* Same weight as the glyphs beside it, not a font triangle at
@@ -478,7 +470,7 @@ function File(props: {
   readonly row: Extract<FileRow, { kind: "file" }>
   readonly view: TreeView
 }) {
-  const carry = createCarry(() => ({ kind: "files.path", path: props.row.file } satisfies CarriedPath), landings, { onLift: props.view.closeDrawer })
+  const carry = createCarry(() => ({ kind: "files.path", path: props.row.file } satisfies CarriedPath), landings)
   // Only the ⚠ is asked of the kind here, and it is not one of `./file/kinds.ts`
   // answers: a file that could not be READ is a fact about this row's file, and
   // only an outline's unreadability costs the reader a tree.

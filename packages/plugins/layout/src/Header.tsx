@@ -98,7 +98,6 @@
 import { TESTID } from "olai-plugin-layout/testids"
 import { For, Show } from "solid-js"
 
-import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { Indicator } from "./Indicator.tsx"
 import { LAYER } from "@olai/web/client/layer.ts"
 import { Leaf } from "@olai/web/client/Leaf.tsx"
@@ -110,20 +109,13 @@ import { Health } from "./Health.tsx"
 import { PluginViewer } from "./Seats.tsx"
 
 import { connectionReadout } from "@olai/web/client/wire.ts"
-import { desktop, sidebarOpen } from "./layout/live.ts"
+import { desktop } from "./layout/live.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { Tools } from "./Tools.tsx"
 
 export function Header(props: {
   readonly ref?: (element: HTMLElement) => void
   readonly slots: RendererSlots
-  /** When a sidebar exists: whether its sheet is open, and the way to toggle
-   *  it. Absent on the screens with no sidebar (error report, waiting), where
-   *  there is nothing to put away and no burger to draw. */
-  readonly menu?: {
-    readonly open: boolean
-    readonly onToggle: () => void
-  }
   /** Whether a directory column is present. The e2e settle probe keys on this
    *  (`data-layout="docked"`) so a phone can settle without opening the sheet. */
   readonly docked?: boolean
@@ -133,12 +125,8 @@ export function Header(props: {
   // for the same absence itself (`./router.tsx`'s `useMaybeGo`) and this bar
   // holds no fact about search at all.
 }) {
-  /** THE NAME'S CELL on a desktop stands over the column under it: as wide as
-   *  the sidebar while one is mounted (`--width-sidebar`, which is the rail's
-   *  width while the column is minimized), and its own width with none. A
-   *  railed cell is the leaf alone, centred over the rail; the name stays the
-   *  heading's words for whoever reads them rather than looks. */
-  const railed = () => desktop() && props.menu !== undefined && !sidebarOpen()
+  /** THE NAME'S CELL on a desktop stands over the list column under it, as
+   *  wide as the fixed list (`--width-list`). */
   return (
     <>
     <header ref={props.ref}
@@ -152,37 +140,14 @@ export function Header(props: {
       data-testid={TESTID.appHeader}
       data-layout={props.docked ? "docked" : "chrome-only"}
     >
-      {/* Each state names its own padding and nothing overrides anything: a
-          `md:px-0` beside `md:pl-4 md:pr-2` loses to them in Tailwind's order
-          and the railed leaf sat off the rail's centre (`./layout/entry.ts`
-          says why two classes on one property are a trap). */}
-      <div class={["flex shrink-0 items-center gap-2", {
-          "md:w-[var(--width-sidebar)]": props.menu !== undefined,
-          "md:pl-4 md:pr-2": !railed(),
-          "md:justify-center": railed(),
-        }]}>
-        <Show when={props.menu}>
-          {(menu) => (
-            <button
-              type="button"
-              class={`${TARGET_BOX} -ml-1 inline-flex items-center justify-center rounded-control text-muted hover:text-ink md:hidden`}
-              data-testid={TESTID.sidebarToggle}
-              data-open={String(menu().open)}
-              aria-expanded={menu().open ? "true" : "false"}
-              aria-label={menu().open ? "Hide sidebar" : "Show sidebar"}
-              onClick={() => menu().onToggle()}
-            >
-              <span aria-hidden="true" class="text-title leading-none">☰</span>
-            </button>
-          )}
-        </Show>
+      <div class="flex shrink-0 items-center gap-2 md:w-[var(--width-list)] md:pl-4 md:pr-2">
         <h1 class={`${WORDMARK} min-w-0`}>
           <Leaf class="size-4 shrink-0 text-accent" />
           {/* The deployment's own word once the server has said it
               (`named.ts`): `olai [machine]`, so a laptop's olai and a
               NUC's are two bars a person can tell apart. The shell's word
               while it has not — a first paint, not a wrong name. */}
-          <span class={["truncate", { "sr-only": railed() }]}>{calledApp() ?? "olai"}</span>
+          <span class="truncate">{calledApp() ?? "olai"}</span>
         </h1>
       </div>
 
@@ -247,7 +212,7 @@ export function Header(props: {
             thing they may need there is the theme or the type. Which plugins
             an instance runs is not actionable on a page that could not draw
             itself, and the phone bar has no room for a chip that is not. */}
-        <Show when={!desktop() && props.menu === undefined}>
+        <Show when={!desktop()}>
           <Tools slots={props.slots} where="header" mobileWithoutSidebar />
         </Show>
         {/* LAST: who is looking, top right — the one seat in this bar that

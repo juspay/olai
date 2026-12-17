@@ -30,19 +30,6 @@ export interface Room {
   readonly data?: () => Readonly<Record<`data-${string}`, string>>
 }
 export const rooms = location<Room>("layout.rooms")
-/** Transitional notebook inputs, removed as content readings become services.
- * The contract imports no sidebar implementation. */
-export interface SidebarProps {
-  readonly Resize:()=>JSX.Element
-  readonly foot?: JSX.Element
-  readonly open: boolean
-  readonly onClose: () => void
-}
-export interface SidebarSeat {
-  readonly Sidebar: (props: SidebarProps) => JSX.Element
-  readonly Rail: () => JSX.Element
-}
-export const sidebar = location<SidebarSeat>("layout.sidebar", "one")
 
 /** Where a tool's door is drawn: the desktop bar (`header`), the foot of the
  *  desktop health popover (`health`), or the phone drawer's foot (`closet`). */
@@ -92,7 +79,7 @@ export const deployment = serviceTag<{
  * and render its own diagnosis. Layout knows neither files nor domain errors. */
 export const contentStatus = location<{readonly ready:()=>boolean;readonly Message:()=>JSX.Element}>("layout.content-status")
 
-export const overlays = location<(props:{readonly toggleDirectory:()=>void})=>JSX.Element>("layout.overlays")
+export const overlays = location<() => JSX.Element>("layout.overlays")
 
 /**
  * THE PHONE'S THUMB BAR — a row of doors pinned to the bottom of a handset,
@@ -154,19 +141,9 @@ export interface Shell {
    *  answer to: such a device types on a keyboard drawn over the page, with
    *  no Shift beside its Return. */
   readonly thumb: Accessor<boolean>
-  readonly sidebarOpen: Accessor<boolean>
-  readonly setSidebarOpen: (open: boolean) => void
-  readonly toggleSidebar: () => void
-  /** Put the sidebar in view — the column out of its rail on a desktop, the
-   *  drawer on a phone — for a control outside it that opens something in it
-   *  (an empty page's `New outline` opening the files row's path box). */
-  readonly revealSidebar: () => void
-  /** Live width, clamped to the current viewport. */
-  readonly sidebarWidth: Accessor<number>
-  readonly setSidebarWidth: (px: number, opts?: SetOptions) => void
-  /** Put the directory column back to its default width — the palette's
-   *  command. */
-  readonly resetSidebarWidth: () => void
+  /** Put the room's list in view: a no-op while a column is on screen, and
+   *  otherwise a whole-window trip to the list room's home. */
+  readonly revealList: () => void
   /**
    * A PAGE DRAWN WITHOUT THE PHONE'S THUMB BAR, for as long as it is in front
    * — the chat's own page, whose foot is its box. Read in a tracking scope;

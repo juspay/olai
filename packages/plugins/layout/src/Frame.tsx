@@ -21,11 +21,11 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { TipFloor } from "@olai/web/client/Tip.tsx"
 import { TESTID as LAYOUT_TESTID } from "./testids.ts"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
-import { contentStatus,overlays,sidebar,thumbs } from "./index.ts"
+import { contentStatus,overlays,rooms,thumbs } from "./index.ts"
+import { PRESSES_OPEN_THE_WINDOW } from "olai-plugin-navigation/places"
 import {
 createMemo,
 For,
-onCleanup,
 onSettled,
 Show
 } from "solid-js"
@@ -38,13 +38,13 @@ import { Panes } from "olai-plugin-layout/pane/Panes.tsx"
 import { PluginBanners } from "./Chrome.tsx"
 import { PluginsMounted } from "./Mounted.tsx"
 import { connectionCard, connectionReadout, loadingPlugins, switchingPlugins } from "@olai/web/client/wire.ts"
-import { desktop } from "./layout/live.ts"
-import { drawerOpen as menuOpen,setDrawerOpen as setMenuOpen,sidebarOpen,thumbBar,thumbSeat,toggleSidebar } from "./layout/live.ts"
+import { desktop,thumbBar,thumbSeat } from "./layout/live.ts"
 import { SHELL_LONE,SHELL_SPLIT } from "olai-plugin-layout/sheet"
 import { RouterProvider } from "olai-plugin-navigation/routing"
 import { Header } from "./Header.tsx"
-import { SidebarHandle } from "./layout/Handle.tsx"
-import { Tools } from "./Tools.tsx"
+import { RoomThumbs } from "./Rooms.tsx"
+import { paneHrefs } from "./rooms-owner.ts"
+import { besideOf,frontOf } from "./rooms.ts"
 
 export default function Frame(props: { readonly slots: RendererSlots; readonly router: import("olai-plugin-navigation/contract").Navigation }) {
   let header: HTMLElement | undefined
@@ -62,13 +62,11 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
   // change, and the plugin card says that one (juspay/olai#769).
   const freeze = createFreeze(connectionReadout, loadingPlugins)
 
-  // The phone drawer is this frame's for as long as it is drawn — a signal in
-  // `./layout/live.ts` so `layout.shell`'s `revealSidebar` can open it from a
-  // control outside the sidebar. It starts shut, and it leaves shut: the
-  // frame's cleanup shuts it.
-  onCleanup(() => setMenuOpen(false))
-
   const split = router.split
+  const allRooms = () => props.slots.read(rooms).map((one) => one.value)
+  const panes = () => paneHrefs(router)
+  const column = () => desktop() ? besideOf(frontOf(allRooms(), panes()), panes()) : undefined
+  const seated = () => allRooms().length > 0 || props.slots.read(thumbs).length > 0
   /** WHEN A SPLIT IS COLUMNS: on a desktop. The same list below `md` is one
    *  page with a strip of tabs over it, which is a LONE page's sheet
    *  (`./pane/Panes.tsx` draws the strip and says why the box must grow). */
@@ -94,9 +92,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
           top layer rather than a box with a number on it. */}
       <Offline readout={connectionReadout()} memory={focus} freeze={freeze} card={connectionCard} />
       <PluginChange changing={switchingPlugins} outage={freeze.frozen} memory={focus} status={() => connectionReadout().status} card={connectionCard} />
-      <For each={props.slots.read(overlays)}>{({value: Overlay})=><Overlay
-        toggleDirectory={()=>{if(desktop())toggleSidebar();else setMenuOpen(!menuOpen())}}
-      />}</For>
+      <For each={props.slots.read(overlays)}>{({value: Overlay})=><Overlay />}</For>
       {/* No ground of its own: `html` is already ink (./styles.css), and what
           shows through here — the strip under a sticky spine on a page taller
           than the viewport — is that same forest either way. */}
@@ -108,14 +104,6 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
         <Header ref={element => { header = element }}
           slots={props.slots}
           docked={true}
-          menu={
-            props.slots.read(sidebar).length > 0
-              ? {
-                  open: menuOpen(),
-                  onToggle: () => setMenuOpen(!menuOpen()),
-                }
-              : undefined
-          }
         />
         <PluginBanners />
         {/* A SPLIT IS COLUMNS ONLY ON A DESKTOP. Below `md` the same list is
@@ -135,33 +123,22 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
                       // Split columns own scrolling. In particular, sticky
                       // children after a resize must not extend document overflow.
                       "md:overflow-clip": split(),
-                      // THE COLUMNS: the directory and the page. The width is
-                      // the token `layout/css.ts` publishes, so the grid and
-                      // the column it holds read one number.
-                      "md:grid-cols-[var(--width-sidebar)_1fr]": props.slots.read(sidebar).length > 0,
+                      "md:grid-cols-[var(--width-list)_1fr]": column() !== undefined,
                       [SHELL_LONE]: !columns(),
                     }]}
                   >
-                    <For each={props.slots.read(sidebar)}>{({ value: parts }) => <>
-                    <Show when={desktop() && !sidebarOpen()}>
-                      <parts.Rail />
+                    <Show when={column()} keyed>
+                      {room => (
+                        <nav
+                          aria-label={room.label}
+                          data-testid={LAYOUT_TESTID.column}
+                          data-room={room.id}
+                          class="olai-frame sticky top-[var(--height-header)] flex h-[calc(100dvh-var(--height-header))] w-full flex-col overflow-y-auto border-r border-rule px-2 pb-3 pt-2"
+                        >
+                          {room.List?.()}
+                        </nav>
+                      )}
                     </Show>
-                    <div style={{ display: desktop() && !sidebarOpen() ? "none" : "contents" }}>
-                      <parts.Sidebar
-                        Resize={SidebarHandle}
-                        open={desktop() ? true : menuOpen()}
-                        onClose={() => setMenuOpen(false)}
-                        foot={
-                          // THE CLOSET, on a phone: the two doors the header
-                          // cannot afford a chip for. Plugins under
-                          // preferences, which is the order the desktop bar
-                          // reads left to right — a reader who learnt one
-                          // arrangement does not have to learn a second.
-                          desktop() ? undefined : <Tools slots={props.slots} where="closet" />
-                        }
-                      />
-                    </div>
-                    </>}</For>
                     <div class="min-w-0 bg-paper">
                       {/* The tabs over these panes are drawn in the bar
                           (`./Header.tsx`), so nothing stands between it and a
@@ -186,13 +163,15 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
             (`thumbBar`, the one fact this and the clearance read): one
             subtree whose visibility changes, not every plugin's door rebuilt
             each time a keyboard goes up. */}
-        <Show when={thumbSeat(props.slots.read(thumbs).length > 0)}>
+        <Show when={thumbSeat(seated())}>
           <nav
-            hidden={!thumbBar(props.slots.read(thumbs).length > 0)}
+            hidden={!thumbBar(seated())}
             class={`fixed inset-x-0 bottom-0 ${LAYER.strip} olai-frame flex items-stretch pb-[env(safe-area-inset-bottom,0px)] shadow-[inset_0_1px_0_var(--color-rule)] md:hidden`}
             data-testid={LAYOUT_TESTID.thumbs}
-            aria-label="Quick access"
+            aria-label="Main"
+            {...PRESSES_OPEN_THE_WINDOW}
           >
+            <RoomThumbs slots={props.slots} />
             <For each={[...props.slots.read(thumbs)].sort((a, b) => a.value.order - b.value.order)}>
               {({ value: door }) => <door.body />}
             </For>

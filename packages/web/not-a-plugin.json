@@ -10,9 +10,6 @@
     "src/client/keys.ts": 2,
     "src/host/loading.ts": 1
   },
-  "sidebar": {
-    "src/client/keys.ts": 3
-  },
   "//now": "The time word (a variable or Date.now()), never the Now plugin.",
   "now": {
     "src/client/ago.ts": 3,

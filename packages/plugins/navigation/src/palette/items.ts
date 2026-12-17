@@ -18,8 +18,6 @@ import type { JSX } from "@solidjs/web"
 export type PaletteAction =
   | { readonly kind: "route"; readonly route: Route }
   | { readonly kind: "shortcuts" }
-  | { readonly kind: "toggle-sidebar" }
-  | { readonly kind: "reset-sidebar-width" }
   | { readonly kind: "close-pane" }
   | { readonly kind: "run"; readonly run: () => Promise<PaletteRunResult> }
   /**
@@ -231,28 +229,12 @@ export const SHELL_ITEMS: ReadonlyArray<PaletteItem> = [
     search: "go to trash archive archived put away restore put back",
   },
   {
-    id: "panel-sidebar",
-    label: "Toggle sidebar",
-    hint: "⌘\\",
-    action: { kind: "toggle-sidebar" },
-    taking: atOnce,
-    search: "toggle sidebar rail directory",
-  },
-  {
     id: "shortcuts",
     label: "Keyboard shortcuts",
     hint: "All keys",
     action: { kind: "shortcuts" },
     taking: atOnce,
     search: "keyboard shortcuts keys help reference bindings",
-  },
-  {
-    id: "reset-sidebar-width",
-    label: "Reset sidebar width",
-    hint: "Back to default",
-    action: { kind: "reset-sidebar-width" },
-    taking: atOnce,
-    search: "reset sidebar width default size",
   },
   {
     id: "close-pane",

@@ -71,32 +71,19 @@ export interface NowPart {
 export const nowPart = location<NowPart>("now.part", "many")
 
 /**
- * WHAT ANOTHER PLUGIN HANGS ON NOW'S SIDEBAR ENTRY: one occupant. A mark (the
- * chip after the word, the words the row is said with, and the word's own ink
- * and weight), a control beside the row, a body under it. Now draws its row
- * with whatever the seat hands it and knows nothing of what it means; it puts
- * the body away while Now is in front.
+ * WHAT ANOTHER PLUGIN HANGS ON NOW'S ROOM: one occupant. The words the room is
+ * said with, the number on its badge, and facts for a scenario. Now knows
+ * nothing of what they mean.
  */
 export interface EntryMark {
-  /** The row said to a reader, e.g. `Now — 3 overdue, 2 due today`; absent is
+  /** The room said to a reader, e.g. `Now, 3 overdue, 2 due today`; absent is
    *  the plain word. */
   readonly said: () => string | undefined
-  /** The word's ink and weight, e.g. `font-medium text-alarm`; `""` is the
-   *  row's own. */
-  readonly ink: () => string
-  /** The chip after the word. */
-  readonly Chip: () => JSX.Element
-  /** The number on the phone's Now button; `0` draws none. */
+  /** The number on the room's badge; `0` draws none. */
   readonly count: () => number
-  /** Facts the occupant states about the row, as `data-` attributes on it
-   *  and on the phone button (e.g. `{ "data-owed": "overdue" }`). */
+  /** Facts the occupant states about the room, as `data-` attributes on it
+   *  (e.g. `{ "data-owed": "overdue" }`). */
   readonly data: () => Readonly<Record<`data-${string}`, string>>
-  /** The rail's dot paint, `""` for none. */
-  readonly dot: () => string
-  /** The control beside the row. */
-  readonly Fold: () => JSX.Element
-  /** Under the row. */
-  readonly Body: () => JSX.Element
 }
 export const entryMark = location<EntryMark>("now.entry-mark", "one")
 
