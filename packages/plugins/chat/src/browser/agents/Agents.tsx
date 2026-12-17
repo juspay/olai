@@ -15,11 +15,10 @@
  * click, or *Open beside* in the row's `•••`, puts the conversation in the pane
  * to the right instead (`besideAgent`).
  *
- * THE ROW'S HREF IS THE CHAT'S OWN PAGE. Every gesture a link has — *Open in
- * new tab* in the `•••` and in the link menu, `Cmd`/`Ctrl` + click, a middle
- * button — is the browser following that href in a tab of its own, and the
- * plain press goes through `focusAgent`, which can find the tab that already
- * holds this chat.
+ * THE ROW'S HREF IS THE CHAT'S OWN PAGE. The browser's own gestures for a
+ * link — `Cmd`/`Ctrl` + click and a middle button — follow that href in a
+ * browser tab, and the plain press goes through `focusAgent`, which finds the
+ * pane that already holds this chat.
  */
 import { ChatName } from "./ChatName.tsx"
 import { sentMarks } from "./sent.ts"

@@ -790,9 +790,9 @@ When("I fold node agent {string}", async function (this: OlaiWorld, node: string
     `no fold of ${node} to be drawn`);
 });
 
-/** THE ROW'S OWN FACES, IN THE TAB IN FRONT. A press on a chat opens its own
- *  tab, and the tab it was pressed from is drawn still — so a face addressed
- *  across the whole window is two elements, neither of them wrong. */
+/** THE ROW'S OWN FACES, IN THE FRONT LANE. A press on a chat opens its own
+ *  page, and a page beside it is still drawn — so a face addressed across the
+ *  whole window is two elements, neither of them wrong. */
 const asideFor = (world: OlaiWorld, node: string) =>
   world.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
 const startFor = (world: OlaiWorld, node: string) =>

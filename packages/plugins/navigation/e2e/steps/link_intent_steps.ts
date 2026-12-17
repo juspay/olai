@@ -18,9 +18,9 @@ const AGENT_STANDING = selector(PLUGIN_TESTID.agentStanding)
 const NODE_GUTTER = selector(PLUGIN_TESTID.nodeGutter)
 const NOTE_MARK = selector(PLUGIN_TESTID.noteMark)
 
-/** Each surface's link — in the tab in front where the surface is a page's
- *  own (a tab behind may draw the same page), in the window where it is the
- *  window's (the palette, the sidebar's rail and roster, a hover card). */
+/** Each surface's link — in the front lane where the surface is a page's
+ *  own (a pane behind may draw the same page), in the window where it is the
+ *  window's (the palette, the list column and roster, a hover card). */
 const link = (world: OlaiWorld, surface: string) => {
   const page = world.frontLane()
   switch (surface) {

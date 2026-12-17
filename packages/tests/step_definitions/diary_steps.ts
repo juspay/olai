@@ -266,7 +266,7 @@ const thatTab = (world: OlaiWorld): string => {
 };
 
 /** Watch the sockets this page opens from now on, and keep the latest tab id
- *  they carry: a page load mints a new tab, so after the next load this is
+ *  they carry: a page load mints a fresh id, so after the next load this is
  *  that page's. */
 When("I watch which tab this page dials as", function (this: OlaiWorld) {
   const state: { tab?: string } = {};

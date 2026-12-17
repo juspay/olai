@@ -41,9 +41,9 @@ const env = (name: string): string => {
 
 /** THE POINTER RESTS IN THE BAR'S TOP-LEFT CORNER for every still: inside the
  *  header, left of the app's name, where nothing is drawn for being pointed
- *  at. Not in the sidebar's box, which draws its `+` buttons and chevrons
- *  while the pointer is in it; not in a pane, which draws its close button;
- *  and on no control, link or row. Under the palette it rests on the scrim. */
+ *  at. Not in the list column, which draws its `+` buttons and chevrons while
+ *  the pointer is in it; not in a pane, which draws its close button; and on
+ *  no control, link or row. Under the palette it rests on the scrim. */
 const shoot = async (page: Page, out: string, name: string): Promise<void> => {
   await page.mouse.move(4, 4)
   await page.waitForTimeout(500)
@@ -115,10 +115,9 @@ const stills = async (): Promise<void> => {
   await page.goto(`${base}/house.olai`)
   await page.locator('[data-testid="file-list"]').waitFor()
   await page.getByRole("checkbox", { name: "Show finished" }).check()
+  await page.locator('[data-testid="node"][data-node-id="kitchen"] [data-testid="node-title"]').first().click({ position: { x: 30, y: 10 } })
   await page.getByRole("button", { name: "Start an agent" }).first().click()
   await page.locator('[data-testid="chat-input"]').waitFor()
-  await page.waitForTimeout(2500)
-  await page.getByRole("button", { name: /Open beside/ }).first().click()
   await page.waitForTimeout(2500)
   for (const exchange of EXCHANGES) {
     const input = page.locator('[data-testid="chat-input"]').last()
@@ -156,8 +155,6 @@ const recording = async (): Promise<void> => {
   writeFileSync(join(raw, "lead"), String((Date.now() - started) / 1000))
   await page.waitForTimeout(1200)
 
-  await page.getByRole("button", { name: "Collapse sidebar" }).click()
-  await page.waitForTimeout(800)
   await page.getByRole("checkbox", { name: "Show finished" }).check()
   await page.waitForTimeout(1200)
 
@@ -168,7 +165,7 @@ const recording = async (): Promise<void> => {
   await page.mouse.click(900, 600)
   await page.waitForTimeout(1500)
 
-  await page.getByText("¶").nth(1).click()
+  await page.getByText("¶").first().click()
   await page.waitForTimeout(1000)
   await page.getByRole("link", { name: "cabinets", exact: true }).first().click()
   await page.getByText("Corner carousel").first().waitFor()
@@ -179,8 +176,6 @@ const recording = async (): Promise<void> => {
 
   await page.getByRole("button", { name: "Start an agent" }).first().click()
   await page.locator('[data-testid="chat-input"]').waitFor()
-  await page.waitForTimeout(2500)
-  await page.getByRole("button", { name: /Open beside/ }).first().click()
   await page.waitForTimeout(2500)
   const input = page.locator('[data-testid="chat-input"]').last()
   await input.click()

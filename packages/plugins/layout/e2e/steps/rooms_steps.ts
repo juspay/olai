@@ -85,8 +85,8 @@ Then("a phone has no menu button and no drawer", async function (this: OlaiWorld
 
 Then("the column has no resize handle or collapse button", async function (this: OlaiWorld) {
   const column = this.wholeWindow().locator(`${COLUMN}${attr("data-room", "files")}`)
-  assert.equal(await column.getByRole("button", { name: "Collapse sidebar" }).count(), 0, "the column draws a collapse button")
-  assert.equal(await column.getByRole("button", { name: "Resize sidebar" }).count(), 0, "the column draws a resize handle")
+  assert.equal(await column.getByRole("button", { name: /collapse/i }).count(), 0, "the column draws a collapse button")
+  assert.equal(await column.getByRole("button", { name: /resize/i }).count(), 0, "the column draws a resize handle")
 })
 
 Then("the shortcuts list says {string} as {string}", async function (this: OlaiWorld, said: string, keys: string) {

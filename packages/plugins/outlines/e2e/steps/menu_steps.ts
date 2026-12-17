@@ -652,9 +652,8 @@ export const chooseFromNodeMenu = async (world: OlaiWorld, label: string): Promi
   await world.waitForFrame();
   await world.press(item);
   if (startingNode !== null) {
-    // IN THE TAB IN FRONT: a press on a chat opens that chat's own tab and
-    // the tab it was pressed from stays drawn, so this row's fold is two
-    // elements across the window and neither of them is the wrong one.
+    // IN THE FRONT LANE: a press on a chat opens that chat's own page in the
+    // pane in front, so a face addressed across the window is one element.
     const owned = world.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", world.nodeId(startingNode))}`);
     await world.waitUntil(async () => await owned.isVisible() || await world.wholeWindow().locator(NODE_MENU_SAID).isVisible(), "the start action to finish", HYDRATION_TIMEOUT);
     if (await owned.isVisible()) world.activeAgent = startingNode;

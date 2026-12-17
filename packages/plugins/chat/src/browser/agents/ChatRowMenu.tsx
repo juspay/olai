@@ -41,7 +41,7 @@ import { besideAgent } from "./focus.ts"
 import { navigation } from "../navigation.ts"
 
 /** *OPEN BESIDE* — the conversation into the pane to the right of the one with
- *  the caret, in the tab in front (`./focus.ts`'s `besideAgent`, the same
+ *  the caret, in the window in front (`./focus.ts`'s `besideAgent`, the same
  *  press `Alt` + click on the row makes). The sidebar's own word for it: the
  *  outline row's menu has no such entry, because there the row already is the
  *  page beside which it would open. */

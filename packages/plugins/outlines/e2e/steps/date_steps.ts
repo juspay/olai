@@ -46,8 +46,8 @@ When(
 
 /** The panel, the box, and the button — one spelling each, so the steps below
  *  cannot wait on them four slightly different ways. The picker is drawn in
- *  the page, so it is read in the tab in front; that none is open anywhere is
- *  read in the window ({@link anyPanel}). */
+ *  the page, so it is read in the pane in front; that none is open anywhere
+ *  is read in the window ({@link anyPanel}). */
 const panel = (world: OlaiWorld) => world.frontLane().locator(`${DATE_PICKER}:visible`);
 
 const anyPanel = (world: OlaiWorld) => world.wholeWindow().locator(`${DATE_PICKER}:visible`);

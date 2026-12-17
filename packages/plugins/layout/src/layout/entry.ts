@@ -25,7 +25,7 @@
  *
  * THE CURRENT-PAGE ROW IS A WASH OF INK, not of the accent. On one surface
  * the accent is spent on what a reader can press next — a link, the focus
- * ring, the one tab in front — and a row of the directory that wore it would
+ * ring, the current room word — and a row of the directory that wore it would
  * be the loudest thing in a column whose job is to be quiet. A wash of the
  * row's own ink, a step up from the hover, says "you are here" the way a
  * finder does; the weight says it again for a reader who cannot see the wash.

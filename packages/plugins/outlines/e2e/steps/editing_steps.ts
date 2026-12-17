@@ -165,8 +165,8 @@ When(
   async function (this: OlaiWorld, file: string) {
     // Not "I open the outline": that step waits for a TREE, and an outline
     // that holds nothing has no rows to draw one from — what it has instead is
-    // the line this feature is about. In the tab in front: a press in the
-    // sidebar opens the file in a tab of its own.
+    // the line this feature is about. In the pane in front: a press in the
+    // list opens the file in this pane.
     await this.showFiles();
     await this.outlineLink(file).click();
     await this.frontLane()
@@ -175,7 +175,7 @@ When(
   },
 );
 
-/** The empty outline's line in the tab in front: a tab behind may draw the
+/** The empty outline's line in the pane in front: a pane behind may draw the
  *  same empty outline (the front page is the first outline there is). */
 When("I start the first line", async function (this: OlaiWorld) {
   await this.press(this.frontLane().locator(START_LINE).first());
@@ -419,8 +419,8 @@ When("I click away from the editor", async function (this: OlaiWorld) {
   // Somewhere in the pane that is not a row: a blur, and nothing else — and
   // then the caret LEAVES, which is the same receipt the keys wait for and for
   // the same reason: a blur commits through the same queue, so a draft still
-  // open on that line is this tab still waiting to hear. THE TAB IN FRONT'S
-  // pane: a tab behind keeps its own panes drawn.
+  // open on that line is this pane still waiting to hear. THE FRONT PANE: a
+  // pane behind keeps its own panes drawn.
   await leavingTheLine(
     this,
     async () => {

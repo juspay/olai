@@ -60,7 +60,7 @@ export const focusAgent = (nav: PressDoors, row: Row): void => {
 /**
  * ...AND THE OTHER PRESS: `Alt` + click on a row, or *Open beside* in its
  * `•••`. The conversation goes in the pane to the right of the one with the
- * caret, in the tab in front, reusing a pane already there — and where a pane
+ * caret, in the window in front, reusing a pane already there — and where a pane
  * of this tab already shows it, that pane is focused instead, the drawn-once
  * rule (`./beside.ts`).
  *

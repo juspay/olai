@@ -44,8 +44,8 @@ import {
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-/** THE CONTENTS OF THE TAB IN FRONT: a document gone to from the sidebar
- *  opens in a tab of its own, and the one behind keeps its contents drawn. */
+/** THE CONTENTS OF THE PAGE IN FRONT: a document opened from the list
+ *  opens in the pane in front, and the one behind keeps its contents drawn. */
 const contents = (world: OlaiWorld) => world.frontLane().locator(TOC);
 
 /** One line of the contents, or one heading of the document, in the form the

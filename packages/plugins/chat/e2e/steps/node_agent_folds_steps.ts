@@ -46,9 +46,9 @@ const standing = (world: OlaiWorld, node: string) => world.node(node).locator(`$
 const chatPageOf = (world: OlaiWorld, node: string) =>
   world.frontLane().locator(`${selector(PLUGIN_TESTID.chatPage)}${attr("data-item", world.nodeId(node))}`);
 
-/** IN THE TAB IN FRONT, like every other face step: a press on a chat leaves
- *  the tab it was pressed from drawn behind, and a conversation found there
- *  is one nobody is looking at. */
+/** IN THE FRONT LANE, like every other face step: a press in the window may
+ *  leave another page behind it, and a conversation found there is one nobody
+ *  is looking at. */
 export const onConversationPage = async (world: OlaiWorld, node: string) =>
   (await world.frontLane().locator(`${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}`).count()) > 0
   || (await chatPageOf(world, node).count()) > 0;
@@ -70,15 +70,14 @@ const conversationFace = (world: OlaiWorld, node: string) =>
   `:is(${ZOOM_TITLE}${attr("data-node-id", world.nodeId(node))}, ${selector(PLUGIN_TESTID.chatPage)}${attr("data-item", world.nodeId(node))})`;
 
 /**
- * THE PAIR A PRESS ON A CHAT MADE, PUT AWAY — so that the outline can be what
- * the tab in front SHOWS, rather than a third thing beside it.
+ * THE OTHER PANES AROUND A CONVERSATION, PUT AWAY — so that the outline can be
+ * what the front lane SHOWS, rather than a third thing beside it.
  *
- * That press opens a tab holding two panes: the node's zoom page beside the
- * chat's own page. A press in the sidebar moves ONE PANE, so the other half
- * would be left standing there — and the node's zoom page draws the same row,
- * with the same standing control and the same fold under it. The tab in front
- * would hold the row twice, and every step asking for "the fold of kitchen"
- * would be asking a question with two answers.
+ * An *Open beside* press puts the chat in a pane beside the one the caret is
+ * in. The node's zoom page draws the same row, with the same standing control
+ * and the same fold under it, so the front lane would hold the row twice and
+ * every step asking for "the fold of kitchen" would be asking a question with
+ * two answers.
  *
  * THE × ON THE PANE'S HEADER is what a person has for a pane they are done
  * with, and it is the gesture to use here rather than opening the outline in
@@ -142,7 +141,7 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
       await link.click();
     }
     await world.waitUntil(async () => !(await onConversationPage(world, node)),
-      `the outline to take the place of ${node}'s conversation in the tab in front`,
+      `the outline to take the place of ${node}'s conversation in the front lane`,
       HYDRATION_TIMEOUT);
   }
   // THE DOOR PROMISES THE OUTLINE, not just an address: a step that presses
@@ -207,7 +206,7 @@ const pressTheFoldOpen = async (world: OlaiWorld, node: string) => {
 };
 
 /** EITHER FACE OF THE CONVERSATION — the fold below its outline row, or its
- *  own page in a pane of the tab in front (a restored desk, an *Open
+ *  own page in a pane of the front lane (a restored layout, an *Open
  *  beside*). For a step that only needs the conversation to be addressable:
  *  a conversation is drawn once, so where a pane already holds its page the
  *  row's fold is one line saying so and there is nothing to unfold.

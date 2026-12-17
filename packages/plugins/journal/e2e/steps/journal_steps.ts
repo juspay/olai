@@ -117,7 +117,7 @@ Then("no journal page is drawn", async function (this: OlaiWorld) {
 // ── what a day holds ───────────────────────────────────────────────────
 
 /** The outlines that had something on this day, in the order they are drawn
- *  — in the tab in front: a day pressed in the calendar opens in a tab of its
+ *  — in the front lane: a day pressed in the calendar opens in a pane of its
  *  own, and the day it was pressed from stays drawn behind. */
 Then(
   "the day groups are {string}",

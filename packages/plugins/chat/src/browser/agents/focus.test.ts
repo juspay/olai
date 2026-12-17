@@ -74,7 +74,7 @@ describe("Alt + click, Alt + Shift + click, and Open beside", () => {
     return { nav, asked }
   }
 
-  test("the chat goes to the right of the pane with the caret, in the tab in front", () => {
+  test("the chat goes to the right of the pane with the caret, in the window in front", () => {
     const { nav, asked } = doors([HOUSE, INSTALL], 0)
     besideAgent(nav, row())
     expect(asked).toEqual([`right of 0: ${JSON.stringify(CHAT)}`])

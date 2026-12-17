@@ -169,17 +169,17 @@ export const createConversation = (
     return view
   })
   /**
-   * THE PAGE SAYS IT IS READING — WHILE IT IS DRAWN, IN THE TAB IN FRONT. The
+   * THE PAGE SAYS IT IS READING — WHILE IT IS DRAWN, IN THE FRONT LANE. The
    * rows above are the followed pair's kept reading (what that asks of the
    * server is `../../wire/session.ts`'s `PanelAddress`); this is the same
    * pair asked for as the node's current chat, which opens or wakes it and
    * holds its seat. A seat is held by a chat on screen,
    * and a view that is not on screen gives the claim up and keeps the rows:
-   * a fold folded shut, and a view in a tab behind. A Chats press makes a tab
-   * for every chat it goes to, and a seat held by each of them would keep
+   * a fold folded shut, and a view behind another pane. A Chats press opens a
+   * page for every chat it goes to, and a seat held by each of them would keep
    * every chat a person has visited awake and fill the eight; so would every
    * conversation folded under its row on the page in front. Opening the fold
-   * or coming back to the tab takes the claim again, which wakes a chat that
+   * or coming back to the page takes the claim again, which wakes a chat that
    * slept meanwhile, as opening its page does. Only its state is subscribed,
    * and nothing reads it: its subscription is the claim.
    */

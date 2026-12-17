@@ -7,8 +7,8 @@ export const UPCOMING: ReadonlyArray<UpcomingGroup> = [
     heading: "For Markdown documents",
     entries: [
       {
-        words: "Documents beside outlines in the sidebar and on the home page",
-        after: ". Today the sidebar lists documents in a section named <strong>Reference</strong>.",
+        words: "Documents and outlines in one list, and on the home page",
+        after: ". Today the Files list groups documents under <strong>Documents</strong>.",
         issue: 712,
       },
       { words: "A document editor with a preview", after: ". Today you edit a document as plain text.", issue: 713 },

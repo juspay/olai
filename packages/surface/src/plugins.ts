@@ -234,7 +234,7 @@ export const BuiltPlugin = Schema.Struct({
    * offer, which is the plugin's fact for the same reason the words are.
    *
    * OPTIONAL, and that is load-bearing rather than tidy. A required field here
-   * fails DECODE for a new tab talking to an older server, and the roster's
+   * fails DECODE for a new client talking to an older server, and the roster's
    * failed arm is what the browser's subscribe licence is read out of — so one
    * missing key would take every plugin's mount down, not just this one's.
    * Absent is also the ordinary state: a plugin that wakes nobody declares

@@ -1,5 +1,5 @@
 Feature: Browser history survives changes to the plugins serving its pages
-  # ONE PANE'S HISTORY, walked inside the tab in front: the pane moves by
+  # ONE PANE'S HISTORY, walked inside the pane in front: the pane moves by
   # reading on, the heading the day page draws over a file's rows.
   @scratch:journal
   Scenario: Back reaches an unavailable journal route and Forward survives its restoration

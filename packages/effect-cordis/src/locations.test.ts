@@ -3,7 +3,7 @@ import { Deferred, Effect, Exit, Scope } from "effect"
 import { location, locationReference, locations } from "./locations.ts"
 
 const root = location<string>("root", "one")
-const side = location<string>("layout.sidebar", "one")
+const side = location<string>("layout.sample", "one")
 const list = location<string>("sidebar.sections")
 const run = <A>(scope: Scope.Scope, effect: Effect.Effect<A, never, Scope.Scope>) => Effect.runPromise(Scope.provide(effect, scope))
 const close = (scope: Scope.Closeable) => Effect.runPromise(Scope.close(scope, Exit.void))

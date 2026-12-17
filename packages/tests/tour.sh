@@ -48,7 +48,7 @@ switched_off() {
 
 tour() {
   local mode=$1
-  root=$(mktemp -d /tmp/olai-tour.XXXXXX)
+  root=$(mktemp -d "${TMPDIR:-/tmp}/olai-tour.XXXXXX")
   mkdir -p "$root"/{vault,home,state,config,data,cache,out,raw}
   mkdir -m 700 "$root/runtime"
 

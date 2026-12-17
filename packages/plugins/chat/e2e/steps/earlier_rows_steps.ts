@@ -3,7 +3,7 @@
  *
  * A page draws the newest rows of the conversation it is handed and puts the
  * rest behind **Earlier messages** (`../../src/browser/chat/Transcript.tsx`).
- * These steps read the chat page in the tab in front, and the conversation the
+ * These steps read the chat page in the front lane, and the conversation the
  * fake agent's `benchmark-transcript` writes: 150 numbered sections, each an
  * agent row followed by an edit of its own numbered file — so "every row once,
  * in order" is two lists of numbers to compare with 0 to 149.

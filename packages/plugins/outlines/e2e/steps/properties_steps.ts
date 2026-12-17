@@ -41,8 +41,8 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 // ── the drawer ─────────────────────────────────────────────────────────
 
 /** One line of the drawer on one node, by KEY — never by position, so a
- *  scenario says which fact it is reading. In the tab in front: a tab behind
- *  may draw the same node. */
+ *  scenario says which fact it is reading. In the pane in front: a pane
+ *  behind may draw the same node. */
 const lineSelector = (world: OlaiWorld, id: string, key: string) =>
   `${nodeSelector(world.nodeId(id))} ${PROP}${attr("data-key", key)}`;
 const line = (world: OlaiWorld, id: string, key: string) =>

@@ -8,9 +8,9 @@
  * reader is not looking at, and passes or fails for that. So the world names
  * the two readings (`support/world.ts`):
  *
- *   - `frontLane()`, the page in the tab in front, for everything a page draws;
- *   - `wholeWindow()`, for the chrome around the tabs, the portals drawn at the
- *     body, and a claim that something is drawn nowhere.
+ *   - `frontLane()`, the page in the front lane, for everything a page draws;
+ *   - `wholeWindow()`, for the chrome around the panes, the portals drawn at
+ *     the body, and a claim that something is drawn nowhere.
  *
  * A step file, or a helper a step calls, says which it means. A bare
  * `page.locator(`, `page.getBy…(` or `page.frameLocator(` on the world's page

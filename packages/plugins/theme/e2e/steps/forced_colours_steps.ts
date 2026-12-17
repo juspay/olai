@@ -195,9 +195,9 @@ Then("the switch in the preferences tells its two states apart", async function 
 const barOfTheColumn = async (
   world: OlaiWorld,
 ): Promise<{ bar: string; ink: string }> => {
-  // The column is the app's plainest `.olai-scroll`, and on a phone it is
-  // behind the burger — `showSidebar` is the harness's one answer to that and
-  // does nothing on a desktop.
+  // The column is the app's plainest `.olai-scroll`, and a phone reaches it
+  // through the Files room word — `showFiles` is the harness's one answer to
+  // that and does nothing on a desktop.
   await world.showFiles();
   const column = world.wholeWindow().locator(SIDEBAR_BODY);
   await column.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
