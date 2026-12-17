@@ -16,7 +16,7 @@ import { clientOf, Clocks, definePlugin, Offers, Slots, Wired } from "@olai/plug
 import { randomUuid } from "@olai/web/client/uuid.ts"
 import { nextConnection, throughDoor as throughConnection } from "@olai/web/client/again.ts"
 import { connection } from "@olai/web/client/wire.ts"
-import { thumbs } from "olai-plugin-layout/contract"
+import { rooms, thumbs } from "olai-plugin-layout/contract"
 import { frontPage } from "olai-plugin-navigation/contract"
 import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
 import { useRouter } from "olai-plugin-navigation/routing"
@@ -34,6 +34,13 @@ import { nowPartRoute, nowRoute } from "./route.ts"
 import { name, NOTHING_READ, surface } from "./wire.ts"
 
 export { name, surface }
+
+function NowGlyph() {
+  return <svg viewBox="0 0 16 16" class="size-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+    <circle cx="8" cy="8" r="5.75" />
+    <path d="M8 4.75V8l2.25 1.5" />
+  </svg>
+}
 
 export default definePlugin({
   name,
@@ -109,6 +116,17 @@ export default definePlugin({
     yield* (yield* Offers).own("running", (): NowRunning => ({}))
     yield* registry.register("sidebar.entry", { place: "top", body: () => <NowEntry mark={mark} />, rail: () => <NowRail mark={mark} /> })
     yield* slots.contribute(thumbs, { order: 20, body: () => <NowThumb mark={mark} /> })
+    yield* slots.contribute(rooms, {
+      id: "now",
+      order: 10,
+      label: "Now",
+      home: "/",
+      holds: (href) => href === "/" || href === "/now" || href.startsWith("/now/") || href.startsWith("/now?"),
+      Glyph: NowGlyph,
+      count: () => mark()?.count() ?? 0,
+      said: () => mark()?.said(),
+      data: () => mark()?.data() ?? {},
+    })
   }),
 })
 
