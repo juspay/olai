@@ -31,18 +31,16 @@ const row = (over: Partial<Row> = {}): Row => ({
 const shape = (workspace: Workspace) => ({ routes: panesOf(workspace).map((pane) => pane.route), focus: workspace.focus })
 
 describe("the place a press on a chat goes to", () => {
-  test("a note's chat is found by its own page and opened as the note and its chat", () => {
+  test("a note's chat is found by its own page and opened as its page alone", () => {
     const place = placeOf(NOTE)
     expect(place.found).toEqual({ page: CHAT })
-    // THE PAIR IS THE NOTE AND ITS CHAT, the chat focused: a desk is a tab of
-    // its own, so nothing in front is overwritten.
-    expect(shape(place.open)).toEqual({ routes: [PLAN, CHAT], focus: 1 })
+    expect(shape(place.open)).toEqual({ routes: [CHAT], focus: 0 })
   })
 
-  test("a node's chat opens beside the node's own page", () => {
+  test("a node's chat is found by its own page and opened as its page alone", () => {
     const place = placeOf({ kind: "node", id: "install" })
     expect(place.found).toEqual({ page: NODE_CHAT })
-    expect(shape(place.open)).toEqual({ routes: [INSTALL, NODE_CHAT], focus: 1 })
+    expect(shape(place.open)).toEqual({ routes: [NODE_CHAT], focus: 0 })
   })
 })
 
@@ -60,7 +58,7 @@ describe("a press is a caller of navigation's rule", () => {
     focusAgent(nav, row())
     expect(asked).toHaveLength(1)
     expect(asked[0]!.found).toEqual({ page: CHAT })
-    expect(shape(asked[0]!.open!)).toEqual({ routes: [PLAN, CHAT], focus: 1 })
+    expect(shape(asked[0]!.open!)).toEqual({ routes: [CHAT], focus: 0 })
   })
 })
 

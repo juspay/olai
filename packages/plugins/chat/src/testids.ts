@@ -145,6 +145,9 @@ export const TESTID = {
    *  else. `data-agent` is the chat's key, so a scenario can say WHICH
    *  conversation went elsewhere. */
   chatBesideLine: "chat-beside-line",
+  /** The one line a fold or a page's foot draws in place of a conversation
+   *  drawn in the page's right margin. `data-agent` is the chat's key. */
+  chatMarginLine: "chat-margin-line",
   /** THE NOTE THIS PAGE IS ABOUT IS GONE — renamed or deleted on disk while
    *  the page was open. The sentence that says so, in place of the door:
    *  there is nothing left to start a chat about. */
