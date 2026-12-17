@@ -77,10 +77,10 @@ Then("layout has released its document styles and viewport observers", async fun
     window.visualViewport?.dispatchEvent(new Event("resize"));
     window.visualViewport?.dispatchEvent(new Event("scroll"));
     window.dispatchEvent(new Event("resize"));
-    return ["--visible-h", "--visible-bottom", "--width-sidebar"]
+    return ["--visible-h", "--visible-bottom"]
       .map((name) => document.documentElement.style.getPropertyValue(name));
   });
-  assert.deepStrictEqual(values, ["", "", ""]);
+  assert.deepStrictEqual(values, ["", ""]);
 });
 
 When("the desktop window narrows to {int} pixels", async function (this: OlaiWorld, width: number) {
@@ -117,7 +117,7 @@ Then("browser startup has recovered", async function (this: OlaiWorld) {
 
 Then("the sidebar plugin has no rendered column or rail", async function (this: OlaiWorld) {
   await this.wholeWindow().getByTestId(TESTID.sidebar).waitFor({ state: "detached" });
-  await this.wholeWindow().getByTestId(TESTID.sidebarRail).waitFor({ state: "detached" });
+  await this.wholeWindow().getByTestId(TESTID.column).waitFor({ state: "detached" });
 });
 
 Then("the sidebar plugin has a rendered column", async function (this: OlaiWorld) {

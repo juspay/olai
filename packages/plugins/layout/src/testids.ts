@@ -25,6 +25,7 @@ export const TESTID = {
   paneTab: "pane-tab",
   rooms: "rooms",
   room: "room",
+  roomCount: "room-count",
   column: "column",
 } as const
 

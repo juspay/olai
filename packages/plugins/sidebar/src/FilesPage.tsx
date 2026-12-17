@@ -5,9 +5,11 @@ import { FilesList } from "./FilesList.tsx"
 
 export function FilesPage(props: { readonly slots: RendererSlots }) {
   return (
-    <main class={`mx-auto w-full max-w-3xl px-4 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`}>
+    <main class={`mx-auto flex h-[calc(100dvh-var(--height-header)-var(--height-bottom-chrome,0px))] w-full max-w-3xl flex-col px-4 ${PAGE_INSET_TOP} pb-2`}>
       <h1 class={PAGE_TITLE}>Files</h1>
-      <FilesList slots={props.slots} />
+      <div class="flex min-h-0 flex-1 flex-col">
+        <FilesList slots={props.slots} column />
+      </div>
     </main>
   )
 }

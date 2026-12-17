@@ -16,7 +16,7 @@
  *     different claim: a row found only under the fold is the one answer such
  *     a step must not accept, so the fold is never opened for it.
  *
- * Each shows the sidebar itself, which is what the twenty-odd `showSidebar()`
+ * Each shows the sidebar itself, which is what the twenty-odd `showFiles()`
  * calls in front of the old copies were for, and each hands back the row's
  * locator so a step does not spell it a second time.
  *
@@ -43,7 +43,7 @@ const rowFor = (world: OlaiWorld, key: string): Locator =>
 /** The row as the list draws it now, with the sidebar open — the plain
  *  reading, for a step that does its own waiting on what the row says. */
 export const chatRow = async (world: OlaiWorld, key: string): Promise<Locator> => {
-  await world.showSidebar();
+  await world.showChats();
   return rowFor(world, key);
 };
 
@@ -67,7 +67,7 @@ export const chatRow = async (world: OlaiWorld, key: string): Promise<Locator> =
  * reload — belongs to the list's feature, where it is pressed by hand.
  */
 export const revealChat = async (world: OlaiWorld, key: string): Promise<Locator> => {
-  await world.showSidebar();
+  await world.showChats();
   const one = rowFor(world, key);
   await world.waitUntil(async () => {
     if (await one.count() > 0) return true;
@@ -88,7 +88,7 @@ export const revealChat = async (world: OlaiWorld, key: string): Promise<Locator
  * keeps the seated ones and fails where the fold is the only place it is.
  */
 export const seatedChat = async (world: OlaiWorld, key: string): Promise<Locator> => {
-  await world.showSidebar();
+  await world.showChats();
   const one = rowFor(world, key);
   await world.waitUntil(async () => await one.count() > 0,
     `the Chats list to draw a seated row for ${key} — a row under the shut Asleep fold is not one`);
@@ -105,7 +105,7 @@ export const seatedChat = async (world: OlaiWorld, key: string): Promise<Locator
  *  press and read is bounded for that reason: a click on a fold that has gone
  *  would otherwise wait out its whole action timeout. */
 export const openAsleep = async (world: OlaiWorld): Promise<void> => {
-  await world.showSidebar();
+  await world.showChats();
   const fold = world.wholeWindow().locator(CHATS_ASLEEP_FOLD);
   const open = async (): Promise<boolean> =>
     await fold.count() !== 1

@@ -121,16 +121,14 @@ Then("the agenda page says the Now row is off", async function (this: OlaiWorld)
 /** ...and the column with no Now row at all, which is what the count, the
  *  chevron and the owed rows hang on. */
 Then("the column has no Now row", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await expectAbsent(this, SIDEBAR_BODY, AGENDA_OWED, "the column still draws a Now row");
 });
 
 /** The way in from the directory column — the **Now** row, which carries what
  *  is owed since the Agenda entry was retired. */
 When("I follow the agenda link", async function (this: OlaiWorld) {
-  // On a phone the column is behind the burger; on a laptop this does nothing.
-  await this.showSidebar();
-  await this.press(this.wholeWindow().locator(AGENDA_LINK));
+  await this.press(this.wholeWindow().locator(AGENDA_LINK).first());
 });
 
 /** ...and the same door on the folded strip of icons, landed in the tab in
@@ -605,7 +603,7 @@ Then("the agenda entry wears no count", async function (this: OlaiWorld) {
  * hung them there.
  */
 Then("the Now row carries nothing of the agenda", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   const row = this.wholeWindow().locator(AGENDA_OWED);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(

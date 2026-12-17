@@ -22,7 +22,7 @@ Feature: The Chats list is the first thing in the column
 
   # ── the list, and what never moves it ────────────────────────────────
 
-  Scenario: Chats leads the column, holds every seated chat, and a standing never moves a row
+  Scenario: Chats holds every seated chat, and a standing never moves a row
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
@@ -31,20 +31,17 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     And I open the "claude" agent on node "order"
     And the node agent's fold is ready
-    # WHERE IT STANDS: first of the sections, above the things a person keeps.
-    Then the sidebar reads, top to bottom:
-      | Chats  |
-      | Files  |
-    # ...AND WHAT IS ON IT: all three, by the NAME each row shows — *install
+    # WHAT IS ON IT: all three, by the NAME each row shows — *install
     # the cabinets*, *order the new cabinets*, *pick the hinges* — rather than
     # by the order they were started in, which is the order above.
-    And Chats lists "install order hinges"
+    Then Chats lists "install order hinges"
+    When I go back
     # ONE STARTS WORKING AND ONE STARTS WAITING, which under a sort by standing
     # or by speech is three rows moving under the pointer.
-    When I use the fold on node "install"
+    When I unfold node agent "install"
     And I ask the agent "hold"
     Then the agent "install" stands "working"
-    When I use the fold on node "hinges"
+    When I unfold node agent "hinges"
     And I ask the agent "ask"
     Then the chat shows a question
     And the agent "hinges" stands "needs-you"
@@ -64,6 +61,7 @@ Feature: The Chats list is the first thing in the column
     Then the agent "install" stands "working"
     # NOT MERELY THAT SOMETHING IS DRAWN THERE: the words are a duration.
     And the Chats row "install" counts how long it has been working
+    When I go back
     When I open the "claude" agent on node "hinges"
     And the node agent's fold is ready
     And I ask the agent "ask"
@@ -85,6 +83,7 @@ Feature: The Chats list is the first thing in the column
     And the agent "order" stands "idle"
     # THE AGE OF ITS LAST LINE, which is what an idle chat has to say.
     And the Chats row "order" says "just now"
+    When I go back
     # ...AND AN ANSWER THAT LANDS WHILE NOBODY IS LOOKING is drawn bold. The
     # attribute is the fact; the WEIGHT is the thing a reader sees, and a
     # stylesheet that stopped drawing it would leave the attribute green.
@@ -156,8 +155,9 @@ Feature: The Chats list is the first thing in the column
     And I ask the agent "the hinges are brass"
     Then the agent has answered "the hinges are brass" exactly once
     And Chats lists "install hinges"
+    When I go back
     # THE CONVERSATION IS PUT AWAY FIRST, which is where a person is when they
-    # hand a seat back: looking at the column, not at the chat.
+    # hand a seat back: looking at the list, not at the chat.
     When I close the agent fold
     And I open the Chats menu of "hinges"
     And I choose "Put to sleep" from the Chats menu
@@ -257,42 +257,13 @@ Feature: The Chats list is the first thing in the column
     Then the agent has answered "the cabinets are in" exactly once
     And Chats lists "install"
     And the Chats count is not drawn
+    When I go back
     # THE KEY IS A COMMAND THAT IS ALWAYS THERE, so this is the case it has to
     # answer by doing nothing at all: the same page, in the same one pane.
     When I press "ControlOrMeta+j"
     Then there are 1 panes
     And pane 0 is showing "/house.olai"
     And there should be no page errors
-
-  # ── the same list, one column narrower ───────────────────────────────
-
-  Scenario: The folded column keeps one mark per seated chat, and a press on one is a press on its row
-    Given the harness keeps distinct sessions on disk
-    And I open the outline "house.olai"
-    When I open the "claude" agent on node "install"
-    And the node agent's fold is ready
-    And I ask the agent "hold"
-    Then the agent "install" stands "working"
-    When I open the "claude" agent on node "hinges"
-    And the node agent's fold is ready
-    Then Chats lists "install hinges"
-    When I collapse the sidebar
-    Then the sidebar rail is showing
-    # THE LIST'S OWN ORDER, with each mark's standing in the name a reader
-    # hears — *pick the hinges, Idle* — rather than only in the dot's colour.
-    And the Chats strip holds "install hinges"
-    And the Chats strip mark "install" stands "working"
-    And the Chats strip mark "hinges" stands "idle"
-    And the Chats strip mark "hinges" is named "pick the hinges"
-    # A PRESS IS THE ROW'S PRESS: the chat's desk, the node on the left and
-    # the conversation on its right.
-    When I press the Chats strip mark "hinges"
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#hinges"
-    And pane 1 is showing "/chat/hinges"
-    And pane 1 is focused
-    When the agent is released
-    Then there should be no page errors
 
   # ── every way of opening a row lands on the same pair ────────────────
   #
@@ -316,7 +287,7 @@ Feature: The Chats list is the first thing in the column
   # ── the phone ────────────────────────────────────────────────────────
 
   @phone
-  Scenario: On a phone the list is in the drawer and a press opens the pair in place
+  Scenario: On a phone the list is its page and a press opens the pair in place
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
@@ -324,10 +295,9 @@ Feature: The Chats list is the first thing in the column
     # The fold puts the caret in its box, and a thumb typing has no bar of
     # buttons under the keyboard: it goes down before the bar is reached for.
     And I put the keyboard down
-    # THE THUMB IS THE DOOR: it opens the drawer and puts the caret on the list
-    # rather than leaving somebody to find it.
+    # THE THUMB IS THE DOOR: it opens the Chats page.
     When I tap the thumb "Chats"
-    Then the caret is on Chats, in view
+    Then the address is "/chats"
     And Chats lists "install"
     # THE PAIR OPENS IN PLACE — as a strip of pane tabs over one screen.
     When I press the Chats row "install"
@@ -381,13 +351,11 @@ Feature: The Chats list is the first thing in the column
     Then the chat shows a question
     And Chats lists "install"
     And the Chats count reads "1 needs you"
+    When I go back
     When I open the plugins panel
     And I switch the plugin "chat" off
     And I close the plugins panel
     Then the Chats list is absent
-    When I collapse the sidebar
-    Then the sidebar rail is showing
-    And the Chats strip holds no chats
     When I press "ControlOrMeta+j"
     Then there are 1 panes
     And pane 0 is showing "/house.olai"
@@ -412,15 +380,12 @@ Feature: The Chats list is the first thing in the column
     # than this tab's.
     Then Chats lists "install"
     And the Chats list draws no Asleep fold
-    # ...AND THE STRIP, which is the same list one column narrower.
-    When I collapse the sidebar
-    Then the Chats strip holds "install"
+    When I go back
     # ...AND THE KEY, which is a command rather than a face: it went with the
     # row and it is registered again, which is what its palette row being
     # there to press says. Nothing is waiting, so pressing it does nothing —
     # and the page it did nothing to is the one that was in front.
-    When I expand the sidebar from the rail
-    And I press the palette shortcut
+    When I press the palette shortcut
     And I type "next chat that needs you" into the palette
     And I press the palette row "chat-next-needing"
     Then there are 1 panes

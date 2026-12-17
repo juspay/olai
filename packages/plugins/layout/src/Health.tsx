@@ -102,13 +102,18 @@ export function Health(props: { readonly slots: RendererSlots }) {
    *  those moves leave the votes exactly where they were — without the
    *  comparison the dot's tone, its name and its tip are all recomputed for a
    *  list that says what it said before. */
+  const connectionStatus = (): BarStatus => {
+    const readout = connectionReadout()
+    const look = lookOf(readout)
+    return readout.status === "connecting" ? { ...look, tone: "notice" } : look
+  }
   const statuses = createMemo((): ReadonlyArray<BarStatus> => [
-    lookOf(connectionReadout()),
+    connectionStatus(),
     ...seats().flatMap((one) => one.face.status === undefined ? [] : [one.face.status()]),
   ], { equals: sameList })
   /** A row's live tone; a seat with no `status` stands with the quiet. */
   const toneOf = (row: Row): BarTone =>
-    row === CONNECTION ? lookOf(connectionReadout()).tone : row.face.status?.().tone ?? "quiet"
+    row === CONNECTION ? connectionStatus().tone : row.face.status?.().tone ?? "quiet"
   /** The rows in the order they stand. Same bargain as the statuses above: a
    *  re-sort that lands on the same order is the same popover. */
   const rows = createMemo(() => worstFirst<Row>([CONNECTION, ...seats()], toneOf), { equals: sameList })
@@ -175,7 +180,7 @@ export function Health(props: { readonly slots: RendererSlots }) {
             >
               <For each={rows()}>
                 {(row) => row === CONNECTION
-                  ? <Indicator readout={connectionReadout()} />
+                  ? <Indicator readout={connectionReadout()} row />
                   : <row.face.body />}
               </For>
               <Uptime />

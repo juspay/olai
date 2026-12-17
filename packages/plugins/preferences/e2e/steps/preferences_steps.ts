@@ -70,8 +70,6 @@ import {
   PREFS_SCOPE,
   PREFS_TRIGGER,
   SIDEBAR_BODY,
-  SIDEBAR_SCRIM,
-  SIDEBAR_TOGGLE,
   WORDMARK,
 } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
@@ -615,17 +613,6 @@ const prefsAway = async (world: OlaiWorld): Promise<void> => {
   else await world.wholeWindow().locator(PREFS_PANEL).press("Escape");
   await world.wholeWindow().locator(PREFS_PANEL)
     .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
-  const scrim = world.wholeWindow().locator(SIDEBAR_SCRIM);
-  if (await scrim.isVisible().catch(() => false)) {
-    // The burger rather than the scrim: the drawer is nearly the scrim's
-    // whole width on a phone, and the scrim click would have to thread the
-    // sliver beside it. The header is the one place the scrim deliberately
-    // does NOT cover (`#101`'s ruling, right above the scrim), so the
-    // toggle is the door that always works.
-    await world.press(world.wholeWindow().locator(SIDEBAR_TOGGLE));
-    await world.wholeWindow().locator(SIDEBAR_BODY)
-      .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
-  }
 };
 
 When("I hide the done nodes", async function (this: OlaiWorld) {

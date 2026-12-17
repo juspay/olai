@@ -14,7 +14,7 @@ import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { After, Given, Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
-import { HYDRATION_TIMEOUT, PANE, POLL_TIMEOUT, SIDEBAR_BODY, SIDEBAR_RAIL } from "@olai/tests/harness/world.ts"
+import { HYDRATION_TIMEOUT, PANE, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { TESTID as CHAT } from "olai-plugin-chat/testids"
 import { TESTID } from "olai-plugin-browsing/testids"
@@ -331,16 +331,10 @@ Then("the address is a browser tab's own", async function (this: OlaiWorld) {
  *  and a palette row. Asked of the drawn column, by the words a door would
  *  carry, once the column has drawn its own rows. */
 Then("the sidebar has no Browser door", async function (this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   const body = this.wholeWindow().locator(SIDEBAR_BODY)
   await body.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   assert.equal(await body.getByRole("link", { name: /^Browser\b/ }).count(), 0, "the sidebar still has a Browser door")
-})
-
-Then("the rail has no Browser door", async function (this: OlaiWorld) {
-  const rail = this.wholeWindow().locator(SIDEBAR_RAIL)
-  await rail.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  assert.equal(await rail.locator(attr("aria-label", "Open the browser")).count(), 0, "the rail still has a Browser door")
 })
 
 When("I tap Start in the browser pane", async function (this: OlaiWorld) {

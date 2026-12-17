@@ -54,13 +54,13 @@ const markOf = (world: OlaiWorld, name: string) =>
 /** Nothing is asleep, so there is no line at all — which is a different page
  *  from a line reading zero. */
 Then("the Chats list draws no Asleep fold", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.wholeWindow().locator(CHATS_ROSTER).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.wholeWindow().locator(ASLEEP_FOLD).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
 const foldStands = async (world: OlaiWorld, open: boolean, count: number): Promise<void> => {
-  await world.showSidebar();
+  await world.showChats();
   const fold = world.wholeWindow().locator(ASLEEP_FOLD);
   await fold.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.waitUntil(
@@ -82,14 +82,14 @@ Then("the Asleep fold is open over {int} chat(s)", async function (this: OlaiWor
 });
 
 When("I press the Asleep fold", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.press(this.wholeWindow().locator(ASLEEP_FOLD));
 });
 
 /** HOW MANY OF ITS CHATS ARE UNREAD, read both ways the line says it: the
  *  number on `data-unread`, and the words "N unread" in its text. */
 Then("the Asleep fold says {int} unread", async function (this: OlaiWorld, unread: number) {
-  await this.showSidebar();
+  await this.showChats();
   const fold = this.wholeWindow().locator(ASLEEP_FOLD);
   await fold.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
@@ -103,7 +103,7 @@ Then("the Asleep fold says {int} unread", async function (this: OlaiWorld, unrea
 /** ...and with none of its chats unread, nothing about it: no number, no
  *  word, drawn as it was before the line counted them. */
 Then("the Asleep fold says nothing unread", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   const fold = this.wholeWindow().locator(ASLEEP_FOLD);
   await fold.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
@@ -181,7 +181,7 @@ Then("the open row reads {string}", async function (this: OlaiWorld, text: strin
 //
 // With the sidebar folded to its strip of icons every chat holding a seat
 // keeps a mark on it (`../../src/browser/agents/ChatsRail.tsx`), in the list's
-// own order. NO `showSidebar()` in any of these: expanding the column is
+// own order. NO `showChats()` in any of these: expanding the column is
 // exactly the state these steps are about not being in.
 
 Then("the Chats strip holds {string}", async function (this: OlaiWorld, names: string) {

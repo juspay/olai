@@ -26,7 +26,7 @@ export const components = {
   naming: definePlugin({ name: "naming", needs: [appearance, deployment], apply: Effect.gen(function*() {
     const view = yield* appearance
     const source = yield* deployment
-    yield* followDeployment(view.chrome, source.called)
+    yield* followDeployment(view.chrome, source.called, source.pageTitle)
   }) }),
   preferences: definePlugin({ name: "preferences", needs: [appearance, rendererSlots], apply: Effect.gen(function*() {
     const state = yield* appearance

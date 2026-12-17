@@ -56,7 +56,7 @@ Then("no outline list is shown", async function (this: OlaiWorld) {
 Then(
   "the outline list has {int} entries",
   async function (this: OlaiWorld, expected: number) {
-    await this.showSidebar();
+    await this.showFiles();
     const links = this.wholeWindow().locator(`${FILE_LIST} ${OUTLINE_LINK}`);
     await this.wholeWindow().getByTestId(TESTID.sidebarFiles).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     // An empty ul has no visible box, but must be mounted before counting.
@@ -83,7 +83,7 @@ Then(
 Then(
   "the outline list links to {string}",
   async function (this: OlaiWorld, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     await this.outlineLink(file).waitFor({
       state: "visible",
       timeout: HYDRATION_TIMEOUT,
@@ -110,7 +110,7 @@ Then(
 Then(
   "the outline list does not link to {string}",
   async function (this: OlaiWorld, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     await this.waitUntil(
       async () => (await this.outlineLink(file).count()) === 0,
       `the sidebar to stop linking to "${file}", which is not an outline`,
@@ -126,7 +126,7 @@ Then(
 Then(
   "the sidebar marks the outline {string} as the one open",
   async function (this: OlaiWorld, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const entry = this.outlineLink(file);
     await entry.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(
@@ -184,7 +184,7 @@ const treeOf = (world: OlaiWorld, file: string) =>
 When(
   "I click the outline {string}",
   async function (this: OlaiWorld, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const link = this.outlineLink(file);
     await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await link.click();
@@ -259,7 +259,7 @@ Given(
 Then(
   "the file tree shows the folder {string}",
   async function (this: OlaiWorld, path: string) {
-    await this.showSidebar();
+    await this.showFiles();
     await this.fileDir(path).waitFor({
       state: "visible",
       timeout: HYDRATION_TIMEOUT,
@@ -274,7 +274,7 @@ Then(
 Then(
   "the file tree does not show the folder {string}",
   async function (this: OlaiWorld, path: string) {
-    await this.showSidebar();
+    await this.showFiles();
     // The LIST first: asking a locator for a count the frame before the tree
     // is painted answers zero for a folder that is about to be drawn.
     await this.wholeWindow().locator(FILE_LIST)
@@ -314,7 +314,7 @@ Then(
 When(
   "I collapse the folder {string}",
   async function (this: OlaiWorld, path: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const folder = this.fileDir(path);
     await folder.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     if ((await folder.getAttribute("data-collapsed")) === "true") return;
@@ -331,7 +331,7 @@ When(
 When(
   "I expand the folder {string}",
   async function (this: OlaiWorld, path: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const folder = this.fileDir(path);
     await folder.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     if ((await folder.getAttribute("data-collapsed")) === "false") return;
@@ -348,7 +348,7 @@ When(
 Then(
   "the document link {string} is shown",
   async function (this: OlaiWorld, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     await this.documentLink(file).waitFor({
       state: "visible",
       timeout: HYDRATION_TIMEOUT,
@@ -359,7 +359,7 @@ Then(
 Then(
   "the document link {string} is hidden",
   async function (this: OlaiWorld, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     // Collapsed children are not drawn, so the link is gone rather than
     // merely display:none — the same contract a collapsed outline node has
     // for its children.
@@ -381,7 +381,7 @@ Then(
 Then(
   "the document link {string} reads {string}",
   async function (this: OlaiWorld, file: string, label: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const link = this.documentLink(file);
     await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(
@@ -395,7 +395,7 @@ Then(
 Then(
   "the outline link {string} reads {string}",
   async function (this: OlaiWorld, file: string, label: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const link = this.outlineLink(file);
     await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(
@@ -446,7 +446,7 @@ const drawnAs = async (
   kind: string,
   what: string,
 ): Promise<void> => {
-  await world.showSidebar();
+  await world.showFiles();
   await world.expectChromeAttribute(
     `${testid}${attr("data-file", file)} ${FILE_GLYPH}`,
     "data-glyph",
@@ -471,7 +471,7 @@ const topLevel = (world: OlaiWorld): Promise<ReadonlyArray<string>> =>
   }));
 
 Then("the file list is headed {string}", async function(this: OlaiWorld, heading: string) {
-  await this.showSidebar();
+  await this.showFiles();
   const head = this.wholeWindow().getByTestId(TESTID.sidebarFiles).locator("h2").first();
   await head.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   // textContent, not innerText: the heading is drawn in capitals by CSS, and
@@ -480,13 +480,13 @@ Then("the file list is headed {string}", async function(this: OlaiWorld, heading
 });
 
 Then("the sidebar has no Reference section", async function(this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   assert.equal(await this.wholeWindow().locator(SIDEBAR).getByText("Reference", { exact: true }).count(), 0, "the sidebar still draws a Reference section");
 });
 
 Then("the file list's top level reads {string}", async function(this: OlaiWorld, expected: string) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(FILE_LIST).waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   const wanted = expected.split(",").map((one) => one.trim());
   await this.waitUntil(async () => JSON.stringify(await topLevel(this)) === JSON.stringify(wanted),
@@ -496,7 +496,7 @@ Then("the file list's top level reads {string}", async function(this: OlaiWorld,
 });
 
 Then("the folder {string} appears once in the file list", async function(this: OlaiWorld, path: string) {
-  await this.showSidebar();
+  await this.showFiles();
   const folders = this.wholeWindow().locator(`${FILE_LIST} ${FILE_DIR}${attr("data-path", path)}`);
   await folders.first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.equal(await folders.count(), 1, `the folder "${path}" is drawn more than once`);
@@ -515,14 +515,14 @@ Then("the folder {string} in the file list holds {string}", async function(this:
 });
 
 Then("the file list marks {string} as the open file", async function(this: OlaiWorld, file: string) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.expectChromeAttribute(`${FILE_LIST} a${attr("data-file", file)}`, "aria-current", "page", `the row of "${file}"`);
 });
 
 /** Which folders are drawn open, every one of them: a folder opened that the
  *  scenario did not name is the failure, as much as one left shut. */
 Then("the open folders in the file list are {string}", async function(this: OlaiWorld, expected: string) {
-  await this.showSidebar();
+  await this.showFiles();
   const wanted = expected === "none" ? [] : expected.split(",").map((one) => one.trim());
   const open = () => this.wholeWindow().locator(`${FILE_LIST} ${FILE_DIR}[data-collapsed="false"]`)
     .evaluateAll((folders) => folders.map((folder) => folder.getAttribute("data-path") ?? "?").sort());

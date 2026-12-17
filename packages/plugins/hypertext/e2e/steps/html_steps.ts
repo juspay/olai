@@ -66,7 +66,7 @@ Then(
 );
 
 When("I click the page {string}", async function (this: OlaiWorld, file: string) {
-  await this.showSidebar();
+  await this.showFiles();
   const link = this.hypertextLink(file);
   await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await link.click();
@@ -1168,7 +1168,7 @@ Then("the preview is back on the sealed document", async function (this: OlaiWor
 Then(
   "the sidebar marks the page {string} as the one open",
   async function (this: OlaiWorld, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const entry = this.hypertextLink(file);
     await entry.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(

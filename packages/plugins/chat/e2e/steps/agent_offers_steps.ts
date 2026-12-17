@@ -88,7 +88,7 @@ Then("no agent control is drawn anywhere", async function (this: OlaiWorld) {
 });
 
 Then("agent controls are drawn again", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.wholeWindow().locator(selector(PLUGIN_TESTID.chatNew)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.wholeWindow().locator(selector(PLUGIN_TESTID.agentStart)).first().waitFor({ state: "attached", timeout: POLL_TIMEOUT });
 });

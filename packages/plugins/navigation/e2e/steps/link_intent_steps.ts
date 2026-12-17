@@ -10,7 +10,6 @@ const TOC = selector(PLUGIN_TESTID.toc)
 const TOC_LINK = selector(PLUGIN_TESTID.tocLink)
 const BACKLINKS = selector(PLUGIN_TESTID.backlinks)
 const BREADCRUMBS = selector(PLUGIN_TESTID.breadcrumbs)
-const RAIL_TRASH = selector(PLUGIN_TESTID.railTrash)
 const LINK_PREVIEW = selector(PLUGIN_TESTID.linkPreview)
 const CHAT_SAID = selector(PLUGIN_TESTID.chatSaid)
 const CHAT_NODE_REF = selector(PLUGIN_TESTID.chatNodeRef)
@@ -36,7 +35,6 @@ const link = (world: OlaiWorld, surface: string) => {
     case "palette": return world.wholeWindow().locator(`${PALETTE_ITEM}[href="/#preview-target"]`).first()
     case "files-rail": return world.wholeWindow().getByTestId("rail-files")
     case "dated": return page.locator('[data-node-id="dated-link"] a[href="/#preview-target"]').first()
-    case "rail": return world.wholeWindow().locator(RAIL_TRASH).first()
     case "card": return world.wholeWindow().locator(`${LINK_PREVIEW} a`).getByText("nested", { exact: true }).first()
     case "html": return page.frameLocator('iframe').first().getByRole("link", { name: "target row", exact: true })
     case "chat-written": return page.locator(`${CHAT_SAID} a`).getByText("the order row", { exact: true }).last()
@@ -125,7 +123,6 @@ Given("I prepare the unified {string} surface", async function(this: OlaiWorld, 
   } else {
     await this.openNode("preview-source")
     if (surface === "card") await link(this, "note").hover()
-    if (surface === "rail") await this.wholeWindow().getByTestId("sidebar-collapse").click()
   }
   await link(this, surface).waitFor({ state: "visible" })
 })

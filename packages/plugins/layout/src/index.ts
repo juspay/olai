@@ -71,6 +71,8 @@ export const deployment = serviceTag<{
   /** When this serve started, as the format's own stamp — `undefined` until
    *  the first answer lands. */
   readonly started: Accessor<string | undefined>
+  /** The title of the page in front, for the browser tab. */
+  readonly pageTitle?: Accessor<string | undefined>
 }>("layout.deployment")
 
 /** Optional capability status can hold its content while initial data arrives,

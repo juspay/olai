@@ -136,7 +136,7 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
     if (await world.crumbs().getByText(file, { exact: true }).count() > 0) {
       await world.crumbs().getByText(file, { exact: true }).first().click();
     } else {
-      await world.showSidebar();
+      await world.showFiles();
       const link = world.outlineLink(file);
       await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       await link.click();
@@ -174,7 +174,7 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
  *  A row whose agent is not bound has no conversation and no fold; this door
  *  still gets back to it, which is what the palette and menu steps want. */
 export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: string) => {
-  await world.showSidebar();
+  await world.showFiles();
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.press(row);
   await world.waitUntil(() => onConversationPage(world, node),

@@ -49,10 +49,8 @@ Feature: The person sees and uses the browser their agents use
   # The sidebar lists where a person goes and what needs them: the agents'
   # browser is a line in the health dot's list (the first scenario) and a
   # palette row (below), and has no door in the column or on the rail.
-  Scenario: The browser has no door in the sidebar or on the rail
+  Scenario: The browser has no door in the sidebar
     Then the sidebar has no Browser door
-    When I collapse the sidebar
-    Then the rail has no Browser door
     When I press the palette shortcut
     And I type "open browser" into the palette
     And I pick the palette item "Open browser"

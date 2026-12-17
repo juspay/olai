@@ -20,14 +20,15 @@
  */
 
 import { selector } from "@olai/web/testlib";
+import { attr } from "@olai/tests/harness/selectors.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 
 import { TESTID as NOW_TESTID } from "olai-plugin-now/testids";
 import { TESTID } from "../src/testids.ts";
 
-/** The rail's way to the agenda — the collapsed column's face of the **Now**
- *  row, carrying the same `data-owed` as a dot. It is the Now plugin's icon:
- *  what is owed is drawn on it out of the seat this row fills. */
-export const RAIL_AGENDA = selector(NOW_TESTID.nowRail);
+const NOW_ROOM = `${selector(PLUGIN_TESTID.room)}${attr("data-room", "now")}`;
+/** The collapsed column is gone; the rail's door has no surface. */
+export const RAIL_AGENDA = `${NOW_ROOM}[data-never]`;
 /** The `/agenda` face that stands when the Now row is off — the only thing
  *  left at that address, since the page it named was retired. */
 export const AGENDA_PAGE = selector(TESTID.agendaPage);
@@ -69,29 +70,23 @@ export const AGENDA_TRAIL = ".wk-trail";
  *  wrapper, wearing the facts this row hands it through `now.entry-mark` —
  *  `data-owed` is the face (`overdue` / `today` / `quiet`) and
  *  `data-overdue` / `data-today` are the two counts, whichever is on screen. */
-export const AGENDA_OWED = selector(NOW_TESTID.nowEntry);
+export const AGENDA_OWED = NOW_ROOM;
 /** The row's own link, which says both counts out loud. */
-export const AGENDA_LINK = selector(NOW_TESTID.nowLink);
-/** ...and the word inside it, whose colour is what "on fire" means. */
-export const AGENDA_WORD = selector(NOW_TESTID.nowWord);
+export const AGENDA_LINK = NOW_ROOM;
+/** ...and the word inside it. */
+export const AGENDA_WORD = NOW_ROOM;
 /** The phone's **Now** button, carrying the same count. */
-export const THUMB_NOW = selector(NOW_TESTID.nowThumb);
+export const THUMB_NOW = NOW_ROOM;
 /** The day the Now page stands on, carried as `data-date` beside its heading. */
 export const NOW_DAY = selector(NOW_TESTID.nowDay);
 /** The number on it. Absent when nothing is owed — a quiet entry wears no chip
  *  rather than a zero. */
-export const AGENDA_COUNT = selector(TESTID.agendaCount);
-/** THE ROWS UNDER THE DOOR — what is owed, drawn in the column. The list's own
- *  box, so its absence is one count; each row inside is `AGENDA_ROW`. */
-export const AGENDA_ROWS = selector(TESTID.agendaRows);
-/** ONE owed row. `data-node-id` is the node it stands for, `data-when` is which
- *  side of now its day is on, `data-date` is the day itself. */
-export const AGENDA_ROW = selector(TESTID.agendaRow);
-/** "N more on the agenda" — the line that says the cap left rows behind, and a
- *  link to the page that holds them all. */
-export const AGENDA_MORE = selector(TESTID.agendaMore);
-/** The chevron beside the door that folds the rows away. */
-export const AGENDA_FOLD = selector(TESTID.agendaFold);
+export const AGENDA_COUNT = selector(PLUGIN_TESTID.roomCount);
+/** The owed rows under the old column have left with the column. */
+export const AGENDA_ROWS = `${NOW_ROOM}[data-never]`;
+export const AGENDA_ROW = `${NOW_ROOM}[data-never]`;
+export const AGENDA_MORE = `${NOW_ROOM}[data-never]`;
+export const AGENDA_FOLD = `${NOW_ROOM}[data-never]`;
 
 /** THE day's note, above those groups: a document named for the date itself.
  *  `data-file` is which. */

@@ -107,11 +107,11 @@ When("the stored chats have been listed", async function(this: OlaiWorld) {
 });
 
 When("I press new chat in Chats", async function(this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.press(this.wholeWindow().locator(fresh));
 });
 When("I press {string} on new chat in Chats", async function(this: OlaiWorld, key: string) {
-  await this.showSidebar();
+  await this.showChats();
   const plus = this.wholeWindow().locator(fresh);
   await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await plus.focus();

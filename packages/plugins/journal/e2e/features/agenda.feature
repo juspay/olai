@@ -272,22 +272,9 @@ Feature: The agenda — what is owed, on one line of time
     Then the spine's "late" rows are "permit, visas, posts"
     And there should be no page errors
 
-  @corpus:agenda
-  Scenario: Put the column away and the alarm goes with it
-    Given I open the outline "work.olai"
-    When I collapse the sidebar
-    Then the sidebar rail is showing
-    # A dot rather than a count — three rem has no room for a numeral, and the
-    # number is one click away in the column this collapses.
-    And the rail's agenda icon is on fire
-
   @corpus:agenda @phone
-  Scenario: The same news through the burger
+  Scenario: The same news on the phone's Now room
     Given I open the app
-    # The directory is a sheet here, and the entry inside it is the same entry.
-    # It is asked for VISIBLY: a sheet is rendered and hidden, and a mark nobody
-    # can see is not a mark.
-    When I tap the burger
     Then the agenda entry is on fire with 3 late
 
   @scratch:agenda
@@ -358,8 +345,8 @@ Feature: The agenda — what is owed, on one line of time
     # ...and the part's own one line says the same thing when it is folded.
     When I fold the agenda part
     Then the agenda part says "Nothing due"
-    # Not a dead end: the directory is still the way on.
-    And the outline list is shown
+    # Not a dead end: the three rooms are still the way on.
+    And the header names the rooms "Now Files Chats"
     And the page has not reloaded
     And there should be no page errors
 

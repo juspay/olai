@@ -14,7 +14,7 @@ Feature: Today is one row, and the month folds under it
   @corpus:journal
   Scenario: The month is folded by default, and Today names the day
     Given I open the outline "work.olai"
-    Then the Today row sits directly under Now
+    Then the Today row sits first in the Files list
     And the Today row names today
     And the month is folded under the Today row
     And there should be no page errors
@@ -65,21 +65,10 @@ Feature: Today is one row, and the month folds under it
   @corpus:journal @phone
   Scenario: On a phone the Today row and its chevron are a finger's size
     Given I open the day "2019-11-05"
-    When I tap the burger
+    When I open the address "/files"
     Then the Today row and its chevron are at least a finger's size
     When I press the month's chevron
     Then the month is unfolded under the Today row
-    And the directory drawer is open with a scrim
-    When I tap the day "2019-11-06"
-    Then the day open is "2019-11-06"
+    When I tap today in the calendar
+    Then the day open is today
 
-  @corpus:journal
-  Scenario: A paged calendar keeps its month across sidebar collapse
-    Given I open the day "2019-11-05"
-    When I press the month's chevron
-    And I page the calendar forward
-    Then the month shown is "2019-12"
-    When I collapse the sidebar
-    And I expand the sidebar from the rail
-    Then the month shown is "2019-12"
-    And there should be no page errors

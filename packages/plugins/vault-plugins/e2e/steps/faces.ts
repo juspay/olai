@@ -181,7 +181,7 @@ export const shownPage = async (world: OlaiWorld, word: string): Promise<Locator
     await page.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
     return page
   }
-  await world.showSidebar()
+  await world.showFiles()
   const row = sectionRowFor(world, word)
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await world.press(row)

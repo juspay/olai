@@ -46,7 +46,7 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And the thumb "Now" is current
     And the thumb "Files" is not current
     When I tap the thumb "Files"
-    Then the address is "/files"
+    Then the address is "/house.olai"
     And the thumb "Files" is current
     And the thumb "Now" is not current
     And there should be no page errors

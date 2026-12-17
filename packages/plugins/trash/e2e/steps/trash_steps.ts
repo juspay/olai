@@ -24,7 +24,6 @@ import {
   TRASH_LINK,
 } from "@olai/tests/harness/world.ts";
 import {
-  RAIL_TRASH,
   TRASH_EMPTY,
   TRASH_EMPTY_CANCEL,
   TRASH_EMPTY_CONFIRM,
@@ -46,7 +45,7 @@ const trashRow = (id: string): string => `${TRASH_ROW}${attr("data-node-id", id)
  *  list (outside the sidebar's scrolling body), in view, and a finger's size
  *  on a phone. */
 Then("the Trash door is pinned at the sidebar's foot", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   const door = this.wholeWindow().locator(`${SIDEBAR_FOOT} ${TRASH_LINK}`);
   await door.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(await this.wholeWindow().locator(`${SIDEBAR_BODY} ${TRASH_LINK}`).count(), 0, "the Trash scrolls with the list");
@@ -61,7 +60,7 @@ Then("the Trash door is at least a finger's size", async function (this: OlaiWor
 });
 
 Then("the Trash door is the current page", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.expectChromeAttribute(TRASH_LINK, "aria-current", "page", "the Trash door");
 });
 
@@ -70,13 +69,8 @@ When("I tap the Trash door", async function (this: OlaiWorld) {
   await this.frontLane().locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
-When("I open the Trash from the rail", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(RAIL_TRASH).click();
-  await this.frontLane().locator(TRASH_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-});
-
 When("I open the Trash", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(TRASH_LINK).click();
   await this.frontLane()
     .locator(TRASH_PAGE)

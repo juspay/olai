@@ -61,7 +61,7 @@ Then("the column beside the page is the {string} list", async function (this: Ol
 
 Then("the Files list column holds Today, Inbox, the files and Trash", async function (this: OlaiWorld) {
   const column = this.wholeWindow().locator(`${COLUMN}${attr("data-room", "files")}`)
-  for (const id of ["calendar-today", "inbox-link", "sidebar-files", "trash-link"]) {
+  for (const id of [PLUGIN_TESTID.calendarToday, PLUGIN_TESTID.inboxLink, PLUGIN_TESTID.sidebarFiles, PLUGIN_TESTID.trashLink]) {
     await column.locator(selector(id)).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   }
 })

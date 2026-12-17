@@ -21,7 +21,7 @@ Feature: Capturing the first thought makes an empty vault useful
   Scenario: The phone's search button can capture before any file exists
     Given I open the app
     And I mark the page
-    Then the phone header is identity and search
+    Then the phone header is identity, search and the status dot
     When I tap the header search
     Then the command palette is open
     When I capture "captured from an empty phone vault" from the palette

@@ -40,11 +40,15 @@ export const createChrome = () => {
   let shown: Palette | undefined
   let waiting = false
   let name = previousTitle
+  let page: string | undefined
   let active = true
   const check = () => {
     if (!active) throw new Error("The appearance provider is no longer active")
   }
-  const paintTitle = () => { document.title = waiting ? `● ${name}` : name }
+  const paintTitle = () => {
+    const title = page ?? name
+    document.title = waiting ? `● ${title}` : title
+  }
   const paintIcon = (palette: Palette) => {
     const url = URL.createObjectURL(new Blob([markSvg(palette, waiting)], { type: "image/svg+xml" }))
     try {
@@ -109,6 +113,13 @@ export const createChrome = () => {
       }
       apple ??= document.head.appendChild(Object.assign(document.createElement("meta"), { name: "apple-mobile-web-app-title" }))
       apple.setAttribute("content", called)
+    },
+    /** The name of the page in front; the browser tab wears it instead of the
+     *  deployment's word, and the deployment's word when no page has one. */
+    page: (title: string | undefined) => {
+      check()
+      page = title === undefined || title.trim() === "" ? undefined : title.trim()
+      paintTitle()
     },
     close: () => {
       if (!active) return

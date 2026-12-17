@@ -35,25 +35,20 @@ Feature: On a phone
   in the other direction.
 
   @corpus:good @phone
-  Scenario: One column — the sidebar is a drawer behind a burger
+  Scenario: One column — the list is its own page, reached from the bar
     Given I open the outline "house.olai"
-    Then the burger is on screen
-    And the sidebar is put away
-    When I tap the burger
-    # Full-height fixed drawer with scrim under the header (geometry asserted
-    # in panels.feature). The outline list lives in the drawer; the tree is
-    # under the scrim — not a one-column stack, so "list above tree" does not apply.
-    Then the directory drawer is open with a scrim
+    Then the thumb bar holds "Now Files Chats Capture"
+    And there is no list column
+    When I tap the thumb "Files"
+    Then the address is "/files"
+    And the Files list is the page
+    And there is no list column
     And there should be no page errors
 
   @scratch:good @phone
-  Scenario: A live phone does not advertise health
-    # WhatsApp's rule. The pills that used to crowd the bar — live, the commit
-    # mark, the agent toggle, prefs — are not in it. Search is. A dead wire is
-    # the freeze overlay, which the sister scenario holds.
+  Scenario: A live phone keeps its status dot beside search
     Given I open the outline "garden.olai"
-    Then the burger is on screen
-    And the phone header is identity and search
+    Then the phone header is identity, search and the status dot
 
   @scratch:good @phone
   Scenario: Connecting freezes a phone too
@@ -293,18 +288,16 @@ Feature: On a phone
   @corpus:good @phone
   Scenario: A tap on an outline entry opens that outline
     Given I open the outline "house.olai"
-    When I tap the burger
+    When I open the address "/files"
     And I tap the outline "garden.olai"
     Then the address is "/garden.olai"
     And the node "herbs" is shown
 
   @corpus:journal @phone
   Scenario: A tap on a day of the month opens that day
-    Given I open the day "2019-11-05"
-    When I tap the burger
-    And I tap the day "2019-11-06"
-    Then the day open is "2019-11-06"
-    And the address is "/d/2019-11-06"
+    Given I open the address "/files"
+    When I tap today in the calendar
+    Then the day open is today
 
   @corpus:good @phone
   Scenario: The page knows how much of itself the browser is showing

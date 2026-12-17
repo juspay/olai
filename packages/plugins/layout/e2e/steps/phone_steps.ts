@@ -27,8 +27,6 @@ import {
   NODE_TITLE,
   OUTLINE_TREE,
   PREFS_TRIGGER,
-  SIDEBAR_BODY,
-  SIDEBAR_TOGGLE,
   TOGGLE,
   UPTIME,
   ZOOM,
@@ -36,7 +34,7 @@ import {
 import { HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
-import { selector } from "@olai/web/testlib";
+import { isoDayOf, selector } from "@olai/web/testlib";
 
 /** Who is signed in: one chip, whichever of its faces it draws. */
 const IDENTITY = selector(PLUGIN_TESTID.identity);
@@ -180,39 +178,9 @@ When("I tap the day {string}", async function (this: OlaiWorld, date: string) {
   await this.press(this.dayLink(date), "tap");
 });
 
-/** The burger, and what it reveals. Two taps to anything in the sidebar is the
- *  budget: one to open it, one to press what you came for. */
-When("I tap the burger", async function (this: OlaiWorld) {
-  await this.press(this.wholeWindow().locator(SIDEBAR_TOGGLE), "tap");
-  await this.wholeWindow().locator(SIDEBAR_BODY)
-    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-});
-
-Then("the burger is on screen", async function (this: OlaiWorld) {
-  const burger = await this.box(
-    this.wholeWindow().locator(SIDEBAR_TOGGLE),
-    "the burger",
-  );
-  const viewport = this.viewport();
-  assert.ok(
-    burger.y >= 0 && burger.y + burger.height <= viewport.height,
-    `the burger is at y=${Math.round(burger.y)} on a ${viewport.height}px ` +
-      "screen, which is not somewhere a thumb can reach without scrolling",
-  );
-  assert.ok(
-    burger.height >= 44 && burger.width >= 44,
-    `the burger is ${Math.round(burger.width)}×${Math.round(burger.height)}px, ` +
-      "under the 44px both mobile platforms print in their guidelines",
-  );
-});
-
-Then("there is no burger", async function (this: OlaiWorld) {
-  assert.strictEqual(
-    await this.wholeWindow().locator(SIDEBAR_TOGGLE).isVisible(),
-    false,
-    "the burger is drawn on a laptop, where there is a column for the sidebar " +
-      "to be and nothing to put away",
-  );
+When("I tap today in the calendar", async function (this: OlaiWorld) {
+  await this.openCalendar();
+  await this.press(this.dayLink(isoDayOf(new Date())), "tap");
 });
 
 /** The header is drawn at all — asked wherever a page might have replaced the
@@ -257,35 +225,31 @@ Then("the app chrome is inside the header", async function (this: OlaiWorld) {
   }
 });
 
-/**
- * WhatsApp's rule: the bar is ☰, olai, search. The pills that used to
- * crowd it — connection, commit, uptime, agent, prefs — are not in it.
- *
- * Absence is the assertion, not geometry: a healthy phone does not
- * advertise health, and the squeeze this used to measure is gone with the
- * chips.
- */
-Then("the phone header is identity and search", async function (this: OlaiWorld) {
+/** The phone header holds who is signed in, search, and the one status dot.
+ *  The pills that used to crowd it — connection, commit, uptime — are not. */
+Then("the phone header is identity, search and the status dot", async function (this: OlaiWorld) {
   const header = this.wholeWindow().locator(APP_HEADER);
   await header.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.ok(
     await this.wholeWindow().locator(HEADER_SEARCH_OPEN).isVisible(),
     "the magnifier is not in the header, so a phone has no door to search",
   );
+  assert.ok(
+    await this.wholeWindow().locator(HEALTH).isVisible(),
+    "the status dot is not in the header on a phone",
+  );
   const pills = [
-    { name: "health dot", sel: HEALTH },
     { name: "connection", sel: CONNECTION },
     { name: "padi pill", sel: PADI_PILL },
     { name: "spaces pill", sel: SPACES_PILL },
     { name: "commit pill", sel: COMMIT_PILL },
     { name: "uptime", sel: UPTIME },
-    { name: "preferences trigger", sel: PREFS_TRIGGER },
   ];
   for (const pill of pills) {
     assert.strictEqual(
       await this.wholeWindow().locator(pill.sel).isVisible(),
       false,
-      `${pill.name} is drawn on a live phone — a healthy phone does not advertise health`,
+      `${pill.name} is drawn on a phone bar`,
     );
   }
 });
@@ -355,14 +319,6 @@ Then("I can type into the chat", async function (this: OlaiWorld) {
   );
 });
 
-Then("the sidebar is put away", async function (this: OlaiWorld) {
-  assert.strictEqual(
-    await this.wholeWindow().locator(SIDEBAR_BODY).isVisible(),
-    false,
-    "the sidebar is open before anybody asked for it, so the outline it is a " +
-      "header for starts a third of a screen down",
-  );
-});
 // ── the strip the browser is showing ───────────────────────────────────
 
 Then(

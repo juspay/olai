@@ -147,7 +147,7 @@ Then(
 When(
   "I click the ledger row {string}",
   async function (this: World, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const row = this.fileLink(HLEDGER_LINK, file);
     await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await row.click();
@@ -162,7 +162,7 @@ When(
 Then(
   "the ledger row {string} wears its own glyph",
   async function (this: World, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     await this.expectChromeAttribute(
       `${HLEDGER_LINK}${attr("data-file", file)} ${FILE_GLYPH}`,
       "data-glyph",
@@ -178,7 +178,7 @@ Then(
 Then(
   "the ledger row {string} reads {string}",
   async function (this: World, file: string, name: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const row = this.fileLink(HLEDGER_LINK, file);
     await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(oneLine(await row.innerText()), name, `the ledger "${file}"`);

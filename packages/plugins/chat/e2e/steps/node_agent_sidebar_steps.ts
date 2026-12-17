@@ -13,22 +13,22 @@ Given("the sidebar has eleven agents with dated vault edits", function(this: Ola
 /** Every row the list draws, in its order — the seated chats, then the asleep
  *  ones when their fold is open. */
 Then("Chats lists {string}", async function(this: OlaiWorld, ids: string) {
-  await this.showSidebar();
+  await this.showChats();
   await this.wholeWindow().locator(recent).getByRole("heading", { name: "Chats", exact: true }).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => (await this.wholeWindow().locator(`${recent} ${row}`).evaluateAll(elements => elements.map(el => el.getAttribute("data-agent")))).join(" ") === ids, `Chats to list ${ids}`);
 });
 /** The count beside the heading, by its words: *1 needs you*, *2 need you*. */
 Then("the Chats count reads {string}", async function(this: OlaiWorld, words: string) {
-  await this.showSidebar();
+  await this.showChats();
   await this.waitUntil(async () => await this.wholeWindow().locator(count).count() === 1
     && (await this.wholeWindow().locator(count).innerText()).trim() === words, `the Chats count to read "${words}"`);
 });
 Then("the Chats count is not drawn", async function(this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.wholeWindow().locator(count).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 When("I press the Chats count", async function(this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.press(this.wholeWindow().locator(count));
 });
 Then("the Chats list is absent", async function(this: OlaiWorld) { await this.wholeWindow().locator(recent).waitFor({ state: "detached", timeout: POLL_TIMEOUT }); });

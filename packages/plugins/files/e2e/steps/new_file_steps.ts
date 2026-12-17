@@ -49,7 +49,7 @@ const PLUS = selector(TESTID.newFile);
 const MENU = selector(TESTID.newFileMenu);
 
 const openNewMenu = async (world: OlaiWorld): Promise<void> => {
-  await world.showSidebar();
+  await world.showFiles();
   const plus = world.wholeWindow().locator(PLUS);
   await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   if ((await world.wholeWindow().locator(MENU).count()) === 0) await plus.click();
@@ -68,7 +68,7 @@ When("I open the Files + menu", async function (this: OlaiWorld) {
 /** By keyboard only: Tab lands on the `+` from the heading row before it, and
  *  Enter presses it — a real button, not a pointer-only glyph. */
 When("I open the Files + menu from the keyboard", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   const plus = this.wholeWindow().locator(PLUS);
   await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await plus.focus();
@@ -80,7 +80,7 @@ When("I open the Files + menu from the keyboard", async function (this: OlaiWorl
  *  activation synthesises a click with no pointer behind it (`detail` 0),
  *  which is the fact the menu reads to put the caret on its first item. */
 When("I open the Files + menu with the {word} key", async function (this: OlaiWorld, key: string) {
-  await this.showSidebar();
+  await this.showFiles();
   const plus = this.wholeWindow().locator(PLUS);
   await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await plus.focus();
@@ -144,7 +144,7 @@ Then("the new {word} box has the caret", async function (this: OlaiWorld, kind: 
  *  idempotent: a box already open is one to type in, not one to reopen. */
 const boxOf = async (world: OlaiWorld, kind: string) => {
   const door = making(kind);
-  await world.showSidebar();
+  await world.showFiles();
   const path = selector(door.testids.path);
   if ((await world.wholeWindow().locator(path).count()) === 0) {
     // The way in is the Files heading's `+` and the kind's item in the
@@ -250,17 +250,15 @@ Then(
 
 /**
  * THE BOX A PAGE OPENED IS ONE A PERSON CAN SEE. An empty directory's `New
- * outline` is pressed on the page, and the box it opens is the files row's own,
- * drawn in the sidebar — so the sidebar has to come into view with it: the
- * column out of its rail on a desktop, the drawer on a phone. A box opened in a
- * shut drawer is a press that looked like it did nothing.
+ * outline` is pressed on the page, and the box it opens is the Files list's
+ * own — on a phone that list is the `/files` page, so the page is in view with
+ * the box in it.
  */
 Then(
   "the sidebar is open with the new {word} box in it",
   async function (this: OlaiWorld, kind: string) {
     const sidebar = this.wholeWindow().locator(SIDEBAR);
     await sidebar.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    assert.strictEqual(await sidebar.getAttribute("data-open"), "true", "the sidebar is drawn shut");
     await sidebar
       .locator(selector(making(kind).testids.path))
       .waitFor({ state: "visible", timeout: POLL_TIMEOUT });

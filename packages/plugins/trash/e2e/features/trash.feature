@@ -34,15 +34,9 @@ Feature: The trash can be seen into, taken out of, and emptied
     And the Trash door is the current page
     And there should be no page errors
 
-  Scenario: The collapsed rail keeps the Trash at its foot
-    When I collapse the sidebar
-    And I open the Trash from the rail
-    Then the Trash is empty
-    And there should be no page errors
-
   @phone
-  Scenario: On a phone the Trash sits above the drawer's own foot, a finger's size
-    When I tap the burger
+  Scenario: On a phone the Trash sits above the Files page's foot, a finger's size
+    When I open the address "/files"
     Then the Trash door is pinned at the sidebar's foot
     And the Trash door is at least a finger's size
     When I tap the Trash door

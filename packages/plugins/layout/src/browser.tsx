@@ -128,10 +128,12 @@ import { calledApp,followName,startedAt } from "./named.ts"
 import { runAsync } from "@olai/web/client/run.ts"
 import { connectionReadout,olai } from "@olai/web/client/wire.ts"
 export const components = {
-  deployment: definePlugin({name: "deployment", needs: [Offers], apply: Effect.gen(function*() {
+  deployment: definePlugin({name: "deployment", needs: [Offers, navigation], apply: Effect.gen(function*() {
+    const router = yield* navigation
     yield* Effect.acquireRelease(Effect.sync(() => followName({
       readout: connectionReadout, ask: () => runAsync(olai.procedures.app.get()),
     })), stop => Effect.sync(stop))
-    yield* (yield* Offers).own("deployment", () => ({called: calledApp, started: startedAt}))
+    const pageTitle = () => router.focused()?.title ?? router.routes.label(router.route())
+    yield* (yield* Offers).own("deployment", () => ({called: calledApp, started: startedAt, pageTitle}))
   })}),
 }

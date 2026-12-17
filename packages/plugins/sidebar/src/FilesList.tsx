@@ -1,6 +1,7 @@
 import { For } from "solid-js"
 import type { RendererSlots } from "olai-plugin-ui-renderer/contract"
 import { PRESSES_GO_TO_PLACES } from "olai-plugin-navigation/places"
+import { COLUMN } from "olai-plugin-layout/entry"
 import { PluginEntries, PluginSections } from "./Seats.tsx"
 import { regions, type SidebarRegionProps } from "./contract.ts"
 import { TESTID } from "./testids.ts"
@@ -12,7 +13,7 @@ function Regions(props: { readonly at: string; readonly region: SidebarRegionPro
 export function FilesList(props: { readonly slots: RendererSlots; readonly column?: boolean }) {
   const region = (): SidebarRegionProps => ({ slots: props.slots })
   return (
-    <div class={["flex min-h-0 flex-col", { "h-full": props.column === true }]} data-testid={TESTID.sidebar} {...PRESSES_GO_TO_PLACES}>
+    <div class={[COLUMN, "flex min-h-0 flex-col", { "h-full": props.column === true }]} data-testid={TESTID.sidebar} {...PRESSES_GO_TO_PLACES}>
       <div class="olai-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2" data-testid={TESTID.sidebarBody}>
         <PluginEntries place="top" />
         <Regions at="primary" region={region()} />

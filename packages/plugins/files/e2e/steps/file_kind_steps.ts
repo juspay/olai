@@ -20,7 +20,7 @@ Then("the file-kind page says {string}", async function(this: OlaiWorld, text: s
   await this.waitUntil(async () => (await this.frontLane().locator("main").allTextContents()).some(line => line.includes(text)), text)
 })
 Then("the Inbox entry explains the configured row is off", async function(this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.wholeWindow().getByText("Inbox needs outline-olai, which is turned off.", { exact: true }).waitFor({ state: "visible" })
 })
 Then("no outline file is listed", async function(this: OlaiWorld) {
@@ -36,11 +36,11 @@ Then("media for {string} answers {int}", async function(this: OlaiWorld, file: s
   }, `media status ${status}`)
 })
 Then("the PDF row has its contributed glyph", async function(this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.kindLink("pdf", "reports/q3.pdf").getByTestId(TESTID.fileGlyph).waitFor({ state: "visible" })
 })
 Then("the directory tree and rail are absent", async function(this: OlaiWorld) {
-  await this.waitUntil(async () => await this.wholeWindow().getByTestId(TESTID.sidebarFiles).count() === 0 && await this.wholeWindow().getByTestId(TESTID.railFiles).count() === 0, "navigation withdraws tree and rail")
+  await this.waitUntil(async () => await this.wholeWindow().getByTestId(TESTID.sidebarFiles).count() === 0, "navigation withdraws the tree")
 })
 Then("the configured outline row refuses a mint without writing", async function(this: OlaiWorld) {
   const before = readdirSync(this.scratch(), { recursive: true }).sort()
@@ -88,7 +88,7 @@ When("I navigate within the tab to {string}", async function(this: OlaiWorld, ad
 })
 
 Then("the held file {string} has the plain-file fallback", async function(this: OlaiWorld, file: string) {
-  await this.showSidebar()
+  await this.showFiles()
   const link = this.wholeWindow().getByTestId(TESTID.fileLink).filter({ has: this.wholeWindow().getByTestId(TESTID.fileGlyph) }).and(this.wholeWindow().locator(attr("data-file", file)))
   await link.waitFor({ state: "visible" })
   assert.equal(await link.getByTestId(TESTID.fileGlyph).locator("svg").count(), 1)

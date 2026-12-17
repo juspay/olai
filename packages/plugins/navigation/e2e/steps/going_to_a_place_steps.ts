@@ -21,7 +21,7 @@ const drawnInFront = (world: OlaiWorld, file: string) =>
 
 /** A press on a sidebar entry, holding `modifiers`, landed in the window. */
 const pressEntry = async (world: OlaiWorld, link: Locator, file: string, modifiers: ReadonlyArray<"Alt" | "Shift">) => {
-  await world.showSidebar();
+  await world.showFiles();
   await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.press(link, "click", modifiers);
   await drawnInFront(world, file);

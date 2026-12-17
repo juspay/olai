@@ -188,7 +188,6 @@ Feature: One health dot stands where the bar's pills stood
     And there should be no page errors
 
   @scratch:good @phone
-  Scenario: A phone header is unchanged: no dot, no pills
+  Scenario: A phone header carries the status dot beside search
     Given I open the outline "garden.olai"
-    Then the burger is on screen
-    And the phone header is identity and search
+    Then the phone header is identity, search and the status dot

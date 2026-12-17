@@ -31,7 +31,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { PAGE, PANEL_NEW, SECTION, SECTION_EMPTY, SECTION_MARK, SECTION_NEW, SECTION_ROW, sectionRowFor } from "./faces.ts"
 
 Then("the sidebar has a Plugins section", async function (this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.wholeWindow().locator(SECTION).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })
 
@@ -43,7 +43,7 @@ Then("the sidebar has a Plugins section", async function (this: OlaiWorld) {
  * has to reach this tab before the furniture can follow it.
  */
 Then("the sidebar has no Plugins section", async function (this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.waitUntil(
     async () => (await this.wholeWindow().locator(SECTION).count()) === 0,
     "the Plugins section to leave the sidebar",
@@ -69,7 +69,7 @@ Then("no plugin page is drawn", async function (this: OlaiWorld) {
 /** Every row of it, in the order the roster lists them — which is folder
  *  order, so the sidebar agrees with the page, the panel and `ls`. */
 Then("the Plugins section lists {string}", async function (this: OlaiWorld, words: string) {
-  await this.showSidebar()
+  await this.showFiles()
   const wanted = words.trim() === "" ? [] : words.split(",").map((word) => word.trim())
   const rows = this.wholeWindow().locator(`${SECTION} ${SECTION_ROW}`)
   await this.waitUntil(async () => {
@@ -81,6 +81,7 @@ Then("the Plugins section lists {string}", async function (this: OlaiWorld, word
 /** The README's own first sentence, as the row's tip — the one place in the
  *  sidebar where a person finds out what a word they chose months ago does. */
 Then("the Plugins row {string} says {string}", async function (this: OlaiWorld, word: string, said: string) {
+  await this.showFiles()
   const row = sectionRowFor(this, word)
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   await this.waitUntil(async () => {
@@ -96,6 +97,7 @@ Then("the Plugins row {string} says {string}", async function (this: OlaiWorld, 
 })
 
 Then("the Plugins row {string} is marked {string}", async function (this: OlaiWorld, word: string, mark: string) {
+  await this.showFiles()
   const row = sectionRowFor(this, word)
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(
@@ -107,6 +109,7 @@ Then("the Plugins row {string} is marked {string}", async function (this: OlaiWo
 /** Nothing to do about this one — which is a row that is simply on, or simply
  *  off, and says it with its ink. */
 Then("the Plugins row {string} wears no mark", async function (this: OlaiWorld, word: string) {
+  await this.showFiles()
   const row = sectionRowFor(this, word)
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(
@@ -118,6 +121,7 @@ Then("the Plugins row {string} wears no mark", async function (this: OlaiWorld, 
 /** The row's own state, which is what dims a plugin somebody has switched off
  *  without putting a word beside it. */
 Then("the Plugins row {string} is {string}", async function (this: OlaiWorld, word: string, stage: string) {
+  await this.showFiles()
   const row = sectionRowFor(this, word)
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   await this.waitUntil(
@@ -130,6 +134,7 @@ Then("the Plugins row {string} is {string}", async function (this: OlaiWorld, wo
  *  two are different facts: a plugin can be approved and switched off, and an
  *  approved plugin whose code moved is paused with the switch still up. */
 Then("the Plugins row {string} is switched {word}", async function (this: OlaiWorld, word: string, on: string) {
+  await this.showFiles()
   await this.waitUntil(
     async () => (await sectionRowFor(this, word).getAttribute("data-on")) === (on === "on" ? "yes" : "no"),
     `the ${word} row's switch to read ${on}`,
@@ -137,7 +142,7 @@ Then("the Plugins row {string} is switched {word}", async function (this: OlaiWo
 })
 
 Then("the Plugins section does not list {string}", async function (this: OlaiWorld, word: string) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.waitUntil(
     async () => (await sectionRowFor(this, word).count()) === 0,
     `the ${word} row to leave the Plugins section`,
@@ -147,12 +152,12 @@ Then("the Plugins section does not list {string}", async function (this: OlaiWor
 /** The section's own `+`, which is ⌘K → New plugin by another door — and is
  *  drawn only where the palette is there to open. */
 Then("the Plugins section offers a new plugin", async function (this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.wholeWindow().locator(`${SECTION} ${SECTION_NEW}`).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })
 
 When("I press the Plugins section's plus", async function (this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.press(this.wholeWindow().locator(`${SECTION} ${SECTION_NEW}`))
 })
 
@@ -166,7 +171,7 @@ When("I press the Plugins section's plus", async function (this: OlaiWorld) {
  * palette to open, this is a press and not a line of prose.
  */
 Then("the Plugins section invites a first plugin saying {string}", async function (this: OlaiWorld, said: string) {
-  await this.showSidebar()
+  await this.showFiles()
   const row = this.wholeWindow().locator(`${SECTION} ${SECTION_EMPTY}`)
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   assert.equal((await row.innerText()).trim(), said)
@@ -176,7 +181,7 @@ Then("the Plugins section invites a first plugin saying {string}", async functio
 /** ...and it is gone the moment there is a real row to draw, which is what
  *  keeps the column honest once somebody has a plugin. */
 Then("the Plugins section invites no first plugin", async function (this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.waitUntil(
     async () => (await this.wholeWindow().locator(`${SECTION} ${SECTION_EMPTY}`).count()) === 0,
     "the first-plugin row to leave the Plugins section",
@@ -184,7 +189,7 @@ Then("the Plugins section invites no first plugin", async function (this: OlaiWo
 })
 
 When("I press the Plugins section's first plugin row", async function (this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.press(this.wholeWindow().locator(`${SECTION} ${SECTION_EMPTY}`))
 })
 
@@ -220,6 +225,7 @@ When("I press the plugins panel's new plugin door", async function (this: OlaiWo
 /** A row is an ANCHOR, which is what makes the page linkable and the sidebar
  *  navigable with the keyboard — rather than a div that calls a router. */
 Then("the Plugins row {string} is a link to its page", async function (this: OlaiWorld, word: string) {
+  await this.showFiles()
   const row = sectionRowFor(this, word)
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.equal(
@@ -240,6 +246,7 @@ Then("the Plugins row {string} is a link to its page", async function (this: Ola
  * pressable, which is the honest drawing of *there is nothing to open*.
  */
 Then("the Plugins row {string} is not a link", async function (this: OlaiWorld, word: string) {
+  await this.showFiles()
   const row = sectionRowFor(this, word)
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.equal(
@@ -252,6 +259,7 @@ Then("the Plugins row {string} is not a link", async function (this: OlaiWorld, 
 /** The row that is open, which a sidebar says with `aria-current` rather than
  *  with ink alone. */
 Then("the Plugins row {string} is current", async function (this: OlaiWorld, word: string) {
+  await this.showFiles()
   await this.waitUntil(
     async () =>
       (await sectionRowFor(this, word).evaluate((element) =>
@@ -264,6 +272,7 @@ Then("the Plugins row {string} is current", async function (this: OlaiWorld, wor
 /** ...and exactly one row is, which is the half a careless `aria-current` on
  *  every row of a list would pass without. */
 Then("the Plugins row {string} is not current", async function (this: OlaiWorld, word: string) {
+  await this.showFiles()
   const marked = await sectionRowFor(this, word).evaluate((element) =>
     element.closest("a")?.getAttribute("aria-current") ?? element.getAttribute("aria-current")
   )
@@ -273,7 +282,7 @@ Then("the Plugins row {string} is not current", async function (this: OlaiWorld,
 /** The section carries its own heading, so a reader meets the word *Plugins*
  *  rather than a list of words they chose. */
 Then("the Plugins section is headed {string}", async function (this: OlaiWorld, heading: string) {
-  await this.showSidebar()
+  await this.showFiles()
   await this.wholeWindow().locator(SECTION).getByRole("heading", { name: heading, exact: true })
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
 })

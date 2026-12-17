@@ -28,9 +28,9 @@ Feature: Pictures of the frame, for a person to judge
     Then there should be no page errors
 
   @phone
-  Scenario: A picture of the frame on a phone, page and drawer
+  Scenario: A picture of the frame on a phone, page and list
     Given I open the outline "house.olai"
     When I save a screenshot as "frame-phone.png"
-    And I tap the burger
-    And I save a screenshot as "frame-phone-drawer.png"
+    And I open the address "/files"
+    And I save a screenshot as "frame-phone-files.png"
     Then there should be no page errors

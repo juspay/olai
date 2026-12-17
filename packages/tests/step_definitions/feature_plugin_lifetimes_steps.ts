@@ -33,7 +33,7 @@ Then("every sidebar part of {string} is {word} in this tab", async function(this
   const selectors = parts[feature];
   assert.ok(selectors, `unknown directory feature ${feature}`);
   assert.ok(state === "present" || state === "absent");
-  await this.showSidebar();
+  await this.showFiles();
   for (const one of selectors) {
     await this.wholeWindow().locator(one).first().waitFor({
       state: state === "present" ? "attached" : "detached",

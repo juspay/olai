@@ -1,84 +1,69 @@
-Feature: The sidebar reads in one order, and its buttons wait for a pointer
-  The column reads where to go (Now, Today, the inbox), then your
-  conversations, then the files, then the plugins, with Trash pinned at the
-  foot. Chats stands above the files, because the chats are what a person comes
-  back to; Plugins is a list a person goes to on purpose, so it stands below the
-  files, and a section a plugin adds without saying where stands above them.
+Feature: The Files list reads in one order, and its buttons wait for a pointer
+  The Files list reads Today, the inbox, the files, then the plugins, with
+  Trash pinned at the foot. Plugins is a list a person goes to on purpose, so
+  it stands below the files, and a section a plugin adds without saying where
+  stands above them.
 
-  Every `+` and chevron in the column is drawn while the pointer is in the
-  column or the keyboard is on it, and always on a touch screen. At rest the
-  column is names and counts.
+  Every `+` and chevron in the list is drawn while the pointer is in the list
+  or the keyboard is on it, and always on a touch screen. At rest the list is
+  names and counts.
 
   @corpus:good
-  Scenario: On a desktop the chats come before the files, and the plugins last
+  Scenario: On a desktop the Files list reads in order
     Given I open the outline "house.olai"
     Then the sidebar reads, top to bottom:
-      | Now     |
       | Today   |
-      | Chats   |
       | Files   |
       | Plugins |
       | Trash   |
     And there should be no page errors
 
-  # The drawer's list scrolls under its foot, and Trash is pinned in that foot:
-  # it reads last because it is in the foot, below where the list ends,
-  # however far the list runs past the screen.
   @corpus:good @phone
-  Scenario: The phone's drawer reads in the same order
+  Scenario: The Files page reads in the same order
     Given I open the outline "house.olai"
-    When I tap the burger
+    When I open the address "/files"
     Then the sidebar reads, top to bottom:
-      | Now     |
       | Today   |
-      | Chats   |
       | Files   |
       | Plugins |
       | Trash   |
     And there should be no page errors
 
-  # A chat waiting on a person is said beside the Chats heading, by the count
-  # that leads to it — there is no second section for it, and the list itself
-  # does not move: the row keeps its place among the chats, above the files.
   @scratch:chat
-  Scenario: A chat waiting on you is counted beside the heading, and Chats stays above the files
+  Scenario: A chat waiting on you is counted beside the Chats heading
     Given I open the outline "house.olai"
     When I open the node menu of "install"
     And I choose "Start an agent" from the node menu
     And the node agent's fold is ready
     And I ask the agent "ask"
     Then the chat shows a question
-    And the Chats count reads "1 needs you"
+    When I open the address "/chats"
+    Then the Chats count reads "1 needs you"
     And the Chats row "install" has 1 waiting questions
+    And I open the address "/files"
     And the sidebar reads, top to bottom:
-      | Now    |
-      | Chats  |
-      | Files  |
+      | Today   |
+      | Files   |
+      | Plugins |
+      | Trash   |
     And there should be no page errors
 
-  # Chats and Plugins hold their places when the other is gone.
   @scratch:good
-  Scenario: With chat off, or with the directory's plugins off, what remains keeps its order
+  Scenario: With the directory's plugins off, the Files list keeps its order
     Given I open the outline "house.olai"
-    When I open the plugins panel
-    And I switch the plugin "chat" off
-    And I close the plugins panel
-    Then the sidebar draws no "Chats"
-    And the sidebar reads, top to bottom:
-      | Now     |
+    Then the sidebar reads, top to bottom:
+      | Today   |
       | Files   |
       | Plugins |
       | Trash   |
     When I open the plugins panel
-    And I switch the plugin "chat" on
     And I switch the plugin "vault-plugins" off
     And I close the plugins panel
     Then the sidebar draws no "Plugins"
     And the sidebar reads, top to bottom:
-      | Now    |
-      | Chats  |
-      | Files  |
-      | Trash  |
+      | Today |
+      | Files |
+      | Trash |
     And there should be no page errors
 
   @corpus:good
@@ -97,14 +82,12 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
       | control                 |
       | New outline or document |
       | Show month              |
-      | New chat                |
       | New plugin              |
 
   @corpus:good @phone
-  Scenario: A wide touch screen draws the column's buttons at rest
+  Scenario: A wide touch screen draws the list's buttons at rest
     Given I open the outline "house.olai"
     When I widen the window to a desk
     Then the sidebar's "New outline or document" control is drawn
     And the sidebar's "Show month" control is drawn
-    And the sidebar's "New chat" control is drawn
     And there should be no page errors

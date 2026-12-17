@@ -62,7 +62,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
  *  corner pills; those live in the header now, so this is the home bar alone. */
 
 
-export function Indicator(props: { readonly readout: SurfaceReadout }) {
+export function Indicator(props: { readonly readout: SurfaceReadout; readonly row?: boolean }) {
   // A plain function rather than a memo, which it could not be before: the
   // expensive read was the subscription registry, and this component walked it
   // per expression per update until the fold moved upstream. What is left is a
@@ -70,6 +70,23 @@ export function Indicator(props: { readonly readout: SurfaceReadout }) {
   // memoized — `createSurfaceReadout` folds once per connection and stays silent
   // while its answer is unchanged.
   const look = () => lookOf(props.readout)
+  if (props.row === true) {
+    return (
+      <Tip text={look().detail} layer={LAYER.over}>
+        <div
+          class={`${PILL} max-w-[9.5rem] shrink-0 sm:max-w-none`}
+          data-testid={TESTID.connection}
+          data-connection={props.readout.status}
+          data-stopped={props.readout.stopped?.join(" ")}
+          aria-live="polite"
+        >
+          <span class={`${DOT} ${TONE[look().tone].dot}`} data-health={look().tone} aria-hidden="true" />
+          <span class="min-w-0 truncate">{look().label}</span>
+          <span class="sr-only">{look().detail}</span>
+        </div>
+      </Tip>
+    )
+  }
   return (
     <>
       <Show when={desktop()}>

@@ -17,10 +17,10 @@ import { Then, When } from "@olai/tests/harness/runner.ts";
 
 import {
   APP_HEADER,
+  COLUMN,
   FILE_LIST,
   SIDEBAR,
   SIDEBAR_BODY,
-  SIDEBAR_COLLAPSE,
 } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
@@ -79,7 +79,7 @@ const pinnedUnderTheHeader = async (
 };
 
 Then("the directory column is pinned under the header", async function (this: OlaiWorld) {
-  await pinnedUnderTheHeader(this, SIDEBAR, "the directory column");
+  await pinnedUnderTheHeader(this, COLUMN, "the directory column");
 });
 
 /** The point of the pin: the TREE is what a reader came back to the column for,
@@ -98,28 +98,6 @@ Then("the file tree is still on screen", async function (this: OlaiWorld) {
       `${Math.round(tree.y + tree.height)} on a ${viewport.height}px screen, ` +
       `with the header ending at ${Math.round(seam)} — none of the directory ` +
       "is on the part of the page the reader can see",
-  );
-});
-
-/** #105's affordance, where #105 put it: bottom-right of the column. Which is
- *  the bottom-right of the STRIP now, and therefore on the screen at every
- *  scroll position rather than parked at the foot of the document — but it is
- *  the same control in the same corner, and this is the fence that says the pin
- *  did not move it out of the column or under the fold. */
-Then("the collapse affordance is on screen", async function (this: OlaiWorld) {
-  const viewport = this.viewport();
-  const header = await this.box(this.wholeWindow().locator(APP_HEADER), "the app header");
-  const button = await this.box(
-    this.wholeWindow().locator(SIDEBAR_COLLAPSE),
-    "the collapse button",
-  );
-  const seam = header.y + header.height;
-  assert.ok(
-    button.y >= seam - EDGE && button.y + button.height <= viewport.height + EDGE,
-    `the collapse button runs from y=${Math.round(button.y)} to ` +
-      `${Math.round(button.y + button.height)} on a ${viewport.height}px screen ` +
-      `(the header ends at ${Math.round(seam)}) — the one way out of the ` +
-      "column is off the screen or behind the bar",
   );
 });
 

@@ -24,11 +24,9 @@ import { selector } from "@olai/web/testlib";
 /** The column's parts, by the word on screen. A plugin section with no word of
  *  the app's own is named `the "<plugin>" section`. */
 const PART: Readonly<Record<string, string>> = {
-  Now: selector(PLUGIN_TESTID.nowLink),
   Today: selector(PLUGIN_TESTID.calendarToday),
   Inbox: selector(PLUGIN_TESTID.inboxLink),
   Files: selector(PLUGIN_TESTID.sidebarFiles),
-  Chats: selector(PLUGIN_TESTID.agentRoster),
   Plugins: selector(PLUGIN_TESTID.section),
   Trash: selector(PLUGIN_TESTID.trashLink),
 };
@@ -98,7 +96,7 @@ const misreading = (names: ReadonlyArray<string>, column: Column): string | null
 
 Then("the sidebar reads, top to bottom:", async function (this: OlaiWorld, table: { raw(): string[][] }) {
   const names = table.raw().map((row) => row[0] ?? "");
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => misreading(names, await readColumn(this, names)) === null,
     `the sidebar to read ${names.join(", ")}`).catch(async () => {
@@ -108,7 +106,7 @@ Then("the sidebar reads, top to bottom:", async function (this: OlaiWorld, table
 });
 
 Then("the sidebar draws no {string}", async function (this: OlaiWorld, name: string) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => (await this.wholeWindow().locator(`${SIDEBAR} ${partOf(name)}`).count()) === 0,
     `the sidebar to draw no ${name}`);
@@ -122,7 +120,6 @@ const CONTROL: Readonly<Record<string, string>> = {
   "New chat": selector(PLUGIN_TESTID.chatNew),
   "New plugin": selector(PLUGIN_TESTID.sectionNew),
   "Show month": selector(PLUGIN_TESTID.calendarToggle),
-  "Show what is owed": selector(PLUGIN_TESTID.agendaFold),
 };
 
 const controlOf = (world: OlaiWorld, name: string) => {

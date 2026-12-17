@@ -115,13 +115,13 @@ const PROBE = "__olaiProbe";
  * for both is a step that will one day ask for one.
  */
 export const markScreen = async (world: OlaiWorld): Promise<void> => {
-  await markRegion(world, SIDEBAR, "sidebar");
+  if ((await world.wholeWindow().locator(SIDEBAR).count()) > 0) await markRegion(world, SIDEBAR, "sidebar");
   await world.page.evaluate(
     ([sidebar, pane, probe]) => {
       const side = document.querySelector(sidebar);
       const main = document.querySelector(pane);
-      if (side === null || main === null) {
-        throw new Error("the probe was planted before the app drew a sidebar and a pane");
+      if (main === null) {
+        throw new Error("the probe was planted before the app drew a pane");
       }
       const moved: Moved[] = [];
       const drew: string[] = [];
@@ -142,7 +142,7 @@ export const markScreen = async (world: OlaiWorld): Promise<void> => {
             now: target.getAttribute(record.attributeName),
           });
         }
-      }).observe(side, {
+      }).observe(side ?? document.body, {
         subtree: true,
         childList: true,
         attributes: true,
@@ -198,6 +198,7 @@ export const screenChurn = async (world: OlaiWorld): Promise<Churn> =>
  *  step and `the "<region>" kept every element it had` cannot come to two
  *  answers about what an element is. */
 export const sidebarHeld = async (world: OlaiWorld): Promise<void> => {
+  if ((await world.wholeWindow().locator(SIDEBAR).count()) === 0) return;
   await regionHeld(world, SIDEBAR, "sidebar");
 };
 

@@ -350,21 +350,13 @@ export const APP_HEADER = selector(TESTID.appHeader);
  *  back by a test is markup every reader ships. What it is here FOR is the
  *  geometry — a row of pills too wide for the bar lands on top of it. */
 export const WORDMARK = `${APP_HEADER} h1`;
-/** The sidebar: the month and the file tree (directory chrome only). */
+/** The list column: the Files list beside a page, or the list as the page. */
 export const SIDEBAR = selector(TESTID.sidebar);
-export const SIDEBAR_TOGGLE = selector(TESTID.sidebarToggle);
-/** The sidebar's scrolling list, and its foot: what is pinned under that list
+export const COLUMN = selector(TESTID.column);
+/** The list's scrolling body, and its foot: what is pinned under that list
  *  however far it runs (Trash). */
 export const SIDEBAR_BODY = selector(TESTID.sidebarBody);
 export const SIDEBAR_FOOT = selector(TESTID.sidebarFoot);
-export const SIDEBAR_SCRIM = selector(TESTID.sidebarScrim);
-export const SIDEBAR_COLLAPSE = selector(TESTID.sidebarCollapse);
-export const SIDEBAR_EXPAND = selector(TESTID.sidebarExpand);
-export const SIDEBAR_RAIL = selector(TESTID.sidebarRail);
-/** The rail's one way INTO the directory — the collapsed column's Files
- *  button, which draws the tree's own outline glyph. */
-export const RAIL_FILES = selector(TESTID.railFiles);
-export const SIDEBAR_RESIZE = selector(TESTID.sidebarResize);
 /** The file tree: every file the reader keeps, outlines and the rest
  *  together, under the folders they live in. */
 export const FILE_LIST = selector(TESTID.fileList);
@@ -656,10 +648,9 @@ export const DAY_MINT = selector(PLUGIN_TESTID.dayMint);
 export const DAY_MINT_SAID = selector(PLUGIN_TESTID.dayMintSaid);
 export const DAY_GROUP = selector(PLUGIN_TESTID.dayGroup);
 export const DAY_EMPTY = selector(PLUGIN_TESTID.dayEmpty);
-/** THE WAY TO THE AGENDA from the directory column: the **Now** row, which
- *  carries what is owed since the Agenda entry was retired (the journal's
- *  `agenda/entry.tsx` fills the seat that row offers). */
-export const NOW_LINK = selector(PLUGIN_TESTID.nowLink);
+/** THE WAY TO THE AGENDA from the list: the **Now** room word, which carries
+ *  what is owed (the journal's `agenda/entry.tsx` fills the seat it offers). */
+export const NOW_LINK = `${selector(PLUGIN_TESTID.room)}${attr("data-room", "now")}`;
 /** The padi chrome readout — desktop, between connection and the Commit pill. */
 export const PADI_PILL = selector(PLUGIN_TESTID.padi);
 /** The spaces chrome readout — desktop, beside padi, same cluster. */
@@ -930,13 +921,10 @@ export const NODE_REF_ANY = `a[href^="/#"]`;
  *  naming a selector, with nothing about the fault anywhere near it. `open()`
  *  quotes the card instead.
  *
- *  The HEADER's `data-layout="docked"`, not the sidebar nav. Below 48rem the
- *  directory sheet starts shut and the nav is a zero-size host (no border, no
- *  body), so waiting on the sidebar's box would either time out or need a ghost
- *  1px rule to keep Playwright's `visible` happy. The header is always a real
- *  box once the set is on screen, and `docked` is exactly "a directory is
- *  present". Settle waits for `visible` so a render that never gets a box is
- *  red rather than a silent pass on an attached but empty node. */
+ *  The HEADER's `data-layout="docked"`, on every width: the header is a real
+ *  box once the set is on screen. Settle waits for `visible` so a render that
+ *  never gets a box is red rather than a silent pass on an attached but empty
+ *  node. */
 export const SETTLED_SELECTOR =
   `${APP_HEADER}[data-layout="docked"], ${ERROR_VIEW}, ${FAULT}`;
 
@@ -1940,37 +1928,57 @@ export class OlaiWorld extends World {
   }
 
   /**
-   * Make the sidebar's contents reachable, wherever the viewport put them.
+   * Make the Files list reachable, wherever the viewport put it.
    *
-   * Below 48rem they are behind a burger and start collapsed, so a step that
-   * clicks an outline, a document or a day has to open it first. Above it
-   * there is no burger and this does nothing — which is why it is one call at
-   * the top of those steps rather than a `@phone` branch inside each.
-   *
-   * Takes a PAGE, defaulting to the scenario's, because a second tab of the
-   * same browser is still a browser at whatever width the context has (see the
-   * cross-tab theme scenario): the rule is about the viewport, not about which
-   * document is in front.
+   * When the Files list is already on screen this does nothing. Otherwise it
+   * presses the Files room word, which opens `/files` as the whole window on
+   * a phone (or shows the list column beside the page on a desktop).
    */
-  async showSidebar(page: Page = this.page): Promise<void> {
-    const burger = page.locator(SIDEBAR_TOGGLE);
-    if (!(await burger.isVisible())) return;
-    if ((await burger.getAttribute("data-open")) === "true") return;
-    await burger.click();
-    await page
-      .locator(SIDEBAR_BODY)
-      .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  async showFiles(page: Page = this.page): Promise<void> {
+    if (await page.locator(SIDEBAR_BODY).isVisible().catch(() => false)) return;
+    const room = page
+      .locator(`${selector(PLUGIN_TESTID.room)}${attr("data-room", "files")}`)
+      .filter({ visible: true })
+      .first();
+    await room.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    await this.press(room);
+    await this.waitUntil(
+      async () => (await page.locator(SIDEBAR_BODY).isVisible().catch(() => false)) ||
+        (await room.getAttribute("aria-current")) === "page",
+      "the Files list or the Files page",
+    );
+    if (!(await page.locator(SIDEBAR_BODY).isVisible().catch(() => false))) {
+      await this.press(room);
+    }
+    await page.locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  }
+
+  /** Make the Chats list reachable, the same way. */
+  async showChats(page: Page = this.page): Promise<void> {
+    const roster = page.locator(selector(PLUGIN_TESTID.agentRoster)).first();
+    if (await roster.isVisible().catch(() => false)) return;
+    const room = page
+      .locator(`${selector(PLUGIN_TESTID.room)}${attr("data-room", "chats")}`)
+      .filter({ visible: true })
+      .first();
+    await room.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    await this.press(room);
+    await this.waitUntil(
+      async () => (await roster.isVisible().catch(() => false)) ||
+        (await room.getAttribute("aria-current")) === "page",
+      "the Chats list or the Chats page",
+    );
+    if (!(await roster.isVisible().catch(() => false))) {
+      await this.press(room);
+    }
+    await roster.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   }
 
   /**
    * Put the health popover up, and leave it up — for a step about to PRESS a
-   * row in it (the Commit readout, kolu's, the plugins door).
-   *
-   * On a desktop the status readouts are rows of that popover and exist only
-   * while it is open; on a phone there is no dot, the rows are not drawn at
-   * all, and this does nothing — which is why it is one call at the top of
-   * those steps rather than a `@phone` branch inside each. Idempotent: an open
-   * popover is left alone, because pressing the dot again would shut it.
+   * row in it (the Commit readout, kolu's, the plugins door). The dot is drawn
+   * on every width. Idempotent: an open popover is left alone, because
+   * pressing the dot again would shut it.
    */
   async openStatus(page: Page = this.page): Promise<void> {
     const dot = page.locator(HEALTH);
@@ -2120,7 +2128,7 @@ export class OlaiWorld extends World {
     // Already unfolded (a phone's shut drawer still holds it): asserting a
     // day's facts must not open the drawer over the page as a side effect.
     if ((await page.locator(CALENDAR).count()) > 0) return;
-    await this.showSidebar(page);
+    await this.showFiles(page);
     const toggle = page.locator(CALENDAR_TOGGLE);
     await toggle.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
@@ -2151,8 +2159,11 @@ export class OlaiWorld extends World {
    * replaces the page in front, so Back is the way.
    */
   async returnTo(place: string): Promise<void> {
-    if (this.place() === place) return;
-    await this.page.goBack();
+    for (let steps = 0; steps < 5 && this.place() !== place; steps += 1) {
+      await this.page.goBack();
+      await this.waitUntil(() => Promise.resolve(this.place() === place),
+        `to be back at ${place}`, steps === 4 ? POLL_TIMEOUT : 2_000).catch(() => undefined);
+    }
     await this.waitUntil(() => Promise.resolve(this.place() === place), `to be back at ${place}`);
   }
 
@@ -2289,11 +2300,11 @@ export class OlaiWorld extends World {
   /**
    * Put the plugins panel up, the way a person gets to it, unless it is up.
    *
-   * On a desktop the door is the `Plugins` row at the foot of the health
-   * popover, so the dot is pressed first; picking the row shuts the popover and
-   * the panel hangs from the dot. On a phone the door is a row of the sidebar
-   * drawer. A returning layout can restore an open panel before its trigger,
-   * which is why the panel is checked for on every turn of the wait.
+   * The door is the `Plugins` row at the foot of the health popover on every
+   * width, so the dot is pressed first; picking the row shuts the popover and
+   * the panel hangs from the dot. A returning layout can restore an open panel
+   * before its trigger, which is why the panel is checked for on every turn of
+   * the wait.
    */
   async showPlugins(): Promise<Locator> {
     const panel = this.pluginsPanel();
@@ -2301,8 +2312,7 @@ export class OlaiWorld extends World {
     const trigger = this.page.locator(PLUGINS_TRIGGER).locator("visible=true");
     await this.waitUntil(async () => {
       if ((await panel.count()) > 0 || (await trigger.isVisible())) return true;
-      if (await this.page.locator(HEALTH).isVisible()) await this.openStatus().catch(() => undefined);
-      else await this.showSidebar().catch(() => undefined);
+      await this.openStatus().catch(() => undefined);
       return (await panel.count()) > 0 || (await trigger.isVisible());
     }, "the plugins panel or its trigger");
     if ((await panel.count()) > 0) return panel;
@@ -2824,14 +2834,15 @@ export class OlaiWorld extends World {
    * things in this app shut when it happens (a row's note, the `•••` menu, the
    * header's popovers).
    *
-   * The sidebar is that somewhere: it is outside every row's gutter and every
-   * panel, and pressing its top-left corner follows no navigation, so what a
-   * scenario is left holding afterwards is the dismissal and nothing else.
+   * The header's name is that somewhere: it is outside every row's gutter and
+   * every panel, and pressing its top-left corner follows no navigation, so
+   * what a scenario is left holding afterwards is the dismissal and nothing
+   * else.
    */
   async clickAway(): Promise<void> {
-    const sidebar = this.page.locator(SIDEBAR).first();
-    await sidebar.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await sidebar.click({ position: { x: 8, y: 8 } });
+    const name = this.page.locator(`${APP_HEADER} h1`).first();
+    await name.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await name.click({ position: { x: 4, y: 4 } });
     await this.waitForFrame();
   }
 

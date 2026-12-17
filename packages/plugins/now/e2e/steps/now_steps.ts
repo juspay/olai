@@ -8,11 +8,11 @@ import { readFileSync } from "node:fs";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { isoDayOf, selector } from "@olai/web/testlib";
 
-import { attr, HYDRATION_TIMEOUT, NOTHING, oneLine, PALETTE_ITEM, PANE, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts";
+import { attr, HYDRATION_TIMEOUT, NOTHING, NOW_LINK, oneLine, PALETTE_ITEM, PANE, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_LINK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_UPDATE, NOW_STANDING, NOW_WORD } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_UPDATE, NOW_STANDING } from "../selectors.ts";
 
 Then("the Now page is drawn", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -41,16 +41,16 @@ Then("Now says {string}", async function (this: OlaiWorld, said: string) {
 });
 
 Then("the sidebar's first entry is Now", async function (this: OlaiWorld) {
-  const word = this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK} ${NOW_WORD}`);
+  const word = this.wholeWindow().locator(NOW_LINK).first();
   await word.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  assert.strictEqual(oneLine(await word.innerText()), "Now");
-  const first = await this.wholeWindow().locator(`${SIDEBAR_BODY} a`).first().getAttribute("data-testid");
-  assert.strictEqual(first, "now-link", "Now to be the first link in the sidebar");
+  assert.strictEqual(oneLine(await word.innerText()).replace(/\s+\d+$/, "").trim(), "Now");
+  const nav = this.wholeWindow().locator(selector(PLUGIN_TESTID.rooms)).first();
+  const first = await nav.locator("a").first().getAttribute("data-room");
+  assert.strictEqual(first, "now", "Now to be the first room in the header");
 });
 
 Then("the sidebar has no Now entry", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(SIDEBAR_BODY).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.waitUntil(async () => (await this.wholeWindow().locator(NOW_LINK).count()) === 0, "the sidebar's Now entry to be gone");
+  await this.waitUntil(async () => (await this.wholeWindow().locator(NOW_LINK).count()) === 0, "the Now room entry to be gone");
 });
 
 Then("the palette's {string} row hints {string}", async function (this: OlaiWorld, label: string, hint: string) {

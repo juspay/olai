@@ -167,7 +167,7 @@ When(
     // that holds nothing has no rows to draw one from — what it has instead is
     // the line this feature is about. In the tab in front: a press in the
     // sidebar opens the file in a tab of its own.
-    await this.showSidebar();
+    await this.showFiles();
     await this.outlineLink(file).click();
     await this.frontLane()
       .locator(START_LINE)

@@ -15,10 +15,10 @@ Feature: A sidebar file becomes a path in the message
     And no conversation is lit for a carry
 
   @phone
-  Scenario: A held file closes the drawer and lands in the visible conversation
-    When I tap the burger
+  Scenario: A held file lands in the visible conversation
+    When I open the address "/files"
     And I hold sidebar file "house.olai"
-    Then the sidebar is put away
+    Then the Files list is the page
     When I drag the held finger into the conversation
     And I let the finger go
     Then the composer contains exactly:

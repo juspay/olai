@@ -76,7 +76,7 @@ Then("the day is empty", async function (this: OlaiWorld) {
  * composed. Wait for core's sidebar before counting so an undrawn app cannot
  * satisfy an absence assertion. */
 Then("the journal chrome is absent", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitForFrame();
@@ -272,7 +272,7 @@ Then("today has something on it", async function (this: OlaiWorld) {
 });
 
 When("I click the day {string}", async function (this: OlaiWorld, date: string) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.openCalendar();
   await this.press(this.dayLink(date));
 });
@@ -281,7 +281,7 @@ When("I click the day {string}", async function (this: OlaiWorld, date: string) 
  *  way the client asks it, so the two cannot disagree about which day it is
  *  at a local midnight. */
 When("I click today", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.openCalendar();
   await this.press(this.dayLink(isoDayOf(new Date())));
 });
@@ -311,7 +311,7 @@ When("I page the calendar forward", async function (this: OlaiWorld) {
  *  AND off the grid being there — a chevron that turned while the grid stayed
  *  is the failure the two halves exist to catch. */
 const calendarFolded = async (world: OlaiWorld, open: boolean): Promise<void> => {
-  await world.showSidebar();
+  await world.showFiles();
   await world.wholeWindow().locator(CALENDAR_TOGGLE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await world.expectChromeAttribute(CALENDAR_TOGGLE, "aria-expanded", String(open), "the month's chevron");
   await world.wholeWindow().locator(CALENDAR).waitFor({ state: open ? "visible" : "detached", timeout: POLL_TIMEOUT });
@@ -332,7 +332,7 @@ Given("the calendar is open", async function (this: OlaiWorld) {
 /** The row's own words: `Today`, and the date the clock says, in the row's
  *  short form — asked of the same clock the client reads. */
 Then("the Today row names today", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   const today = isoDayOf(new Date());
   const row = this.wholeWindow().locator(CALENDAR_TODAY);
   await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -353,34 +353,34 @@ Then("the Today row and its chevron are at least a finger's size", async functio
 });
 
 When("I follow the Today row", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.press(this.wholeWindow().locator(CALENDAR_TODAY));
 });
 
 Then("the Today row is the current page", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.expectChromeAttribute(CALENDAR_TODAY, "aria-current", "page", "the Today row");
 });
 
 /** By keyboard, the way a reader without a pointer reaches it: focus the
  *  chevron and press the key a button answers to. */
 When("I press {string} on the month's chevron", async function (this: OlaiWorld, key: string) {
-  await this.showSidebar();
+  await this.showFiles();
   const toggle = this.wholeWindow().locator(CALENDAR_TOGGLE);
   await toggle.focus();
   await toggle.press(key);
 });
 
 When("I press the month's chevron", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(CALENDAR_TOGGLE).click();
 });
 
-/** Directly under **Now**, before any other door or heading of the column. */
-Then("the Today row sits directly under Now", async function (this: OlaiWorld) {
-  await this.showSidebar();
+/** First in the Files list, before any other door or heading of the list. */
+Then("the Today row sits first in the Files list", async function (this: OlaiWorld) {
+  await this.showFiles();
   await this.wholeWindow().locator(CALENDAR_ROW).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const order = await this.wholeWindow().locator(`${SIDEBAR_BODY} ${NOW_LINK}, ${SIDEBAR_BODY} ${CALENDAR_ROW}, ${SIDEBAR_BODY} h2`)
+  const order = await this.wholeWindow().locator(`${SIDEBAR_BODY} ${CALENDAR_ROW}, ${SIDEBAR_BODY} h2`)
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-testid") ?? one.tagName));
-  assert.deepStrictEqual(order.slice(0, 2), ["now-link", "calendar-row"]);
+  assert.strictEqual(order[0], "calendar-row");
 });

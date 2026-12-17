@@ -28,7 +28,6 @@ Feature: The directory column sticks too
     Then the app header is at the top of the viewport
     And the directory column is pinned under the header
     And the file tree is still on screen
-    And the collapse affordance is on screen
     And there should be no page errors
 
     Examples:

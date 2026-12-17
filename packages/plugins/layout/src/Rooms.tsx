@@ -33,7 +33,7 @@ export function RoomWords(props: { readonly slots: RendererSlots }) {
           >
             {room.label}
             <Show when={(room.count?.() ?? 0) > 0}>
-              <CountChip count={room.count!()} paint="rounded-full bg-pill px-1.5 text-caption text-muted" testid={`${TESTID.room}-count`} />
+              <CountChip count={room.count!()} paint="rounded-full bg-pill px-1.5 text-caption text-muted" testid={TESTID.roomCount} />
             </Show>
           </a>
         )
@@ -60,7 +60,7 @@ export function RoomThumbs(props: { readonly slots: RendererSlots }) {
           href={hrefOf(room, front(), roomMemory())}
           current={current()}
           data={{ "data-room": room.id, ...(room.data?.() ?? {}) }}
-          badge={<Show when={count() > 0}>{count()}</Show>}
+          badge={<Show when={count() > 0}><span data-testid={TESTID.roomCount}>{count()}</span></Show>}
         >
           <Glyph />
         </Thumb>

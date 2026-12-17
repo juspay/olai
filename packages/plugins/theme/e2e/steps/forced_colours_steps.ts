@@ -198,7 +198,7 @@ const barOfTheColumn = async (
   // The column is the app's plainest `.olai-scroll`, and on a phone it is
   // behind the burger — `showSidebar` is the harness's one answer to that and
   // does nothing on a desktop.
-  await world.showSidebar();
+  await world.showFiles();
   const column = world.wholeWindow().locator(SIDEBAR_BODY);
   await column.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   return await column.evaluate((element) => {

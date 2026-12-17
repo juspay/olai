@@ -72,6 +72,7 @@ Then("the drawer is closed", async function(this: OlaiWorld) {
 })
 
 Then("the vault group links to {string}", async function(this: OlaiWorld, file: string) {
+  await this.showFiles()
   await this.waitUntil(
     async () => (await this.wholeWindow().locator(vaultFile(file)).count()) > 0,
     `the vault group to link to ${file}`,
@@ -79,6 +80,7 @@ Then("the vault group links to {string}", async function(this: OlaiWorld, file: 
 })
 
 Then("the vault group does not link to {string}", async function(this: OlaiWorld, file: string) {
+  await this.showFiles()
   await visible(this, FILE_LIST)
   assert.equal(
     await this.wholeWindow().locator(vaultFile(file)).count(),
@@ -87,9 +89,9 @@ Then("the vault group does not link to {string}", async function(this: OlaiWorld
   )
 })
 
-/** A press in the sidebar: the file opens as a place, in a tab of its own,
- *  so its tree is the one in the tab in front. */
+/** A press in the list: the file opens as a place in the window. */
 When("I open {string} from the vault group", async function(this: OlaiWorld, file: string) {
+  await this.showFiles()
   await this.press(this.wholeWindow().locator(vaultFile(file)).first())
   await this.frontLane().locator(OUTLINE_TREE).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
 })
@@ -97,6 +99,7 @@ When("I open {string} from the vault group", async function(this: OlaiWorld, fil
 Then(
   "the vault group's {string} row is marked unreadable",
   async function(this: OlaiWorld, file: string) {
+    await this.showFiles()
     const row = this.wholeWindow().locator(vaultFile(file)).first()
     await visible(this, vaultFile(file))
     await this.waitUntil(
@@ -107,12 +110,14 @@ Then(
 )
 
 Then("the vault group's {string} row marks the current page", async function(this: OlaiWorld, file: string) {
+  await this.showFiles()
   const row = this.wholeWindow().locator(vaultFile(file)).first()
   await visible(this, vaultFile(file))
   assert.equal(await row.getAttribute("aria-current"), "page")
 })
 
 Then("the vault group is one parent named \"olai\"", async function(this: OlaiWorld) {
+  await this.showFiles()
   await visible(this, VAULT_GROUP)
   assert.equal(
     (await this.wholeWindow().locator(VAULT_GROUP).first().innerText()).trim(),
@@ -124,7 +129,7 @@ Then("the vault group is one parent named \"olai\"", async function(this: OlaiWo
 /** The Trash is the trash row's own foot entry now — pinned under the
  *  scrolling list, and never inside the files row's group. */
 Then("the Trash door stands at the sidebar's foot, outside the group", async function(this: OlaiWorld) {
-  await this.showSidebar()
+  await this.showFiles()
   const foot = this.wholeWindow().locator(SIDEBAR_FOOT)
   await foot.locator(TRASH_LINK).waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   assert.equal(await this.wholeWindow().locator(`${VAULT_GROUP} ~ ul ${TRASH_LINK}`).count(), 0, "the Trash nested in the vault group")
@@ -132,6 +137,7 @@ Then("the Trash door stands at the sidebar's foot, outside the group", async fun
 })
 
 Then("the parent nests the vault group's {string} row", async function(this: OlaiWorld, file: string) {
+  await this.showFiles()
   await this.waitUntil(
     async () =>
       (await this.wholeWindow().locator(`${VAULT_GROUP} ~ ul ${vaultFile(file)}`).count()) === 1,
@@ -140,6 +146,7 @@ Then("the parent nests the vault group's {string} row", async function(this: Ola
 })
 
 Then("the vault group sits below the file tree", async function(this: OlaiWorld) {
+  await this.showFiles()
   await visible(this, FILE_LIST)
   await visible(this, VAULT_LINK)
   // Document order, not pixels: the column scrolls, and a row BELOW the fold

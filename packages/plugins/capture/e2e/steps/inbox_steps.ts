@@ -31,7 +31,7 @@ import {
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 Then("the sidebar offers the Inbox", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
@@ -41,7 +41,7 @@ Then("the sidebar offers the Inbox", async function (this: OlaiWorld) {
  *  locator for a count before the sidebar is painted answers zero for an entry
  *  that is about to be drawn. */
 Then("the sidebar offers no Inbox", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(SIDEBAR_BODY)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(
@@ -62,7 +62,7 @@ Then("the sidebar offers no Inbox", async function (this: OlaiWorld) {
  *  step spells it: nothing is interpolated, so there is no value to escape.
  */
 Then("the Inbox door is marked unreadable", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(`${INBOX_LINK}[data-broken="true"]`)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
@@ -79,7 +79,7 @@ Then("the Inbox door is marked unreadable", async function (this: OlaiWorld) {
  * above it.
  */
 Then("Inbox sits beside Now", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   // The whole column, not only its scrolling body: the Trash stands in the
@@ -102,7 +102,7 @@ Then("Inbox sits beside Now", async function (this: OlaiWorld) {
 Then(
   "the Inbox wears a count of {int}",
   async function (this: OlaiWorld, count: number) {
-    await this.showSidebar();
+    await this.showFiles();
     await this.wholeWindow().locator(INBOX_LINK)
       .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     const shown = String(count);
@@ -121,7 +121,7 @@ Then(
  * its answer yet is an absence of everything.
  */
 Then("the Inbox wears no count", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(
@@ -132,7 +132,7 @@ Then("the Inbox wears no count", async function (this: OlaiWorld) {
 });
 
 When("I open the Inbox from the sidebar", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showFiles();
   const link = this.wholeWindow().locator(INBOX_LINK);
   await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await link.click();

@@ -106,7 +106,7 @@ const judging = (): boolean => {
 /** Presses on each named row, timed, printed as one case, and — given a
  *  bound, on the shipped build — each held to it. */
 const timeEach = async (world: OlaiWorld, list: string, label: string, bound?: number): Promise<void> => {
-  await world.showSidebar();
+  await world.showChats();
   const samples: number[] = [];
   for (const name of names(list)) samples.push(await timePress(world, name));
   console.log(`chat-switch-benchmark ${JSON.stringify({ case: label, build: expectedClient() ?? "unset", rows: 300, samples, ...(bound === undefined ? {} : { boundMs: bound, judged: judging() }) })}`);
@@ -136,7 +136,7 @@ Then(
   "I time {int} rounds of {int} presses going round the Chats rows {string} as {string}, the judged round at most {int} ms on the shipped build",
   { timeout: 600_000 },
   async function (this: OlaiWorld, rounds: number, presses: number, list: string, label: string, bound: number) {
-    await this.showSidebar();
+    await this.showChats();
     const order = names(list);
     const all = [];
     /** Every press with the chat it went to, so a slow band can be named. */
@@ -221,7 +221,7 @@ Then("the Chats row {string} stands {string}", { timeout: 90_000 }, async functi
  * a turn a later step holds.
  */
 When("{int} held turns are released", { timeout: 90_000 }, async function (this: OlaiWorld, count: number) {
-  await this.showSidebar();
+  await this.showChats();
   const marker = path.join(this.scratch(), MARKER.release);
   const working = this.wholeWindow().locator(`${CHATS_ROSTER} ${CHATS_ROW}${attr("data-standing", "working")}`);
   const before = await working.count();

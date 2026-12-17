@@ -5,7 +5,7 @@ Feature: The chat on a phone
   nothing it does not need: no thumb bar under it, its typing box one line
   while empty, and only the box's own edge between **Send** and the bottom of
   the screen. Its box stands still while the page scrolls under it. A person
-  leaves the page by the menu button, the chat's name, or Back.
+  leaves the page by a room word, the chat's name, or Back.
 
   # ── the room the conversation gets ──────────────────────────────────────
 
@@ -747,7 +747,7 @@ Feature: The chat on a phone
   # SAY, ON A ROW OF THE PHONE'S DRAWER, stands beside the time it was last
   # heard from rather than over it, and a finger's height.
   @phone
-  Scenario: On a phone a chat's row in the drawer keeps Say clear of its time
+  Scenario: On a phone a chat's row in the Chats page keeps Say clear of its time
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the address "/chat/notes/plan.md"
@@ -755,9 +755,9 @@ Feature: The chat on a phone
     And the chat page conversation is ready
     When I ask the agent "hello"
     And the agent is idle
-    And I put the keyboard down
-    And I tap the burger
-    Then the Chats row "plan-chat" keeps Say clear of its time
+    When I open the address "/chats"
+    Then the address is "/chats"
+    And the Chats row "plan-chat" keeps Say clear of its time
     And there should be no page errors
 
   # ── no thumb bar on a chat's own page ───────────────────────────────────
@@ -800,11 +800,11 @@ Feature: The chat on a phone
 
   # ── the ways out ────────────────────────────────────────────────────────
 
-  # THE MENU BUTTON IS THE WAY TO EVERYTHING ELSE: the drawer holds Today, the
-  # Chats list and the files, and the thumb bar comes back with any page but
-  # another chat.
+  # THE WAY TO EVERYTHING ELSE: Today and the files live in the Files room and
+  # the Chats list is its own page, and the thumb bar comes back with any page
+  # but another chat.
   @phone
-  Scenario: On a phone the menu button leads from a chat's page to today, to another chat and to a file
+  Scenario: On a phone a chat's page leads to today, to another chat and to a file
     Given the vault holds "notes/plan.md" saying "# Plan"
     And the vault holds "notes/cabinets.md" saying "# Cabinets"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
@@ -812,19 +812,20 @@ Feature: The chat on a phone
     And I open the address "/chat/notes/plan.md"
     Then the note "notes/plan.md" carries a chat as "plan-chat"
     And the chat page conversation is ready
-    When I tap the burger
+    When I open the address "/files"
     And I follow the Today row
     Then the day open is today
     And the thumb bar is drawn
     When I open the address "/chat/notes/plan.md"
     Then the chat page conversation is ready
-    When I tap the burger
+    When I open the address "/chats"
     And I press the Chats row "cabinets-chat"
     Then the chat page is about the note "notes/cabinets.md" named "cabinets"
     And there is no thumb bar
-    When I tap the burger
+    When I open the address "/files"
     And I tap the outline "house.olai"
-    Then pane 1 is showing "/house.olai"
+    Then there are 1 panes
+    And pane 0 is showing "/house.olai"
     And the thumb bar is drawn
     And there should be no page errors
 

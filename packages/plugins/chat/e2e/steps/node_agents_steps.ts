@@ -85,7 +85,7 @@ const doorFor = (world: OlaiWorld, node: string) =>
 Then(
   "the agents roster lists {string}",
   async function (this: OlaiWorld, node: string) {
-    await this.showSidebar();
+    await this.showChats();
     await (await seatOf(this, node)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
@@ -97,14 +97,14 @@ Then(
 Then(
   "the agents roster has no row for {string}",
   async function (this: OlaiWorld, node: string) {
-    await this.showSidebar();
+    await this.showChats();
     await openAsleep(this);
     await rowFor(this, node).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
   },
 );
 
 Then("the agents roster is not drawn", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.wholeWindow().locator(ROSTER).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
 });
 
@@ -113,7 +113,7 @@ Then("the agents roster is not drawn", async function (this: OlaiWorld) {
 Then(
   "the agents roster holds {int} agents",
   async function (this: OlaiWorld, many: number) {
-    await this.showSidebar();
+    await this.showChats();
     // THE FOLD IS OPENED ON EVERY LOOK, not once: rows the vault has only just
     // tied arrive asleep, under a fold that may not have been drawn yet when
     // the step began, and a shut fold would answer with a number that is not
@@ -127,7 +127,19 @@ Then(
 );
 
 export const agentStands = async (world: OlaiWorld, node: string, standing: string): Promise<void> => {
-  await world.showSidebar();
+  // ON AN OUTLINE THE ROW'S OWN DOOR SAYS THE SAME THING, without leaving
+  // the page to read the Chats list.
+  const inline = world.wholeWindow().locator(
+    `${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`,
+  ).first();
+  if (await inline.isVisible().catch(() => false)) {
+    await world.waitUntil(
+      async () => await inline.getAttribute("data-standing", { timeout: 500 }).catch(() => null) === standing,
+      `the agent ${node} to stand ${standing}`,
+    );
+    return;
+  }
+  await world.showChats();
   // A ROW CAN LEAVE BETWEEN THE COUNT AND THE READ: a chat falling asleep
   // moves under the **Asleep** fold, and a read that waited out the whole
   // action timeout for the row it was handed would outlast this step's own
@@ -146,7 +158,7 @@ Then(
 Then(
   "the agent {string} is named {string}",
   async function (this: OlaiWorld, node: string, name: string) {
-    await this.showSidebar();
+    await this.showChats();
     const row = await seatOf(this, node);
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.match((await row.innerText()).replaceAll("\n", " "), new RegExp(name));
@@ -230,7 +242,7 @@ Then(
 );
 
 When("I press the agent {string}", async function (this: OlaiWorld, node: string) {
-  await this.showSidebar();
+  await this.showChats();
   this.activeAgent = node;
   await this.press(await seatOf(this, node));
 });
@@ -257,7 +269,7 @@ When("I press the agent {string} in its outline", async function (this: OlaiWorl
 Then(
   "the Chats row {string} is unread",
   async function (this: OlaiWorld, node: string) {
-    await this.showSidebar();
+    await this.showChats();
     await untilRow(this, node, async (row) => await row.getAttribute("data-unread") === "true",
       `the Chats row for ${node} to be marked unread`);
   },
@@ -266,7 +278,7 @@ Then(
 Then(
   "the Chats row {string} is not unread",
   async function (this: OlaiWorld, node: string) {
-    await this.showSidebar();
+    await this.showChats();
     await untilRow(this, node, async (row) => await row.getAttribute("data-unread") === null,
       `the Chats row for ${node} to stop being marked unread`);
   },
@@ -279,7 +291,7 @@ Then(
 Then(
   "the Chats row {string} says it is unread",
   async function (this: OlaiWorld, node: string) {
-    await this.showSidebar();
+    await this.showChats();
     await untilRow(this, node, async (row) => (await row.innerText()).includes("Unread"),
       `the Chats row for ${node} to say it is unread`);
   },
@@ -292,7 +304,7 @@ Then(
  *  dot answers to (`role="img"`; the engine's own glyph is `aria-hidden`),
  *  which is what a scenario can count that a reader can see. */
 Then("the Chats row {string} wears no dot", async function (this: OlaiWorld, node: string) {
-  await this.showSidebar();
+  await this.showChats();
   await untilRow(this, node, async (row) => await row.getByRole("img").count() === 0,
     `the Chats row for ${node} to draw no standing mark`);
 });
@@ -304,7 +316,7 @@ Then("the Chats row {string} wears no dot", async function (this: OlaiWorld, nod
 Then(
   "the Chats row {string} wears the {string} dot",
   async function (this: OlaiWorld, node: string, label: string) {
-    await this.showSidebar();
+    await this.showChats();
     await untilRow(this, node, async (row) => await row.getByRole("img", { name: label, exact: true }).count() === 1,
       `the Chats row for ${node} to wear the ${label} dot`);
   },
@@ -317,7 +329,7 @@ Then(
  *  press's other halves have settled: a refusal worth reading about would
  *  have arrived before the route moved. */
 Then("the agents roster says nothing", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   assert.strictEqual(await this.wholeWindow().locator(REFUSED).count(), 0);
 });
 
@@ -868,7 +880,7 @@ When("I name the chat tie of remembered conversation {string} on {string}", asyn
 });
 
 Then("all bound node agents are asleep", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   // EVERY ROW, the asleep ones included: they sit under the **Asleep** fold,
   // and a shut fold holds none of them.
   await this.waitUntil(async () => {
@@ -943,7 +955,7 @@ Then("the node {string} keeps the session {string} in file {string}", async func
  *  opened — is gone from the app, so this is read as a name a person would
  *  see rather than through a test id nothing draws any more. */
 Then("the Unassigned row and list are absent", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   assert.equal(await this.wholeWindow().getByRole("button", { name: /^Unassigned/ }).count(), 0);
 });
 

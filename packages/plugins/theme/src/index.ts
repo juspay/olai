@@ -19,7 +19,11 @@ export interface ThemeChoice extends Choice<Palette> {
   readonly follow: () => void
 }
 export interface Appearance {
-  readonly chrome: { readonly name: (called: string | undefined) => void; readonly waiting: (value: boolean) => void }
+  readonly chrome: {
+    readonly name: (called: string | undefined) => void
+    readonly page: (title: string | undefined) => void
+    readonly waiting: (value: boolean) => void
+  }
   readonly theme: ThemeChoice
   readonly font: Choice<Typeface>
   readonly size: Choice<TypeSize>

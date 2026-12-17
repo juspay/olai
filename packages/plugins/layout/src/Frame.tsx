@@ -43,6 +43,7 @@ import { SHELL_LONE,SHELL_SPLIT } from "olai-plugin-layout/sheet"
 import { RouterProvider } from "olai-plugin-navigation/routing"
 import { Header } from "./Header.tsx"
 import { RoomThumbs } from "./Rooms.tsx"
+import { COLUMN } from "./layout/entry.ts"
 import { paneHrefs } from "./rooms-owner.ts"
 import { besideOf,frontOf } from "./rooms.ts"
 
@@ -133,7 +134,7 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
                           aria-label={room.label}
                           data-testid={LAYOUT_TESTID.column}
                           data-room={room.id}
-                          class="olai-frame sticky top-[var(--height-header)] flex h-[calc(100dvh-var(--height-header))] w-full flex-col overflow-y-auto border-r border-rule px-2 pb-3 pt-2"
+                          class={`${COLUMN} olai-frame sticky top-[var(--height-header)] flex h-[calc(100dvh-var(--height-header))] w-full flex-col overflow-y-auto border-r border-rule px-2 pb-3 pt-2`}
                         >
                           {room.List?.()}
                         </nav>

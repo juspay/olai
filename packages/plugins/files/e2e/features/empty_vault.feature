@@ -38,25 +38,13 @@ Feature: A new vault can become useful through the browser
     And the page has not reloaded
     And there should be no page errors
 
-  Scenario: With the sidebar collapsed to its rail, the first outline starts from the column
-    Given the served directory holds no file at all
-    And I open the app
-    When I collapse the sidebar
-    And I expand the sidebar from the rail
-    And I open the new outline box
-    Then the sidebar is open with the new outline box in it
-    And the new outline box has the caret
-    And there should be no page errors
-
   @phone
-  Scenario: On a phone, the first outline starts from the drawer
-    # The `+` under Files lives in the sidebar, which on a phone is a drawer
-    # that starts shut.
+  Scenario: New outline on an empty page leads to /files with the path box open
     Given the served directory holds no file at all
     And I open the app
-    When I tap the burger
-    And I open the new outline box
-    Then the sidebar is open with the new outline box in it
+    When I open the new outline box
+    Then the address is "/files"
+    And the sidebar is open with the new outline box in it
     And the new outline box has the caret
     When I type "from-the-phone"
     And I press "Enter"

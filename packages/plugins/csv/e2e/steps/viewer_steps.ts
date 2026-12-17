@@ -67,7 +67,7 @@ Then(
 When(
   "I click the {string} row {string}",
   async function (this: OlaiWorld, kind: string, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const link = this.kindLink(kind, file);
     await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await link.click();
@@ -294,7 +294,7 @@ Given(
 Then(
   "the {string} row {string} wears its own glyph",
   async function (this: OlaiWorld, kind: string, file: string) {
-    await this.showSidebar();
+    await this.showFiles();
     await this.expectChromeAttribute(
       `${rowsOfKind(kind)}${attr("data-file", file)} ${FILE_GLYPH}`,
       "data-glyph",
@@ -310,7 +310,7 @@ Then(
 Then(
   "the {string} row {string} reads {string}",
   async function (this: OlaiWorld, kind: string, file: string, name: string) {
-    await this.showSidebar();
+    await this.showFiles();
     const link = this.kindLink(kind, file);
     await link.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     assert.strictEqual(oneLine(await link.innerText()), name, `the ${kind} "${file}"`);

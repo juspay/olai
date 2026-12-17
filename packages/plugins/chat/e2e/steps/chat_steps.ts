@@ -3109,7 +3109,7 @@ Then(
 );
 
 When("I start a new conversation", async function (this: OlaiWorld) {
-  await this.showSidebar();
+  await this.showChats();
   await this.wholeWindow().locator(CHAT_NEW).click();
 });
 

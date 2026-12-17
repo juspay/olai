@@ -21,10 +21,11 @@ Feature: Going to a place opens it where you are
     Then pane 1 is showing "/chat/install"
     When I follow the agenda link
     Then the Now page is drawn
-    And there are 2 panes
-    And pane 0 is showing "/zoom/#install"
+    And there are 1 panes
     When I go back
-    Then pane 1 is showing "/chat/install"
+    Then there are 2 panes
+    And pane 0 is showing "/zoom/#install"
+    And pane 1 is showing "/chat/install"
     And there should be no page errors
 
   @scratch:chat
@@ -38,11 +39,14 @@ Feature: Going to a place opens it where you are
     And the node agent's fold is ready
     And I press the Chats row "install"
     When I open the Inbox from the sidebar
+    Then there are 1 panes
+    And pane 0 is showing "/_olai/Inbox.olai"
+    When I go back
+    Then the address is "/house.olai"
+    When I go back
     Then there are 2 panes
     And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/_olai/Inbox.olai"
-    When I go back
-    Then pane 1 is showing "/chat/install"
+    And pane 1 is showing "/chat/install"
     And there should be no page errors
 
   @scratch:chat
@@ -53,10 +57,13 @@ Feature: Going to a place opens it where you are
     And I press the Chats row "install"
     When I follow the Today row
     Then the day open is today
-    And there are 2 panes
-    And pane 0 is showing "/zoom/#install"
+    And there are 1 panes
     When I go back
-    Then pane 1 is showing "/chat/install"
+    Then the address is "/house.olai"
+    When I go back
+    Then there are 2 panes
+    And pane 0 is showing "/zoom/#install"
+    And pane 1 is showing "/chat/install"
     And there should be no page errors
 
   @scratch:chat
@@ -66,11 +73,14 @@ Feature: Going to a place opens it where you are
     And the node agent's fold is ready
     And I press the Chats row "install"
     When I click the outline "yard.olai"
+    Then there are 1 panes
+    And pane 0 is showing "/yard.olai"
+    When I go back
+    Then the address is "/house.olai"
+    When I go back
     Then there are 2 panes
     And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/yard.olai"
-    When I go back
-    Then pane 1 is showing "/chat/install"
+    And pane 1 is showing "/chat/install"
     And there should be no page errors
 
   @scratch:chat
@@ -80,11 +90,14 @@ Feature: Going to a place opens it where you are
     And the node agent's fold is ready
     And I press the Chats row "install"
     When I open the Trash
+    Then there are 1 panes
+    And pane 0 is showing "/trash"
+    When I go back
+    Then the address is "/house.olai"
+    When I go back
     Then there are 2 panes
     And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/trash"
-    When I go back
-    Then pane 1 is showing "/chat/install"
+    And pane 1 is showing "/chat/install"
     And there should be no page errors
 
   @scratch:chat
@@ -94,11 +107,14 @@ Feature: Going to a place opens it where you are
     And the node agent's fold is ready
     And I press the Chats row "install"
     When I open "_olai/Settings.olai" from the vault group
+    Then there are 1 panes
+    And pane 0 is showing "/_olai/Settings.olai"
+    When I go back
+    Then the address is "/house.olai"
+    When I go back
     Then there are 2 panes
     And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/_olai/Settings.olai"
-    When I go back
-    Then pane 1 is showing "/chat/install"
+    And pane 1 is showing "/chat/install"
     And there should be no page errors
 
   @scratch:chat
@@ -109,11 +125,14 @@ Feature: Going to a place opens it where you are
     And the node agent's fold is ready
     And I press the Chats row "install"
     When I go to the plugin "management-controller"
+    Then there are 1 panes
+    And pane 0 is showing "/plugins/management-controller"
+    When I go back
+    Then the address is "/house.olai"
+    When I go back
     Then there are 2 panes
     And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/plugins/management-controller"
-    When I go back
-    Then pane 1 is showing "/chat/install"
+    And pane 1 is showing "/chat/install"
     And there should be no page errors
 
   # ── the page already on screen ───────────────────────────────────────
@@ -149,25 +168,7 @@ Feature: Going to a place opens it where you are
     And pane 2 is showing "/finishes.md"
     And there should be no page errors
 
-  # ── the folded strip, a new file, the modifiers ──────────────────────
-
-  @corpus:good
-  Scenario: The folded sidebar's icons go to a place as the open sidebar's entries do
-    Given I open the outline "house.olai"
-    When I collapse the sidebar
-    Then the sidebar rail is showing
-    When I open the Trash from the rail
-    Then pane 0 is showing "/trash"
-    When I open Now from the rail
-    Then the Now page is drawn
-    # The rail's **Now** icon is the column's **Now** row folded down, so it
-    # goes where that row goes: the front page, where the agenda is a part.
-    And pane 0 is showing "/"
-    When I go back
-    Then pane 0 is showing "/trash"
-    When I open the Trash from the rail
-    Then pane 0 is showing "/trash"
-    And there should be no page errors
+  # ── the modifiers ─────────────────────────────────────────────────────
 
   @scratch:good
   Scenario: A new file made with the + opens in place
@@ -379,8 +380,6 @@ Feature: Going to a place opens it where you are
     And the notification worker is ready
     And I open the "claude" agent on node "amber"
     And the node agent's fold is ready
-    And I press the Chats row "amber"
-    Then pane 1 is showing "/chat/amber"
     When a conversation about the plugin "timer" called "Timer"
     And I rewrite "plugins/timer/README.md" as:
       """
@@ -401,21 +400,21 @@ Feature: Going to a place opens it where you are
       """
     And I go to the plugin "timer"
     Then the plugin "timer" has written "server.ts"
-    And pane 0 is showing "/zoom/#amber"
-    And pane 1 is showing "/plugins/timer"
+    When the terminal agent runs the plugin "timer"
+    Then the Plugins row "timer" is "review"
+    And the notification is titled "Timer is ready for you"
     When I press the Chats row "amber"
     Then there are 2 panes
     And pane 0 is showing "/zoom/#amber"
     And pane 1 is showing "/chat/amber"
-    When the terminal agent runs the plugin "timer"
-    Then the Plugins row "timer" is "review"
-    And the notification is titled "Timer is ready for you"
     When the notification is pressed
     Then the plugin page is about "timer"
     And pane 0 is showing "/zoom/#amber"
     And pane 1 is showing "/plugins/timer"
     When the notification is pressed
     Then the plugin page is about "timer"
+    And pane 0 is showing "/zoom/#amber"
+    And pane 1 is showing "/plugins/timer"
     And there should be no page errors
 
   # ONE DOOR for "take me to the chat that needs me", by the human's decision:
@@ -457,6 +456,7 @@ Feature: Going to a place opens it where you are
     Then the chat shows a question
     When I close the agent fold
     Then the agent "order" stands "needs-you"
+    When I open the address "/house.olai"
     When I press "ControlOrMeta+j"
     Then pane 0 is showing "/zoom/#kitchen"
     And pane 1 is showing "/chat/kitchen"
@@ -473,14 +473,14 @@ Feature: Going to a place opens it where you are
   # ── on a phone ───────────────────────────────────────────────────────
 
   @corpus:good @phone
-  Scenario: On a phone a press in the sidebar goes in place
+  Scenario: On a phone a press in the Files page goes in place
     Given I open the outline "house.olai"
-    When I tap the burger
+    When I open the address "/files"
     And I tap the outline "garden.olai"
     Then the address is "/garden.olai"
     And there are 1 panes
     When I go back
-    Then the address is "/house.olai"
+    Then the address is "/files"
     And there should be no page errors
 
   @corpus:good @phone
@@ -499,14 +499,12 @@ Feature: Going to a place opens it where you are
   Scenario: On a phone a plugin's key goes in place
     Given I open the outline "book.olai"
     When I approve the plugin "reader"
-    And I tap the burger
+    And I open the address "/files"
     Then the sidebar draws the reading section
-    When I press "Escape"
-    Then the drawer is closed
     When I press "ControlOrMeta+Shift+y"
     Then the open file is "vocabulary.olai"
     When I go back
-    Then the address is "/book.olai"
+    Then the address is "/files"
     And there should be no page errors
 
   @scratch:journal @alerts @phone
