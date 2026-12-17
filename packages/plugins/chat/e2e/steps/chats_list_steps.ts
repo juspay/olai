@@ -28,12 +28,12 @@ import path from "node:path";
 
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { selector } from "@olai/web/testlib";
-import { attr, HYDRATION_TIMEOUT, PANE, POLL_TIMEOUT, TITLE_EDITOR } from "@olai/tests/harness/world.ts";
+import { attr, HYDRATION_TIMEOUT, oneLine, PANE, POLL_TIMEOUT, TITLE_EDITOR } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import type { Page } from "@olai/tests/harness/playwright.ts";
 
 import { TESTID } from "../../src/testids.ts";
-import { chatRow, CHATS_ROSTER } from "../chats_rows.ts";
+import { chatRow, CHATS_ROSTER, seatedChat } from "../chats_rows.ts";
 
 const NAME = selector(TESTID.chatName);
 const ASLEEP_FOLD = selector(TESTID.agentAsleepFold);
@@ -348,4 +348,43 @@ Then("the file {string} still carries the line {string}", function (this: OlaiWo
     text.split("\n").includes(line),
     `${file} no longer carries ${JSON.stringify(line)}; it holds ${JSON.stringify(text)}`,
   );
+});
+
+/** THE GROUP HEADINGS, in order, each as its words then its count: `Needs you
+ *  1`, `Working 1`, `Idle 2`. A group holding no chat is not drawn. */
+Then("the Chats groups read {string}", async function (this: OlaiWorld, groups: string) {
+  await this.showChats();
+  await this.wholeWindow().locator(CHATS_ROSTER).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const want = groups.split(",").map((one) => one.trim());
+  let seen: ReadonlyArray<string> = [];
+  await this.waitUntil(async () => {
+    seen = (await this.wholeWindow().locator(`${CHATS_ROSTER} ${selector(TESTID.agentGroup)}`).allInnerTexts()).map(oneLine);
+    return JSON.stringify(seen) === JSON.stringify(want);
+  }, `the Chats groups to read ${groups}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; they read ${JSON.stringify(seen)}`);
+  });
+});
+
+/** THE LAST THING A CHAT'S AGENT SAID, drawn under its name on its row. */
+Then("the Chats row {string} shows the last thing it said {string}", async function (this: OlaiWorld, id: string, said: string) {
+  const row = await seatedChat(this, this.nodeId(id));
+  const line = row.locator(selector(TESTID.agentRowSaid));
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await line.innerText()) === said,
+    `the Chats row for ${id} to show ${JSON.stringify(said)}`);
+  const [name, words] = [await row.locator(selector(TESTID.chatName)).boundingBox(), await line.boundingBox()];
+  assert.ok(name !== null && words !== null && words.y >= name.y + name.height - 1,
+    `the said line of ${id} is not under its name: ${JSON.stringify({ name, words })}`);
+});
+
+/** THE FILE AN OUTLINE CHAT IS IN, its suffix dropped, beside the chat's name. */
+Then("the Chats row {string} names its file {string}", async function (this: OlaiWorld, id: string, file: string) {
+  const row = await seatedChat(this, this.nodeId(id));
+  const mark = row.locator(selector(TESTID.agentRowFile));
+  await mark.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await mark.innerText()) === file,
+    `the Chats row for ${id} to name its file ${JSON.stringify(file)}`);
+  const [name, label] = [await row.locator(selector(TESTID.chatName)).boundingBox(), await mark.boundingBox()];
+  assert.ok(name !== null && label !== null && label.x >= name.x + name.width - 1,
+    `the file name of ${id} is not beside its name: ${JSON.stringify({ name, label })}`);
 });

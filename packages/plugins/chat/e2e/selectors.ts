@@ -264,11 +264,11 @@ export const CHAT_PAGE_WHERE = selector(TESTID.chatPageWhere);
 /** The item's line — the one band pinned at the top, at every size, because
  *  on a phone with the chat alone it is the only way back to the note. */
 export const CHAT_PAGE_HEAD = selector(TESTID.chatPageHead);
-/** THE STATUS BAR a desktop chat page pins on its composer: the agent line,
- *  with a chip for each standing strip and the one panel the chips open. */
+/** THE STATUS BAR a desktop chat page pins on its composer: the folded agent
+ *  line, with one **Model & controls** button whose panel hangs above it. */
 export const CHAT_STATUS_BAR = selector(TESTID.chatStatusBar);
-export const CHAT_BAR_CHIP = selector(TESTID.chatBarChip);
-export const CHAT_BAR_PANEL = selector(TESTID.chatBarPanel);
+export const CHAT_MODEL_CONTROLS = selector(TESTID.chatModelControls);
+export const CHAT_CONTROLS_PANEL = selector(TESTID.chatControlsPanel);
 /** How the chat stands, at the right of that line — read-only here. */
 export const CHAT_PAGE_STANDING = selector(TESTID.chatPageStanding);
 /** The chat's name in that line — the door to the item, beside the chat. */

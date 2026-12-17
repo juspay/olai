@@ -40,8 +40,8 @@ import {
   CHAT_SUBJECT_DOOR,
   CHAT_PAGE,
   CHAT_PAGE_GONE,
-  CHAT_BAR_CHIP,
-  CHAT_BAR_PANEL,
+  CHAT_CONTROLS_PANEL,
+  CHAT_MODEL_CONTROLS,
   CHAT_PAGE_HEAD,
   CHAT_PAGE_STANDING,
   CHAT_PAGE_TITLE,
@@ -416,10 +416,10 @@ Then("the rest of the chat page's head has scrolled away under it", async functi
 
 /**
  * AFTER A SCROLL, A DESKTOP CHAT PAGE PINS TWO THINGS: the item's line at the
- * top of whatever scrolls the page, and the agent line as a status bar on the
- * box somebody types in — the agent, *Fresh start*, *Close* and a chip for
- * the tools, what is still running and the sleep line — with the conversation
- * scrolling between them, and nothing else of the head over it.
+ * top of whatever scrolls the page, and the folded agent line as a status bar
+ * on the box somebody types in — the agent and its one **Model & controls**
+ * button — with the conversation scrolling between them, and nothing else of
+ * the head over it.
  *
  * WHATEVER SCROLLS: the document on a lone desktop page, the column in a
  * desktop split. Where the item's line belongs is read off its own `top`
@@ -438,11 +438,7 @@ Then("the chat page keeps only its name line at the top and its status bar on th
   await page(this).locator(CHAT_STATUS_BAR).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const controls = {
     "the agent": CHAT_AGENT,
-    "Fresh start": selector(TESTID.chatFreshSession),
-    "Close": selector(TESTID.chatCloseAgent),
-    "the tools chip": `${CHAT_BAR_CHIP}${attr("data-strip", "tools")}`,
-    "the running chip": `${CHAT_BAR_CHIP}${attr("data-strip", "running")}`,
-    "the sleep chip": `${CHAT_BAR_CHIP}${attr("data-strip", "standing")}`,
+    "Model & controls": CHAT_MODEL_CONTROLS,
   };
   const seen = await head.evaluate((line, ids) => {
     // THE DOCUMENT IS THE WINDOW, whatever its own `overflow` says: its box
@@ -501,64 +497,91 @@ Then("the chat page keeps only its name line at the top and its status bar on th
     `the status bar is not on the box somebody types in: ${said}`);
 });
 
-/** A CHIP OPENS ITS STRIP ABOVE THE BAR, over the conversation and on top of
- *  it: what is still running, pressed into view the way a person would. */
-Then("what is still running opens above the status bar", async function (this: OlaiWorld) {
-  const strip = await this.uncover(page(this).locator(CHAT_WATCHING));
-  await strip.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  const panel = await page(this).locator(CHAT_BAR_PANEL).boundingBox();
-  const bar = await page(this).locator(CHAT_STATUS_BAR).boundingBox();
-  const said = JSON.stringify({ panel, bar });
-  assert.ok(panel && bar && panel.y + panel.height <= bar.y + 1, `what is still running did not open above the status bar: ${said}`);
-  const task = page(this).locator(`${CHAT_WATCHING} ${CHAT_WATCHING_TASK}`).first();
-  const onTop = await task.evaluate((element) => {
-    const at = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-    return hit !== null && element.contains(hit);
-  });
-  assert.ok(onTop, `what is still running is painted over: ${said}`);
+/** THE MODEL & CONTROLS BUTTON on the status bar, and the panel it opens. */
+const controlsButton = (world: OlaiWorld): Locator =>
+  page(world).locator(`${CHAT_STATUS_BAR} ${CHAT_MODEL_CONTROLS}`);
+const controlsPanel = (world: OlaiWorld): Locator => page(world).locator(CHAT_CONTROLS_PANEL);
+
+When("I press Model & controls on the chat page", async function (this: OlaiWorld) {
+  const button = controlsButton(this);
+  await button.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.press(button);
 });
 
-/** A CHIP IS THERE WHILE ITS STRIP HAS SOMETHING TO SAY, and no longer. */
-Then("the status bar offers no {string} chip", async function (this: OlaiWorld, strip: string) {
+/** THE PANEL HANGS ABOVE THE BOX: over the conversation, clear of the screen's
+ *  edges, its bottom at or above the status bar's and the box's top. */
+Then("the model and controls panel opens above the box", async function (this: OlaiWorld) {
+  const panel = controlsPanel(this);
+  await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const at = await panel.boundingBox();
+  const bar = await page(this).locator(CHAT_STATUS_BAR).boundingBox();
+  const box = await page(this).locator(selector(TESTID.chatInput)).boundingBox();
+  const { height } = this.viewport();
+  const said = JSON.stringify({ panel: at, bar, box, height });
+  assert.ok(at && bar && box !== null, `the panel, status bar or box is not drawn: ${said}`);
+  assert.ok(at.y + at.height <= bar.y + 1, `the panel is not above the status bar: ${said}`);
+  assert.ok(at.y + at.height <= box.y + 1, `the panel is not above the box: ${said}`);
+  assert.ok(at.y >= 0 && at.y + at.height <= height, `the panel runs off the window: ${said}`);
+});
+
+Then("the model and controls panel is shut", async function (this: OlaiWorld) {
+  await controlsPanel(this).waitFor({ state: "hidden", timeout: HYDRATION_TIMEOUT });
+});
+
+Then("the caret is back on Model & controls", async function (this: OlaiWorld) {
+  await this.waitUntil(async () =>
+    await this.page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null) === TESTID.chatModelControls,
+    "the caret to be back on Model & controls", HYDRATION_TIMEOUT);
+});
+
+/** THE FOLDED LINE: the engine mark and name, the context usage, and exactly
+ *  one button — the one that opens everything else. */
+Then("the chat page's status bar shows the agent, what it is doing, its context usage and one button {string}", async function (this: OlaiWorld, label: string) {
   const bar = page(this).locator(CHAT_STATUS_BAR);
   await bar.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => (await bar.locator(`${CHAT_BAR_CHIP}${attr("data-strip", strip)}`).count()) === 0,
-    `the status bar to drop its ${strip} chip`, HYDRATION_TIMEOUT);
+  const agent = bar.locator(CHAT_AGENT).first();
+  await agent.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.ok(await agent.locator("svg").count() >= 1, "the status bar shows no engine mark");
+  await bar.locator(selector(TESTID.chatUsage)).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const buttons = bar.getByRole("button");
+  await this.waitUntil(async () => await buttons.count() === 1, "the status bar to offer one button");
+  assert.strictEqual(oneLine(await buttons.first().innerText()), label, `the status bar's one button is not ${JSON.stringify(label)}`);
 });
 
-/** One chip on the status bar, by the strip it stands for. */
-const chipOf = (world: OlaiWorld, strip: string): Locator =>
-  page(world).locator(`${CHAT_STATUS_BAR} ${CHAT_BAR_CHIP}${attr("data-strip", strip)}`);
-
-When("I press the {string} chip on the status bar", async function (this: OlaiWorld, strip: string) {
-  await this.press(chipOf(this, strip));
+Then("the chat page's status bar says {string}", async function (this: OlaiWorld, words: string) {
+  const said = page(this).locator(`${CHAT_STATUS_BAR} ${selector(TESTID.chatWorking)}`);
+  await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => oneLine(await said.innerText()).includes(words),
+    `the status bar to say ${JSON.stringify(words)}`, HYDRATION_TIMEOUT);
 });
 
-/** WHAT A CHIP SAYS, which is the strip in a few words: a person reads the
- *  bar without opening anything. */
-Then("the status bar's {string} chip reads {string}", async function (this: OlaiWorld, strip: string, words: string) {
-  const chip = chipOf(this, strip);
-  await chip.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => oneLine(await chip.innerText()) === words,
-    `the ${strip} chip to read ${JSON.stringify(words)}`, HYDRATION_TIMEOUT);
+Then("the chat page's status bar shows no Fresh start, Close, model, sign-in or plan", async function (this: OlaiWorld) {
+  const bar = page(this).locator(CHAT_STATUS_BAR);
+  await bar.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  for (const [name, one] of [
+    ["Fresh start", selector(TESTID.chatFreshSession)],
+    ["Close", selector(TESTID.chatCloseAgent)],
+    ["model", selector(TESTID.chatModel)],
+    ["sign-in", selector(TESTID.chatIdentity)],
+    ["plan", '[aria-label="Execution plan"]'],
+  ] as const) assert.strictEqual(await bar.locator(one).count(), 0, `the status bar draws ${name}`);
 });
 
-/** ONE STRIP AT A TIME: the panel shows the strip of the chip pressed last,
- *  that chip says it is open, and every other strip in the panel is hidden. */
-Then("the status bar shows the {string} strip alone", async function (this: OlaiWorld, strip: string) {
-  const panel = page(this).locator(CHAT_BAR_PANEL);
+Then("the model and controls panel shows the model, the sign-in, the plan, the tools, sleep, Fresh start and Close", async function (this: OlaiWorld) {
+  const panel = controlsPanel(this);
   await panel.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  const shown = await panel.evaluate((box, ids) => [...box.querySelectorAll(ids.strip)]
-    .filter((one) => !one.hasAttribute("hidden"))
-    .map((one) => one.getAttribute("data-strip")), { strip: selector(TESTID.chatBarStrip) });
-  assert.deepEqual(shown, [strip], `the panel shows ${JSON.stringify(shown)} rather than ${strip}`);
-  assert.equal(await chipOf(this, strip).getAttribute("aria-expanded"), "true", `the ${strip} chip does not say it is open`);
-});
-
-Then("the status bar shows no strip", async function (this: OlaiWorld) {
-  await page(this).locator(CHAT_BAR_PANEL).waitFor({ state: "hidden", timeout: HYDRATION_TIMEOUT });
-  assert.equal(await page(this).locator(`${CHAT_BAR_CHIP}[aria-expanded="true"]`).count(), 0, "a chip still says its strip is open");
+  for (const [name, one] of [
+    ["the model", selector(TESTID.chatModel)],
+    ["the sign-in", selector(TESTID.chatIdentity)],
+    ["the plan", '[aria-label="Execution plan"]'],
+    ["the tools", selector(TESTID.chatRoster)],
+    ["sleep", selector(TESTID.chatSleeping)],
+    ["Fresh start", selector(TESTID.chatFreshSession)],
+    ["Close", selector(TESTID.chatCloseAgent)],
+  ] as const) {
+    await panel.locator(one).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+      .catch(() => { throw new Error(`the model and controls panel does not show ${name}`); });
+  }
 });
 
 /** ...AND A PHONE DRAWS NO BAR AT ALL: its foot is the box and its keyboard.

@@ -2240,23 +2240,23 @@ export class OlaiWorld extends World {
     return this.page.locator(this.chatHosts(selector(PLUGIN_TESTID.agentFold), selector(PLUGIN_TESTID.agentPageHead), selector(PLUGIN_TESTID.agentPageFoot)));
   }
   /**
-   * A STRIP A CHAT PAGE KEEPS BEHIND A CHIP, pressed into view. On a desktop
-   * the chat page's standing strips ride its status bar as chips
-   * (`olai-plugin-chat`'s `Strips.tsx`): mounted, and `hidden` until their
-   * chip is pressed. A step that reads or presses something in one presses
-   * the chip first, as a person would; anywhere else this does nothing. It
-   * waits for the target to be on the page, which is the half of `visible`
-   * a hidden strip can answer.
+   * SOMETHING A DESKTOP CHAT PAGE KEEPS BEHIND ITS ONE BUTTON, pressed into
+   * view. On a desktop the chat page's status bar folds the model, the
+   * sign-in, the standing strips, *Fresh start* and *Close* behind **Model &
+   * controls** (`olai-plugin-chat`'s `AgentLine.tsx`): the panel is unmade
+   * until the button is pressed. A step that reads or presses something in it
+   * presses the button first, as a person would; anywhere else the target is
+   * already on the page and this does nothing.
    */
   async uncover(target: Locator): Promise<Locator> {
     const one = target.first();
-    await one.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
-    const strip = await one.evaluate((element, shut) => element.closest(shut)?.getAttribute("data-strip") ?? null,
-      `${selector(PLUGIN_TESTID.chatBarStrip)}[hidden]`);
-    if (strip !== null) {
-      await this.press(one.locator(`xpath=ancestor::*[@data-testid="${PLUGIN_TESTID.chatStatusBar}"]`)
-        .locator(`${selector(PLUGIN_TESTID.chatBarChip)}${attr("data-strip", strip)}`));
+    const button = this.chatLine().locator(selector(PLUGIN_TESTID.chatModelControls)).first();
+    await this.waitUntil(async () => (await one.count() > 0) || (await button.count() > 0),
+      "the target or the chat page's Model & controls button to be on the page", HYDRATION_TIMEOUT);
+    if (await one.count() === 0 && await button.getAttribute("aria-expanded") !== "true") {
+      await this.press(button);
     }
+    await one.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     return target;
   }
   chatRoot(): Locator {

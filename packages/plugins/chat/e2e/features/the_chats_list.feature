@@ -1,28 +1,25 @@
 @scratch:chat
 Feature: The Chats list is the first thing in the column
-  **Chats** is one section of the sidebar and it stands above Files:
-  a person running several conversations goes between them from there, so it is
-  where their eye starts rather than something under the files. It draws every
-  chat holding a seat — working, needing you, waking, idle, or stopped — in the
-  order of the names its rows show, and a chat that starts working or starts
-  waiting never moves: the state is the row's dot and its right-hand words,
-  never its place. Everything else is folded under one **Asleep** line, which
-  is shut at rest and remembered for this browser.
+  **Chats** is the list beside a chat's page and the page at `/chats`: every
+  chat holding a seat, grouped **Needs you**, **Working** and **Idle**, in that
+  order, and by the name each row shows inside a group. Each group has a
+  heading with its count, and a group holding no chat draws no heading. A row
+  says how its chat stands and what its agent last said under its name, and an
+  outline row names its file beside its name. Everything else is folded under
+  one **Asleep** line, which is shut at rest and remembered for this browser.
 
   Beside the heading a count says how many chats are waiting on an answer. A
   press on it goes to the next of them after the one in front, in the list's
   order, wrapping; `Cmd`/`Ctrl` + `J` and a palette row do the same, and the
-  key works while somebody is typing. With the column folded to its strip of
-  icons each seated chat keeps a mark there; on a phone the list is in the
-  drawer, one tap from the thumb bar.
+  key works while somebody is typing.
 
   A plain press on any of them goes to that chat's desk, in place: the chat's
   subject on the left and the conversation on its right. On a phone, where one
   pane is shown at a time, that same pair is a strip of pane tabs.
 
-  # ── the list, and what never moves it ────────────────────────────────
+  # ── the list, grouped by state ───────────────────────────────────────
 
-  Scenario: Chats holds every seated chat, and a standing never moves a row
+  Scenario: Chats holds every seated chat, grouped by standing, by name inside a group
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
     When I open the "claude" agent on node "install"
@@ -31,13 +28,12 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     And I open the "claude" agent on node "order"
     And the node agent's fold is ready
-    # WHAT IS ON IT: all three, by the NAME each row shows — *install
-    # the cabinets*, *order the new cabinets*, *pick the hinges* — rather than
-    # by the order they were started in, which is the order above.
+    # WHAT IS ON IT: all three in the Idle group, by the NAME each row shows —
+    # *install the cabinets*, *order the new cabinets*, *pick the hinges* —
+    # rather than by the order they were started in, which is the order above.
     Then Chats lists "install order hinges"
     When I go back
-    # ONE STARTS WORKING AND ONE STARTS WAITING, which under a sort by standing
-    # or by speech is three rows moving under the pointer.
+    # ONE STARTS WORKING AND ONE STARTS WAITING: each moves to its group.
     When I unfold node agent "install"
     And I ask the agent "hold"
     Then the agent "install" stands "working"
@@ -45,8 +41,32 @@ Feature: The Chats list is the first thing in the column
     And I ask the agent "ask"
     Then the chat shows a question
     And the agent "hinges" stands "needs-you"
-    # THE CLAIM: the same three rows, in the same order.
-    And Chats lists "install order hinges"
+    # THE CLAIM: Needs you first, then Working, then Idle.
+    And Chats lists "hinges install order"
+    When the agent is released
+    Then there should be no page errors
+
+  Scenario: Each group has a heading with its count, and an empty group has none
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "hold"
+    Then the agent "install" stands "working"
+    When I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    # WORKING AND IDLE, with nobody waiting: no Needs you heading is drawn.
+    Then the Chats groups read "Working 1, Idle 1"
+    When I open the "claude" agent on node "hinges"
+    And the node agent's fold is ready
+    And I ask the agent "ask"
+    Then the chat shows a question
+    And the Chats groups read "Needs you 1, Working 1, Idle 1"
+    And Chats lists "hinges install order"
+    When I open the Chats menu of "order"
+    And I choose "Put to sleep" from the Chats menu
+    # IDLE IS EMPTY NOW, so its heading is not drawn.
+    Then the Chats groups read "Needs you 1, Working 1"
     When the agent is released
     Then there should be no page errors
 
@@ -92,6 +112,17 @@ Feature: The Chats list is the first thing in the column
     And the agent is released
     Then the Chats row "order" is unread
     And the Chats row "order" is drawn bold
+    And there should be no page errors
+
+  Scenario: A row shows the last thing its agent said under its name and its file beside it
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "the cabinets are in"
+    Then the agent has answered "the cabinets are in" exactly once
+    And the Chats row "install" shows the last thing it said "you said: the cabinets are in"
+    And the Chats row "install" names its file "house"
     And there should be no page errors
 
   Scenario: A stopped chat reads Not running, keeps its seat, and is not counted
@@ -188,18 +219,19 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     And I ask the agent "ask"
     Then the chat shows a question
-    And Chats lists "install hinges"
+    # NEEDS YOU IS BY NAME: *pick the hinges* stands before *install the cabinets*.
+    And Chats lists "hinges install"
     And the Chats count reads "2 need you"
     # NOTHING THAT IS LISTED IS IN FRONT — this outline holds neither of them
     # — so the press takes the first that is waiting, in the list's order.
     When I open the outline "yard.olai"
     And I press the Chats count
-    Then the Chats row "install" is current
-    When I press the Chats count
     Then the Chats row "hinges" is current
+    When I press the Chats count
+    Then the Chats row "install" is current
     # ...AND IT WRAPS, which is what makes it a walk rather than a jump.
     When I press the Chats count
-    Then the Chats row "install" is current
+    Then the Chats row "hinges" is current
     And there should be no page errors
 
   Scenario: The key does the same, and does it while somebody is typing in a row
@@ -213,24 +245,46 @@ Feature: The Chats list is the first thing in the column
     And the node agent's fold is ready
     And I ask the agent "ask"
     Then the chat shows a question
-    And Chats lists "install hinges"
+    And Chats lists "hinges install"
     When I open the outline "yard.olai"
     And I press "ControlOrMeta+j"
-    Then the Chats row "install" is current
-    When I press "ControlOrMeta+j"
     Then the Chats row "hinges" is current
+    When I press "ControlOrMeta+j"
+    Then the Chats row "install" is current
     # WHILE TYPING, which is the half most chords give up: a person who is
     # writing a row is exactly the person an agent interrupts.
     When I go back
     And I go back
     And I click the title of "gate"
     And I press "ControlOrMeta+j"
-    Then the Chats row "install" is current
+    Then the Chats row "hinges" is current
     # ...AND THE ROW KEEPS ITS WORDS: the key went to a chat rather than into
     # the line somebody was writing, which is read where they would read it —
     # the row itself, where Back puts the reader again.
     When I go back
     Then the row "gate" still reads "oil the gate hinge"
+    And there should be no page errors
+
+  Scenario: Cmd+J goes to the next chat that needs you in the list's order
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I ask the agent "ask"
+    Then the chat shows a question
+    When I open the "claude" agent on node "hinges"
+    And the node agent's fold is ready
+    And I ask the agent "ask"
+    Then the chat shows a question
+    # NEEDS YOU IS BY NAME: *pick the hinges* stands before *install the cabinets*.
+    And Chats lists "hinges install"
+    When I open the outline "yard.olai"
+    And I press "ControlOrMeta+j"
+    Then the Chats row "hinges" is current
+    When I press "ControlOrMeta+j"
+    Then the Chats row "install" is current
+    When I press "ControlOrMeta+j"
+    Then the Chats row "hinges" is current
     And there should be no page errors
 
   Scenario: The palette offers the same walk in words

@@ -111,18 +111,17 @@ export const TESTID = {
   chatPageWhere: "chat-page-where",
   /** THE STATUS BAR — a chat page's agent line, drawn on a desktop between
    *  the conversation and the box somebody types in, in place of the
-   *  `chatBusy` strip: the agent, its account, model, context use, how it is
-   *  doing, a chip for each standing strip, *Fresh start* and *Close*. */
+   *  `chatBusy` strip: the engine mark and name, what the turn is doing, the
+   *  context usage, and one **Model & controls** button. */
   chatStatusBar: "chat-status-bar",
-  /** One chip on the status bar. `data-strip` names the strip it opens —
-   *  `plan`, `tools`, `running` or `standing` — and `aria-expanded` whether
-   *  the panel is showing it. Absent while that strip would draw nothing. */
+  /** The **Model & controls** button on the status bar; `aria-expanded` says
+   *  whether the panel it opens is up. */
+  chatModelControls: "chat-model-controls",
+  /** The panel that button opens above the box: the model, the sign-in, the
+   *  standing strips, *Fresh start* and *Close*. */
+  chatControlsPanel: "chat-controls-panel",
   chatBarChip: "chat-bar-chip",
-  /** The one panel the chips open, over the conversation and above the bar.
-   *  `hidden` while it is shut: the strips in it stay mounted. */
   chatBarPanel: "chat-bar-panel",
-  /** One strip's place in that panel, `data-strip` as on its chip, `hidden`
-   *  unless the panel is showing it. */
   chatBarStrip: "chat-bar-strip",
   /** How the chat stands, at the right of the head. Read-only where the agent
    *  line is the page's status bar; elsewhere a button that hangs that line
@@ -174,6 +173,14 @@ export const TESTID = {
    *  scenario needs, and neither is readable off a colour
    *  (`./browser/agents/roster.ts`'s `LOOK`). */
   agentRow: "agent-row",
+  /** One group's heading above its rows — `Needs you`, `Working` or `Idle` —
+   *  with the count of the chats in it. */
+  agentGroup: "agent-group",
+  /** The last thing a chat's agent said, under its name on its row. */
+  agentRowSaid: "agent-row-said",
+  /** The file an outline chat's row is in, its suffix dropped, beside its
+   *  name. */
+  agentRowFile: "agent-row-file",
   /** How many questions that chat is waiting on you to answer, on its row. */
   agentWaiting: "agent-waiting",
   /** How long ago a chat's row last heard from it, at the row's right. */

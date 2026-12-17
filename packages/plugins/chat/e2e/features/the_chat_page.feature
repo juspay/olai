@@ -46,14 +46,14 @@ Feature: A chat is a page of its own
     And there should be no page errors
 
   # ON A DESKTOP ONLY THE NAME LINE STAYS AT THE TOP of a long conversation,
-  # and the agent line rides the box somebody types in as a status bar —
-  # Fresh start, Close, and a chip each for the tool row, what is still
-  # running and the sleep line — so a reader at the newest line has the
-  # conversation's controls without a head taking a third of the screen. A
-  # chip opens its strip above the bar, and goes when its strip has nothing
-  # to say. Alone, the document scrolls between the two; beside its row, the
-  # chat's own column does.
-  Scenario: A long chat keeps its name at the top and its agent line on the box, alone and beside its row
+  # and the agent line rides the box somebody types in as a status bar: the
+  # engine mark and name, what the turn is doing, its context usage and one
+  # **Model & controls** button. That button opens the panel above the box,
+  # holding the model, the sign-in, the plan, tools, running and sleep lines
+  # with every row another plugin adds, *Fresh start* and *Close*. Escape
+  # closes it and puts the caret back on the button. Alone, the document
+  # scrolls between the two; beside its row, the chat's own column does.
+  Scenario: A long chat keeps its name at the top and its status bar on the box, alone and beside its row
     Given I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
@@ -65,10 +65,14 @@ Feature: A chat is a page of its own
     When I ask the agent "flood"
     And the agent is idle
     And I ask the agent "subagent slow"
-    Then the strip lists 1 agents still out
-    When I scroll the page to its end
+    And I scroll the page to its end
     Then the chat page keeps only its name line at the top and its status bar on the box
-    And what is still running opens above the status bar
+    When I press Model & controls on the chat page
+    Then the model and controls panel opens above the box
+    And the strip lists 1 agents still out
+    When I press "Escape"
+    Then the model and controls panel is shut
+    And the caret is back on Model & controls
     # ...AND BESIDE ITS ROW, where the chat's own column is what scrolls: the
     # chat's name is the door, and it puts the row's own page on the left.
     When I press the chat's name on its page
@@ -77,34 +81,41 @@ Feature: A chat is a page of its own
     And pane 1 is showing "/chat/install"
     When I scroll pane 1 to the bottom
     Then the chat page keeps only its name line at the top and its status bar on the box
+    When I press Model & controls on the chat page
+    Then the model and controls panel opens above the box
+    And the strip lists 1 agents still out
     When the agent is released
     Then the strip lists no agent still out
-    And the status bar offers no "running" chip
     And there should be no page errors
 
-  # THE CHIPS SAY THEIR STRIP IN A FEW WORDS AND OPEN IT ONE AT A TIME: a
-  # second chip swaps what the panel shows rather than stacking a second
-  # panel, Escape puts it away, and a switch pressed inside it is read back on
-  # the chip without opening anything. THE PASS IS TURNED ON by `@sleep-fast`,
-  # because the switch it presses only exists when the directory allows a pass.
+  # EVERYTHING BUT THE LINE FOLDS BEHIND ONE BUTTON: the model, the sign-in,
+  # the plan, tools, running and sleep lines with whatever a plugin adds to
+  # them, Fresh start and Close live in the panel the button opens above the
+  # box, and Escape puts it away with the caret back on the button. THE PASS IS
+  # TURNED ON by `@sleep-fast`, because the sleep line only exists when the
+  # directory allows a pass.
   @sleep-fast
-  Scenario: The status bar's chips open one strip at a time and say what is in it
+  Scenario: The status bar folds the model, sign-in, strips and close behind Model & controls
     Given I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
     And the agent is idle
     When I press the Chats row "install"
     Then the chat page conversation is ready
-    And the status bar's "standing" chip reads "Sleep · Off"
-    When I press the "tools" chip on the status bar
-    Then the status bar shows the "tools" strip alone
-    When I press the "standing" chip on the status bar
-    Then the status bar shows the "standing" strip alone
+    When I ask the agent "execution-plan"
+    Then the chat page's status bar shows the agent, what it is doing, its context usage and one button "Model & controls"
+    And the chat page's status bar says "Working…"
+    And the chat page's status bar shows no Fresh start, Close, model, sign-in or plan
+    When I press Model & controls on the chat page
+    Then the model and controls panel opens above the box
+    And the model and controls panel shows the model, the sign-in, the plan, the tools, sleep, Fresh start and Close
+    When I ask the agent "subagent slow"
+    Then the strip lists 1 agents still out
     When I press "Escape"
-    Then the status bar shows no strip
-    When I switch sleep when idle on for this conversation
-    Then sleep when idle is on for this conversation
-    And the status bar's "standing" chip reads "Sleep · On"
+    Then the model and controls panel is shut
+    And the caret is back on Model & controls
+    When the agent is released
+    Then the agent is idle
     And there should be no page errors
 
   # ...BUT ON A PHONE ONLY THE NAME LINE STAYS, and the agent line is not a
