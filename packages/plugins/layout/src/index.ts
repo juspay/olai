@@ -4,6 +4,32 @@ import type { InboxHeld } from "@olai/format"
 import type { JSX } from "@solidjs/web"
 
 export const name = "layout"
+/**
+ * ONE OF THE THREE PLACES the header names: Now, Files and Chats. Layout owns
+ * the ids, order, words, memory and drawing; a plugin declares a room's page,
+ * what its list holds and how it counts.
+ */
+export interface Room {
+  readonly id: string
+  /** Left to right in the header and the phone's bar: Now 10, Files 20, Chats 30. */
+  readonly order: number
+  readonly label: string
+  /** The room's own front address. */
+  readonly home: `/${string}`
+  /** Is this pane's address (path, query and fragment) this room's? Absent: the room every unclaimed address belongs to. */
+  readonly holds?: (href: string) => boolean
+  /** The room's list: drawn beside its pages on a desktop, never beside its `home`, which is the list as a page. */
+  readonly List?: () => JSX.Element
+  /** The picture over the label in the phone's bar. */
+  readonly Glyph: () => JSX.Element
+  /** How many things here need a person; 0 or absent draws nothing. Read reactively. */
+  readonly count?: () => number
+  /** What a screen reader hears instead of the bare label, e.g. "Chats, 2 need you". */
+  readonly said?: () => string | undefined
+  /** Facts for a scenario, spread on the word and on the phone's button. */
+  readonly data?: () => Readonly<Record<`data-${string}`, string>>
+}
+export const rooms = location<Room>("layout.rooms")
 /** Transitional notebook inputs, removed as content readings become services.
  * The contract imports no sidebar implementation. */
 export interface SidebarProps {
