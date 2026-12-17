@@ -1,6 +1,6 @@
 /** Node-process policy. Machine resources continue to arrive through Env. */
 import { Duration, Effect, Schema, SchemaTransformation } from "effect"
-import { type CompactAt, MODEL_LIMIT } from "./chat.ts"
+import { type CompactAt, MODEL_LIMIT } from "@olai/plugin-api/services"
 import { DEFAULT_IDLE } from "./scoped.ts"
 
 /**

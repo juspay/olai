@@ -94,7 +94,7 @@
  *     landed — so the whole path from browser to agent stays a string, and the
  *     one place that knows otherwise is the module that owns that directory.
  */
-import type { Advertised, HarnessStep, ToolServer } from "@olai/plugin-api/services"
+import { type Advertised, type CompactAt, type Compaction, type HarnessStep, type ToolServer } from "@olai/plugin-api/services"
 
 import { type Attached, type AttachChunk, CHAT_OFF, type ChatEntry, type ChatState, type Wake, type NodeContext, type Listed, type Talking } from "olai-plugin-chat/wire"
 import type { PlanStep } from "@kolu/acp/wire"
@@ -204,19 +204,6 @@ export const SLOTS = 32
  * list is its bound.
  */
 const CONVERSATIONS = 32
-
-/**
- * {@link PanelOptions.compactAt}'s word for "the chat decides, with no
- * number": the session opens with nothing about compaction, and only the
- * variables that would override the agent's own settings are taken from the
- * spawn. It is also `compact-at`'s file word for it (`./settings.ts`), so THE
- * ONE SPELLING lives with the option that reads it; {@link openingOf} tells it
- * from a number by type.
- */
-export const MODEL_LIMIT = "model-limit"
-
-/** Where a chat's agents compact: a number of tokens, or {@link MODEL_LIMIT}. */
-export type CompactAt = number | typeof MODEL_LIMIT
 
 /** Everything one conversation needs. Pooling, eviction and per-node
  * credentials belong to the scheduler above this constructor. */
@@ -387,16 +374,16 @@ export interface PanelOptions {
   readonly remindEvery?: number
   /**
    * WHERE THIS CHAT'S AGENTS COMPACT THEIR OWN CONVERSATION — a number of
-   * tokens of context, or `model-limit` for the agent's own settings
+   * tokens of context, or `model-limit` for the model's own window
    * (`./settings.ts`'s `auto-compact` and `compact-at`, as `compactingPolicy`
    * decodes them) — handed in, like {@link remindEvery}, by the composition
    * root that read the settings.
    *
-   * Read at each bring-up: an engine whose registration can be told
-   * (`Installed.compacting`) is opened with the leg it answers for a number,
-   * or its registered leg for `model-limit`, and with the extra `unset` it
-   * names either way. `null` — or absent — tells no engine anything, and an
-   * engine that cannot be told is opened as registered either way.
+   * Read at each bring-up: every choice is the engine's own answer for an
+   * engine whose registration can be told (`Installed.compacting`), and with
+   * the extra `unset` it names. `null` — or absent — opens the row as
+   * registered and tells no engine anything, and an engine that cannot be told
+   * is opened as registered either way.
    */
   readonly compactAt?: CompactAt | null
   /** Publish the state cell. Called on every change; the surface dedups. */
@@ -978,24 +965,26 @@ const remembranceLost = (failure: AcpAgent.MemoryFailure): string =>
 /**
  * WHAT ONE BRING-UP OPENS THIS ROW WITH — its registered leg and adapter, or,
  * when this chat decides where to compact ({@link PanelOptions.compactAt}) and
- * the engine can be told ({@link Installed.compacting}), the adapter with the
- * variables the engine names taken away AS WELL AS its own — the engine's
- * `unset` is extended, never replaced, so what it strips for every spawn is
- * still stripped — and the leg the engine answers for a number, or its
- * registered leg for `model-limit`, so `model-limit` sends nothing by
- * construction for every engine.
+ * the engine can be told ({@link Installed.compacting}), the engine's own
+ * answer for that choice: the leg it opens with, the point that leg makes
+ * Claude Code compact, and the adapter with the variables the engine names
+ * taken away AS WELL AS its own — the engine's `unset` is extended, never
+ * replaced, so what it strips for every spawn is still stripped.
  *
- * Either half missing is the row as registered, so an engine that cannot be
- * told is opened exactly as it was before the setting existed.
+ * Either half missing is the row as registered — `null` (the switch off) or an
+ * engine that cannot be told — so nothing is said about compaction and the
+ * point is `null`.
  */
 const openingOf = (
   row: Installed,
   compactAt: CompactAt | null,
-): Pick<Installed, "leg" | "adapter"> => {
-  if (compactAt === null || row.compacting === undefined) return { leg: row.leg, adapter: row.adapter }
+): Pick<Installed, "leg" | "adapter"> & { readonly point: Compaction["point"] | null } => {
+  if (compactAt === null || row.compacting === undefined) return { leg: row.leg, adapter: row.adapter, point: null }
+  const told = row.compacting.at(compactAt)
   return {
-    leg: typeof compactAt === "number" ? row.compacting.at(compactAt) : row.leg,
+    leg: told.leg,
     adapter: { ...row.adapter, unset: [...(row.adapter.unset ?? []), ...row.compacting.unset] },
+    point: told.point,
   }
 }
 
@@ -2589,12 +2578,14 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
          * leaving is its scope being released, and the log line a person finds
          * should say so.
          */
+        const opening = openingOf(row, options.compactAt ?? null)
         const made = yield* Effect.tryPromise({
           try: (signal) =>
             startHarness<ChatEntry>({
               // THE LEG AND THE ADAPTER THIS BRING-UP OPENS WITH, which are the
               // row's own unless this chat tells the engine where to compact.
-              ...openingOf(row, options.compactAt ?? null),
+              leg: opening.leg,
+              adapter: opening.adapter,
               cwd: options.cwd,
               configDir: SIGNED_IN_FROM,
               // OLAI'S OWN SERVER, as the one entry handed over, and whatever
