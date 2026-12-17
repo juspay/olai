@@ -2657,6 +2657,7 @@ export class OlaiWorld extends World {
    */
   async sizeWindow(width: number, height: number): Promise<void> {
     await this.page.setViewportSize({ width, height });
+    await this.waitForFrame();
   }
 
   /**
