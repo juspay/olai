@@ -62,7 +62,7 @@ import { swallowGhost } from "../gestures.ts"
 type Door =
   | { readonly at: "unasked" }
   | { readonly at: "shut"; readonly opening: MenuOpening }
-  | { readonly at: "open"; readonly opening: MenuOpening }
+  | { readonly at: "open"; readonly opening: MenuOpening; readonly sub?: string }
 
 export interface MenuDoor {
   /** The phone's door, as the two handlers that make it. Put them on the row's
@@ -89,8 +89,11 @@ export interface MenuDoor {
   readonly open: Accessor<boolean>
   /** Ask for it, saying how it was asked for: a press, or the key that opens
    *  at the first or the last entry. Arms the row on the way through, so the
-   *  first ask is also the first mount. */
-  readonly show: (opening: MenuOpening) => void
+   *  first ask is also the first mount. `sub` opens that submenu on the way
+   *  in, for the caret row's mark button. */
+  readonly show: (opening: MenuOpening, sub?: string) => void
+  /** The submenu the open panel was asked to open at, if any. */
+  readonly sub: Accessor<string | undefined>
   /** How this menu was opened — a pointer, or a key to the first or the last
    *  entry — kept with the open state rather than beside it. A row nobody has
    *  asked answers `"pointer"`, the press it is waiting for. */
@@ -132,7 +135,7 @@ const onTheHandle = (event: PointerEvent): boolean =>
  *  disposed with the row that was being pressed. */
 export const createMenuDoor = (): MenuDoor => {
   const [door, setDoor] = createSignal<Door>({ at: "unasked" })
-  const show = (opening: MenuOpening): void => { setDoor({ at: "open", opening }) }
+  const show = (opening: MenuOpening, sub?: string): void => { setDoor({ at: "open", opening, sub }) }
   const press = longPressOn(() => show("pointer"), swallowGhost)
   /** The row's own line. A SIGNAL, because its arrival is what starts the
    *  band's observer (see {@link MenuDoor.at}); the panel's placement reads it
@@ -150,18 +153,23 @@ export const createMenuDoor = (): MenuDoor => {
     line: setLine,
     at: line,
     show,
+    sub: () => {
+      const state = door()
+      return state.at === "open" ? state.sub : undefined
+    },
     opening: () => {
       const state = door()
       return state.at === "unasked" ? "pointer" : state.opening
     },
     armed: () => door().at !== "unasked",
     open: () => door().at === "open",
-    noted: (opening) => setDoor(previous => previous.at === "unasked" ? previous : { at: previous.at, opening }),
+    noted: (opening) => setDoor(previous => previous.at === "unasked" ? previous : { ...previous, opening }),
     // Shut, never back to unasked: what is mounted stays mounted, and the row
     // that has been asked once is the row that pays once.
     setOpen: (open) => setDoor(previous => ({
       at: open ? "open" : "shut",
       opening: previous.at === "unasked" ? "pointer" : previous.opening,
+      ...(open && previous.at === "open" && previous.sub !== undefined ? { sub: previous.sub } : {}),
     })),
   }
 }

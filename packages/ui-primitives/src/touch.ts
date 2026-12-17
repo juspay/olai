@@ -253,7 +253,9 @@ export const HOVER_REVEAL =
  * Below 48rem it is NOT drawn at all until the row is the ACTIVE one — the row
  * a finger tapped, which the row line says with `data-active`. A phone has no
  * hover to wait for, and an offer drawn permanently on every line took a line
- * of its own per row: five rows filled the screen.
+ * of its own per row: five rows filled the screen. At every width the active
+ * row is the caret's row too, so `data-active` reveals the offer there without
+ * a hover.
  *
  * It carries the DISPLAY (`hidden`, then `inline-flex` where it shows), so the
  * element wearing it must not spell a display of its own — two display
@@ -274,7 +276,7 @@ export const OFFER_REVEAL =
   // (`a_new_line_keeps_its_box.feature`). Centred on the line, it moves
   // nothing beside it.
   "hidden items-center self-center group-data-[active]/row:inline-flex md:inline-flex " +
-  "md:opacity-0 md:group-hover/row:opacity-100 " +
+  "md:opacity-0 md:group-data-[active]/row:opacity-100 md:group-hover/row:opacity-100 " +
   "md:group-has-[:focus:not(input):not(textarea)]/row:opacity-100 " +
   SHOWN_WITHOUT_HOVER
 

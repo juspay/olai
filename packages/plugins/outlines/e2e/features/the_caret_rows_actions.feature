@@ -58,14 +58,14 @@ Feature: The caret row's actions
     Then no row carries actions
 
   Scenario: Typing in the row is not interrupted and the row's text does not jump sideways
-    When I write down where the facts of "handles" sit
-    And I click the title of "handles"
-    Then the title of "handles" is being typed
-    And the row "handles" carries its actions
-    And the facts of "handles" sit where they sat
+    When I write down where the facts of "order" sit
+    And I click the title of "order"
+    Then the title of "order" is being typed
+    And the row "order" carries its actions
+    And the facts of "order" sit where they sat
     When I type " now"
-    Then the row being typed holds "choose the handles now"
-    And the title of "handles" is being typed
+    Then the row being typed holds "order the new cabinets now"
+    And the title of "order" is being typed
 
   Scenario: A plugin's offer is shown on the caret row without hovering
     When I click the title of "handles"

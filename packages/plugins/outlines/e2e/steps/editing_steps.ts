@@ -1355,12 +1355,12 @@ Then("the row it became stands in the same boxes", async function (this: OlaiWor
 
 // ── what a row hides until a hand is on it ─────────────────────────────
 
-/** The controls a row keeps at `opacity: 0` until the pointer is on it — the
- *  `•••` and whatever a plugin hung beside it (`@olai/ui-primitives/touch.ts`'s
- *  `MENU_REVEAL` and `HOVER_REVEAL`, whose contract IS the opacity). */
+/** The control a row keeps at `opacity: 0` until the pointer is on it — the
+ *  gutter's `•••` (`@olai/ui-primitives/touch.ts`'s `MENU_REVEAL` and
+ *  `HOVER_REVEAL`, whose contract IS the opacity). A plugin's offer follows
+ *  the active row on every width now (`the_caret_rows_actions.feature`). */
 const HIDDEN_UNTIL_HOVERED: ReadonlyArray<readonly [string, string]> = [
   ["the •••", NODE_MENU],
-  ["the plugin chip", AGENT_CHIP],
 ];
 
 /** The row the CARET is in, by id — a line a keystroke made has an id nobody
@@ -1403,12 +1403,12 @@ When("the pointer is off every row", async function (this: OlaiWorld) {
   await this.waitForFrame();
 });
 
-Then("the row being typed hides its furniture", async function (this: OlaiWorld) {
+Then("the row being typed hides its gutter menu", async function (this: OlaiWorld) {
   const id = await caretRow(this);
   await this.waitUntil(async () => {
     const reveals = await revealsOf(this, id);
     return reveals.every(([, opacity]) => opacity === null || opacity < 0.1);
-  }, `the ••• and the chip of "${id}" to stay hidden while its title is typed`).catch(async () => {
+  }, `the ••• of "${id}" to stay hidden while its title is typed`).catch(async () => {
     assert.fail(`"${id}": ${JSON.stringify(await revealsOf(this, id))} — the caret is not a hand`);
   });
 });
@@ -1418,13 +1418,13 @@ When("I hover the row being typed", async function (this: OlaiWorld) {
   await this.waitForFrame();
 });
 
-Then("the row being typed shows its furniture", async function (this: OlaiWorld) {
+Then("the row being typed shows its gutter menu", async function (this: OlaiWorld) {
   const id = await caretRow(this);
   await this.waitUntil(async () => {
     const reveals = await revealsOf(this, id);
     return reveals.some(([, opacity]) => opacity !== null) &&
       reveals.every(([, opacity]) => opacity === null || opacity > 0.5);
-  }, `the ••• and the chip of "${id}" to be revealed by a hand on the row`).catch(async () => {
+  }, `the ••• of "${id}" to be revealed by a hand on the row`).catch(async () => {
     assert.fail(`"${id}": ${JSON.stringify(await revealsOf(this, id))}`);
   });
 });

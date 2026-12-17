@@ -112,6 +112,7 @@ import { NodeLine } from "./NodeLine.tsx"
 import { nodeMenuActions } from "./menu/actions.ts"
 import { createMenuDoor } from "./menu/door.ts"
 import { NodeMenu } from "./menu/NodeMenu.tsx"
+import { markName } from "./menu/verbs.ts"
 import { useGo, useRouter } from "olai-plugin-navigation/routing"
 import { density, showsPreview, startsOpen } from "./settings/density.ts"
 
@@ -128,6 +129,7 @@ import {
   ROOT_RAIL,
   ROW_LINE,
   ROW_TITLE,
+  TARGET,
 } from "@olai/ui-primitives/touch.ts"
 import { applying } from "./writes.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
@@ -136,6 +138,10 @@ import { Tip } from "@olai/web/client/Tip.tsx"
  *  arrow draws it and names itself with it — one sentence, two readers, and
  *  no second copy inside the row's own words. */
 const MIRRORED = "Mirrored from elsewhere"
+
+/** One plain button of the caret row's own actions, 44px tall on a phone. */
+const ROW_ACTION =
+  `${TARGET} md:min-h-0 cursor-pointer rounded-control border border-rule bg-transparent px-2 py-0.5 text-label text-muted hover:bg-rule/40 hover:text-ink`
 
 export function Tree(props: {
   readonly rows: ReadonlyArray<Row>
@@ -846,6 +852,64 @@ function BranchAt(props: {
           </Match>
         </Switch>
       </div>
+
+      {/* THE CARET ROW'S OWN ACTIONS, under its line: the mark, the date
+          panel, the move picker and the same menu the gutter's `•••` opens.
+          A press prevents the mouse's focus shift so the editor is not
+          blurred before the action runs. */}
+      <Show when={editing()}>
+        <div
+          class={`${PAST_CONTROLS} flex flex-wrap items-center gap-1 pb-1`}
+          role="toolbar"
+          aria-label="Row actions"
+          data-testid={TESTID.rowActions}
+        >
+          <button
+            type="button"
+            class={ROW_ACTION}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              event.stopPropagation()
+              menu.show(event.detail === 0 ? "first" : "pointer", "mark")
+            }}
+          >
+            {props.row.status === undefined ? "Mark" : markName(props.row.status)}
+          </button>
+          <button
+            type="button"
+            class={ROW_ACTION}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              event.stopPropagation()
+              dates.openDate()
+            }}
+          >
+            Date…
+          </button>
+          <button
+            type="button"
+            class={ROW_ACTION}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              event.stopPropagation()
+              moving.open({ record: props.row.at.node.id, place: props.row.key })
+            }}
+          >
+            Move…
+          </button>
+          <button
+            type="button"
+            class={ROW_ACTION}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              event.stopPropagation()
+              menu.show("pointer")
+            }}
+          >
+            ⋯
+          </button>
+        </div>
+      </Show>
 
       {/* The date picker and the repeat picker, in place under the line they
           were opened on — from the pill on that line, or from the `•••`.

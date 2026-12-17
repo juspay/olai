@@ -46,6 +46,8 @@ export function Panel(props: {
   readonly gestures: Gestures
   /** The root panel's record of the submenus open under it (`./nested.ts`). */
   readonly nested: NestedMenus
+  /** The submenu this opening asked to have open on arrival, if any. */
+  readonly openSub?: () => string | undefined
 }) {
   const shown = useShown()
   const [asking, setAsking] = createSignal<MenuAction | null>(null)
@@ -82,6 +84,12 @@ export function Panel(props: {
    */
   const Sub = (sub: { readonly entry: MenuSub; readonly nested: NestedMenus }) => {
     const [open, setOpen] = createSignal(false)
+    createEffect(
+      () => ({ wanted: props.openSub?.(), id: sub.entry.id }),
+      (seen) => {
+        if (seen.wanted === seen.id) setOpen(true)
+      },
+    )
     const afterGesture = createAfterGesture()
     let focusOutside = false
     let lastFocused: HTMLElement | undefined

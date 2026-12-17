@@ -96,12 +96,13 @@ Feature: A new line keeps its box while its save lands
     Then the row it became stands in the same boxes
     And there should be no page errors
 
-  Scenario: What a row hides until a hand is on it stays hidden while its title is typed
-    # The report: type a new line, and when it lands the row grows a `•••` and
-    # a `✳ start an agent` chip with the pointer nowhere near it. They are
-    # HOVER-only, and a caret in an editor is not a hand on the row —
-    # `group-focus-within/row` said it was, and the editor fires it for as long
-    # as anybody is typing.
+  Scenario: The gutter's ••• stays hidden while its title is typed
+    # The report: type a new line, and when it lands the row grows a `•••` with
+    # the pointer nowhere near it. It is HOVER-only, and a caret in an editor
+    # is not a hand on the row — `group-focus-within/row` said it was, and the
+    # editor fires it for as long as anybody is typing. The plugin's offer
+    # beside it now follows the active row on every width
+    # (`the_caret_rows_actions.feature`), so only the gutter control waits.
     Given I open the outline "house.olai"
     When I click the title of "handles"
     And I press "Enter"
@@ -109,9 +110,9 @@ Feature: A new line keeps its box while its save lands
     And "house.olai" holds a node titled "measure twice"
     And the line being typed has become the row holding "measure twice"
     And the pointer is off every row
-    Then the row being typed hides its furniture
+    Then the row being typed hides its gutter menu
     When I hover the row being typed
-    Then the row being typed shows its furniture
+    Then the row being typed shows its gutter menu
     And there should be no page errors
 
   Scenario: The caret a person left mid-word survives the save landing

@@ -21,8 +21,11 @@ import { useRouter, useShown } from "olai-plugin-navigation/routing"
  */
 import { TESTID as IDS_NAVIGATION } from "olai-plugin-navigation/testids"
 import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
-import { type Row, shownRecord } from "@olai/format"
+import { basenameOf, nameOf, type Row, shownRecord } from "@olai/format"
 import { createEffect, Show } from "solid-js"
+import { READING_TITLE } from "@olai/web/client/look.ts"
+import { Breadcrumbs } from "./Breadcrumbs.tsx"
+import { servedDirectory } from "./vault.ts"
 
 import type { Declared } from "./declared.ts"
 import { openFolds } from "./fold/memory.ts"
@@ -71,6 +74,10 @@ export function OutlinePage(props: {
   const shown = useShown()
   const here = useHere()
   const landing = useLanding(() => props.file)
+  const name = (): string => {
+    const directory = servedDirectory()
+    return directory === undefined ? basenameOf(props.file) : nameOf(directory.claims(), props.file)
+  }
 
   /**
    * LAND at the row the address named, once there is a page to land in — the
@@ -268,6 +275,13 @@ export function OutlinePage(props: {
 
   return (
     <>
+      {/* THE FILE'S OWN NAME, above the tree: the crumb that leads back to
+          the file, and the name it is called by without the suffix its kind
+          claimed. Not sticky — it is the page's heading, not chrome. */}
+      <header class="mb-3">
+        <Breadcrumbs file={props.file} trail={[]} />
+        <h1 class={READING_TITLE} data-testid={IDS_OUTLINES.outlinePageTitle}>{name()}</h1>
+      </header>
       {/* WHAT THE LANDING COULD NOT DO, above the tree it could not land in —
           the same placement rule `olai-plugin-hypertext`’s `browser/Hypertext.tsx` states for its
           refused click: the reader's eyes are on the page the address just

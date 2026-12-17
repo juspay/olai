@@ -216,6 +216,10 @@ const MARK_MENU = {
   cancelled: { at: 3, label: "Cancelled" },
 } as const satisfies Record<Status, { readonly at: number; readonly label: string }>
 
+/** What one mark is called on a button or in the menu. One table, so the
+ *  toolbar's mark button and the Mark submenu cannot drift apart. */
+export const markName = (status: Status): string => MARK_MENU[status].label
+
 /** That table, read in its own order — off {@link MARKS}, so the entries are
  *  the format's list and this file decides only what each is called and where
  *  it goes. */

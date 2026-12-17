@@ -26,6 +26,11 @@
 export const PAGE_TITLE =
   "m-0 font-sans text-display font-semibold tracking-tight"
 
+/** An outline's own name at the head of its page: the reading serif, at
+ *  display size, under the file crumb. */
+export const READING_TITLE =
+  "m-0 font-serif text-display font-medium tracking-tight"
+
 /** The word in the bar. Colour is the header's; this is only the face. */
 export const WORDMARK =
   "m-0 flex items-center gap-1.5 font-serif text-[1.0625rem] font-medium italic leading-none tracking-tight text-ink"
