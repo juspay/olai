@@ -50,7 +50,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { run } from "@olai/web/client/run.ts"
 import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
-import type { AgentItem } from "@olai/format"
+import { itemKey, type AgentItem } from "@olai/format"
 import { proseIn } from "@olai/prose/frontmatter.ts"
 import type { BesideDoor } from "olai-plugin-chat/beside"
 import { Control } from "olai-plugin-plugin-inspector/control"
@@ -59,7 +59,7 @@ import { createMemo, createSignal, For, onSettled, Show } from "solid-js"
 
 import { TESTID } from "../testids.ts"
 import { client } from "../client.ts"
-import { beside, engines, router } from "./doors.ts"
+import { autoOpened, beside, engines, router } from "./doors.ts"
 import { readmeItem } from "../index.ts"
 import { changedCount, diffLines } from "./diff.ts"
 import { Code } from "./page/Code.tsx"
@@ -421,6 +421,10 @@ function Beside(props: { readonly door: BesideDoor; readonly item: AgentItem; re
    * into existence that says where its conversation goes.
    */
   onSettled(() => {
+    const seen = autoOpened()
+    const key = itemKey(props.item)
+    if (seen?.has(key) === true) return
+    seen?.add(key)
     props.door.open({ item: props.item, from: props.from() })
     // THE READER STAYS ON THE PAGE THEY ASKED FOR (see the header).
     router()?.focus(props.from())

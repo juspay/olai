@@ -264,7 +264,7 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
       const left = rowUnsent(key)
       let last: Conversing | null = null
       createEffect(() => ({ text: scope.typed(), to: conversingAt(agents, key) }), ({ text, to }) => {
-        if (to === null) return
+        if (scope.signal.aborted || to === null) return
         last = to
         draftOf(readings, to).set(text)
         words?.taken(left, text)

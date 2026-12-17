@@ -52,8 +52,6 @@ import type { Owed } from "@olai/format"
 
 import { phraseOf } from "../../agenda-part.ts"
 
-import { CHIP_ALARM, CHIP_QUIET } from "olai-plugin-layout/chip"
-
 /** Which of the three the entry is wearing. `quiet` is today's entry, unchanged
  *  — an agenda with nothing late and nothing on today is a door, not news. */
 export type Face = "overdue" | "today" | "quiet"
@@ -67,58 +65,13 @@ export interface Mark {
    *  carries as `data-`, so a scenario asks how many are late rather than what
    *  colour that made something. */
   readonly owed: Owed
-  /** What the chip prints: the overdue count when anything is late, the today
-   *  count when nothing is. The one ruling in this table — loud wins whole —
-   *  and it is here rather than in the component for that reason. */
+  /** What the count prints: the overdue count when anything is late, the today
+   *  count when nothing is. */
   readonly count: number
-  /** The row's ink and ground, over ../Sidebar.tsx's ENTRY_SHAPE. Empty on
-   *  the quiet and today faces: the spine already paints paper, and a second
-   *  `text-ink` here would be forest on forest. The alarm names its own. */
-  readonly entry: string
-  /** The chip's paint, or empty where there is no chip — which is also how a
-   *  consumer asks whether to draw one, so "is there a mark" is decided here
-   *  rather than in each of them. */
-  readonly chip: string
-  /** The rail's mark, where there is no room for a number (../layout/Rail.tsx),
-   *  and empty on the same terms as the chip. A FILLED dot for the alarm and a
-   *  RING for the nudge: they share a place, so they differ by shape and not
-   *  only by colour (../calendar/Day.tsx's rule). Where it sits over the icon is
-   *  the rail's own business. */
-  readonly dot: string
-  /** What the entry says out loud — its `aria-label` and its `title`, never
-   *  hover-only. `undefined` when quiet, so the link is announced as the word
-   *  it already is. */
+  /** What the entry says out loud — its `aria-label`, never hover-only.
+   *  `undefined` when quiet, so the link is announced as the word it already
+   *  is. */
   readonly said: string | undefined
-}
-
-/** How each face is PAINTED, and the only part of a mark that is a table
- *  lookup — everything else about one is read off the counts. */
-const PAINT: Record<Face, { readonly entry: string; readonly chip: string; readonly dot: string }> = {
-  overdue: {
-    entry: "font-medium text-alarm",
-    chip: CHIP_ALARM,
-    dot: "bg-alarm",
-  },
-  today: {
-    entry: "",
-    chip: CHIP_QUIET,
-    dot: "border border-muted bg-transparent",
-  },
-  quiet: { entry: "", chip: "", dot: "" },
-}
-
-/**
- * The dot ONE OWED ROW wears, by which side of now its day is on — the rail's
- * two marks ({@link PAINT}) read once more, because a row under the door is a
- * third place the same two facts are drawn and a third spelling of "late looks
- * like this" is a third chance to disagree.
- *
- * The SIZE is the consumer's, as it is for the rail: this is the mark's paint
- * and not the box it sits in.
- */
-export const ROW_DOT: { readonly overdue: string; readonly today: string } = {
-  overdue: PAINT.overdue.dot,
-  today: PAINT.today.dot,
 }
 
 /**
@@ -162,7 +115,6 @@ export const markOf = (counted: Owed | undefined): Mark => {
     face,
     owed,
     count: face === "overdue" ? owed.overdue : owed.today,
-    ...PAINT[face],
     // THE ROW THIS MARK HANGS ON IS **Now**, since the Agenda page was retired
     // and its entry with it: the count, the paint and the words are the same
     // reading, said on the row that now leads to it.

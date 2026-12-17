@@ -67,6 +67,10 @@ export function Referrers(props: {
   readonly table: AskTable | undefined
   readonly memory: ReferrerMemory | undefined
   readonly href: (route: Route) => string
+  /** A heading over the section, drawn only when there is at least one link. */
+  readonly heading?: string
+  /** The shut summary's words; the shared sentence when absent. */
+  readonly summary?: (total: number) => string
 }) {
   const reading = props.reading
   const found = createMemo(() => {
@@ -82,7 +86,10 @@ export function Referrers(props: {
     // page), and a page reused from one document to another gets a NEW
     // element rather than the reader's answer about the first.
     <Show when={found().length > 0 ? props.file : undefined} keyed>
-      {(file) => <Section file={file} found={found} table={props.table} href={props.href} reading={reading} memory={props.memory} />}
+      {(file) => <>
+        <Show when={props.heading}>{(heading) => <h2 class="m-0 text-label font-semibold text-muted">{heading()}</h2>}</Show>
+        <Section file={file} found={found} table={props.table} href={props.href} reading={reading} memory={props.memory} summary={props.summary} />
+      </>}
     </Show>
   )
 }
@@ -98,6 +105,7 @@ function Section(props: {
   readonly href: (route: Route) => string
   readonly reading: Accessor<PageReading | undefined>
   readonly memory: ReferrerMemory | undefined
+  readonly summary?: (total: number) => string
 }) {
   // THE KEY IS READ WHERE IT IS USED (the prop below). Which pane this
   // section is drawn in is a reading like any other: taken once in this body
@@ -127,6 +135,7 @@ function Section(props: {
       summaryTestid={TESTID.documentReferrersSummary}
       linkTestid={TESTID.documentReferrer}
       memory={props.memory}
+      summaryLabel={props.summary}
     />
   )
 }

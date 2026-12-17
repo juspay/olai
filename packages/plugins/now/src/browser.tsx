@@ -1,5 +1,5 @@
 /**
- * THE NOW PLUGIN'S BROWSER HALF — the front page, and its door in the sidebar.
+ * THE NOW PLUGIN'S BROWSER HALF — the front page, and its room in the frame.
  *
  * The page is this plugin's contribution to navigation's front-page seat
  * (`olai-plugin-navigation/contract`'s `frontPage`), and the same page answers
@@ -22,7 +22,6 @@ import { defineSelfDrawnPage } from "olai-plugin-navigation/routes"
 import { useRouter } from "olai-plugin-navigation/routing"
 import { configurationPanel } from "olai-plugin-plugin-inspector/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
-import type {} from "olai-plugin-sidebar/slots"
 import { Effect, Result } from "effect"
 import { createEffect, createRoot, runWithOwner } from "solid-js"
 

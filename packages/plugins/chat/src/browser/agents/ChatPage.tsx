@@ -58,7 +58,6 @@ import { type Accessor, createEffect, createMemo, createSignal, onCleanup, Show 
 import { Dynamic } from "@solidjs/web"
 
 import { TESTID } from "../../testids.ts"
-import { LINKS_ELSEWHERE } from "olai-plugin-navigation/elsewhere"
 import { fileMark } from "../kinds.ts"
 import { createDeclared, createHome } from "../references.ts"
 import { servedDirectory } from "../vault.ts"
@@ -72,9 +71,8 @@ import { lostOf } from "./lost.ts"
 import { LostNote } from "./Lost.tsx"
 import { SubjectDoor } from "./SubjectDoor.tsx"
 import { PageFoot, PageHead, usePage } from "./Page.tsx"
-import { AgentLine, AgentLineActions, AgentLineSettings, type AgentLineControls } from "./AgentLine.tsx"
+import { AgentLine } from "./AgentLine.tsx"
 import { AgentAbove } from "./AgentAbove.tsx"
-import { Strips } from "../chat/Strips.tsx"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { createRemembered } from "./remembering.ts"
@@ -116,19 +114,6 @@ function createRoomy(): Accessor<boolean> {
   onCleanup(() => query.removeEventListener("change", apply))
   return () => desktop() && !short()
 }
-
-/**
- * A LINK PRESSED ON THIS PAGE OPENS IN THE OTHER PANE — the pane to the left
- * when there is one, else one opened to the right. Navigation's rule, asked
- * for by the one attribute it reads (`olai-plugin-navigation/elsewhere`,
- * which argues it).
- *
- * A conversation is the one page here a press may not replace: a half-typed
- * message and the place somebody is reading are not written down anywhere,
- * and an agent's answer is MADE of links to the things it is talking about.
- * The pane is the conversation's; what it points at is the pane next to it.
- */
-const LINKS_ASIDE = { [LINKS_ELSEWHERE]: "" }
 
 /** How the chat stands, said once at the right of the head — the same table
  *  every other face reads it off (`./roster.ts`'s `LOOK`). Its marks, drawn
@@ -256,34 +241,6 @@ export function ChatPage(props: { readonly item: AgentItem }) {
     was: was(),
   }))
   const roomy = createRoomy()
-  /** THE FOLDED BAR'S ONE BUTTON: **Model & controls**. The panel its press
-   *  opens is built here with the same `createInlinePicker` wiring the phone's
-   *  line door uses (`LineDoor`), so Escape puts the caret back on the button
-   *  and a change of session or model shuts it. */
-  const page = usePage(() => key())
-  const chat = () => page()?.chat() ?? null
-  const at = () => ({ session: chat()?.state().session?.id, model: chat()?.state().model })
-  const controls = createInlinePicker({
-    opening: at,
-    stale: (was) => { const is = at(); return is.session !== was.session || is.model !== was.model },
-  })
-  const controlsPanel: AgentLineControls = {
-    open: controls.open,
-    toggle: controls.toggle,
-    setTrigger: controls.setTrigger,
-    listRef: controls.listRef,
-    Panel: () => (
-      <Show when={chat()} fallback={<AgentAbove node={key()} line />}>{(held) =>
-        <div class="flex flex-col gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <AgentLineSettings chat={held()} />
-            <AgentLineActions chat={held()} node={key()} page own />
-          </div>
-          <Strips chat={held()} />
-        </div>
-      }</Show>
-    ),
-  }
   // NO THUMB BAR WHILE THIS PAGE IS IN FRONT, in every state it draws — the
   // door, the conversation, a lost note. Its foot is the box somebody types
   // in; the way out is the menu, the chat's name and Back. The claim is the
@@ -304,7 +261,6 @@ export function ChatPage(props: { readonly item: AgentItem }) {
       data-testid={TESTID.chatPage}
       data-item={key()}
       data-kind={props.item.kind}
-      {...LINKS_ASIDE}
     >
       {/* THE ITEM'S LINE IS PINNED, AND NOTHING ELSE AT THE TOP IS — at every
           size, as the way back to the item. The page is the scroll, and the
@@ -322,6 +278,9 @@ export function ChatPage(props: { readonly item: AgentItem }) {
         class={`sticky top-[var(--height-chrome)] ${LAYER.page} flex flex-wrap items-baseline gap-x-3 gap-y-1 bg-paper pb-1.5 pt-3`}
         data-testid={TESTID.chatPageHead}
       >
+        <Show when={!desktop()}>
+          <a href="/chats" class="-my-3 -ml-1 inline-flex min-h-11 shrink-0 items-center text-label text-muted hover:text-ink" aria-label="Chats">‹ Chats</a>
+        </Show>
         <Show when={mark()}>
           {(drawn) => <span class={`${MARK_BOX} self-center text-muted`} data-testid={TESTID.chatFileMark}><Dynamic component={drawn()} /></span>}
         </Show>
@@ -348,7 +307,7 @@ export function ChatPage(props: { readonly item: AgentItem }) {
           being read, is not a page to start a chat on (`./lost.ts`). */}
       <Show when={lost()} fallback={
         <Show when={open()} fallback={<AboutBox where="page" item={() => props.item} name={name} />}>
-          <PageFoot node={key()} bar={roomy()} folded={roomy()} controls={controlsPanel} />
+          <PageFoot node={key()} bar={roomy()} folded={roomy()} />
         </Show>
       }>{(what) => <LostNote lost={what()} name={name()} />}</Show>
     </main>

@@ -1,6 +1,6 @@
 /**
  * A DOOR IN THE BAR: a chip that opens a portalled panel, and the same door as
- * a row at the foot of the phone drawer.
+ * a row at the foot of the health popover.
  *
  * ## Why this exists as one component
  *
@@ -110,8 +110,8 @@ export function BarDoor(props: {
   readonly where?: ToolWhere
   /** One character, drawn `aria-hidden` — the word is the name. */
   readonly glyph: string
-  /** The door's word: drawn beside the glyph on a row (the phone drawer, the
-   *  health popover), the accessible name of the glyph-only bar chip, and the
+  /** The door's word: drawn beside the glyph on a row of the health popover,
+   *  the accessible name of the glyph-only bar chip, and the
    *  words of its tip. The bar used to draw a short second word (`prefs`)
    *  beside the glyph; a calm bar draws the glyph and nothing else, so one
    *  word is enough.

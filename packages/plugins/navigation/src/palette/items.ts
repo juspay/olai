@@ -52,6 +52,8 @@ export type PaletteAction =
    * you and leaves the caret after it.
    */
   | { readonly kind: "prefix"; readonly prefix: string }
+  /** THE TYPED CAPTURE ROW: sending the line through the prefix's own door. */
+  | { readonly kind: "capture"; readonly prefix: PalettePrefix; readonly text: string }
 
 export interface PaletteItem {
   /** Unique in the list, and — for the rows that are not commands — PREFIXED
@@ -213,15 +215,6 @@ export const commandChords = (entries: ReadonlyArray<Hung<AppCommand>>): Readonl
  *  rather than a formality: a shell row IS this table, so there is no answer
  *  behind it to be inside the settle of ({@link PaletteItem.taking}). */
 export const SHELL_ITEMS: ReadonlyArray<PaletteItem> = [
-  {
-    id: "nav-home",
-    label: "Go home",
-    hint: "Open the first outline",
-    action: { kind: "route", route: HOME_ROUTE },
-    taking: atOnce,
-    section: "Commands",
-    search: "go home outline first",
-  },
   {
     id: "nav-trash",
     label: "Go to Trash",

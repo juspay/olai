@@ -29,6 +29,7 @@ import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
 import { ENTRY_INK, ENTRY_SHAPE, QUIET_INK, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
+import { PAGE_TITLE } from "@olai/web/client/look.ts"
 import { useShown, useRouter } from "olai-plugin-navigation/routing"
 import { isCurrentHere } from "./here.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -125,10 +126,10 @@ function ChatRow(props: {
   // spoke; there they stand beside the link instead, in the row's own flow, and
   // Say is a finger's height (`TARGET`'s `min-h-11`). With a hover nothing
   // changes: they are laid over the row, and shown on the hover.
-  return <li class="group/chat relative [@media(hover:none)]:flex [@media(hover:none)]:items-center">
+  return <li class="group/chat relative [@media(hover:none)]:min-h-11">
     {/* THE WHOLE TITLE under the pointer, because the row truncates it. */}
     <Tip text={agents.named(props.row).name}>
-    <a href={href()} class={`${ENTRY_SHAPE} ${ENTRY_INK} w-full gap-2 text-left [@media(hover:none)]:min-w-0`}
+    <a href={href()} class={`${ENTRY_SHAPE} ${ENTRY_INK} w-full gap-2 text-left [@media(hover:none)]:items-start [@media(hover:none)]:pb-14`}
       data-testid={TESTID.agentRow} data-agent={props.row.id} data-engine={props.row.engine}
       data-standing={props.row.standing} aria-current={props.current ? "page" : undefined}
       data-unread={props.row.unread ? "true" : undefined}
@@ -142,23 +143,23 @@ function ChatRow(props: {
         <span class={`${DOT} ${LOOK[props.row.standing].dot}`} role="img" aria-label={LOOK[props.row.standing].label} />
       </Show>
       <span class="flex min-w-0 flex-1 flex-col">
-        <span class="flex min-w-0 items-baseline gap-1.5">
+        <span class="flex min-w-0 items-center gap-1.5">
           <ChatName row={props.row} class={["min-w-0 truncate", { "font-semibold": props.row.unread }]} />
           <Show when={fileOf()}>{(file) =>
             <span class="shrink-0 text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
           <Show when={props.row.unread}><span class="sr-only"> Unread</span></Show>
+          <span class="ml-auto flex shrink-0"><RowState row={props.row} ago={props.ago} ticking={props.ticking} /></span>
         </span>
         <Show when={props.row.said}>{(said) =>
-          <span class="truncate text-caption text-muted" data-testid={TESTID.agentRowSaid}>{said().text}</span>}</Show>
+          <span class="truncate text-caption text-muted [@media(hover:none)]:pr-20" data-testid={TESTID.agentRowSaid}>{said().text}</span>}</Show>
       </span>
-      <RowState row={props.row} ago={props.ago} ticking={props.ticking} />
     </a>
     </Tip>
     {/* THE `•••`, beside the row rather than inside it: a control inside an
         anchor is a control whose activation is also a navigation. Revealed on
         hover or focus, and drawn on a screen with no hover
         (`./ChatRowMenu.tsx`). */}
-    <div class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1 [@media(hover:none)]:static [@media(hover:none)]:shrink-0 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:pl-1">
+    <div class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1 [@media(hover:none)]:bottom-1 [@media(hover:none)]:top-auto [@media(hover:none)]:translate-y-0">
       {/* **SAY**: the palette's quick send, aimed at this chat — an awake one
           only, since the box offers no other (`./say.tsx`). Revealed as the
           `•••` is, and drawn on a screen with no hover, the phone's drawer
@@ -178,7 +179,7 @@ function ChatRow(props: {
   </li>
 }
 
-export function Chats() {
+export function Chats(props: { readonly page?: boolean } = {}) {
   const agents = useAgents()
   const shown = useShown()
   const current = createCurrent()
@@ -192,9 +193,9 @@ export function Chats() {
     if (nav !== undefined) focusNextNeeding(nav, list().seated, (row) => current.has(row.id))
   }
   return <section class={REGION} data-testid={TESTID.agentRoster}>
-    <div class={REGION_HEAD}>
-      <h2 class={REGION_LABEL}>Chats</h2>
-      <span class="flex-1" />
+    <div class={props.page === true ? "mb-2 flex items-center gap-2" : REGION_HEAD}>
+      {props.page === true ? <h1 class={`${PAGE_TITLE} min-w-0 flex-1`}>Chats</h1> : <h2 class={REGION_LABEL}>Chats</h2>}
+      <Show when={props.page !== true}><span class="flex-1" /></Show>
       <Show when={needing() > 0}>
         <Tip text="Go to the next chat that needs you">
           <button type="button" class={`${CHIP_QUIET} cursor-pointer text-doing`} data-testid={TESTID.agentNeedCount}
@@ -207,6 +208,9 @@ export function Chats() {
       <NewChat />
     </div>
     <NewChatSaid />
+    <Show when={props.page === true && list().seated.length === 0 && list().asleepCount === 0}>
+      <p class="m-0 px-2 py-3 text-body text-muted">No chats yet. Press + to start one.</p>
+    </Show>
     <For each={list().groups} keyed={(group) => group.key}>{group =>
       <div>
         <h3 class={REGION_LABEL} data-testid={TESTID.agentGroup} data-group={group().key}>

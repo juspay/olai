@@ -229,6 +229,7 @@ export const newPluginRow = (minting: Minting): PaletteItem => ({
   place: "Plugins",
   search: "new plugin build a plugin ask for a plugin extension",
   taking: atOnce,
+  section: "Commands",
   action: {
     kind: "level",
     level: {

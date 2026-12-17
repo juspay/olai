@@ -45,8 +45,8 @@ export default definePlugin({
       const all = slots.read(rooms).map((one) => one.value)
       const panes = paneHrefs(router)
       if (desktop() && besideOf(frontOf(all, panes), panes) !== undefined) return
-      const room = all.find((one) => one.holds === undefined) ?? all.find((one) => one.List !== undefined)
-      if (room === undefined) return
+      const room = all.find((one) => one.holds === undefined)
+      if (room === undefined || room.List === undefined) return
       const target = router.routes.destinationIn(room.home)
       if (target !== null) router.open(workspaceFor(target))
     }
@@ -55,7 +55,8 @@ export default definePlugin({
       const front = frontOf(all, paneHrefs(router))
       const next = stepped(all, front, delta)
       if (next === undefined) return
-      const target = router.routes.destinationIn(hrefOf(next, front, roomMemory()))
+      const live = (href: string): boolean => router.routes.routeIn(href) !== null
+      const target = router.routes.destinationIn(hrefOf(next, front, roomMemory(), live))
       if (target !== null) router.open(workspaceFor(target))
     }
     yield* registry.register("app.keys", {

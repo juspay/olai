@@ -74,7 +74,7 @@ export const components = {
       // one dot, preferences and who is looking. The door's open state is its
       // own (`state.door`), and the door stands beside the dot, so a rebuilt
       // shell draws this panel again by itself.
-      headerOrder: 10, desktop: "health",
+      headerOrder: 10, where: "health",
     }, {
       // THE ROWS ARE SEATS OF THEIR OWN, declared by the entry that draws them:
       // a plugin hangs its row's face here, and a registration into a location

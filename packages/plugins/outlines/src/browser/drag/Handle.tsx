@@ -38,6 +38,8 @@ import { GLYPH_BOX } from "@olai/ui-primitives/touch.ts"
 
 import { useDragging } from "./dragging.ts"
 import { listen } from "@olai/ui-primitives/listen.ts"
+import { selectNode } from "../focus.ts"
+import { foldIdOf } from "../fold/rows.ts"
 
 export function Handle(props: {
   readonly row: Row
@@ -74,9 +76,12 @@ export function Handle(props: {
       // prop, so the listener is attached from the `ref` with the option: the
       // only spelling that gets a listener on the way DOWN.
       ref={listen("click", (event) => {
-        if (!dragging.dragged()) return
-        event.preventDefault()
-        event.stopPropagation()
+        if (dragging.dragged()) {
+          event.preventDefault()
+          event.stopPropagation()
+          return
+        }
+        selectNode(foldIdOf(props.row))
       }, { capture: true })}
     >
       {props.children}

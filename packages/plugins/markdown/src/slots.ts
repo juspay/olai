@@ -22,7 +22,11 @@ import type { JSX } from "@solidjs/web"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 
 /** A face about one note, handed its path. */
-export type DocumentFace = (props: { readonly file: string }) => JSX.Element
+export type DocumentFace = ((props: { readonly file: string }) => JSX.Element) & {
+  /** Whether this face draws anything for the note: the page draws its
+   *  margin only while something holds it. */
+  readonly holds?: (props: { readonly file: string }) => boolean
+}
 
 /** A plugin's drawing of a fence in its own language: `@olai/markdown-ui`'s
  *  `FenceFace`, the shape the note's page hands it, named here as the slot's

@@ -59,7 +59,7 @@ import { createRoot, runWithOwner, Show } from "solid-js"
 import { type Approvals, name, type NewPlugin } from "./index.ts"
 import { client, holdClient, type Client } from "./client.ts"
 import { createPluginAlerts } from "./browser/alerts.ts"
-import { holdBeside, holdEngines, holdPalette, holdRouter } from "./browser/doors.ts"
+import { holdAutoOpened, holdBeside, holdEngines, holdPalette, holdRouter } from "./browser/doors.ts"
 import { NEW_PLUGIN_ROW, newPluginRow } from "./browser/new-plugin.ts"
 import { holdOwnPages } from "./browser/faces.ts"
 import { OwnPage } from "./browser/OwnPage.tsx"
@@ -117,6 +117,8 @@ export const components = {
   page: definePlugin({ name: "page", needs: [browserManagement, Slots, Faces], apply: Effect.gen(function*() {
     const management = yield* browserManagement
     yield* holdOwnPages(yield* Faces)
+    const opened = new Set<string>()
+    yield* Effect.acquireRelease(Effect.sync(() => holdAutoOpened(opened)), stop => Effect.sync(stop))
     yield* (yield* Slots).register(
       "app.route",
       defineSelfDrawnPage(pluginPage, (props) => (

@@ -123,7 +123,7 @@ interface Newest {
   readonly value: unknown
 }
 
-export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
+export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string; readonly fill?: boolean }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
    *  already honoured — a plain mark beside the count, so answering a request
    *  is not a write back into what the request was read from.
@@ -581,9 +581,10 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
       // SCREEN is not laid out until it nears the screen: a page with several
       // conversations open under its rows paid for every one of them the
       // moment it was drawn. It keeps the room it last had while skipped.
-      style={props.page ? undefined : { "max-height": "24rem", "content-visibility": "auto", "contain-intrinsic-size": "auto 24rem" }}
+      style={props.page || props.fill ? undefined : { "max-height": "24rem", "content-visibility": "auto", "contain-intrinsic-size": "auto 24rem" }}
       class={["min-w-0 px-3 py-2 text-ink", {
         [READING_AREA]: !props.page,
+        "min-h-0 flex-1": props.fill === true,
         "min-h-0": previewing() === null,
         "min-h-[7rem]": previewing() !== null,
       }]}

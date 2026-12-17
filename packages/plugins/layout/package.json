@@ -9,7 +9,6 @@
     "./all.css": "./src/all.css",
     "./contract": "./src/index.ts",
     "./*": "./src/*",
-    "./preferences": "./src/layout/prefs.ts",
     "./media": "./src/layout/media.ts",
     "./chip": "./src/layout/chip.ts",
     "./entry": "./src/layout/entry.ts",
@@ -39,7 +38,6 @@
   },
   "olai": {
     "contracts": [
-      "./preferences",
       "./media",
       "./chip",
       "./entry",

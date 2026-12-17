@@ -4,7 +4,7 @@
  * thing its agent said, on one line. A chat waiting on a person is a link to
  * its page and nothing more: Now takes no answer here.
  */
-import { itemOf } from "@olai/format"
+import { itemOf, itemKey } from "@olai/format"
 import { createMemo, For, Show } from "solid-js"
 
 import { chatAddressOf } from "../../chat-address.ts"
@@ -12,8 +12,9 @@ import { AgentMark } from "../chat/AgentMark.tsx"
 import { useAgents } from "./answered.tsx"
 import { chatsOf } from "./chats-order.ts"
 import { type Row, LOOK } from "./roster.ts"
+import { NOTE } from "olai-plugin-now/contract"
+import { REGION_LABEL } from "olai-plugin-layout/entry"
 
-const HEADING = "m-0 px-2 font-sans text-caption font-semibold uppercase tracking-[0.08em] text-muted mb-1"
 const SHAPE = "flex min-h-11 w-full items-center gap-2 rounded-control px-2 py-1 text-body leading-snug no-underline md:min-h-7 md:py-0.5"
 
 function RowLine(props: { readonly row: Row }) {
@@ -31,11 +32,16 @@ function RowLine(props: { readonly row: Row }) {
 
 export function NowMotion() {
   const agents = useAgents()
-  const rows = createMemo(() => chatsOf(agents).seated, { name: "now.motion" })
+  const nowChat = itemKey({ kind: "note", path: NOTE })
+  const rows = createMemo(() => chatsOf(agents).seated.filter((row) =>
+    row.id !== nowChat && (row.standing === "needs-you" || row.standing === "working" || row.standing === "waking")), {
+    name: "now.motion",
+    equals: (a, b) => a.length === b.length && a.every((row, at) => row === b[at]),
+  })
   return (
     <Show when={rows().length > 0}>
       <section class="mb-3">
-        <h2 class={HEADING}>In motion</h2>
+        <h2 class={`${REGION_LABEL} mb-1`}>In motion</h2>
         <ul class="m-0 list-none p-0">
           <For each={rows()} keyed={(row) => row.id}>{(row) =>
             <li>

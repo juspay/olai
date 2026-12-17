@@ -15,7 +15,7 @@ import { emptyQuestion, trashQuestion } from "./question.ts"
 
 test("one row, named, with nothing under it: the singular all the way through", () => {
   expect(trashQuestion({ kind: "row", title: "pick the knobs" }, 0)).toBe(
-    "Move “pick the knobs” to Trash? You can put it back from Trash in the sidebar.",
+    "Move “pick the knobs” to Trash? You can put it back from Trash.",
   )
 })
 
@@ -24,7 +24,7 @@ test("one row with a subtree: the count is the blast radius, and it is “they�
   // which is the point of the move: one op, one promise, one wording.
   expect(trashQuestion({ kind: "row", title: "install them" }, 3)).toBe(
     "Move “install them” and the 3 rows under it to Trash? You can put " +
-      "them back from Trash in the sidebar.",
+      "them back from Trash.",
   )
   expect(trashQuestion({ kind: "row", title: "install them" }, 1)).toContain(
     "and the row under it",
@@ -33,7 +33,7 @@ test("one row with a subtree: the count is the blast radius, and it is “they�
 
 test("a pick is counted rather than named, because nobody pointed at one row", () => {
   expect(trashQuestion({ kind: "rows", count: 2 }, 0)).toBe(
-    "Move these 2 rows to Trash? You can put them back from Trash in the sidebar.",
+    "Move these 2 rows to Trash? You can put them back from Trash.",
   )
   expect(trashQuestion({ kind: "rows", count: 3 }, 5)).toContain(
     "these 3 rows and the 5 rows under them",

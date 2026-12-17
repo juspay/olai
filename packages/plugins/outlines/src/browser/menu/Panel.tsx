@@ -23,7 +23,7 @@ import { MENU_ITEM, MENU_PANEL, menuEntry } from "@olai/ui-primitives/menu.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { nestedMenus, type NestedMenus } from "./nested.ts"
 import { DropdownMenu } from "@kobalte/core/dropdown-menu"
-import { createEffect, createSignal, flush, For, onCleanup, Show } from "solid-js"
+import { createEffect, createSignal, flush, For, onCleanup, Show, untrack } from "solid-js"
 import { LAYER } from "@olai/web/client/layer.ts"
 
 import { asks, isSub, type MenuAction, type MenuEntry, type MenuSub } from "./action.ts"
@@ -48,6 +48,8 @@ export function Panel(props: {
   readonly nested: NestedMenus
   /** The submenu this opening asked to have open on arrival, if any. */
   readonly openSub?: () => string | undefined
+  /** It has been opened: used once and cleared. */
+  readonly onSubAsked?: () => void
 }) {
   const shown = useShown()
   const [asking, setAsking] = createSignal<MenuAction | null>(null)
@@ -83,13 +85,9 @@ export function Panel(props: {
    * down with the list it hung off.
    */
   const Sub = (sub: { readonly entry: MenuSub; readonly nested: NestedMenus }) => {
-    const [open, setOpen] = createSignal(false)
-    createEffect(
-      () => ({ wanted: props.openSub?.(), id: sub.entry.id }),
-      (seen) => {
-        if (seen.wanted === seen.id) setOpen(true)
-      },
-    )
+    const asked = untrack(() => props.openSub?.() === sub.entry.id)
+    const [open, setOpen] = createSignal(asked)
+    createEffect(() => asked, (yes) => { if (yes) props.onSubAsked?.() })
     const afterGesture = createAfterGesture()
     let focusOutside = false
     let lastFocused: HTMLElement | undefined

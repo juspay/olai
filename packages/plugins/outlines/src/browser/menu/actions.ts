@@ -254,6 +254,7 @@ export const subjectMenuActions = (args: {
   const copyLink: MenuAction = {
     id: "copy-link",
     label: "Copy link",
+    byHand: () => new URL(hrefOfPlain(atNode(id)), location.href).href,
     // The failure is NOT caught here, and that is the fix: a clipboard write
     // is refused as a matter of course on a page served over plain http to
     // another machine — which is how olai is normally read — so a denial is

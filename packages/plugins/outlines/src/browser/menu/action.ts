@@ -33,6 +33,8 @@ export interface MenuAction {
    *  Answering with nothing is the ordinary success of a verb whose effect is
    *  on screen already. */
   readonly run: () => void | Promise<Said | void>
+  /** A destination offered to copy by hand when the clipboard refuses it. */
+  readonly byHand?: () => string
 }
 
 /**

@@ -70,50 +70,32 @@ export function Indicator(props: { readonly readout: SurfaceReadout; readonly ro
   // memoized — `createSurfaceReadout` folds once per connection and stays silent
   // while its answer is unchanged.
   const look = () => lookOf(props.readout)
-  if (props.row === true) {
-    return (
-      <Tip text={look().detail} layer={LAYER.over}>
-        <div
-          class={`${PILL} max-w-[9.5rem] shrink-0 sm:max-w-none`}
-          data-testid={TESTID.connection}
-          data-connection={props.readout.status}
-          data-stopped={props.readout.stopped?.join(" ")}
-          aria-live="polite"
-        >
-          <span class={`${DOT} ${TONE[look().tone].dot}`} data-health={look().tone} aria-hidden="true" />
-          <span class="min-w-0 truncate">{look().label}</span>
-          <span class="sr-only">{look().detail}</span>
-        </div>
-      </Tip>
-    )
-  }
+  /** The readout pill, shared by the header row and the health popover row. */
+  const pill = () => (
+    <Tip text={look().detail} layer={LAYER.over}>
+      <div
+        // No position of its own: it is a READOUT and not a control — nothing
+        // here is tappable — so all it needs is to be legible wherever the layout
+        // decides to put it. The pill itself is `../readout.ts`'s, shared with
+        // the Commit pill beside it. The LABEL truncates against this cap; the
+        // box does not (`readout.ts`), so a long state still says a word rather
+        // than becoming an empty chip.
+        class={`${PILL} max-w-[9.5rem] shrink-0 sm:max-w-none`}
+        data-testid={TESTID.connection}
+        data-connection={props.readout.status}
+        data-stopped={props.readout.stopped?.join(" ")}
+        aria-live="polite"
+      >
+        <span class={`${DOT} ${TONE[look().tone].dot}`} data-health={look().tone} aria-hidden="true" />
+        <span class="min-w-0 truncate">{look().label}</span>
+        <span class="sr-only">{look().detail}</span>
+      </div>
+    </Tip>
+  )
+  if (props.row === true) return pill()
   return (
     <>
-      <Show when={desktop()}>
-        {/* The detail is what the label leaves out, and it used to live in a
-            `title` — a pointer's only. It is the tip now, and the same words
-            sit inside the live region as hidden text, so a change is
-            announced whole rather than as a state with no reason. */}
-        <Tip text={look().detail} layer={LAYER.over}>
-          <div
-            // No position of its own: it is a READOUT and not a control — nothing
-            // here is tappable — so all it needs is to be legible wherever the layout
-            // decides to put it. The pill itself is `../readout.ts`'s, shared with
-            // the Commit pill beside it. The LABEL truncates against this cap; the
-            // box does not (`readout.ts`), so a long state still says a word rather
-            // than becoming an empty chip.
-            class={`${PILL} max-w-[9.5rem] shrink-0 sm:max-w-none`}
-            data-testid={TESTID.connection}
-            data-connection={props.readout.status}
-            data-stopped={props.readout.stopped?.join(" ")}
-            aria-live="polite"
-          >
-            <span class={`${DOT} ${TONE[look().tone].dot}`} data-health={look().tone} aria-hidden="true" />
-            <span class="min-w-0 truncate">{look().label}</span>
-            <span class="sr-only">{look().detail}</span>
-          </div>
-        </Tip>
-      </Show>
+      <Show when={desktop()}>{pill()}</Show>
       <Show when={!desktop() && isDegraded(props.readout)}>
         {/* No tip and no hidden copy: the banner already draws the detail. */}
         <div

@@ -384,20 +384,18 @@ export const follow = (target: LinkTarget, intent: Intent): void => {
    * WHICH KIND OF GESTURE THIS IS (`./places.ts`'s `gestureOf`), read once.
    *
    * TO A PLACE: a plain press under a face that marks its presses as going to
-   * a place, asked of the window's navigation by the one rule. `placesOwner`
-   * is that navigation, and only where the press is marked: the window's own
-   * listener hands it in, and a reader that has none (a preview card, the
+   * a place, asked of the window's navigation by the one rule: the window's
+   * own listener hands it in, and a reader that has none (a preview card, the
    * frame bridge) READS ON even under a mark, as it holds no such face.
    */
   const windowMark = anchor.closest(WINDOW_SELECTOR) !== null
   const placeMark = anchor.closest(PLACES_SELECTOR) !== null
   const mark = windowMark ? "window" : placeMark ? "place" : undefined
-  const placesOwner = placeMark && !windowMark ? window : undefined
   const gesture = gestureOf(intent, mark)
   if (gesture === "the whole window") {
     (window ?? router).open(workspace)
-  } else if (placesOwner !== undefined && gesture === "go to a place") {
-    placesOwner.goTo(destination.kind === "page" ? { page: destination.route } : { whole: workspace })
+  } else if (gesture === "go to a place" && window !== undefined) {
+    window.goTo(destination.kind === "page" ? { page: destination.route } : { whole: workspace })
   } else if (gesture === "beside") {
     // BESIDE: to the right of the pane pressed in, whatever that pane keeps —
     // `Alt` has always meant "to the right".

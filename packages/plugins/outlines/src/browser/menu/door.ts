@@ -94,6 +94,9 @@ export interface MenuDoor {
   readonly show: (opening: MenuOpening, sub?: string) => void
   /** The submenu the open panel was asked to open at, if any. */
   readonly sub: Accessor<string | undefined>
+  /** The asked-for submenu has been opened: clear it so it is not reopened
+   *  by itself on the next press. */
+  readonly clearSub: () => void
   /** How this menu was opened — a pointer, or a key to the first or the last
    *  entry — kept with the open state rather than beside it. A row nobody has
    *  asked answers `"pointer"`, the press it is waiting for. */
@@ -157,6 +160,9 @@ export const createMenuDoor = (): MenuDoor => {
       const state = door()
       return state.at === "open" ? state.sub : undefined
     },
+    clearSub: () => setDoor(previous => previous.at === "open" && previous.sub !== undefined
+      ? { at: "open", opening: previous.opening }
+      : previous),
     opening: () => {
       const state = door()
       return state.at === "unasked" ? "pointer" : state.opening

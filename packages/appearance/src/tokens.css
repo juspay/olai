@@ -41,6 +41,7 @@
   /* The room list beside a page. One fixed width shared by the column and the
    * app name over it: a list of names and counts, not a second page. */
   --width-list: 14rem;
+  --width-search: 31rem;
 
   /* The app header's height, and the ONLY spelling of it. The bar WEARS this
    * (`h-[var(--height-header)]`); everything that sits under the bar subtracts

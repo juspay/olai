@@ -21,7 +21,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { RowForms, useRowForms } from "./date/memory.tsx"
 import { isOverdue, type Row, type Zoomed } from "@olai/format"
-import { createMemo, createSignal, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, Show } from "solid-js"
 
 import { Backlinks } from "./backlinks/Backlinks.tsx"
 import { blockedIds } from "./blocked.ts"
@@ -38,9 +38,12 @@ import { useNarrowed } from "./filter/narrowed.tsx"
 import { only } from "@olai/web/client/narrow.ts"
 import { NodeBody } from "./NodeBody.tsx"
 import { PluginAsides } from "./Asides.tsx"
-import { PluginPageHead, PluginPageFoot, PluginPageMargin } from "./PageFaces.tsx"
+import { PluginPageHead, PluginPageFoot, PluginPageMargin, pageMarginHolds } from "./PageFaces.tsx"
 import { useInFront } from "./front.ts"
-import { createWide } from "@olai/ui-primitives/wide.ts"
+import { useReading } from "./reading.tsx"
+import { selectNode } from "./focus.ts"
+import { createWide, PageWideContext } from "@olai/ui-primitives/wide.ts"
+import { marginSaid } from "@olai/markdown-ui/ReferrersSection.tsx"
 import { NodeTitle } from "./NodeTitle.tsx"
 import { NotFound } from "./NotFound.tsx"
 import { ProgressBadge } from "@olai/web/client/ProgressBadge.tsx"
@@ -111,11 +114,24 @@ function Zoom(props: {
    */
   const undo = useUndo()
   const [root, setRoot] = createSignal<HTMLElement>()
-  const wide = createWide(root, 64)
+  const wide = createWide(root, 56)
   const inFront = useInFront()
-  const margin = () => wide() && inFront() !== undefined
+  const reading = useReading()
+  const hasBacklinks = () => {
+    const shows = reading()?.shows
+    return shows !== undefined && (only(shows, "node")?.backlinks?.length ?? 0) > 0
+  }
+  const marginId = () => {
+    if (!wide()) return undefined
+    const id = inFront() ?? props.zoomed.shows.node.id
+    return pageMarginHolds(id) || hasBacklinks() ? id : undefined
+  }
+  // A zoomed page is about its own node: landing on it makes that node the
+  // row in front unless its own caret moves into a child row.
+  createEffect(() => props.zoomed.shows.node.id, id => { selectNode(id) })
 
   return (
+    <PageWideContext value={wide}>
     <Editable
       rows={() => props.rows}
       file={props.zoomed.shows.file}
@@ -126,14 +142,14 @@ function Zoom(props: {
     >
       <div
         ref={setRoot}
-        class={margin() ? "grid grow grid-cols-[minmax(0,1fr)_20rem] gap-6" : "flex grow flex-col"}
+        class={wide() ? "grid grow grid-cols-[minmax(0,1fr)_20rem] gap-6" : "flex grow flex-col"}
       >
         {/* The subject is a node too — same testid a row uses — so "the
             description of X" and "the node X" mean the same record on a
             zoomed page as they do in a tree. The heading still carries
             zoom-title: that is what a scenario waits on for the route. */}
         <div
-          class={margin() ? "min-w-0" : "grow"}
+          class={wide() ? "min-w-0" : "grow"}
           data-testid={TESTID.node}
           data-node-id={props.zoomed.shows.node.id}
           data-status={props.zoomed.status}
@@ -239,7 +255,7 @@ function Zoom(props: {
               records — everything above says what this node IS
               (./backlinks/Backlinks.tsx). In the margin when the page is
               wide, so the foot below draws neither. */}
-          <Show when={!margin()}>
+          <Show when={!wide()}>
             <Backlinks id={props.zoomed.shows.node.id} />
           </Show>
 
@@ -270,23 +286,23 @@ function Zoom(props: {
       >
         <Tree rows={props.rows} />
       </Show>
-      <PluginPageFoot node={props.zoomed.shows.node.id} />
+      <Show when={!wide()}><PluginPageFoot node={props.zoomed.shows.node.id} /></Show>
         </div>
-        <Show when={margin() ? inFront() : undefined}>
+        <Show when={marginId()}>
           {(id) => (
             <aside
               aria-label="Margin"
               data-testid={TESTID.pageMargin}
-              class="sticky top-[var(--height-chrome)] max-h-[calc(100dvh-var(--height-chrome))] self-start overflow-y-auto"
+              class="sticky top-[var(--height-chrome)] self-start overflow-y-auto" style={{ "max-height": "calc(100dvh - var(--height-chrome))" }}
             >
               <PluginPageMargin node={id()} />
-              <h2 class="m-0 text-label font-semibold text-muted">Linked from</h2>
-              <Backlinks id={id()} />
+              <Backlinks id={props.zoomed.shows.node.id} heading="Linked from" summary={marginSaid} />
             </aside>
           )}
         </Show>
       </div>
     </Editable>
+    </PageWideContext>
   )
 }
 

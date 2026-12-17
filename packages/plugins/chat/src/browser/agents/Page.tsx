@@ -16,9 +16,10 @@ import { useAgents } from "./answered.tsx"
 import { agentReadings } from "./reading.ts"
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { createConversation, useFront } from "./conversation-reading.ts"
-import { AgentLine, type AgentLineControls } from "./AgentLine.tsx"
-import { AgentAbove } from "./AgentAbove.tsx"
+import { AgentLine, AgentLineActions, AgentLineSettings, type AgentLineControls } from "./AgentLine.tsx"
+import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { Strips } from "../chat/Strips.tsx"
+import { AgentAbove } from "./AgentAbove.tsx"
 import { Conversation, FOOT } from "./Fold.tsx"
 import { AskBox } from "./AskBox.tsx"
 import { ChatBeside, useBeside, useMargin } from "./ChatBeside.tsx"
@@ -205,10 +206,11 @@ export function PageHead(props: { readonly node: string; readonly own?: boolean;
 
 function PageAgentLine(props: { readonly node: string; readonly own?: boolean; readonly bar?: boolean }) {
   const page = usePage(() => props.node)
+  const margin = useMargin(() => props.node)
   return <Show when={page()?.chat()} fallback={<AgentAbove node={props.node} line />}>{current =>
-    <Show when={!props.bar}>
+    <Show when={!props.bar} fallback={<AgentAbove node={props.node} />}>
       <div data-testid={TESTID.agentPageHead} data-agent={props.node}>
-        <AgentLine chat={current()} node={props.node} page own={props.own} />
+        <AgentLine chat={current()} node={props.node} page own={props.own} noBeside={margin()} />
         <Show when={page()?.chat()} keyed>{chat => <ConversationUIProvider value={chat.ui}>
           <Strips chat={chat} />
         </ConversationUIProvider>}</Show>
@@ -221,10 +223,10 @@ function PageAgentLine(props: { readonly node: string; readonly own?: boolean; r
  *  else: with a pane on this chat the head carries the whole of what this
  *  page says about it, so there is no second line here to press. `bar` puts
  *  the agent line on its composer (`PageHead`'s `bar`). */
-export function PageFoot(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean; readonly controls?: AgentLineControls }) {
+export function PageFoot(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean }) {
   const beside = useBeside(() => props.node)
   const margin = useMargin(() => props.node)
-  return <Show when={beside() === null} fallback={undefined}>
+  return <Show when={beside() === null}>
     <Show
       when={!margin()}
       fallback={
@@ -233,13 +235,36 @@ export function PageFoot(props: { readonly node: string; readonly bar?: boolean;
         </div>
       }
     >
-      <PageConversation node={props.node} bar={props.bar} folded={props.folded} controls={props.controls} />
+      <PageConversation node={props.node} bar={props.bar} folded={props.folded} />
     </Show>
   </Show>
 }
 
-function PageConversation(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean; readonly controls?: AgentLineControls }) {
+function PageConversation(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean }) {
   const page = usePage(() => props.node)
+  const chat = () => page()?.chat() ?? null
+  const at = () => ({ session: chat()?.state().session?.id, model: chat()?.state().model })
+  const controls = createInlinePicker({
+    opening: at,
+    stale: (was) => { const is = at(); return is.session !== was.session },
+  })
+  const controlsPanel: AgentLineControls = {
+    open: controls.open,
+    toggle: controls.toggle,
+    setTrigger: controls.setTrigger,
+    listRef: controls.listRef,
+    Panel: () => (
+      <Show when={chat()} fallback={<AgentAbove node={props.node} line />}>{(held) =>
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <AgentLineSettings chat={held()} />
+            <AgentLineActions chat={held()} node={props.node} page own />
+          </div>
+          <Strips chat={held()} />
+        </div>
+      }</Show>
+    ),
+  }
   return <Show when={page()}>{owner =>
     // THE PINNED BOX REACHES THROUGH THE PAGE'S PADDING ONLY WHILE THIS IS THE
     // PAGE'S LAST THING (`olai-plugin-layout/clearance`'s `FOOT_CLEARANCE`).
@@ -249,7 +274,7 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
     // and touches nothing that is not its own.
     <div class="mt-6 [&:not(:last-child)]:[--page-foot:0px]" data-testid={TESTID.agentPageFoot} data-agent={props.node}>
       <Show when={owner().chat()} keyed fallback={<PlainComposer node={props.node} page={owner()} />}>{chat =>
-        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} folded={props.folded} controls={props.controls} /></AroundRows>
+        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} folded={props.folded} controls={controlsPanel} /></AroundRows>
       }</Show>
     </div>
   }</Show>

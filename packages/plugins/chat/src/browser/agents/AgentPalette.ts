@@ -164,12 +164,11 @@ export const createAgentPalette = (agents: Roster): PaletteAdapter => {
       search: `agents chat about this page ${name}`.toLowerCase(), taking: atOnce,
       // THE SAME LEVEL *New chat* ASKS WITH (`./new-chat-level.ts`'s
       // `messageLevel`), with this row's two differences handed in: the words
-      // in the empty box, and the conversation opening in the pane BESIDE
-      // this one rather than on its own, which is what the line at the top of
-      // the page does.
+      // in the empty box, and the conversation opening in this pane, as the
+      // line at the top of the page does.
       action: { kind: "level", level: messageLevel(creation, agents, { kind: "note", path }, {
         placeholder: `Ask about ${name}…`,
-        opened: () => nav.openRight(at, chatRouteOf({ kind: "note", path })),
+        opened: () => nav.goIn(at, chatRouteOf({ kind: "note", path })),
       }) },
     }]
   }

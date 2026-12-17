@@ -389,7 +389,7 @@ export function Dropdown(props: {
         {/* A SUBMENU is portalled beside this panel rather than inside it, so
             the gestures above are handed to it too: a key there is the
             keyboard driving this menu, and a tap there leaves the same ghost. */}
-        <Panel actions={props.actions} onPick={props.onPick} onGone={handBack} nested={nested} openSub={props.door.sub} gestures={{
+        <Panel actions={props.actions} onPick={props.onPick} onGone={handBack} nested={nested} openSub={props.door.sub} onSubAsked={props.door.clearSub} gestures={{
           onFocusIn: rememberFocus,
           onKeyDown: () => { lastGesture = "key" },
           onPointerDown: () => { lastGesture = "pointer" },

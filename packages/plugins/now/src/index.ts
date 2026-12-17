@@ -1,6 +1,6 @@
 /**
  * THE NOW PLUGIN'S STATIC CONTRACT — its word, and the seats its page and its
- * sidebar entry offer other plugins.
+ * room offer other plugins.
  *
  * `now.agent-line` is the agent's part of the line under the page's heading:
  * one occupant, drawn twice and told which half it is drawing — the agent
@@ -78,7 +78,7 @@ export const nowPart = location<NowPart>("now.part", "many")
  */
 export interface NowLineAct {
   readonly key: string
-  readonly Act: (props: { readonly id: string }) => JSX.Element
+  readonly Act: (props: { readonly id: string; readonly refuse: (said: string) => void }) => JSX.Element
 }
 export const nowLineAct = location<NowLineAct>("now.line-act", "many")
 

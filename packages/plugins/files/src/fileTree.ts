@@ -7,11 +7,11 @@
  * file never appears, and directory paths are the fold keys.
  *
  * Pure: paths in, rows out. Collapse, active marking and the link each file
- * is are the drawer's business, not this one's. Order is by name at each
+ * is are the list's business, not this one's. Order is by name at each
  * level, which is what segment-by-segment path order (`./paths.ts`) produces
  * for the flat lists this replaces.
  *
- * Every row carries a `key` (`dir:<path>` / `file:<path>`) so the drawer can
+ * Every row carries a `key` (`dir:<path>` / `file:<path>`) so the list can
  * hold each place across frames the way the outline tree does (`Tree.tsx`):
  * this walk mints fresh objects every time, and `<For>` would compare them by
  * reference and rebuild the whole sidebar on one membership change.

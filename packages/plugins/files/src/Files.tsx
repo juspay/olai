@@ -116,7 +116,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
       if (claim?.holds === "text" && claim.kept) return "documents"
       return "other"
     })
-  }, { equals: sameList })
+  })
 
   // THE VAULT'S OWN FILES — the `_olai/` outlines, every one the directory
   // holds except the archive (the Trash entry is its door): the quiet group
@@ -153,12 +153,14 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
 
   return <>
           <section class={REGION} data-testid={TESTID.sidebarFiles}>
-            <div class={REGION_HEAD}>
-              <h2 class={REGION_LABEL}>Files</h2>
-              <Show when={makings().length > 0}>
-                <NewFileButton items={makings()} />
-              </Show>
-            </div>
+            <Show when={props.page !== true}>
+              <div class={REGION_HEAD}>
+                <h2 class={REGION_LABEL}>Files</h2>
+                <Show when={makings().length > 0}>
+                  <NewFileButton items={makings()} />
+                </Show>
+              </div>
+            </Show>
             {/* The path boxes the `+` menu opens — an outline's
                 (./outline/NewOutline.tsx) and a document's
                 (./document/NewDocument.tsx), both the one box
@@ -186,7 +188,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
               vault's own furniture). The parent is no page: the rows under
               it are the doors, each in the quiet ink of a door rather than
               the list's — not this reader's corpus, but pages this reader
-              may well open (the watch's config is the one the drawer's
+              may well open (the watch's config is the one the preferences
               wrench lands on).
 
               DRAWN ONLY WHEN IT HOLDS SOMETHING. The Trash used to nest here
@@ -270,6 +272,13 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
     <Show when={menu()}>{open => <Loading><NewMenu anchor={open().anchor} opening={open().opening} items={props.items}
       close={() => setMenu(null)} pick={(making) => { setMenu(null); openNewFile(making.of) }} /></Loading>}</Show>
   </>
+}
+
+/** The page heading's `+`: the same control the list heading draws. */
+export function FilesPageNew(props: { readonly slots: SidebarRegionProps["slots"] }) {
+  const kinds = () => props.slots.read(fileTypes)
+  const makings = createMemo(() => kinds().flatMap(({ value }) => { const making = value.making(); return making === undefined ? [] : [making] }), { equals: sameList })
+  return <Show when={makings().length > 0}><NewFileButton items={makings()} /></Show>
 }
 
 function PlusGlyph() {
@@ -491,14 +500,16 @@ function File(props: {
   readonly row: Extract<FileRow, { kind: "file" }>
   readonly view: TreeView
 }) {
-  const carry = createCarry(() => ({ kind: "files.path", path: props.row.file } satisfies CarriedPath), landings)
+  const [carried, setCarried] = createSignal(false)
+  const carry = createCarry(() => ({ kind: "files.path", path: props.row.file } satisfies CarriedPath), landings,
+    { onLift: () => setCarried(true), onEnd: () => setCarried(false) })
   // Only the ⚠ is asked of the kind here, and it is not one of `./file/kinds.ts`
   // answers: a file that could not be READ is a fact about this row's file, and
   // only an outline's unreadability costs the reader a tree.
   const outline = () => servedDirectory()?.claims().byKind.get(props.row.of)?.holds === "nodes"
 
   return (
-    <li class="mb-0.5" onPointerDown={carry.grab} onContextMenu={carry.heldMenu} draggable="false" onDragStart={event => event.preventDefault()} ref={listen("click", carry.click, { capture: true })}>
+    <li class="mb-0.5" data-carried={carried() ? "" : undefined} onPointerDown={carry.grab} onContextMenu={carry.heldMenu} draggable="false" onDragStart={event => event.preventDefault()} ref={listen("click", carry.click, { capture: true })}>
       <Link
         route={atFile(props.row.file)}
         class={ENTRY}

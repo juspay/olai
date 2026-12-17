@@ -9,7 +9,7 @@ export function Tools(props: {
   readonly where: ToolWhere
 }) {
   const entries = createMemo(() => props.slots.read(tools)
-    .filter((entry) => (entry.value.desktop ?? "header") === props.where)
+    .filter((entry) => (entry.value.where ?? "header") === props.where)
     .sort((a, b) => a.value.headerOrder - b.value.headerOrder), { equals: sameList })
   // In the health seat each door portals its own row into the popover's foot,
   // so each is told its place there (`./contracts/BarDoor.tsx`'s `HealthSeat`).

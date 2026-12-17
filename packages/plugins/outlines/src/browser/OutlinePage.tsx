@@ -24,11 +24,11 @@ import { TESTID as IDS_OUTLINES } from "olai-plugin-outlines/testids"
 import { basenameOf, nameOf, type Row, shownRecord } from "@olai/format"
 import { createEffect, createSignal, Show } from "solid-js"
 import { READING_TITLE } from "@olai/web/client/look.ts"
-import { createWide } from "@olai/ui-primitives/wide.ts"
+import { createWide, PageWideContext } from "@olai/ui-primitives/wide.ts"
 import { Breadcrumbs } from "./Breadcrumbs.tsx"
 import { servedDirectory } from "./vault.ts"
 import { useInFront } from "./front.ts"
-import { PluginPageMargin } from "./PageFaces.tsx"
+import { PluginPageMargin, pageMarginHolds } from "./PageFaces.tsx"
 import { Backlinks } from "./backlinks/Backlinks.tsx"
 
 import type { Declared } from "./declared.ts"
@@ -83,7 +83,7 @@ export function OutlinePage(props: {
     return directory === undefined ? basenameOf(props.file) : nameOf(directory.claims(), props.file)
   }
   const [root, setRoot] = createSignal<HTMLElement>()
-  const wide = createWide(root, 64)
+  const wide = createWide(root, 56)
   const inFront = useInFront()
   const margin = () => wide() && inFront() !== undefined
 
@@ -282,11 +282,12 @@ export function OutlinePage(props: {
   )
 
   return (
+    <PageWideContext value={wide}>
     <div
       ref={setRoot}
-      class={margin() ? "grid grow grid-cols-[minmax(0,1fr)_20rem] gap-6" : "flex grow flex-col"}
+      class={wide() ? "grid grow grid-cols-[minmax(0,1fr)_20rem] gap-6" : "flex grow flex-col"}
     >
-      <div class={margin() ? "flex min-w-0 flex-col" : "contents"}>
+      <div class={wide() ? "flex min-w-0 flex-col" : "contents"}>
       {/* THE FILE'S OWN NAME, above the tree: the crumb that leads back to
           the file, and the name it is called by without the suffix its kind
           claimed. Not sticky — it is the page's heading, not chrome. */}
@@ -339,19 +340,18 @@ export function OutlinePage(props: {
         </Show>
       </Editable>
       </div>
-      <Show when={margin() ? inFront() : undefined}>
+      <Show when={margin() && inFront() !== undefined && pageMarginHolds(inFront()!) ? inFront() : undefined}>
         {(id) => (
           <aside
             aria-label="Margin"
             data-testid={IDS_OUTLINES.pageMargin}
-            class="sticky top-[var(--height-chrome)] max-h-[calc(100dvh-var(--height-chrome))] self-start overflow-y-auto"
+            class="sticky top-[var(--height-chrome)] self-start overflow-y-auto" style={{ "max-height": "calc(100dvh - var(--height-chrome))" }}
           >
             <PluginPageMargin node={id()} />
-            <h2 class="m-0 text-label font-semibold text-muted">Linked from</h2>
-            <Backlinks id={id()} />
           </aside>
         )}
       </Show>
     </div>
+    </PageWideContext>
   )
 }

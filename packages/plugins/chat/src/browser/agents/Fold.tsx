@@ -16,6 +16,7 @@ import { unfolded } from "./folding.ts"
 import { itemOf } from "@olai/format"
 import { ChatBeside, useBeside, useMargin } from "./ChatBeside.tsx"
 import { type Chat } from "../chat/state.ts"
+import { usePageWide } from "@olai/ui-primitives/wide.ts"
 import { TESTID } from "../../testids.ts"
 import { History } from "./History.tsx"
 import { AgentLine, type AgentLineControls } from "./AgentLine.tsx"
@@ -40,6 +41,21 @@ import { TARGET } from "@olai/ui-primitives/touch.ts"
  *  scrolled the fold itself, and the line slid up under the resting pointer,
  *  whose `pointerenter` then took the cursor back. The line rounds its own
  *  top corners instead (`./AgentLine.tsx`). */
+/** The fold's conversation, mounted only when this row is where it is drawn:
+ *  hidden pages, the margin and a page joined beside all leave it unmounted. */
+function FoldedChat(props: { readonly node: string; readonly id: string; readonly open: boolean }) {
+  const agents = useAgents()
+  const { chat: conversation } = createNodeConversation(() => props.id)
+  return <Show when={conversation()}>{current =>
+    <section style={{ display: props.open ? undefined : "none" }} class="my-2 rounded-surface border border-rule bg-panel shadow-raised" data-testid={TESTID.agentFold} data-agent={props.node} data-chat={props.id} aria-label={agents.at(props.id)?.title}>
+      <AgentLine chat={current()} node={props.id} />
+      <Show when={conversation()} keyed>{chat => <AroundRows chat={chat}>
+        <Conversation chat={chat} node={props.id} />
+      </AroundRows>}</Show>
+    </section>
+  }</Show>
+}
+
 export function Fold(props: { readonly node: string; readonly record?: string }) {
   const agents = useAgents()
   const parentShown = useShown()
@@ -52,14 +68,13 @@ export function Fold(props: { readonly node: string; readonly record?: string })
    *  draws one line reads nothing. */
   const beside = useBeside(() => chatRow() ?? "")
   const margin = useMargin(() => chatRow() ?? "")
-  const shown = () => parentShown() && open() && beside() === null && !margin()
+  const wide = usePageWide()
+  const shown = () => parentShown() && open() && beside() === null && !margin() && !wide()
   return <ShownProvider shown={shown}>
     <Show when={margin() && chatRow()} keyed>{id =>
-      <section class="my-2 text-label text-muted" data-testid={TESTID.agentFold} data-agent={id}>
-        <div class="flex items-center gap-2" data-testid={TESTID.chatMarginLine} data-agent={id}>
-          Shown in the margin
-        </div>
-      </section>
+      <div class="my-2 flex items-center gap-2 text-label text-muted" data-testid={TESTID.chatMarginLine} data-agent={id}>
+        Shown in the margin
+      </div>
     }</Show>
     <Show when={open() && beside() !== null && chatRow()} keyed>{id =>
       <div class="my-2 flex items-center gap-2 rounded-surface border border-rule bg-panel px-3 py-1.5 text-label text-muted"
@@ -67,17 +82,11 @@ export function Fold(props: { readonly node: string; readonly record?: string })
         <ChatBeside item={itemOf(id)} />
       </div>
     }</Show>
-    <Show when={beside() === null && !margin() && started() && chatRow()} keyed>{id => {
-    const { chat: conversation } = createNodeConversation(() => id)
-    return <Show when={conversation()}>{current =>
-    <section style={{ display: open() ? undefined : "none" }} class="my-2 rounded-surface border border-rule bg-panel shadow-raised" data-testid={TESTID.agentFold} data-agent={props.node} data-chat={id} aria-label={agents.at(id)?.title}>
-      <AgentLine chat={current()} node={id} />
-      <Show when={conversation()} keyed>{chat => <AroundRows chat={chat}>
-        <Conversation chat={chat} node={id} />
-      </AroundRows>}</Show>
-    </section>
-    }</Show>
-  }}</Show></ShownProvider>
+    <Show when={started() ? chatRow() : undefined} keyed>{id => (
+      <Show when={beside() === null && !margin() && !wide()}>
+        <FoldedChat node={props.node} id={id} open={open()} />
+      </Show>
+    )}</Show></ShownProvider>
 }
 
 /** A page's foot, pinned to the bottom of whatever scrolls the page — and
@@ -126,6 +135,7 @@ export function Conversation(props: {
   readonly bar?: boolean
   readonly folded?: boolean
   readonly controls?: AgentLineControls
+  readonly fill?: boolean
   readonly node: string
 }) {
   let box: HTMLDivElement | undefined
@@ -151,7 +161,7 @@ export function Conversation(props: {
   /** A page's pinned foot below `md`: one status line for the strip and the
    *  composer's notes. */
   const oneLine = () => props.page === true && !desktop()
-  return <div class="flex min-h-0 flex-col" data-testid={TESTID.chatPanel}
+  return <div class={props.fill ? "flex min-h-0 flex-1 flex-col" : "flex min-h-0 flex-col"} data-testid={TESTID.chatPanel}
     data-drawn={props.page === true ? "page" : "fold"}
     data-session-id={props.chat.state().session?.id} data-session-title={props.chat.state().session?.title ?? undefined} data-status={props.chat.state().status} data-pending-sends={props.chat.pendingSends()}>
     {/* A page's strips are in its pinned head, where its scroll cannot
@@ -172,7 +182,7 @@ export function Conversation(props: {
         (`../chat/Fetching.tsx`). */}
     <Fetching chat={props.chat} />
     <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
-      <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
+      <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} fill={props.fill} />
       <div class={{ [FOOT]: props.page === true, "relative shrink-0": props.page !== true }}>
         <Latest chat={props.chat} />
         {/* A PAGE'S FOOT BELOW `md` SAYS IT ON ONE LINE: the strip and the

@@ -113,12 +113,6 @@ export const screenStill = (router: Pick<Router, "workspace">): (() => boolean) 
   return () => router.workspace() === started
 }
 
-/** How a gesture landed — the answer {@link goToPlace} gives so that its
- *  table (`./places.test.ts`) can be held to it, and FOR THE TABLE ONLY: no
- *  caller branches on it, because where a place landed is the rule's
- *  business and not the asker's. The router drops it. */
-export type Arrival = "in place"
-
 /** The doors the rule spends: the window's own panes. */
 export interface PlaceDoors {
   readonly here: Pick<Router, "workspace" | "focusIndex" | "focus" | "goIn" | "open" | "routes">
@@ -129,16 +123,19 @@ export interface PlaceDoors {
  * window's own workspace — unless a pane in front already shows the page it is
  * found by, which is then focused rather than drawn twice.
  */
-export const goToPlace = (doors: PlaceDoors, found: Finding, open: Workspace = openingOf(found)): Arrival => {
+export const goToPlace = (doors: PlaceDoors, found: Finding, open: Workspace = openingOf(found)): void => {
   const here = doors.here
   if (isLone(open)) {
-    here.goIn(here.focusIndex(), panesOf(open)[0]!.route)
-    return "in place"
+    const focus = here.focusIndex()
+    const route = panesOf(open)[0]!.route
+    const current = panesOf(here.workspace())[focus]?.route
+    if (current !== undefined && sameAddress(here.routes.href)(current, route)) return
+    here.goIn(focus, route)
+    return
   }
   const shown = "page" in found ? shownIn(sameAddress(here.routes.href), here.workspace(), found) : -1
   if (shown >= 0) here.focus(shown)
   else here.open(open)
-  return "in place"
 }
 
 /** WHICH KIND OF GESTURE A PRESS ON A LINK IS: a plain press under the place

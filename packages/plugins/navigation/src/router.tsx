@@ -34,7 +34,7 @@ import { type Landings, landingsOf, nowhere } from "./landing.ts"
 import { goToPlace } from "./places.ts"
 import { routing } from "./pages.ts"
 import { createScrollMemory } from "./scroll.ts"
-import { legacyZoomHref, hrefOfWorkspace, isLone, focusedRoute, type Workspace, workspaceOf } from "./workspace.ts"
+import { legacyZoomHref, hrefOfWorkspace, isLone, focusedRoute, type Workspace, workspaceOf, WORKSPACE_PREFIX } from "./workspace.ts"
 
 /** What this app keeps on a history entry, which is a NAME for it and nothing
  *  else: what was on screen is derived from the address, and a second copy of
@@ -54,7 +54,12 @@ const keyIn = (state: unknown): string | undefined => {
 
 const here = (): string => {
   const href = location.pathname + location.search + location.hash
-  return keyIn(history.state) !== undefined && history.state?.links !== 2 ? legacyZoomHref(href) : href
+  const key = keyIn(history.state)
+  if (key !== undefined && history.state?.links !== 2) return legacyZoomHref(href)
+  // A stored/split address opened directly predating the reveal grammar:
+  // `/s/<outline>/%23<node>` named a zoom destination in the second pane.
+  if (key === undefined && href.startsWith(WORKSPACE_PREFIX)) return legacyZoomHref(href)
+  return href
 }
 
 export const createRouter = (): NavigationRouter => {
@@ -89,8 +94,6 @@ export const createRouter = (): NavigationRouter => {
   if (initial !== location.pathname + location.search + location.hash) history.replaceState({ ...history.state, links: 2 }, "", initial)
   let currentKey = nameHere()
   const scroll = createScrollMemory(() => keyIn(history.state))
-  let alive = true
-  onCleanup(() => { alive = false })
 
   /**
    * WHAT THE LANDINGS ARE AFTERWARDS is every caller's to say, and each of them

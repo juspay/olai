@@ -23,7 +23,6 @@ export const TESTID = {
   agendaPart: "agenda-part",
   agendaPartLine: "agenda-part-line",
   agendaPartFold: "agenda-part-fold",
-  agendaCount: "agenda-count",
 } as const
 
 export type TestId = (typeof TESTID)[keyof typeof TESTID]

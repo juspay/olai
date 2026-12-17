@@ -6,10 +6,7 @@
  * wide the page's own column may be.
  *
  * It arrives on `layout.shell` (`olai-plugin-layout/contract`), declared on
- * ``../browser.tsx`'s `shell` component`. It used to arrive as bare accessors imported from
- * `olai-plugin-layout/preferences` and `/media`: module signals in that row's
- * own doors, read straight across the wall with no dependency declared
- * anywhere (the audit's §12).
+ * ``../browser.tsx`'s `shell` component`.
  *
  * A COMPONENT AND NOT THIS ROW, and that is load-bearing: content runs under
  * another layout entirely (`olai-plugin-test-layout`,

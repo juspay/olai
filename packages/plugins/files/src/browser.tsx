@@ -18,9 +18,9 @@ import { definePlugin,Offers } from "@olai/plugin-api"
 import { Effect } from "effect"
 import { navigation,paletteAdapters } from "olai-plugin-navigation/contract"
 import { fileNamed } from "olai-plugin-navigation/routes"
-import { regions } from "olai-plugin-sidebar/contract"
+import { filesPageActions, regions } from "olai-plugin-sidebar/contract"
 import { rendererSlots } from "olai-plugin-ui-renderer/contract"
-import { Files } from "./Files.tsx"
+import { Files, FilesPageNew } from "./Files.tsx"
 import { fileState,fileTypes,fileKinds } from "./contract.ts"
 import { newFileRows } from "./file/palette.ts"
 import { followFolders } from "./fold/folders.ts"
@@ -45,9 +45,10 @@ export default definePlugin({name:"files", needs: [Landings, Wired, Offers, Edit
  // travel on `files.state` below rather than in a signal on a declared door.
  yield* Effect.acquireRelease(Effect.void,()=>Effect.sync(clearNewFileMemory))
  yield* Effect.acquireRelease(Effect.sync(followFolders), stop => Effect.sync(stop))
- // `open` is pressed from OUTSIDE the sidebar (an empty page's `New outline`),
- // so it also brings the sidebar into view: on a phone the box would otherwise
- // open inside a shut drawer, and the press would look like it did nothing.
+ // `open` is pressed from OUTSIDE the files list (an empty page's `New
+ // outline`), so it also puts that list in view: on a phone the box would
+ // otherwise open in a room nobody is looking at, and the press would look
+ // like it did nothing.
  yield* (yield* Offers).own("state",()=>({Delete:DeleteFile,New:NewFile,open:(of:Parameters<typeof openNewFile>[0])=>{openNewFile(of);revealList()}}))
 })})
 export const components = {
@@ -73,6 +74,7 @@ export const components = {
   ),
  })
  yield* slots.contribute(regions,{at:"files" as const,Body:props=><Files {...props} active={fileNamed(nav.route())??nav.focused()?.file} />},{children:[fileTypes,fileKinds]})
+ yield* slots.contribute(filesPageActions, () => <FilesPageNew slots={slots} />)
 })}) }
 
 export { surface } from "./surface.ts"

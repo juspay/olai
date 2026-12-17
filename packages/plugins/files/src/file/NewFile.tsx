@@ -8,7 +8,7 @@
  * about is FOUR WORDS and where a landed write goes; everything else — the
  * menu item that opens a path box, the caret arriving in it, Enter,
  * Escape, the empty box that asks for nothing, the refusal drawn verbatim
- * underneath, the click that must not close the mobile drawer — was the same
+ * underneath — was the same
  * decision twice, free to drift the day one of them grew a fifth.
  *
  * ## Nothing here judges a path, and one thing completes one

@@ -6,7 +6,12 @@
  * own width rather than the window's. `false` before the element exists, and
  * the observer is disconnected with the owner that made it.
  */
-import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createContext, createEffect, createSignal, onCleanup, useContext } from "solid-js"
+
+/** Whether the page this is drawn in is wide enough for a margin, provided
+ *  by the page that measured itself. */
+export const PageWideContext = createContext<Accessor<boolean>>(() => false)
+export const usePageWide = (): Accessor<boolean> => useContext(PageWideContext)
 
 export const createWide = (
   element: Accessor<HTMLElement | undefined>,
@@ -26,9 +31,12 @@ export const createWide = (
         setWide(false)
         return
       }
-      // Like a CSS media query's rem, the threshold is measured against the
-      // browser's 16px baseline rather than a reader's root size preference.
-      const min = minRem * 16
+      // A rem is the reader's root font size, which olai sets at 18px.
+      const root = el.ownerDocument?.documentElement
+      const read = typeof getComputedStyle === "function" ? getComputedStyle : undefined
+      const fontSize = root === undefined || root === null || read === undefined ? NaN : parseFloat(read(root).fontSize)
+      const rem = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 16
+      const min = minRem * rem
       const measure = () => setWide(el.getBoundingClientRect().width >= min)
       measure()
       if (typeof ResizeObserver !== "undefined") {

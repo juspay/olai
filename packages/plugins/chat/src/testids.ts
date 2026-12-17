@@ -148,6 +148,7 @@ export const TESTID = {
   /** The one line a fold or a page's foot draws in place of a conversation
    *  drawn in the page's right margin. `data-agent` is the chat's key. */
   chatMarginLine: "chat-margin-line",
+  chatMarginAsleep: "chat-margin-asleep",
   /** The conversation drawn in a page's right margin. `data-agent` is the
    *  chat's key. */
   chatMargin: "chat-margin",

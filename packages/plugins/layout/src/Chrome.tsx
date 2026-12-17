@@ -56,16 +56,18 @@ import { createMemo, For } from "solid-js"
 import { hung } from "./faces.ts"
 
 /**
- * Every plugin's header readout IN ONE OF THE BAR'S TWO SEATS, in mount order —
+ * Every plugin's header readout IN ONE OF THE BAR'S THREE SEATS, in mount order —
  * for the plugins THIS SERVE COMPOSED, which is now the only kind of plugin this
  * tab has.
  *
  * The `place` word is the SHELL's to interpret and `./Header.tsx` is where
- * it is spent: `cluster` is a row of the desktop health popover
- * (`./Health.tsx`), after the connection's; `lead` is the seat in the bar
- * ahead of the dot that gives way first and
- * that a phone still draws. It arrived with the search box — the one face in
- * this bar that has always been in front of the pills and has always had a
+ * it is spent: `cluster` is a row of the health popover (`./Health.tsx`),
+ * after the connection's; `centre` is the box between the room words and the
+ * tools on a desktop, and the first thing in the cluster on a phone, where
+ * there are no words to sit between; `lead` is the seat in the bar ahead of
+ * the dot that gives way first and that a phone still draws. `centre` arrived
+ * with the search box — the one face in this bar that has always been in front
+ * of the pills and has always had a
  * phone arm — and it is the same small vocabulary `sidebar.entry` already takes
  * rather than an ordering a plugin could write for itself.
  */

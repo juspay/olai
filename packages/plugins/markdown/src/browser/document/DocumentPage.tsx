@@ -7,7 +7,9 @@ import { servedDirectory } from "../vault.ts"
 import { TESTID } from "olai-plugin-markdown/testids"
 import { bodyKind, type Custom } from "@olai/format"
 import { createMemo, createSignal, For, Show } from "solid-js"
-import { createWide } from "@olai/ui-primitives/wide.ts"
+import { only } from "@olai/web/client/narrow.ts"
+import { createWide, PageWideContext } from "@olai/ui-primitives/wide.ts"
+import { marginSaid } from "@olai/markdown-ui/ReferrersSection.tsx"
 import { QUIET_WORD } from "@olai/web/client/pill.ts"
 
 import { DeleteFile } from "../files.tsx"
@@ -20,7 +22,7 @@ import { isServed, useDocument, useDocumentEditor } from "./documents.tsx"
 import { Rendered } from "./Rendered.tsx"
 import { consumeMinted } from "./minted.ts"
 import { referrersMemory } from "../memory.ts"
-import { noteFeet, noteHeads, noteMargins } from "../faces.ts"
+import { noteFeet, noteHeads, noteMargins, noteMarginHolds } from "../faces.ts"
 
 import { useRouter } from "olai-plugin-navigation/routing"
 import { seekPressedTag } from "../tags.ts"
@@ -70,6 +72,10 @@ export function DocumentPage(props: {
 function OneDocument(props: { readonly file: string; readonly pane: string; readonly custom: Custom }) {
   const [nudge, setNudge] = createSignal<string | null>(null)
   const reading = useDocumentReading()
+  const hasReferrers = () => {
+    const shows = reading()?.shows
+    return shows !== undefined && (only(shows, "document")?.referrers?.length ?? 0) > 0
+  }
   // The body is the editor's baseline and the reading face's text.
   const served = useDocument(() => props.file)
   const router = useRouter()
@@ -86,10 +92,11 @@ function OneDocument(props: { readonly file: string; readonly pane: string; read
   const editor = useDocumentEditor(props.pane, props.file, consumeMinted(props.file))
   const editing = editor.editing
   const [root, setRoot] = createSignal<HTMLElement>()
-  const wide = createWide(root, 64)
+  const wide = createWide(root, 56)
 
 
   return (
+    <PageWideContext value={wide}>
     // A PRESS ON A TAG anywhere on the page — the body's, or a `tags:` chip
     // in the record above it — opens the palette searching for that tag
     // (`../tags.ts`).
@@ -178,20 +185,21 @@ function OneDocument(props: { readonly file: string; readonly pane: string; read
       <Show when={nudge()}>{text => <div data-testid={TESTID.documentNudge} class="text-label text-alarm">{text()}</div>}</Show>
       <Show when={!wide()}>
         <Referrers file={props.file} reading={reading} table={servedDirectory()?.asked} href={router.routes.href} memory={referrersMemory.read()!} />
-        {/* ...and under the text and its referrers — `document.page.foot`. */}
-        <For each={noteFeet()}>{(one) => { const Face = one.face; return <Face file={props.file} /> }}</For>
       </Show>
+      {/* ...and under the text — `document.page.foot` stays at every width. */}
+      <For each={noteFeet()}>{(one) => { const Face = one.face; return <Face file={props.file} /> }}</For>
       </div>
-      <Show when={wide()}>
+      <Show when={wide() && (noteMarginHolds(props.file) || hasReferrers())}>
         <aside
           aria-label="Margin"
-          class="sticky top-[var(--height-chrome)] max-h-[calc(100dvh-var(--height-chrome))] self-start overflow-y-auto"
+          data-testid="page-margin"
+          class="sticky top-[var(--height-chrome)] self-start overflow-y-auto" style={{ "max-height": "calc(100dvh - var(--height-chrome))" }}
         >
           <For each={noteMargins()}>{(one) => { const Face = one.face; return <Face file={props.file} /> }}</For>
-          <h2 class="m-0 text-label font-semibold text-muted">Linked from</h2>
-          <Referrers file={props.file} reading={reading} table={servedDirectory()?.asked} href={router.routes.href} memory={referrersMemory.read()!} />
+          <Referrers file={props.file} reading={reading} table={servedDirectory()?.asked} href={router.routes.href} memory={referrersMemory.read()!} heading="Linked from" summary={marginSaid} />
         </aside>
       </Show>
     </section>
+    </PageWideContext>
   )
 }

@@ -6,6 +6,7 @@ import type { Roster } from "./agents/answered.tsx"
 import { seated, type Row } from "./agents/roster.ts"
 import { agentReadings } from "./agents/reading.ts"
 import { fold, unfold } from "./agents/folding.ts"
+import { revealRow } from "./agents/focus.ts"
 import { chatWire } from "./wire.ts"
 
 import { freshStartQuestion, startFreshChat } from "./agents/fresh-start.ts"
@@ -56,6 +57,7 @@ export const rowVerbs = (
     if (Result.isFailure(outcome)) return outcome.failure.message
     agentReadings()?.visit(node)
     unfold(drawn)
+    revealRow(node)
   }
   /** ...AND THE BARE ROW'S HALF RECORDS IT, because that is the half with
    *  nothing on screen to show for the press: the row has no fold until the
@@ -95,6 +97,7 @@ export const rowVerbs = (
       isPast(replaced, roster.at(node)) ? null : replaced)
     if (failure !== null) return failure.message
     unfold(drawn)
+    revealRow(node)
   }
   return [
     ...(openAbove === undefined ? [] : [openAbove]),

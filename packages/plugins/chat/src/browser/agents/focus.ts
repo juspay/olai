@@ -23,6 +23,7 @@
  * renderer in with it.
  */
 import { type AgentItem, itemKey, itemOf } from "@olai/format"
+import { atNode } from "olai-plugin-navigation/routes"
 import type { NavigationRouter } from "olai-plugin-navigation/routing"
 import type { Finding } from "olai-plugin-navigation/places"
 import { lone, openRight, type Workspace } from "olai-plugin-navigation/workspace"
@@ -30,10 +31,25 @@ import { drawnIn } from "./beside.ts"
 import { talking, type Row } from "./roster.ts"
 import { unfold } from "./folding.ts"
 import { agentReadings } from "./reading.ts"
+import { navigation } from "../navigation.ts"
 import { chatRouteOf } from "./route.ts"
 import { chatsOf, nextNeeding } from "./chats-order.ts"
 import type { Roster } from "./answered.tsx"
 import type { Attention } from "../../attention.ts"
+/** Bring a row in front on its page — what **Show in outline** does, for a
+ *  wide page whose conversation lives in the margin. */
+export const revealRow = (node: string): void => {
+  const nav = navigation()
+  if (nav === undefined) return
+  // A caret left in another row's editor stays the page's "row in front"
+  // otherwise; leaving that field is what makes the revealed row the one
+  // whose conversation the margin draws.
+  if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur()
+  }
+  nav.goIn(nav.focusIndex(), atNode(node))
+}
+
 /** Opening a conversation marks it visited and unfolds it — under its row, so
  *  the outline it came from still holds the conversation when the reader goes
  *  back. A chat with no conversation yet has nothing to unfold. */

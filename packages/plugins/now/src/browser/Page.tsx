@@ -12,7 +12,7 @@
  * and the parts other plugins draw (the Agenda): no list of its own.
  */
 import { CLEARANCE, PAGE_INSET_TOP } from "olai-plugin-layout/clearance"
-import { DRAWINGS, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
+import { DRAWINGS, defineDrawing, type LinkComponent, WidgetGrid } from "@olai/widgets/solid"
 import { CATALOGUE, feltOn, type Shown } from "@olai/widgets"
 import { Empty } from "@olai/web/client/Empty.tsx"
 import { agoOf, createNow } from "@olai/web/client/ago.ts"
@@ -29,7 +29,7 @@ import { stateOf } from "../state.ts"
 import { everySaid } from "../settings.ts"
 import { TESTID } from "../testids.ts"
 import type { ListCount, Now, PlacedLine } from "../wire.ts"
-import { Line } from "./Line.tsx"
+import { Line, MARK } from "./Line.tsx"
 import { panelDoor } from "./panel-door.ts"
 
 const CARD = "now-card rounded-surface border border-rule bg-panel p-3"
@@ -78,43 +78,51 @@ function NeedsYou(props: {
   readonly shown: ReadonlyArray<Shown>
   readonly items: ReadonlyArray<PlacedLine>
   readonly acts: ReadonlyArray<NowLineAct>
+  readonly refuse: (said: string) => void
 }) {
   const rows = createMemo(() => {
     const byId = new Map(props.items.map((item) => [item.id, item] as const))
     const seen = new Set<string>()
-    const found: Array<{ readonly item: PlacedLine; readonly why?: string }> = []
-    for (const widget of props.shown) {
+    const found: Array<{ readonly item: PlacedLine; readonly why?: string; readonly at: number }> = []
+    for (const [at, widget] of props.shown.entries()) {
       if (widget.kind !== "focus" && widget.kind !== "list") continue
       for (const placed of widget.placed) {
         if (seen.has(placed.id)) continue
         seen.add(placed.id)
         const item = byId.get(placed.id)
         if (item === undefined) continue
-        found.push({ item, ...(placed.why === undefined ? {} : { why: placed.why }) })
+        found.push({ item, at, ...(placed.why === undefined ? {} : { why: placed.why }) })
       }
     }
     return found
   })
   return (
-    <Show when={rows().length > 0}>
-      <section class="mb-3" data-testid={TESTID.nowNeeds}>
+    <>
+      <For each={props.shown}>{(widget, at) => widget.kind === "focus" || widget.kind === "list"
+        ? <span data-declared-widget={widget.kind} data-width={widget.width} data-at={at()} hidden />
+        : null}</For>
+      <Show when={rows().length > 0}>
+        <section class="mb-3" data-testid={TESTID.nowNeeds}>
         <h2 class={HEADING}>Needs you <span class="tabular-nums">{rows().length}</span></h2>
         <For each={rows()} keyed={(row) => row.item.id}>{(row) =>
-          <div class="flex items-start gap-2 border-t border-rule py-2" data-testid={TESTID.nowNeed} data-line-id={row().item.id} data-tone={row().item.tone}>
+          <div class="flex items-start gap-2 border-t border-rule py-2" data-testid={TESTID.nowNeed} data-line-id={row().item.id} data-at={row().at} data-tone={row().item.tone}>
+            <span class={`mt-2 size-1.5 shrink-0 rounded-full ${MARK[row().item.tone ?? ""] ?? ""}`} aria-hidden="true" />
             <Link href={row().item.href} class="min-w-0 flex-1 text-ink no-underline">
               <span class="now-need-label block font-serif text-lead">{row().item.label}</span>
               <Show when={row().why}>{(why) => <span class="block text-body text-muted" data-why="">{why()}</span>}</Show>
+              <Show when={row().item.detail}>{(detail) => <span class="block text-body text-muted" data-detail="">{detail()}</span>}</Show>
               <span class="now-need-source block text-caption text-muted">{row().item.source}</span>
             </Link>
             <span class="flex shrink-0 items-start gap-1">
               <For each={props.acts.filter((act) => act.key === runParts(row().item.id).key)} keyed={(act) => act.key}>{(act) =>
-                <Dynamic component={act().Act} id={runParts(row().item.id).id} />
+                <Dynamic component={act().Act} id={runParts(row().item.id).id} refuse={props.refuse} />
               }</For>
             </span>
           </div>
         }</For>
       </section>
-    </Show>
+      </Show>
+    </>
   )
 }
 
@@ -260,8 +268,27 @@ export function NowPage(props: {
   const sameShown = (one: ReadonlyArray<Shown>, two: ReadonlyArray<Shown>) =>
     one.length === two.length && JSON.stringify(one) === JSON.stringify(two)
   const boardShown = createMemo(() => (frame()?.shown ?? []).filter((one) =>
-    one.kind === "headline" || one.kind === "day" || one.kind === "tally" || one.kind === "timeline"), { equals: sameShown })
+    one.kind === "headline" || one.kind === "day" || one.kind === "tally"), { equals: sameShown })
   const allShown = createMemo(() => frame()?.shown ?? [], { equals: sameShown })
+  /** One board grid: the board's widgets and, at the place of the first
+   *  focus or list, the one Needs-you section. Every widget keeps its own seat
+   *  and width; the grid's sheet lays the cells out in the agent's own order. */
+  const boardGrid = () => {
+    let needs = false
+    return allShown().map((widget) => {
+      if (!needs && (widget.kind === "focus" || widget.kind === "list")) {
+        needs = true
+        return { ...widget, width: "full" as const, seat: "main" as const }
+      }
+      if (widget.kind === "headline" || widget.kind === "day" || widget.kind === "tally") return widget
+      return hiddenInGrid(widget)
+    })
+  }
+  const boardDrawings = [
+    ...DRAWINGS.filter((one) => one.kind !== "focus" && one.kind !== "list"),
+    defineDrawing("focus", () => <NeedsYou shown={allShown()} items={props.now().items} acts={acts()} refuse={setRefused} />),
+    defineDrawing("list", () => <NeedsYou shown={allShown()} items={props.now().items} acts={acts()} refuse={setRefused} />),
+  ]
   /** Now's own per-list counts, and every contributed count above zero. */
   const ownCounts = createMemo(() => frame()?.counts ?? NO_COUNTS, { equals: sameList })
   const quietCounts = createMemo(() =>
@@ -269,7 +296,7 @@ export function NowPage(props: {
   const hasQuiet = () => ownCounts().length > 0 || quietCounts().length > 0
   /** One kind, keeping every widget's place in the agent's order. */
   const oneKind = (kind: string) => allShown().map((widget) => widget.kind === kind ? widget : hiddenInGrid(widget))
-  const hasKind = (kind: string) => boardShown().some((one) => one.kind === kind)
+  const hasTimeline = () => allShown().some((one) => one.kind === "timeline")
   const ticking = createNow()
   /** THE CARD ITSELF, decided once: the column the page reserves and the card
    *  drawn in it answer the same question, so a chat that is off leaves no
@@ -285,7 +312,7 @@ export function NowPage(props: {
     <section class="now-page min-h-full w-full bg-desk" data-testid={TESTID.nowPage}>
       <h1 class="sr-only">Now</h1>
       <div class={`px-4 md:px-6 ${PAGE_INSET_TOP} pb-6 ${CLEARANCE}`}>
-        <div class="now-columns" data-chat={card() === undefined ? undefined : ""}>
+        <div class="now-columns">
           <div class="now-top">
             <header class="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body text-muted">
               <span class="tabular-nums" data-testid={TESTID.nowDay} data-date={props.today()}>{feltOn(props.today(), props.today()).calendar} · {stampAt(ticking()).slice(11, 16)}</span>
@@ -299,27 +326,19 @@ export function NowPage(props: {
             <Show when={frame()}>
               {(shown) => (
                 <div class="now-board">
-                  <Show when={hasKind("headline")}>
-                    <div class="now-headline"><WidgetGrid shown={oneKind("headline")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} /></div>
-                  </Show>
-                  <Show when={hasKind("day")}>
-                    <div class="now-day"><WidgetGrid shown={oneKind("day")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} /></div>
+                  <Show when={allShown().some((one) => one.kind === "headline" || one.kind === "day" || one.kind === "tally" || one.kind === "focus" || one.kind === "list")}>
+                    <WidgetGrid shown={boardGrid()} drawings={boardDrawings} Link={Link} now={stampAt(ticking())} inOrder />
                   </Show>
                   <Show when={shown().nothing}>
                     <Empty line="Nothing needs you right now." />
-                  </Show>
-                  <NeedsYou shown={allShown()} items={props.now().items} acts={acts()} />
-                  <Show when={hasKind("tally")}>
-                    <div class="now-tally"><WidgetGrid shown={oneKind("tally")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} /></div>
                   </Show>
                 </div>
               )}
             </Show>
           </div>
           <aside class="now-side">
-            <div class="now-motion">
-              <Show when={props.motion()}>{(Motion) => <Dynamic component={Motion()} />}</Show>
-            </div>
+            <Show when={props.motion()}>{(Motion) =>
+              <div class="now-motion mb-3"><Dynamic component={Motion()} /></div>}</Show>
             <Show when={hasQuiet()}>
               <section class="now-quiet mb-3" data-testid={TESTID.nowAlso}>
                 <h2 class={HEADING}>Quiet counts</h2>
@@ -333,7 +352,7 @@ export function NowPage(props: {
                 </ul>
               </section>
             </Show>
-            <Show when={hasKind("timeline")}>
+            <Show when={hasTimeline()}>
               <div class="now-later mb-3">
                 <WidgetGrid shown={oneKind("timeline")} drawings={DRAWINGS} Link={Link} now={stampAt(ticking())} />
               </div>

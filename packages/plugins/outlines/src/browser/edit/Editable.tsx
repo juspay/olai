@@ -171,7 +171,10 @@ function EditablePage(props: EditableProps) {
   }
   const editor = createEditor(page, selection, moving, zooming, memory)
   const reportPlace = useReportPlace()
-  reportPlace?.(() => editor.where().place ?? undefined)
+  reportPlace?.(() => {
+    const at = editor.where()
+    return at.place !== null && at.node !== null ? { place: at.place, node: at.node } : undefined
+  })
   onCleanup(() => { reportPlace?.(undefined) })
   const dragging = createDragging({ selection })
   const sweeping = createSweeping(selection, () => surface)

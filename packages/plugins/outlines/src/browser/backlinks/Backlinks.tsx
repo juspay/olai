@@ -58,6 +58,10 @@ export function Backlinks(props: {
    *  KEY below rather than for the lookup: what refers to it rides on this
    *  page's own reading, which is a reading OF that node. */
   readonly id: string
+  /** A heading over the section, drawn only when there is at least one link. */
+  readonly heading?: string
+  /** The shut summary's words; the shared sentence when absent. */
+  readonly summary?: (total: number) => string
 }) {
   const reading = useReading()
   const found = createMemo(() => {
@@ -72,7 +76,10 @@ export function Backlinks(props: {
     // a page reused from `/#a` to `/#b` gets a NEW element rather than the
     // reader's answer about the first node.
     <Show when={found().length > 0 ? props.id : undefined} keyed>
-      {(id) => <Section id={id} found={found} reading={reading} />}
+      {(id) => <>
+        <Show when={props.heading}>{(heading) => <h2 class="m-0 text-label font-semibold text-muted">{heading()}</h2>}</Show>
+        <Section id={id} found={found} reading={reading} summary={props.summary} />
+      </>}
     </Show>
   )
 }
@@ -84,6 +91,7 @@ function Section(props: {
   readonly id: string
   readonly found: () => ReadonlyArray<Reference>
   readonly reading: () => PageReading | undefined
+  readonly summary?: (total: number) => string
 }) {
   const paneId = usePaneId()
   // Stable pane id plus node: reorder and closing a neighbour preserve this
@@ -122,6 +130,7 @@ function Section(props: {
       summaryTestid={TESTID.backlinksSummary}
       linkTestid={TESTID.nodeRef}
       memory={backlinksMemory.read()}
+      summaryLabel={props.summary}
     />
   )
 }

@@ -36,6 +36,7 @@ export function HeaderSearch() {
     <button
       type="button"
       class={`${TARGET} inline-flex w-8 shrink-0 items-center justify-center rounded-control text-muted hover:text-ink md:h-7 md:min-h-0 md:w-full md:justify-start md:gap-2 md:border md:border-rule md:bg-paper md:pl-2.5 md:pr-1.5 md:text-left md:text-label md:hover:border-muted`}
+      style={{ "anchor-name": "--search-door" }}
       data-testid={TESTID.headerSearchOpen}
       aria-label="Search"
       aria-keyshortcuts={apple ? "Meta+K /" : "Control+K /"}

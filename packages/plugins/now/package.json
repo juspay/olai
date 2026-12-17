@@ -30,7 +30,6 @@
     "olai-plugin-layout": "workspace:*",
     "olai-plugin-navigation": "workspace:*",
     "olai-plugin-ui-renderer": "workspace:*",
-    "olai-plugin-sidebar": "workspace:*",
     "@olai/ops": "workspace:*",
     "@olai/widgets": "workspace:*",
     "olai-plugin-plugin-inspector": "workspace:*"

@@ -44,7 +44,7 @@ export type ToolWhere = "header" | "health"
 export interface LayoutTool {
   readonly body: (props: { readonly where: ToolWhere }) => JSX.Element
   readonly headerOrder: number
-  readonly desktop?: ToolWhere
+  readonly where?: ToolWhere
 }
 export const tools = location<LayoutTool>("layout.tools")
 
@@ -87,8 +87,8 @@ export const overlays = location<() => JSX.Element>("layout.overlays")
  *
  * Drawn below the breakpoint only, and only while somebody is in it and no
  * page in front asks to be drawn without it (`Shell`'s `withoutThumbs`); a
- * desktop has the sidebar's column for every one of these doors and draws no
- * bar. Each
+ * desktop has the room words in the bar for every one of these doors and draws
+ * no bar of its own. Each
  * entry is a plugin's own face (`./contracts/Thumb.tsx` is the shape they
  * share), ordered by `order` rather than by who registered first. While the
  * bar is drawn the frame publishes `--height-bottom-chrome` so a page's
@@ -105,8 +105,8 @@ export const thumbs = location<Thumb>("layout.thumbs")
  * THE SHELL'S GEOMETRY, as a row that draws inside it reads it.
  *
  * Several rows want some of this: whether the viewport is at the desktop
- * breakpoint, whether the directory column is a column or a rail, and how
- * wide it is. Every one of them used to reach a module signal in `./layout/prefs.ts`
+ * breakpoint, whether the pointer is a thumb, and how to put a room's list in
+ * view. Every one of them used to reach a module signal in `./layout/prefs.ts`
  * or `./layout/media.ts` — declared doors carrying live state — so none of them
  * declared a dependency on the shell, none of them stopped asking when it left,
  * and a serve with no layout row answered every question with a default that
@@ -130,7 +130,7 @@ export const thumbs = location<Thumb>("layout.thumbs")
  * runs under another layout entirely (`olai-plugin-test-layout`,
  * `alternate_layout.feature`), so a row that waited for this one would be a row
  * that could not. With no shell mounted the readings answer what they have
- * always answered — a phone-width viewport and an open sidebar —
+ * always answered — a phone-width viewport, no thumb —
  * and the presses do nothing.
  */
 export interface Shell {

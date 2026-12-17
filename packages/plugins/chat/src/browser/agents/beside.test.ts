@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test"
 import type { AgentItem } from "@olai/format"
 import { atFile, zoomNode, type Route } from "olai-plugin-navigation/routes"
 
-import { besideOf, drawnByKey, drawnIn, marginHolds } from "./beside.ts"
+import { besideOf, drawnByKey, drawnIn, marginHolds, marginOwner } from "./beside.ts"
 import { chatRouteOf } from "./route.ts"
 
 /** The page's own form (`./ChatBeside.tsx`'s `useBeside`): every chat's pane
@@ -87,12 +87,16 @@ describe("every chat's pane at once", () => {
 
 
 describe("a conversation's claim on a page's margin", () => {
-  test("holds only for the claim on that pane and key", () => {
-    const claims = [{ pane: "pane-a", key: "install" }]
+  test("one claim per conversation, first pane wins", () => {
+    const claims = [
+      { pane: "pane-b", index: 1, key: "install" },
+      { pane: "pane-a", index: 0, key: "install" },
+    ]
     expect(marginHolds(claims, "pane-a", "install")).toBe(true)
-    expect(marginHolds(claims, "pane-b", "install")).toBe(false)
+    expect(marginHolds(claims, "pane-b", "install")).toBe(true)
     expect(marginHolds(claims, "pane-a", "order")).toBe(false)
     expect(marginHolds([], "pane-a", "install")).toBe(false)
-    expect(marginHolds([{ pane: "pane-a", key: "install" }, { pane: "pane-b", key: "install" }], "pane-b", "install")).toBe(true)
+    expect(marginOwner(claims, "install")?.pane).toBe("pane-a")
+    expect(marginOwner(claims, "order")).toBeUndefined()
   })
 })

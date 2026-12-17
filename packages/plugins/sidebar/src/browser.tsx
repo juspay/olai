@@ -13,7 +13,7 @@ import { rendererSlots } from "olai-plugin-ui-renderer/contract"
 import { defineSelfDrawnPage, defineSelfDrawnRoute } from "olai-plugin-navigation/routes"
 import { FilesPage } from "./FilesPage.tsx"
 import { FilesList } from "./FilesList.tsx"
-import { regions } from "./contract.ts"
+import { filesPageActions, regions } from "./contract.ts"
 import { name } from "./index.ts"
 
 function FilesGlyph() {
@@ -39,10 +39,10 @@ export default definePlugin({
       order: 20,
       label: "Files",
       home: "/files",
-      List: () => <FilesList slots={slots} column />,
+      List: () => <FilesList slots={slots} />,
       Glyph: FilesGlyph,
     }, {
-      children: [regions, slotContracts["sidebar.entry"], slotContracts["sidebar.section"]],
+      children: [regions, filesPageActions, slotContracts["sidebar.entry"], slotContracts["sidebar.section"]],
     })
     yield* registry.register("app.palette", {
       id: "nav-files",

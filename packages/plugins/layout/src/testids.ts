@@ -6,7 +6,7 @@ export const TESTID = {
   appHeader: "app-header",
   appChrome: "app-chrome",
   connection: "connection",
-  /** The bar's one health dot (desktop). `data-health` is `healthy` / `notice` /
+  /** The bar's one health dot, at every width. `data-health` is `healthy` / `notice` /
    *  `alarm` — the state, never the colour. */
   health: "health",
   /** ...and the popover it opens: one row per status readout, the uptime

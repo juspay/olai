@@ -202,6 +202,8 @@ export interface ReferrersSectionProps {
   /** The testid each row's anchor wears. One per row, whatever the row opens. */
   readonly linkTestid: AnyTestId
   readonly memory: ReferrerMemory | undefined
+  /** The shut summary's words; the shared sentence when absent. */
+  readonly summaryLabel?: (total: number) => string
 }
 
 /** THE SUMMARY LINE — the count in a sentence rather than a bare number,
@@ -210,6 +212,11 @@ export interface ReferrersSectionProps {
  *  the way labels: nothing here is the caller's to spell. */
 const said = (total: number): string =>
   `Referenced by ${total} ${total === 1 ? "thing" : "things"}`
+
+/** The margin's shorter summary, under its own **Linked from** heading. */
+const marginSaid = (total: number): string =>
+  `${total} reference${total === 1 ? "" : "s"}`
+export { marginSaid }
 
 /** The section, minted PER PLACE by the caller's keyed `<Show>`, so the open
  *  signal is born with the place and dies with it. */
@@ -254,7 +261,7 @@ export function ReferrersSection(props: ReferrersSectionProps) {
         class="cursor-pointer select-none text-muted hover:text-ink"
         data-count={props.found.length}
       >
-        {said(props.found.length)}
+        {(props.summaryLabel ?? said)(props.found.length)}
       </summary>
       <Show when={open()}>
         {/* A row per WAY, out of ONE shared table — never a label written here

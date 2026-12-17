@@ -1,4 +1,4 @@
-import { createMemo, For, Show, untrack } from "solid-js"
+import { createEffect, createMemo, For, Show, untrack } from "solid-js"
 import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { Schema } from "effect"
 import { SessionInfo } from "olai-plugin-chat/wire"
@@ -36,9 +36,12 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
   // refusal moves the panel's address from the session to the node — comes
   // back with the list the reader opened still up.
   const picker = createInlinePicker<true>(
-    { opening: () => { agents.askChats(); return true } },
+    { opening: () => true },
     historySeat(() => pane?.id ?? "screen", () => props.node),
   )
+  // EVERY opening — a press, or a pane whose list the seat kept up — asks the
+  // agent door again; the answer is what this list is a view of.
+  createEffect(() => picker.open(), (open) => { if (open) agents.askChats() })
   /** THE EARLIER CHATS OF THIS ONE, compared by what the list SAYS rather than
    *  by the array the listing handed back: a re-ask answers with fresh objects
    *  for the same records, and an identity gate that never closes re-renders

@@ -91,6 +91,15 @@ export function createSearch(
     const got = held()
     return got !== undefined && got.question.query === wanted()?.query && got.question.kind === wanted()?.kind ? got.question.query : null
   }
+  /** Nothing more is coming for the text the box holds now: no question, or
+   *  the asked one is that text and has either answered or failed. */
+  const settled = () => {
+    const question = wanted()
+    if (question === null) return true
+    const { question: asked, answer } = reading()
+    if (asked === null || asked.query !== question.query || asked.kind !== question.kind) return false
+    return answer() !== undefined || answer.error() !== undefined
+  }
   return {
     hits: () => held()?.value.hits ?? [],
     total: () => held()?.value.total ?? 0,
@@ -98,6 +107,7 @@ export function createSearch(
     failure: () => reading().answer.error()?.message ?? null,
     refusals: () => held()?.value.refusals ?? [],
     answering,
+    settled,
     taking: (act) => { if (answering() !== null) act() },
   }
 }

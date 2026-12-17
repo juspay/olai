@@ -15,10 +15,13 @@ import { TESTID } from "../../testids.ts"
 import { useAgents } from "./answered.tsx"
 import { LOOK, talking, type Row } from "./roster.ts"
 import { fold, unfold, unfolded } from "./folding.ts"
+import { revealRow } from "./focus.ts"
+import { usePageWide } from "@olai/ui-primitives/wide.ts"
 const EngineMenu = lazy(() => import("./EngineMenu.tsx"))
 
 export function Standing(props: { readonly node: string; readonly record?: string }) {
   const roster = useAgents()
+  const wide = usePageWide()
   const [starting, setStarting] = createSignal(false)
   const [menu, setMenu] = createSignal<{ readonly at: HTMLElement; readonly opening: MenuOpening } | null>(null)
   const start = async (agent: string) => {
@@ -32,7 +35,11 @@ export function Standing(props: { readonly node: string; readonly record?: strin
     roster.starts.began(props.node, agent)
     try {
       const result = await runAsync(chatWire().procedures.conversation.startAgentSession({ node: props.node, agent }))
-      if (result._tag === "Success") { roster.starts.ended(props.node, null); unfold(props.record ?? props.node) }
+      if (result._tag === "Success") {
+        roster.starts.ended(props.node, null)
+        if (wide()) revealRow(props.node)
+        else unfold(props.record ?? props.node)
+      }
       else roster.starts.ended(props.node, result.failure.message)
     } finally { setStarting(false) }
   }
@@ -125,7 +132,10 @@ export function StandingWords(props: { readonly row: Row }) {
  *  fold it opens: the drawn row's own beside a row (not the chat row's id when
  *  a chat row elsewhere stands for this one). */
 export function AgentStanding(props: { readonly row: Row; readonly fold: string }) {
+  const wide = usePageWide()
   const look = () => LOOK[props.row.standing]
+  // The mousedown preventDefault below keeps the pointer's press on this
+  // button from blurring the editor so the fold stays where the reader types.
   return <Tip text={look().detail}>
     <button type="button" class={["inline-flex items-center gap-1 whitespace-nowrap rounded-control px-1.5 text-caption text-muted enabled:hover:bg-ink/5 enabled:hover:text-ink",
       { "text-doing": props.row.standing === "needs-you" }]}
@@ -133,7 +143,12 @@ export function AgentStanding(props: { readonly row: Row; readonly fold: string 
       data-testid={TESTID.agentStanding} data-agent={props.row.id} data-standing={props.row.standing}
       aria-expanded={talking(props.row) ? (unfolded(props.fold) ? "true" : "false") : undefined}
       onMouseDown={event => event.preventDefault()}
-      onClick={event => { event.stopPropagation(); unfolded(props.fold) ? fold(props.fold) : unfold(props.fold) }}>
+      onClick={event => {
+        event.stopPropagation()
+        if (wide()) revealRow(props.row.id)
+        else if (unfolded(props.fold)) fold(props.fold)
+        else unfold(props.fold)
+      }}>
       <StandingWords row={props.row} />
     </button>
   </Tip>

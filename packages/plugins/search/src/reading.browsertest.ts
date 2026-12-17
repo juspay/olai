@@ -12,7 +12,7 @@ test("withdrawn search releases its query and disables takes; return opens a fre
     onCleanup(() => { closes++ })
     return {
       hits: () => [], totals: () => undefined, total: () => generation, failure: () => null,
-      refusals: () => [], answering: () => "cabinet",
+      refusals: () => [], answering: () => "cabinet", settled: () => true,
       taking: act => act(),
     }
   }
@@ -45,7 +45,7 @@ test("a consuming query follows a reactive kind and clears with its owner", () =
     return {
       hits: () => [], total: () => pick?.() === "node" ? 1 : 2,
       totals: () => undefined, failure: () => null, refusals: () => [],
-      answering: () => "orchid", taking: act => act(),
+      answering: () => "orchid", settled: () => true, taking: act => act(),
     }
   }
   const state = createRoot(dispose => {

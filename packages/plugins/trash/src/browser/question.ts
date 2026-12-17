@@ -53,7 +53,7 @@ export const trashQuestion = (
     : ` and the ${under === 1 ? "row" : `${under} rows`} under ${
       going_ === 1 ? "it" : "them"
     }`
-  return `Move ${named}${beneath} to Trash? You can put ${one ? "it" : "them"} back from Trash in the sidebar.`
+  return `Move ${named}${beneath} to Trash? You can put ${one ? "it" : "them"} back from Trash.`
 }
 
 /**

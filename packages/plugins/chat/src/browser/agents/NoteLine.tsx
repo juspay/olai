@@ -134,10 +134,10 @@ function Ask(props: { readonly path: string }) {
       const sent = await sendAbout({ item: { kind: "note", path: props.path }, engine: id, text })
       if (sent.started === null) { setFailure(sent.said); return }
       unsentWords()?.set(sentFrom, "")
-      // ...AND THE CONVERSATION OPENS BESIDE THE NOTE, once: on the press that
+      // ...AND THE CONVERSATION OPENS IN THIS PANE, once: on the press that
       // started it, never on a later visit — a page that opened a pane because
       // a chat exists would reopen it every time the note was read.
-      router.openRight(here(), chatRouteOf({ kind: "note", path: props.path }))
+      router.goIn(here(), chatRouteOf({ kind: "note", path: props.path }))
     } finally { setStarting(false) }
   }
   return <div data-testid={TESTID.chatAbout} data-where="line">

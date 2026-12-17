@@ -13,8 +13,7 @@
 import { type Accessor, createSignal } from "solid-js"
 
 import { heldService } from "@olai/ui-primitives/held.ts"
-import { readPreference, writePreference } from "@olai/web/client/preference.ts"
-import { parseMemory, printMemory, ROOMS_KEY, type Memory } from "../rooms.ts"
+import type { Memory } from "../rooms.ts"
 
 /** Installed before geometry listeners and withdrawn after them. */
 export const createLayoutState = () => {
@@ -23,26 +22,17 @@ export const createLayoutState = () => {
   const [withoutThumbs, setWithoutThumbs] = createSignal<ReadonlyArray<Accessor<boolean>>>([])
   const [thumb, setThumb] = createSignal(false)
   const [typing, setTyping] = createSignal(false)
-  const seed = parseMemory(readPreference(ROOMS_KEY))
-  const [memory, setMemorySignal] = createSignal<Memory>(seed)
-  let heldMemory = seed
-  const setMemory = (next: Memory): void => { heldMemory = next; setMemorySignal(next) }
-  return { desktop, setDesktop, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping, memory, setMemory, memoryNow: () => heldMemory }
+  return { desktop, setDesktop, strips, setStrips, withoutThumbs, setWithoutThumbs, thumb, setThumb, typing, setTyping }
 }
 export type LayoutState = ReturnType<typeof createLayoutState>
 const held = heldService<LayoutState>()
-let installed: LayoutState | undefined
-export const holdLayoutState = (value: LayoutState): (() => void) => {
-  installed = value
-  const release = held.hold(value)
-  return () => { if (installed === value) installed = undefined; release() }
-}
+export const holdLayoutState = (value: LayoutState): (() => void) => held.hold(value)
 const state = held.read
-export const roomMemory: Accessor<Memory> = () => installed?.memoryNow() ?? {}
-export const rememberRooms = (next: Memory): void => {
-  installed?.setMemory(next)
-  writePreference(ROOMS_KEY, printMemory(next))
-}
+/** THE ROOMS' MEMORY, folded forward from the stored seed by `followRooms`
+ *  (`../rooms-owner.ts`) and held for this activation. */
+const memory = heldService<Accessor<Memory>>()
+export const holdMemory = memory.hold
+export const roomMemory: Accessor<Memory> = () => memory.read()?.() ?? {}
 export const desktop: Accessor<boolean> = () => state()?.desktop() ?? false
 export const publishDesktop = (value: boolean): void => { state()?.setDesktop(value) }
 

@@ -1,5 +1,5 @@
 import { useAgents } from "./answered.tsx"
-import { createUniqueId, Show, untrack } from "solid-js"
+import { createEffect, createSignal, createUniqueId, Show, untrack } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { agentIn } from "olai-plugin-chat/wire"
 import { Link } from "olai-plugin-navigation/routing"
@@ -37,6 +37,7 @@ export function AgentLine(props: {
   readonly node: string
   readonly page?: boolean
   readonly own?: boolean
+  readonly noBeside?: boolean
   readonly foot?: boolean
   readonly folded?: boolean
   readonly controls?: AgentLineControls
@@ -78,19 +79,14 @@ export function AgentLine(props: {
     }</Show>
     <span class="flex-1" />
     <Show when={props.folded === true} fallback={
-      <AgentLineActions chat={props.chat} node={props.node} page={props.page} own={props.own} />
+      <AgentLineActions chat={props.chat} node={props.node} page={props.page} own={props.own} noBeside={props.noBeside} />
     }>
-      <Show when={props.controls}>{(controls) => <>
-        <button type="button" ref={(el) => controls().setTrigger(el)}
-          class="inline-flex shrink-0 items-center rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
-          data-testid={TESTID.chatModelControls}
-          aria-expanded={controls().open() ? "true" : "false"}
-          aria-controls={panelId}
-          onClick={() => controls().toggle()}>Model &amp; controls</button>
-        <Show when={controls().open()}>
-          <ControlsPanel id={panelId} controls={controls()} />
+      <Show when={props.controls}><>
+        <ControlsTrigger controls={props.controls!} panelId={panelId} />
+        <Show when={props.controls!.open()}>
+          <ControlsPanel id={panelId} controls={props.controls!} />
         </Show>
-      </>}</Show>
+      </></Show>
     </Show>
   </div>
 }
@@ -120,7 +116,7 @@ export function AgentLineSettings(props: { readonly chat: Chat }) {
 /** THE VERBS BESIDE THE CONVERSATION: where it stands beside its item, the
  *  way to its outline, *Fresh start* and *Close*. Drawn on the full line and
  *  in the folded bar's panel. */
-export function AgentLineActions(props: { readonly chat: Chat; readonly node: string; readonly page?: boolean; readonly own?: boolean }) {
+export function AgentLineActions(props: { readonly chat: Chat; readonly node: string; readonly page?: boolean; readonly own?: boolean; readonly noBeside?: boolean }) {
   const agents = useAgents()
   return <>
     <AgentAbove node={props.node} />
@@ -130,7 +126,7 @@ export function AgentLineActions(props: { readonly chat: Chat; readonly node: st
         the opposite verb (`./ChatPage.tsx`'s item line, which is where the
         way back has to be: it is the one line that stays pinned on every
         screen). `own` is how that page says the line is its own. */}
-    <Show when={!props.own}>
+    <Show when={!props.own && !props.noBeside}>
       <ChatBeside item={itemOf(props.node)} class={`hidden md:inline-flex ${LINE_VERB}`} />
     </Show>
     <Show when={!props.page}><Link route={atNode(props.node)} class={`inline-flex items-center ${LINE_VERB}`}>Show in outline ›</Link></Show>
@@ -144,13 +140,30 @@ export function AgentLineActions(props: { readonly chat: Chat; readonly node: st
 }
 
 /** WHAT THE FOLDED BAR'S BUTTON OPENS: the controls of the conversation, as
- *  one panel, built by the chat page (`./ChatPage.tsx`). */
+ *  one panel, built where the conversation already is (`./Page.tsx`). */
 export interface AgentLineControls {
   readonly open: () => boolean
   readonly toggle: () => void
   readonly setTrigger: (el: HTMLElement | undefined) => void
   readonly listRef: () => (el: HTMLElement) => void
   readonly Panel: () => JSX.Element
+}
+
+/** The button that opens the controls panel — its trigger is handed to the
+ *  picker while the button is mounted, and cleared when it leaves. */
+function ControlsTrigger(props: { readonly controls: AgentLineControls; readonly panelId: string }) {
+  const [el, setEl] = createSignal<HTMLButtonElement>()
+  createEffect(el, (node) => {
+    if (node === undefined) return
+    props.controls.setTrigger(node)
+    return () => props.controls.setTrigger(undefined)
+  })
+  return <button type="button" ref={setEl}
+    class="inline-flex shrink-0 items-center rounded-control px-1.5 text-label text-muted hover:bg-ink/5 hover:text-ink"
+    data-testid={TESTID.chatModelControls}
+    aria-expanded={props.controls.open() ? "true" : "false"}
+    aria-controls={props.panelId}
+    onClick={() => props.controls.toggle()}>Model &amp; controls</button>
 }
 
 /** The panel itself, hung from the bar's own box above the box a person types

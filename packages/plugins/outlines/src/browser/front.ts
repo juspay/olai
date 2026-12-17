@@ -11,7 +11,9 @@ import { createContext, useContext, type Accessor } from "solid-js"
 
 export interface Front {
   readonly inFront: Accessor<string | undefined>
-  readonly reportPlace: (read: Accessor<string | undefined> | undefined) => void
+  /** The row under the caret as the editor already holds it: its key and the
+   *  node it shows, without searching the tree again. */
+  readonly reportPlace: (read: Accessor<{ readonly place: string; readonly node: string } | undefined> | undefined) => void
 }
 
 export const FrontContext = createContext<Front | null>(null)
@@ -19,5 +21,5 @@ export const FrontContext = createContext<Front | null>(null)
 export const useInFront = (): Accessor<string | undefined> =>
   useContext(FrontContext)?.inFront ?? (() => undefined)
 
-export const useReportPlace = (): ((read: Accessor<string | undefined> | undefined) => void) | undefined =>
+export const useReportPlace = (): ((read: Accessor<{ readonly place: string; readonly node: string } | undefined> | undefined) => void) | undefined =>
   useContext(FrontContext)?.reportPlace

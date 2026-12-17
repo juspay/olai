@@ -79,6 +79,11 @@ export interface Search<H extends SearchHit = SearchHit> {
    * eventually wants to draw the difference.
    */
   readonly answering: Accessor<string | null>
+  /** NOTHING MORE IS COMING for this text: it was answered, or it was never
+   *  asked (too short, or a prefixed question), or there is no search plugin.
+   *  The one fact a caller outside the search needs before offering a write
+   *  that would otherwise move under the reader as hits land. */
+  readonly settled: Accessor<boolean>
   /** {@link answering} AS AN ACT — `../settled.ts`'s `Taking`, straight
    *  through. Every door of this reading takes a row on `Enter`, and this is
    *  what one of those takes goes through. */
@@ -116,6 +121,7 @@ export function followReading(
     failure: () => reading()?.failure() ?? (absent() ? unavailable : null),
     refusals: () => reading()?.refusals() ?? (absent() ? [{ token: text()!.trim(), reason: unavailable }] : []),
     answering: () => reading()?.answering() ?? null,
+    settled: () => reading()?.settled() ?? true,
     taking: act => reading()?.taking(act),
   }
 }

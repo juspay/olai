@@ -6,8 +6,8 @@
  * moved here when a second one appeared: the inbox, chats and files rows sit
  * in the same column, and a hover or a wash that differed between two of them
  * would be two rows of one list looking like two lists. Here rather than in
- * any of those files for the reason `./Handle.tsx` and `./Rail.tsx` are here —
- * this directory owns the column's own chrome, and no one feature is the
+ * any of those files for the reason `./tab.ts` and `./chip.ts` are here —
+ * this directory owns the shell's own chrome, and no one feature is the
  * natural home for what they share.
  *
  * THE INK IS A SECOND CLASS, {@link ENTRY_INK}, and not part of the shape:

@@ -62,6 +62,12 @@ const aside = heldService<BesideDoor>()
 export const holdBeside = aside.hold
 export const beside = aside.read
 
+/** Which plugin chats this activation has already opened beside their page:
+ *  one automatic opening per note, however often the page is visited. */
+const opened = heldService<Set<string>>()
+export const holdAutoOpened = opened.hold
+export const autoOpened = opened.read
+
 /** Held by the `engines` component. `undefined` is a serve that offers no
  *  agent at all, where *New plugin* still mints a folder and says so. */
 const agents = heldService<EnginesService>()

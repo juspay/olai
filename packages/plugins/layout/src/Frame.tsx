@@ -1,13 +1,14 @@
 /**
- * The whole app: a header of the app's own chrome, a sidebar of the directory,
- * and one or more panes, each a full page.
+ * The whole app: a header of the app's own chrome, the list column of the room
+ * in front, and one or more panes, each a full page.
  *
- * Layout principle: the header carries what is about the APP (wordmark, and
- * on desktop the connection, git, agent, preferences). On a phone those four
- * leave the bar: connection and git are banners when they are news, the agent
- * is the thumb strip, preferences live in the directory drawer. The sidebar
- * carries what is about the DIRECTORY (the agenda, the inbox, the calendar,
- * the file tree), collapsing to an icon rail when minimized.
+ * Layout principle: the header carries what is about the APP (wordmark, the
+ * room words, the search box, and the health dot that holds the connection,
+ * git, preferences and plugins). On a phone the room words leave the bar:
+ * connection and git are banners when they are news, and the rooms are the
+ * thumb bar at the foot of the viewport. The column beside the panes carries
+ * what is about the ROOM in front (the inbox, the calendar, the file tree),
+ * and is drawn on a desktop only.
  * The main column is a LIST of routes (`./workspace.ts`) — one pane is the
  * page this app has always been; two or more are the same page component
  * side by side, never a stripped copy.
@@ -104,7 +105,6 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
       >
         <Header ref={element => { header = element }}
           slots={props.slots}
-          docked={true}
         />
         <PluginBanners />
         {/* A SPLIT IS COLUMNS ONLY ON A DESKTOP. Below `md` the same list is
@@ -141,21 +141,20 @@ export default function Frame(props: { readonly slots: RendererSlots; readonly r
                       )}
                     </Show>
                     <div class="min-w-0 bg-paper">
-                      {/* The tabs over these panes are drawn in the bar
-                          (`./Header.tsx`), so nothing stands between it and a
-                          page: a sticky head under it clears `--height-chrome`,
-                          which is the bar alone here. */}
+                      {/* On a phone a split draws its strip of tabs over these
+                          panes (`./pane/Panes.tsx`), pinned under the bar; a
+                          sticky head under it clears `--height-chrome`, which
+                          is the bar plus that strip while a lane draws one. */}
                       <For each={props.slots.read(contentStatus)}>{({value})=><value.Message/>}</For>
                       <div style={{ display: ready() ? "contents" : "none" }}><Show when={started()}><Panes/></Show></div>
                     </div>
                   </div>
         </div>
         {/* THE THUMB BAR, on a phone, while somebody is in the seat
-            (`./index.ts`'s `thumbs`): the doors a thumb reaches without the
-            drawer — today, what is owed, the chats, a capture. Pinned to the
-            foot of the viewport at the strip's layer: over the page and the
-            drawer's scrim, under the drawer itself, so a door is pressable
-            with the page dimmed and a drawer sliding over it covers it. The
+            (`./index.ts`'s `thumbs`): the rooms a thumb reaches where the bar
+            has no words for them — Now, Files, Chats — and a capture. Pinned
+            to the foot of the viewport at the strip's layer: over the page,
+            under the bar and under anything that covers the whole viewport. The
             frame publishes its height as `--height-bottom-chrome` for every
             page's clearance (`./layout/css.ts`). MOUNTED for as long as the
             phone has a bar (`./layout/live.ts`'s `thumbSeat`), and HIDDEN —

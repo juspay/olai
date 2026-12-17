@@ -32,6 +32,10 @@ export function WidgetGrid(props: {
   readonly now?: string
   /** The host's own last card of the main column, such as its counts. */
   readonly children?: JSX.Element
+  /** Draw every shown widget in the array's own order (one list), keeping each
+   *  widget's seat on its cell: for a host whose page reads top to bottom in the
+   *  agent's order rather than grouping by seat. */
+  readonly inOrder?: boolean
 }) {
   const drawingOf = (kind: string) => props.drawings.find((one) => one.kind === kind)
   const seatedAt = (seat: Shown["seat"]) => props.shown.flatMap((widget, at) => widget.seat === seat ? [{ widget, at }] : [])
@@ -53,6 +57,15 @@ export function WidgetGrid(props: {
       </div>}
     </Show>
   )
+  if (props.inOrder === true) {
+    return (
+      <div class="wk-board">
+        <div class="wk-main">
+          <For each={props.shown}>{(widget, at) => <Cell one={{ widget, at: at() }} />}</For>
+        </div>
+      </div>
+    )
+  }
   return (
     <div class="wk-board">
       <Show when={seatedAt("top").length > 0}>

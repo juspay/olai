@@ -46,7 +46,7 @@ export const createChrome = () => {
     if (!active) throw new Error("The appearance provider is no longer active")
   }
   const paintTitle = () => {
-    const title = page ?? name
+    const title = page === undefined ? name : `${page} · ${name}`
     document.title = waiting ? `● ${title}` : title
   }
   const paintIcon = (palette: Palette) => {
@@ -114,8 +114,9 @@ export const createChrome = () => {
       apple ??= document.head.appendChild(Object.assign(document.createElement("meta"), { name: "apple-mobile-web-app-title" }))
       apple.setAttribute("content", called)
     },
-    /** The name of the page in front; the browser tab wears it instead of the
-     *  deployment's word, and the deployment's word when no page has one. */
+    /** The name of the page in front; the browser tab wears `<page> · <the
+     *  deployment's word>`, and the deployment's word alone when no page names
+     *  one. */
     page: (title: string | undefined) => {
       check()
       page = title === undefined || title.trim() === "" ? undefined : title.trim()

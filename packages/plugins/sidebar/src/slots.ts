@@ -9,8 +9,7 @@ import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
  *   - `top`: the column's first doors (Agenda, Today), above every region;
  *   - `bottom`: after the sections that stand above the files;
  *   - `foot`: pinned under the scrolling list, where it stays in view however
- *     long the list runs (Trash). On the rail, the same entry's icon sinks to
- *     the rail's foot.
+ *     long the list runs (Trash).
  */
 export type SidebarPlace = "top" | "bottom" | "foot"
 

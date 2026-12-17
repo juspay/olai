@@ -37,7 +37,7 @@ export const carrySession = <C extends Carried>(carried: C, table: Landings) => 
   }
 }
 /** Component-owned pointer and long-press carries; click suppression is read by the carrier. */
-export const createCarry = (payload: () => Carried | null, table: () => Landings | undefined, options: { readonly onLift?: () => void; readonly refused?: (why: string) => void } = {}) => {
+export const createCarry = (payload: () => Carried | null, table: () => Landings | undefined, options: { readonly onLift?: () => void; readonly onEnd?: () => void; readonly refused?: (why: string) => void } = {}) => {
   const gesture = createLifting(() => {
     const value = payload(), landings = table()
     if (value === null || landings === undefined) return null
@@ -46,6 +46,7 @@ export const createCarry = (payload: () => Carried | null, table: () => Landings
     return {
       onPage: session.aim,
       onEnd: (up: PointerEvent | null) => {
+        options.onEnd?.()
         void session.end(up !== null).then(why => { if (why) options.refused?.(why) })
       },
     }

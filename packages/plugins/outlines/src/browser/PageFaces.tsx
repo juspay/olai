@@ -25,3 +25,7 @@ export function PluginPageMargin(props: { readonly node: string }) {
     return <Face node={props.node} />
   }}</For>
 }
+
+/** Whether any margin face has something to draw for the node. */
+export const pageMarginHolds = (node: string): boolean =>
+  pageMargins().some(one => one.face.holds === undefined || one.face.holds({ node }))

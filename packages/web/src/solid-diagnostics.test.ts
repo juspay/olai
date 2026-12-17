@@ -36,7 +36,7 @@ describe("the allowance ledger", () => {
   })
 
   test("the same code from olai's own effect, or another code from Kobalte's, fails", () => {
-    const olai = ["<AgentLine>", "<Show>", "value", "<StripChips>", "effect"]
+    const olai = ["<AgentLine>", "<Show>", "value", "effect"]
     expect(isAllowed({ code: "EFFECT_WRITES_OWN_SOURCE", severity: "info", ownerPath: olai })).toBe(false)
     const kobalte = ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "effect"]
     expect(isAllowed({ code: "STRICT_READ_UNTRACKED", severity: "warn", ownerPath: kobalte })).toBe(false)

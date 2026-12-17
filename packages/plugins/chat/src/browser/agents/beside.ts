@@ -74,18 +74,30 @@ export const besideOf = (at: number | undefined, here: number): number | null =>
  *  conversation. */
 export interface MarginClaim {
   readonly pane: string
+  readonly index: number
   readonly key: string
 }
 
+/** The pane that owns a chat's margin conversation: the leftmost claim. */
+export const marginOwner = (
+  claims: ReadonlyArray<MarginClaim>,
+  key: string,
+): MarginClaim | undefined => claims
+  .filter((claim) => claim.key === key)
+  .reduce<MarginClaim | undefined>((first, claim) =>
+    first === undefined || claim.index < first.index ? claim : first, undefined)
+
+/** Whether any margin holds this conversation — so every other face draws the
+ *  line saying where it is rather than a second transcript. */
 export const marginHolds = (
   claims: ReadonlyArray<MarginClaim>,
-  pane: string,
+  _pane: string,
   key: string,
-): boolean => claims.some((claim) => claim.pane === pane && claim.key === key)
+): boolean => claims.some((claim) => claim.key === key)
 
 export interface MarginClaims {
   readonly claims: Accessor<ReadonlyArray<MarginClaim>>
-  readonly hold: (token: object, pane: string, key: string) => void
+  readonly hold: (token: object, pane: string, index: number, key: string) => void
   readonly release: (token: object) => void
 }
 
@@ -96,8 +108,8 @@ export const createMarginClaims = (): MarginClaims => {
   const publish = () => setClaims([...held.values()])
   return {
     claims,
-    hold: (token, pane, key) => {
-      held.set(token, { pane, key })
+    hold: (token, pane, index, key) => {
+      held.set(token, { pane, index, key })
       publish()
     },
     release: (token) => {

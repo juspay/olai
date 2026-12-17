@@ -595,6 +595,9 @@ function BranchAt(props: {
         // in a line that has no row to light up, and the ghost draws its own
         // (`./edit/NewRow.tsx`).
         if (event.target.closest(`[data-testid="${TESTID.newRow}"]`) !== null) return
+        // The bullet is a link, and a press on it may become a drag: focusing
+        // it must not change the row whose conversation the margin holds.
+        if (event.target.closest(`[data-testid="${TESTID.zoom}"]`) !== null) return
         if (!event.target.closest("[data-outline-fold]") && event.target.closest(`[data-testid="${TESTID.node}"]`) === event.currentTarget) {
           selectNode(foldIdOf(props.row))
         }

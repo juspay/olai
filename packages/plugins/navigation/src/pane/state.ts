@@ -103,8 +103,15 @@ export function createPaneState(seed: Workspace, routes: WorkspaceRouting, seedA
     const layout = walk(shape.layout)
     return layout === shape.layout ? shape : { ...shape, layout }
   }
+  const sameLayout = (a: Layout, b: Layout): boolean => a === b || (a.kind === b.kind && (a.kind === "leaf"
+    ? b.kind === "leaf" && sameReading(routes, a.route, b.route)
+    : b.kind === "split" && a.axis === b.axis && a.children.length === b.children.length
+      && a.children.every((child, at) => child.fraction === b.children[at]!.fraction
+        && sameLayout(child.layout, b.children[at]!.layout))))
+  const sameWorkspace = (a: Workspace, b: Workspace): boolean =>
+    a === b || (a.focus === b.focus && sameLayout(a.layout, b.layout))
   const workspace = createMemo(() => over(written(), index => held[index]?.value.route()),
-    { name: "lane.workspace" })
+    { name: "lane.workspace", equals: sameWorkspace })
   const standing = (): Workspace => over(standingWritten, index => held[index]?.reading)
   const setWorkspace = (next: Workspace, keys?: readonly string[], addresses?: readonly string[]) => {
     const incoming = panesOf(next)

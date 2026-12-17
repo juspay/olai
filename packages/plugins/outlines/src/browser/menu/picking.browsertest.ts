@@ -62,17 +62,38 @@ test("a verb that THROWS is worded from its own label, and the cause is kept", a
   const cause = new Error("the clipboard is not available")
   try {
     await withPicking(async ({ said, pick }) => {
-      await pick(verb("Copy link", () => Promise.reject(cause)))
-      expect(said()).toEqual({ tone: "alarm", text: "“Copy link” didn’t work" })
+      await pick(verb("Copy as text", () => Promise.reject(cause)))
+      expect(said()).toEqual({ tone: "alarm", text: "“Copy as text” didn’t work" })
     })
     // ...and the cause is in the console rather than nowhere: a browser's
     // denial and a bug in this app's own href-building read the same on
     // screen, and must not read the same to somebody debugging it.
-    expect(warned.mock.calls).toEqual([[`olai: "Copy link" did not happen`, cause]])
+    expect(warned.mock.calls).toEqual([[`olai: "Copy as text" did not happen`, cause]])
   } finally {
     warned.mockRestore()
   }
-})
+});
+
+test("a copy with a by-hand address offers it when the clipboard throws", async () => {
+  const warned = spyOn(console, "warn").mockImplementation(() => {})
+  const asked: Array<{ message: string; value: string }> = []
+  const prompt = spyOn(window, "prompt").mockImplementation((message, value) => {
+    asked.push({ message: String(message), value: String(value) })
+    return null
+  })
+  const cause = new Error("the clipboard is not available")
+  try {
+    await withPicking(async ({ said, pick }) => {
+      await pick({ id: "copy-link", label: "Copy link", byHand: () => "http://olai.example/#kitchen", run: () => Promise.reject(cause) })
+      expect(said()).toBeNull()
+    })
+    expect(asked).toEqual([{ message: "Couldn't copy the address. Copy it from here:", value: "http://olai.example/#kitchen" }])
+    expect(warned.mock.calls).toEqual([[`olai: "Copy link" did not happen`, cause]])
+  } finally {
+    prompt.mockRestore()
+    warned.mockRestore()
+  }
+});
 
 test("the next verb clears the last one's line BEFORE it runs", async () => {
   // Not after: a verb that takes a moment would otherwise run under the

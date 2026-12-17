@@ -55,10 +55,8 @@ import { fileTable } from "../pages.ts"
 import type {} from "olai-plugin-search/box"
 import { paletteCrumbs, paletteOnly } from "../faces.ts"
 import { TESTID } from "olai-plugin-navigation/testids"
-import { type Navigation,frontPage,paletteAdapters } from "../index.ts"
+import { type Navigation,paletteAdapters } from "../index.ts"
 import { readLocation } from "../locations.ts"
-import { homeHint } from "../front.ts"
-import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import {
 createEffect,
 createMemo,
@@ -159,16 +157,9 @@ let handledAt: OpenAt | null = null
 let queryRevision = 0
 let paletteRevision = 0
 
-type RootEntry =
-  | { readonly kind: "section"; readonly id: string; readonly text: string }
-  | { readonly kind: "item"; readonly id: string; readonly item: PaletteItem; readonly index: number }
 
 export function Palette(props: {
   readonly goTo: (found: Finding) => void
-  /**
-   * Toggle the directory panel in a mode-aware way: desktop sidebar open/rail,
-   * or the mobile drawer. Owned by App because the mobile state is ephemeral.
-   */
 }) {
   const adapters = () => readLocation(paletteAdapters).map(entry=>entry.value) ?? []
   const router = useRouter()
@@ -415,7 +406,7 @@ export function Palette(props: {
       const level = levels.topLive()?.level
       return level?.placeholder ?? (level?.kind === "value" ? "Type…" : "Filter…")
     }
-    return ["Jump", "toggle", ...prefixes().map(prefix => `${prefix.value} ${prefix.label}`)].join(", ") + "…"
+    return "Search, run a command, or type a line to capture it"
   }
 
   /**
@@ -476,10 +467,7 @@ export function Palette(props: {
     // top is not being one keystroke from a write.
     const commands = [
       ...opRows(),
-      // **Go home**'s hint names the page `/` draws: the front page's seat
-      // when a plugin sits there, the first outline when none does.
-      ...SHELL_ITEMS.map(item => item.action.kind === "route" && item.action.route === HOME_ROUTE
-        ? { ...item, hint: homeHint(readLocation(frontPage)[0]?.value) } : item),
+      ...SHELL_ITEMS,
       ...paletteFaces("app.palette").map(({ face }) => ({
         id: face.id,
         label: face.label,
@@ -515,45 +503,29 @@ export function Palette(props: {
     // a local row under the cursor.
     const place = (section: string | undefined) =>
       section === "Commands" ? 0 : section === "Chats" ? 1 : section === "Capture" ? 3 : 2
-    const local = filterItems(query(), commands).toSorted((a, b) => place(a.section) - place(b.section))
-    const hits = hitItems(nodes)
     // A TYPED LINE WITH NO PREFIX MAY BECOME A CAPTURE: one row per offered
-    // prefix, after the hits, labelled with the line that would land. The id
-    // never carries the text, so the row keeps its element while the words
-    // change, and its taking is the search answer's so an Enter before that
-    // answer arrives is claimed without spending anything.
+    // prefix, after the hits, labelled with the line that would land. The row
+    // is drawn only once search has settled, so it never moves under a reader
+    // as hits arrive; its Enter takes it at once for the same reason. When the
+    // typed row is offered, the bare row for that prefix is not.
     const typed = query().trim()
     const captures: ReadonlyArray<PaletteItem> =
-      box().kind === "filter" && typed !== "" && depth() === 0 && paletteAsking() === null
+      box().kind === "filter" && typed !== "" && depth() === 0 && paletteAsking() === null && nodes.settled()
         ? prefixes().map((prefix) => ({
           id: `prefix-${prefix.value}`,
           label: `${prefix.label}: ${typed}`,
           section: "Capture",
           search: "",
-          taking: nodes.taking,
-          action: {
-            kind: "run" as const,
-            run: async () => {
-              const submitted = queryRevision, opened = paletteRevision
-              try {
-                const line = await prefix.run(typed)
-                if (paletteRevision !== opened || !prefixes().includes(prefix)) return { keepOpen: true }
-                if (line.tone !== "alarm" && queryRevision === submitted) {
-                  setSaid(line)
-                  prime(prefix.after)
-                } else if (line.tone === "alarm") {
-                  setSaid(line)
-                }
-                return { keepOpen: true }
-              } catch (failure) {
-                console.error("Palette prefix action failed", failure)
-                if (paletteRevision === opened) setSaid({ tone: "alarm", text: "That didn't work. Try again." })
-                return { keepOpen: true }
-              }
-            },
-          },
+          taking: atOnce,
+          action: { kind: "capture" as const, prefix, text: typed },
         }))
         : []
+    const captured = new Set(captures.flatMap((item) =>
+      item.action.kind === "capture" ? [item.action.prefix.value] : []))
+    const local = filterItems(query(), commands)
+      .filter((item) => !(item.action.kind === "prefix" && captured.has(item.action.prefix.trim())))
+      .toSorted((a, b) => place(a.section) - place(b.section))
+    const hits = hitItems(nodes)
     return [
       ...local,
       ...hits.filter((item) => item.section === "Rows"),
@@ -562,24 +534,6 @@ export function Palette(props: {
     ]
   }, { equals: sameList, name: "palette.items" })
   const rowHeading = createHeadings(items)
-  /** The root's rows with a separate stable entry for each section heading, so
-   *  a heading is never torn down when the group's first row changes. */
-  const rootEntries = (): ReadonlyArray<RootEntry> => {
-    const entries: Array<RootEntry> = []
-    let index = 0
-    const seen = new Map<string, number>()
-    for (const item of items()) {
-      const text = rowHeading(item.id)
-      if (text !== undefined) {
-        const occurrence = seen.get(text) ?? 0
-        seen.set(text, occurrence + 1)
-        entries.push({ kind: "section", id: `section:${text}:${occurrence}`, text })
-      }
-      entries.push({ kind: "item", id: item.id, item, index })
-      index += 1
-    }
-    return entries
-  }
 
   /** Everything this modal is holding, put down — one spelling, because the
    *  two moments that need it (opening, and closing) are the same list, and a
@@ -789,6 +743,12 @@ export function Palette(props: {
       levels.pop(0, false)
       setSaid(null)
       prime(action.prefix)
+      return
+    }
+    if (action.kind === "capture") {
+      levels.pop(0, false)
+      setSaid(null)
+      sendPrefix(action.prefix, action.text)
       return
     }
     if (action.kind === "level") {
@@ -1071,7 +1031,7 @@ export function Palette(props: {
         (`./box.ts`'s `LIST_ROOM`), so a refusal said over a full list pushes
         nothing out of the box: whatever has to scroll scrolls in there. */}
     <dialog
-      class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-xl overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:inset-x-4 md:bottom-auto md:top-[calc(var(--height-header)+0.5rem)] md:max-w-[36rem] ${BOX_HEIGHT}`}
+      class={`fixed inset-x-3 top-[calc(var(--height-header)+0.5rem)] bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] mx-auto my-0 h-auto max-h-none w-auto max-w-[var(--width-search)] overflow-hidden rounded-surface border border-rule bg-panel p-0 text-ink shadow-overlay backdrop:bg-ink/40 open:flex open:flex-col md:left-[calc(anchor(center)-var(--width-search)/2)] md:right-auto md:bottom-auto md:top-[calc(var(--height-header)+0.5rem)] md:mx-0 md:w-[var(--width-search)] md:[position-anchor:--search-door] ${BOX_HEIGHT}`}
       aria-label="Command palette"
       // EVERY PAGE TAKEN IN THE PALETTE GOES TO A PLACE, by `Enter` and by
       // the pointer alike: the box marks its own subtree, so a row pressed as
@@ -1338,44 +1298,38 @@ export function Palette(props: {
                       and {@link PaletteItem.id} already promises the id is unique
                       in this list, which is what makes it a key. */}
                   <For
-                    each={rootEntries()}
-                    keyed={(entry) => entry.id}
+                    each={items()}
+                    keyed={(item) => item.id}
                     fallback={
                       <li class="px-3 py-2 text-label text-muted">
                         No matches
                       </li>
                     }
                   >
-                    {(entry) => (
+                    {(item, index) => (
                       <li>
-                        <Show
-                          when={entry().kind === "section"}
-                          fallback={
-                            <Result
-                              table={fileTable()}
-                              href={actionHref(router.routes, (entry() as Extract<RootEntry, { readonly kind: "item" }>).item.action)}
-                              onNavigate={navigated}
-                              label={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.label}
-                              mark={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.mark}
-                              from={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.from}
-                              needles={needles()}
-                              hint={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.hint ?? ((entry() as Extract<RootEntry, { readonly kind: "item" }>).item.action.kind === "level" ? "›" : undefined)}
-                              place={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.place}
-                              props={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.props}
-                              faces={paletteCrumbs()}
-                              active={lit((entry() as Extract<RootEntry, { readonly kind: "item" }>).index)}
-                              testids={PALETTE_ROW}
-                              id={(entry() as Extract<RootEntry, { readonly kind: "item" }>).item.id}
-                              onHover={() => {
-                                setChosen(true)
-                                cursor.to((entry() as Extract<RootEntry, { readonly kind: "item" }>).index)
-                              }}
-                              onSelect={() => runItem((entry() as Extract<RootEntry, { readonly kind: "item" }>).item)}
-                            />
-                          }
-                        >
-                          <SectionHeading text={(entry() as Extract<RootEntry, { readonly kind: "section" }>).text} />
-                        </Show>
+                        <Show when={rowHeading(item().id)}>{(text) => <SectionHeading text={text()} />}</Show>
+                        <Result
+                          table={fileTable()}
+                          href={actionHref(router.routes, item().action)}
+                          onNavigate={navigated}
+                          label={item().label}
+                          mark={item().mark}
+                          from={item().from}
+                          needles={needles()}
+                          hint={item().hint ?? (item().action.kind === "level" ? "›" : undefined)}
+                          place={item().place}
+                          props={item().props}
+                          faces={paletteCrumbs()}
+                          active={lit(index())}
+                          testids={PALETTE_ROW}
+                          id={item().id}
+                          onHover={() => {
+                            setChosen(true)
+                            cursor.to(index())
+                          }}
+                          onSelect={() => runItem(item())}
+                        />
                       </li>
                     )}
                   </For>

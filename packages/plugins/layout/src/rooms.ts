@@ -14,8 +14,16 @@ export const frontOf = (rooms: readonly Room[], panes: readonly string[]): Room 
   return rooms.find((one) => one.holds === undefined)
 }
 
-export const hrefOf = (room: Room, front: Room | undefined, memory: Memory): string =>
-  room.id === front?.id ? room.home : memory[room.id] ?? room.home
+export const hrefOf = (
+  room: Room,
+  front: Room | undefined,
+  memory: Memory,
+  live: (href: string) => boolean = () => true,
+): string => {
+  if (room.id === front?.id) return room.home
+  const held = memory[room.id]
+  return held === undefined || !live(held) ? room.home : held
+}
 
 export const noted = (memory: Memory, front: Room | undefined, address: string): Memory => {
   if (front === undefined || memory[front.id] === address) return memory
@@ -44,8 +52,13 @@ export const stepped = (rooms: readonly Room[], front: Room | undefined, delta: 
   return order[(at + delta + order.length) % order.length]
 }
 
-/** The room whose list is drawn beside the page, or none. */
+/** The room whose list is drawn beside the page, or none. The pane that chose
+ *  the room decides: for a room that claims its addresses, the first pane it
+ *  holds; for the fallback room (Files, which claims every other address), the
+ *  first pane. A room's own home is the list as a page, so it draws no column
+ *  beside itself even when another pane holds a page. */
 export const besideOf = (front: Room | undefined, panes: readonly string[]): Room | undefined => {
   if (front?.List === undefined) return undefined
-  return panes.some((href) => href !== front.home) ? front : undefined
+  const chosen = front.holds === undefined ? panes[0] : panes.find((href) => front.holds?.(href) === true)
+  return chosen !== undefined && chosen !== front.home ? front : undefined
 }

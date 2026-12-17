@@ -57,7 +57,8 @@ export const createPicking = (): Picking => {
       try {
         saying.say(await action.run())
       } catch (cause) {
-        saying.say({ tone: "alarm", text: `“${action.label}” didn’t work` })
+        if (action.byHand !== undefined) window.prompt("Couldn't copy the address. Copy it from here:", action.byHand())
+        else saying.say({ tone: "alarm", text: `“${action.label}” didn’t work` })
         console.warn(`olai: "${action.label}" did not happen`, cause)
       }
     },

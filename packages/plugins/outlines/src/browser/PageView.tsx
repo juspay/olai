@@ -54,18 +54,6 @@ import { revealChain } from "./fold/landing.ts"
  *  would be a new answer for every page that never lost one. */
 const NO_LOST: ReadonlySet<string> = new Set()
 
-const rowNodeId = (row: Row): string =>
-  row.kind === "node" || row.kind === "mirror" ? row.shows.node.id : row.at.node.id
-
-const findRow = (rows: ReadonlyArray<Row>, key: string): Row | undefined => {
-  for (const row of rows) {
-    if (row.key === key) return row
-    const under = findRow(row.children, key)
-    if (under !== undefined) return under
-  }
-  return undefined
-}
-
 /** Are these the same places to spare? The reveal is rebuilt from the page on
  *  every revision, and a fresh set of the same keys would wake the sweep — and
  *  every row under it — for a frame that spared exactly what it spared before
@@ -369,16 +357,13 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
 
   const rows = () => only(narrowing.drawn(), "tree")?.rows ?? []
   const trash = () => only(narrowing.drawn(), "trash")
-  const [editingReader, setEditingReader] = createSignal<{ readonly read: () => string | undefined } | undefined>(
+  const [editingReader, setEditingReader] = createSignal<{ readonly read: () => { readonly place: string; readonly node: string } | undefined } | undefined>(
     undefined,
     { ownedWrite: true },
   )
   const inFront = createMemo(() => {
-    const place = editingReader()?.read()
-    if (place !== undefined) {
-      const row = findRow(rows(), place)
-      if (row !== undefined) return rowNodeId(row)
-    }
+    const at = editingReader()?.read()
+    if (at !== undefined) return at.node
     const focused = focusedNode()
     if (focused !== null) return focused
     const shows = page()
@@ -387,7 +372,7 @@ function PageAt(props: { readonly source: MountedNodePage | null; readonly rende
   })
   const front = {
     inFront,
-    reportPlace: (read: (() => string | undefined) | undefined) => setEditingReader(read === undefined ? undefined : { read }),
+    reportPlace: (read: (() => { readonly place: string; readonly node: string } | undefined) | undefined) => setEditingReader(read === undefined ? undefined : { read }),
   }
 
   const narrow = (text: string): void => {

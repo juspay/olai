@@ -101,7 +101,11 @@ export type PropBlock = (context: BlockContext) => JSX.Element
 /** A contribution about one node, owned by the row or page drawing it — or by
  *  one CRUMB of the trail above either (`outline.crumb.aside`, which a plugin
  *  fills to mark the ancestors it knows about). */
-export type NodeFace = (props: { readonly node: string; readonly record?: string }) => JSX.Element
+export type NodeFace = ((props: { readonly node: string; readonly record?: string }) => JSX.Element) & {
+  /** Whether this face draws anything for the node: the page draws its
+   *  margin only while something holds it. */
+  readonly holds?: (props: { readonly node: string; readonly record?: string }) => boolean
+}
 
 declare module "@olai/plugin-api/slots" {
   interface SlotDefinitions {
@@ -131,7 +135,7 @@ export const slotContracts = {
   "outline.page.foot": slotContract<NodeFace>("outline.page.foot", "nothing",
     "A component handed `{ node }`, the id of the row whose own page it is (`/zoom/#<id>`), drawn at the foot of that page; a whole file's page draws none."),
   "outline.page.margin": slotContract<NodeFace>("outline.page.margin", "nothing",
-    "A component handed `{ node, record? }`, drawn in the page's right margin while that row is in front."),
+    "A component handed `{ node }`, drawn in the page's right margin while that row is in front."),
   "outline.row.placement": slotContract<{ readonly inRows: boolean }>("outline.row.placement", "kind",
     "A `{ inRows }` for one of the plugin's own property kinds: `inRows: false` leaves a property of that kind out of the row's properties, for a plugin that draws it somewhere else."),
   "outline.row.chip": slotContract<PropChip>("outline.row.chip","kind",

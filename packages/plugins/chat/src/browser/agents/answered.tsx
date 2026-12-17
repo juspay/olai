@@ -143,36 +143,14 @@ export function createAgents(): Roster {
    * them is a fact about this directory.
    */
   const [chats, setChats] = createSignal<Listed | null>(null)
-  /** An ask in flight right now, and whether an event queued one behind it.
-   *  Not signals: which frame an ask settles on is bookkeeping, and painting
-   *  it would redraw the page for a wire a reader never sees. */
-  let asking = false
-  let held = false
-  const settleAsk = (apply: () => void): void => {
-    if (!active) return
-    // THE FLAGS GO DOWN BEFORE THE ANSWER IS APPLIED, and the queue drains
-    // after: `run` rethrows a defect and a signal's subscribers run inside
-    // `apply`, so either arm throwing would otherwise pass the release by and
-    // wedge `asking` forever — taking the press with it, invisibly. A defect
-    // may now cost the drain; it may never lock the door.
-    const refire = held
-    asking = false
-    held = false
-    apply()
-    if (refire) askChats()
-  }
+  /** The newest ask is the one whose answer is kept: an older listing that
+   *  lands after a newer one must not replace it. The request is always sent
+   *  rather than coalesced — a dropped connection must not leave a reader's
+   *  next explicit history opening talking to nobody. */
+  let asked = 0
   const askChats = (): void => {
     if (!active) return
-    // COALESCED, not stacked: while one ask is in flight a second says nothing
-    // the settle will not say fresher — and the settle RE-FIRES when anything
-    // queued, because the queue is how an event that raced an in-flight ask
-    // (a session revision during the mount ask, for example) still
-    // gets its answer rather than a window nobody re-opens.
-    if (asking) {
-      held = true
-      return
-    }
-    asking = true
+    const ticket = ++asked
     run(
       chatWire().procedures.conversation.sessions(),
       // A REFUSAL LEAVES THE LAST ANSWER STANDING rather than emptying the
@@ -180,8 +158,8 @@ export function createAgents(): Roster {
       // — because the list is the one place those conversations are now, and
       // emptying it would be the same lie the picker's own refusal arm exists
       // to prevent.
-      () => settleAsk(() => {}),
-      (listed) => settleAsk(() => setChats(listed)),
+      () => {},
+      (listed) => { if (active && ticket === asked) setChats(listed) },
     )
   }
   // On the frame this provider mounts: what it buys is the count on a

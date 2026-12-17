@@ -38,7 +38,18 @@ import { sameList } from "@olai/web/client/same.ts"
 import { QUIET_AT_REST } from "../layout/entry.ts"
 import { TAB, TAB_BEHIND, TAB_FRONT } from "../layout/tab.ts"
 import { PANE_RAIL_PX,snap } from "./geometry.ts"
+import { nodeChatTitle } from "@olai/format"
 import { nameOf } from "../routing.ts"
+
+/** A pane's name. A node page's title is read from the page it is drawing,
+ *  and a title written as one markdown link goes by its label (the rule a
+ *  row is called by everywhere); everything else keeps navigation's name. */
+const titleOfPane = (router: ReturnType<typeof useRouter>, index: number, route: Parameters<typeof nameOf>[0]): string => {
+  const title = router.info(index)?.title
+  if (title === undefined) return nameOf(route)
+  const label = nodeChatTitle(title)
+  return label === title ? nameOf(route) : label
+}
 
 export { PANE_MIN_PX,PANE_RAIL_PX } from "./geometry.ts"
 
@@ -105,8 +116,9 @@ function LanePanes(props: { readonly page: Navigation["page"] }) {
   /**
    * WHETHER THIS LANE HAS BEEN IN FRONT. `content-visibility: hidden` keeps
    * the rendering a lane already has, which is what makes bringing a visited
-   * tab back cheap — and a lane built hidden, a tab drawn ahead of time
-   * (`olai-plugin-navigation`'s `warmLane`), has none: skipped from birth, its
+   * tab back cheap — and a lane built hidden, a tab that was never in front
+   * (a split restored from the address, with another tab in front), has none:
+   * skipped from birth, its
    * first time in front laid the whole page out under the press. So until a
    * lane has been in front once it is hidden by `visibility` alone, which the
    * browser still lays out — its pages, and every row that arrives in them
@@ -458,6 +470,7 @@ function restoreScroll(host: HTMLElement, at: Scroll): void {
 function Header(props: { readonly index: number; readonly pane: Pane; readonly row: () => HTMLDivElement | undefined; readonly focused: () => boolean }) {
   const router = useRouter()
   const focused = props.focused
+  const name = () => titleOfPane(router, props.index, props.pane.route)
   let stop: (() => void) | undefined
   onCleanup(() => stop?.())
 
@@ -495,7 +508,7 @@ function Header(props: { readonly index: number; readonly pane: Pane; readonly r
     >
       <span class={["min-w-0 flex-1 truncate text-label",
         { "font-medium text-ink": focused(), "text-muted": !focused() }]}>
-        {nameOf(props.pane.route)}
+        {name()}
       </span>
       {/* THE × ON HOVER of the pane, and otherwise quiet at rest as the
           column's `+` is (`../layout/entry.ts`'s `QUIET_AT_REST`). */}
@@ -503,7 +516,7 @@ function Header(props: { readonly index: number; readonly pane: Pane; readonly r
         type="button"
         class={`${TARGET_BOX} inline-flex items-center justify-center rounded-control text-muted hover:text-ink ${QUIET_AT_REST} group-hover/pane:opacity-100`}
         data-testid={TESTID.paneClose}
-        aria-label={`Close ${nameOf(props.pane.route)}`}
+        aria-label={`Close ${name()}`}
         onClick={() => router.close(props.index)}
       >
         <span aria-hidden="true" class="text-title leading-none">×</span>
@@ -515,6 +528,7 @@ function Header(props: { readonly index: number; readonly pane: Pane; readonly r
 function Rail(props: { readonly index: number; readonly pane: Pane; readonly focused: () => boolean }) {
   const router = useRouter()
   const focused = props.focused
+  const name = () => titleOfPane(router, props.index, props.pane.route)
   return (
     <button
       type="button"
@@ -530,7 +544,7 @@ function Rail(props: { readonly index: number; readonly pane: Pane; readonly foc
       style={{ width: `${PANE_RAIL_PX}px` }}
       data-testid={TESTID.paneRail}
       data-pane={String(props.index)}
-      aria-label={`Expand ${nameOf(props.pane.route)}`}
+      aria-label={`Expand ${name()}`}
       onClick={() => {
         router.expand(props.index)
         router.focus(props.index)
@@ -539,7 +553,7 @@ function Rail(props: { readonly index: number; readonly pane: Pane; readonly foc
       <span
         class="origin-center text-caption tracking-wide [writing-mode:vertical-rl] [text-orientation:mixed]"
       >
-        {nameOf(props.pane.route)}
+        {name()}
       </span>
     </button>
   )
@@ -645,7 +659,7 @@ function TabStrip() {
               data-pane={String(i())}
               onClick={() => router.focus(i())}
             >
-              {nameOf(pane.route())}
+              {titleOfPane(router, i(), pane.route())}
             </button>
           )
         }}

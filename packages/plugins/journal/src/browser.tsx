@@ -102,8 +102,8 @@ export default definePlugin({
     // browser's preference, followed for as long as this activation stands.
     //
     // THE AGENDA'S DOOR IS NOT HERE ANY MORE: what is owed hangs on the **Now**
-    // row, out of the seat that row offers (`./browser/agenda/entry.tsx`), and
-    // the rail icon and the phone button go with it.
+    // room, out of the seat that room offers (`./browser/agenda/entry.tsx`),
+    // and the phone's thumb for it goes with it.
     yield* slots.register("sidebar.entry", { place: "top", body: TodayEntry })
     yield* Effect.acquireRelease(Effect.sync(followCalendar), stop => Effect.sync(stop))
     // ...and the Agenda part's fold on the page itself (`./browser/agenda/fold.ts`)
@@ -134,19 +134,19 @@ import { ReminderRow } from "./browser/reminders/ReminderRow.tsx"
 export const components = {
   /**
    * WHAT THE JOURNAL PUTS ON THE NOW PAGE, declared as one component so that
-   * all of it comes and goes with that page's row.
+   * all of it comes and goes with that page.
    *
    * Three things, and each is the agenda read from a different distance: the
-   * **Agenda part** on the page itself, the **mark on the page's row** in the
-   * directory column (its words, its chip, its ink, its rail dot, the number
-   * on the phone's button, the fold and the five rows under it), and the
-   * palette's **Go to Agenda**. With the Now row switched off there is no
-   * page to draw a part on, no row to mark and nowhere for the palette to go
+   * **Agenda part** on the page itself, the **mark on the Now room** (the
+   * words it is said by, its count chip and the facts it states about
+   * itself, in the bar's word and on the phone's thumb alike), and the
+   * palette's **Go to Agenda**. With the Now plugin switched off there is no
+   * page to draw a part on, no room to mark and nowhere for the palette to go
    * — so the component does not run and none of the three exists: one
    * condition rather than three.
    *
    * The journal does NOT import the Now plugin's drawing: what it names is
-   * that plugin's contract — two seats, the spelling of a part's address, and
+   * that plugin's contract — its seats, the spelling of a part's address, and
    * the service that stands for as long as the page does.
    */
   now: definePlugin({ name: "now", needs: [Slots, nowRunning, rendererSlots], apply: Effect.gen(function*() {
@@ -182,11 +182,14 @@ export const components = {
     const edits = yield* Edits
     yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits, connection)), stop => Effect.sync(stop))
     const titleOf = (id: string): string => owedToday()?.rows.find((row) => row.id === id)?.title ?? id
-    const Act = (props: { readonly id: string }) => (
+    const Act = (props: { readonly id: string; readonly refuse: (said: string) => void }) => (
       <button type="button"
         class={`shrink-0 rounded-control border border-rule bg-panel px-2 text-label text-ink hover:bg-ink/5 ${TARGET} md:min-h-0`}
         aria-label={`Mark ${titleOf(props.id)} done`}
-        onClick={() => { void applying({ verb: "mark", id: props.id, mark: "done" }, outlines.undo.record) }}>Done</button>
+        onClick={() => {
+          void applying({ verb: "mark", id: props.id, mark: "done" }, outlines.undo.record)
+            .then((said) => { if (said !== undefined) props.refuse(said.text) })
+        }}>Done</button>
     )
     yield* locations.contribute(nowLineAct, { key: "journal", Act })
   }) }),

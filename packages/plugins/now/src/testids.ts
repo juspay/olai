@@ -4,7 +4,7 @@ export const TESTID = {
   nowPage: "now-page",
   /** The day beside the heading. */
   nowDay: "now-day",
-  /** One line under **Also waiting**; `data-line-id` is its list, `data-mark` its mark. */
+  /** One line under **Quiet counts**; `data-line-id` is its list, `data-mark` its mark. */
   nowLine: "now-line",
   /** A line's quieter words. */
   nowLineDetail: "now-line-detail",

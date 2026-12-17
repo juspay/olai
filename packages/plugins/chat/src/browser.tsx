@@ -174,7 +174,10 @@ export default definePlugin({
     // this activation. Page faces consume them too; claiming them twice would
     // refuse the activation. Reverse cleanup removes the page before that owner.
     yield* slots.register("outline.page.foot", props => <AgentsProvider value={state.agents}><PageFoot {...props} /></AgentsProvider>)
-    yield* slots.register("outline.page.margin", props => <AgentsProvider value={state.agents}><Margin node={props.node} /></AgentsProvider>)
+    yield* slots.register("outline.page.margin", Object.assign(
+      (props: { readonly node: string; readonly record?: string }) => <AgentsProvider value={state.agents}><Margin node={props.node} /></AgentsProvider>,
+      { holds: (props: { readonly node: string; readonly record?: string }) => state.agents.chatOf({ kind: "node", id: props.node }) !== undefined },
+    ))
     // A CONVERSATION'S OWN PAGE, as a self-drawn route — the address every
     // door that opens a chat goes to (`./browser/agents/route.ts`). It is
     // registered on this row rather than in a component of its own because
@@ -249,7 +252,10 @@ export default definePlugin({
     // document page places).
     yield* (yield* rendererSlots).contribute(noteLine,
       props => <AgentsProvider value={state.agents}><NoteLine path={props.path} /></AgentsProvider>)
-    yield* slots.register("document.page.margin", props => <AgentsProvider value={state.agents}><Margin file={props.file} /></AgentsProvider>)
+    yield* slots.register("document.page.margin", Object.assign(
+      (props: { readonly file: string }) => <AgentsProvider value={state.agents}><Margin file={props.file} /></AgentsProvider>,
+      { holds: (props: { readonly file: string }) => state.agents.chatOf({ kind: "note", path: props.file }) !== undefined },
+    ))
     // THIS PLUGIN'S WRITTEN KEY IS NOT DRAWN AS A PROPERTY. The tie is what a
     // chat IS, and it is already on screen as itself — the row's own face.
     // Drawn as a chip as well it is the same fact twice, spelled as machinery

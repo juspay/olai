@@ -1,5 +1,5 @@
 /**
- * ONE LINE OF olai's OWN FRAME — a list's heading under **Also waiting**, its
+ * ONE LINE OF olai's OWN FRAME — a list's heading under **Quiet counts**, its
  * counts, and where the whole list is.
  *
  * An olai address (`/…`) opens inside olai like any link (navigation answers
@@ -19,9 +19,9 @@ type LineValue = Pick<Item, "id" | "label" | "detail" | "tone" | "href">
 const SHAPE =
   "flex min-w-0 min-h-11 items-center gap-2 rounded-control px-2 py-1 text-body leading-snug text-ink no-underline md:min-h-7 md:py-0.5"
 
-/** The sidebar's dot for `alarm`, the same dot in the `doing` colour for
- *  `notice`, the sidebar's ring for `quiet`, and nothing for no tone. */
-const MARK: Readonly<Record<string, string>> = {
+/** A filled dot for `alarm`, the same dot in the `doing` colour for
+ *  `notice`, a hollow ring for `quiet`, and nothing for no tone. */
+export const MARK: Readonly<Record<string, string>> = {
   alarm: "rounded-full bg-alarm",
   notice: "rounded-full bg-doing",
   quiet: "rounded-full border border-muted bg-transparent",

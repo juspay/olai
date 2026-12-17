@@ -49,11 +49,7 @@ const countedOf = (work: ReadonlyArray<string>, life: ReadonlyArray<string> = []
 test("nothing owed is the entry it always was", () => {
   const mark = markOf(countedOf([COMING]))
   expect(mark.face).toBe("quiet")
-  expect(mark.chip).toBe("")
-  expect(mark.dot).toBe("")
   expect(mark.said).toBeUndefined()
-  // Empty: the spine already paints paper, and a second ink would hide it.
-  expect(mark.entry).toBe("")
 })
 
 test("what is COMING never lights it: a task due Friday is not news today", () => {
@@ -66,7 +62,6 @@ test("work on today is the quiet face — a nudge, and the row is untouched", ()
   const mark = markOf(countedOf([ON_TODAY]))
   expect(mark.face).toBe("today")
   expect(mark.count).toBe(1)
-  expect(mark.entry).toBe("")
   expect(mark.said).toBe("Now — 1 due today")
 })
 
@@ -75,8 +70,6 @@ test("late work is the loud face, and takes the row with it", () => {
   expect(mark.face).toBe("overdue")
   // Two nodes over two outlines: a mark saying 2 means two things are late.
   expect(mark.count).toBe(2)
-  // The row is marked too, so the two faces are still two sights without one.
-  expect(mark.entry).not.toBe("")
   expect(mark.said).toBe("Now — 2 overdue")
 })
 
@@ -108,20 +101,6 @@ test("a directory nobody has been told about yet claims nothing", () => {
   expect(mark.face).toBe("quiet")
   expect(mark.count).toBe(0)
   expect(mark.owed).toEqual({ overdue: 0, today: 0 })
-})
-
-test("a painted chip is never a zero — CountChip hides at zero on this", () => {
-  const marks = [
-    markOf(undefined),
-    markOf(countedOf([COMING])),
-    markOf(countedOf([ON_TODAY])),
-    markOf(countedOf([LATE], [ALSO_LATE])),
-    markOf(countedOf([LATE, ON_TODAY])),
-  ]
-  for (const mark of marks) {
-    if (mark.chip !== "") expect(mark.count).toBeGreaterThan(0)
-    if (mark.count === 0) expect(mark.chip).toBe("")
-  }
 })
 
 test("a mark is a VALUE: the counts are copied, not held by reference", () => {

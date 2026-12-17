@@ -244,6 +244,8 @@ export interface Where {
   /** The `Row.key` being edited, or `null` — no row draft, or one whose row
    *  is not drawn yet. */
   readonly place: string | null
+  /** The node the row draft shows, or `null` when there is no row draft. */
+  readonly node: string | null
   /** The row a NEW line is drawn against, after or before it. One field, so
    *  a live draft cannot be both. `null` when there is no pending draft, or
    *  it belongs to a page's start line (`under` / `first`).
@@ -255,7 +257,7 @@ export interface Where {
   readonly field: "title" | "desc" | null
 }
 
-const NOWHERE: Where = { place: null, pending: null, field: null }
+const NOWHERE: Where = { place: null, node: null, pending: null, field: null }
 
 /** What {@link createEditor}'s `drawn` answers with when there is no caret in
  *  a row — one array, so a page with nothing being typed in it hands back the
@@ -450,7 +452,7 @@ export const createEditor = (
     const held = draft()
     if (held === null) return NOWHERE
     if (held.kind === "new") {
-      return { place: null, pending: seatOf(held, placements(), present()), field: null }
+      return { place: null, node: null, pending: seatOf(held, placements(), present()), field: null }
     }
     // A LINE THAT LANDED KEEPS ITS SEAT — and it keeps it by a different rule
     // from the blank above, which is why the two call different walks: a
@@ -471,11 +473,11 @@ export const createEditor = (
     // the place in — the ghost stands where the row is, for the length of one
     // frame, rather than vanishing for it.
     const blank = ghostOf(held)
-    if (blank === null) return { place: held.place, pending: null, field: held.field }
+    if (blank === null) return { place: held.place, node: held.id, pending: null, field: held.field }
     const at = seatKept(held.row, placements()) ?? { kind: "after", id: held.row }
     // This pending seat does not itself walk the tree. The shared `drawn`
     // memo is gated by a row draft; `follow` uses it once the new row arrives.
-    return { place: null, pending: besideOf(at), field: held.field }
+    return { place: null, node: null, pending: besideOf(at), field: held.field }
   }, {
     equals: (a, b) =>
       a.place === b.place && a.field === b.field &&

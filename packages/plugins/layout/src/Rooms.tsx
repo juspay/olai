@@ -17,13 +17,14 @@ export function RoomWords(props: { readonly slots: RendererSlots }) {
   const all = () => props.slots.read(rooms).map((one) => one.value)
   const ordered = () => inOrder(all())
   const front = () => frontOf(all(), router.panes().map((pane) => router.routes.href(pane.route())))
+  const live = (href: string) => router.routes.routeIn(href) !== null
   return (
     <nav aria-label="Main" data-testid={TESTID.rooms} {...PRESSES_OPEN_THE_WINDOW} class="flex items-stretch">
       <For each={ordered()}>{room => {
         const current = () => front()?.id === room.id
         return (
           <a
-            href={hrefOf(room, front(), roomMemory())}
+            href={hrefOf(room, front(), roomMemory(), live)}
             class={WORD}
             data-testid={TESTID.room}
             data-room={room.id}
@@ -48,6 +49,7 @@ export function RoomThumbs(props: { readonly slots: RendererSlots }) {
   const all = () => props.slots.read(rooms).map((one) => one.value)
   const ordered = () => inOrder(all())
   const front = () => frontOf(all(), router.panes().map((pane) => router.routes.href(pane.route())))
+  const live = (href: string) => router.routes.routeIn(href) !== null
   return (
     <For each={ordered()}>{room => {
       const current = () => front()?.id === room.id
@@ -57,7 +59,7 @@ export function RoomThumbs(props: { readonly slots: RendererSlots }) {
         <Thumb
           label={room.label}
           testid={TESTID.room}
-          href={hrefOf(room, front(), roomMemory())}
+          href={hrefOf(room, front(), roomMemory(), live)}
           current={current()}
           data={{ "data-room": room.id, ...(room.data?.() ?? {}) }}
           badge={<Show when={count() > 0}><span data-testid={TESTID.roomCount}>{count()}</span></Show>}

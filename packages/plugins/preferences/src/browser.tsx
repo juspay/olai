@@ -37,7 +37,7 @@ export default definePlugin({
     yield* slots.contribute(tools, {
       body: (props) => <Preferences where={props.where} sections={() => slots.read(sections)} door={{ open, setOpen }} />,
       // The door is a line at the foot of the health dot's list, above Plugins.
-      headerOrder: 5, desktop: "health",
+      headerOrder: 5, where: "health",
     }, { children: [sections] })
   }),
 })
