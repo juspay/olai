@@ -67,7 +67,6 @@ import {
   Spawned,
   TerminalView,
   ToolStatus,
-  Usage,
   Watching,
 } from "@kolu/acp/wire"
 import { isStillRunning } from "@kolu/acp-harness"
@@ -75,10 +74,10 @@ import { BusyCause, Found, OpFailure } from "@olai/format"
 import { Schema } from "effect"
 
 /**
- * The ask vocabulary — and {@link FileDiff}, {@link Usage} and
- * {@link AuthStatus} — are IMPORTED and not re-exported.
+ * The ask vocabulary — and {@link FileDiff} and {@link AuthStatus} — are
+ * IMPORTED and not re-exported.
  *
- * They belong to `@kolu/acp` now: they are ACP's elicitation, diff, usage and
+ * They belong to `@kolu/acp` now: they are ACP's elicitation, diff and
  * identity shapes in olai's spelling, and the package that speaks the protocol
  * owns its words. They travel on the rows below, so this file names them — but
  * a reader that wants one goes to the package that owns it, which is the rule
@@ -1490,7 +1489,11 @@ export const ChatState = Schema.Struct({
   /** Model choices advertised by this session. Empty when unsupported. */
   models: Schema.Array(Schema.Struct({ value: Schema.String, name: Schema.String })),
   /**
-   * How full this conversation's context is — see {@link Usage}.
+   * How full this conversation's context is.
+   *
+   * `used` is tokens in the context; `limit` is where the conversation stops
+   * growing: the compaction point olai told the agent, or, for an agent olai
+   * told nothing, the window the agent states.
    *
    * Beside the model rather than under it, and for the model's own reason: the
    * header names what a turn RUNS ON because its cost and character depend on
@@ -1503,7 +1506,7 @@ export const ChatState = Schema.Struct({
    * session, and the header simply says nothing about room. It goes with the
    * conversation, like the model and the missing servers.
    */
-  usage: Schema.NullOr(Usage),
+  usage: Schema.NullOr(Schema.Struct({ used: Schema.Int, limit: Schema.Int })),
   commands: Schema.Array(Command),
   /**
    * A SIGN-IN THE PANEL IS OFFERING OR RUNNING, or `null` — see {@link SignIn},

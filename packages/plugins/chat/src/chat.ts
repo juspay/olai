@@ -97,7 +97,7 @@
 import { type Advertised, type CompactAt, type Compaction, type HarnessStep, type ToolServer } from "@olai/plugin-api/services"
 
 import { type Attached, type AttachChunk, CHAT_OFF, type ChatEntry, type ChatState, type Wake, type NodeContext, type Listed, type Talking } from "olai-plugin-chat/wire"
-import type { PlanStep } from "@kolu/acp/wire"
+import type { PlanStep, Usage } from "@kolu/acp/wire"
 
 import { type OpFailure } from "@olai/format"
 import { type AskAnswer } from "@kolu/acp/wire"
@@ -823,6 +823,10 @@ interface Bound {
   readonly lease: Scope.Closeable
   /** The version of the fetched copy it started on ({@link Prepared.version}). */
   readonly version: string | null
+  /** Where this conversation compacts given the window its agent states: the
+   *  engine's answer for the choice this bring-up opened it with; `null` when
+   *  this chat told the engine nothing. */
+  readonly point: Compaction["point"] | null
 }
 
 /** {@link PanelOptions.prepare}'s answer: the row to spawn, and the version of
@@ -987,6 +991,13 @@ const openingOf = (
     point: told.point,
   }
 }
+
+/** What a panel is told about the context: how much is used, and where it
+ *  stops growing — the compaction point this chat told the agent, or the
+ *  window the agent states when this chat told it nothing. The one place the
+ *  limit is worked out. */
+const limited = (usage: Usage | null, point: Bound["point"]): ChatState["usage"] =>
+  usage === null ? null : { used: usage.used, limit: point === null ? usage.size : point(usage.size) }
 
 /**
  * THE ONE ENTRY FOR OLAI'S OWN SERVER — an `HttpServer` for the row's spelling.
@@ -2014,7 +2025,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         settings: now.options,
         commands: now.commands,
         servers: now.servers,
-        usage: now.usage,
+        usage: limited(now.usage, at.point),
         identity: now.identity,
         asking: now.openAsks.length,
         signIn: signingIn(now),
@@ -2642,7 +2653,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             }),
           catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
         })
-        talking = { row, harness: made, lease, version: prepared.version }
+        talking = { row, harness: made, lease, version: prepared.version, point: opening.point }
         // ... AND THE CONVERSATION OWNS THE LEASE FROM HERE, closed with its
         // subprocess rather than with this bring-up ({@link unbind}).
         holding = null

@@ -3,9 +3,13 @@
  *
  * `22k/1M`. Two numbers and a slash, because the question it answers is "how
  * much room is left" and neither half answers that alone: `22k` is meaningless
- * without the window, and a window that never moved would not need saying —
- * but it does move, since 200k and 1M are both ordinary and a session travels
- * between them whenever the model does.
+ * without the limit, and a limit that never moved would not need saying — but
+ * it does move, since the compaction point the conversation was told can be
+ * any size and follows the window the agent states.
+ *
+ * The second number is where the conversation stops growing: the compaction
+ * point olai told the agent, or, for an agent olai told nothing, the window
+ * the agent states.
  *
  * A FRACTION rather than a percentage, and rather than a bar. A percentage is
  * one number and reads the same at 80% of 200k as at 80% of 1M, which are
@@ -20,11 +24,11 @@
  * answer moves and holds still when it does not.
  */
 
-/** `used/size` for the header, e.g. `22k/1M` — or `null` when there is nothing
+/** `used/limit` for the header, e.g. `22k/1M` — or `null` when there is nothing
  *  to say, which is every session before its first turn reports. */
 export const usageOf = (
-  usage: { readonly used: number; readonly size: number } | null,
-): string | null => (usage === null ? null : `${tokensOf(usage.used)}/${tokensOf(usage.size)}`)
+  usage: { readonly used: number; readonly limit: number } | null,
+): string | null => (usage === null ? null : `${tokensOf(usage.used)}/${tokensOf(usage.limit)}`)
 
 /**
  * A token count, at the precision a header can use.
