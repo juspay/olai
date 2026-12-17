@@ -7,6 +7,7 @@ import { selector } from "@olai/web/testlib";
 import { TESTID } from "../src/testids.ts";
 
 export const NOW_PAGE = selector(TESTID.nowPage);
+export const NOW_DAY = selector(TESTID.nowDay);
 export const NOW_LINE = selector(TESTID.nowLine);
 export const NOW_LINE_DETAIL = selector(TESTID.nowLineDetail);
 export const NOW_AGENT_LINE = selector(TESTID.nowAgentLine);

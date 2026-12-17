@@ -17,7 +17,7 @@ import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { NOW_AGENT_LINE, NOW_ALSO, NOW_CHAT, NOW_NEEDS, NOW_PAGE, NOW_REFUSED } from "../selectors.ts";
+import { NOW_AGENT_LINE, NOW_ALSO, NOW_CHAT, NOW_DAY, NOW_NEEDS, NOW_PAGE, NOW_REFUSED } from "../selectors.ts";
 import { markRegion, regionHeld } from "@olai/tests/harness/probe.ts";
 
 const card = (world: OlaiWorld) => world.wholeWindow().locator(`${NOW_PAGE} ${NOW_CHAT}`);
@@ -156,7 +156,7 @@ const parts = (world: OlaiWorld) => boxOf(world, ".now-parts");
 
 /** WHERE EACH PART OF THE BRIEFING STANDS, by its visible name. */
 const LAYOUT: Readonly<Record<string, string>> = {
-  "date line": `[data-testid="now-day"]`,
+  "date line": NOW_DAY,
   "agent line": NOW_AGENT_LINE,
   "headline": `[data-widget="headline"]`,
   "day ribbon": `[data-widget="day"]`,

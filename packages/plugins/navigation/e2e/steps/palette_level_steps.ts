@@ -247,17 +247,17 @@ Then("the palette's active row is {string}", async function (this: OlaiWorld, la
 })
 
 Then("the palette draws {string} under {string}", async function (this: OlaiWorld, label: string, sections: string) {
-  const groups = await this.wholeWindow().locator(`${LIST} > li`).evaluateAll((rows, want) => {
+  const groups = await this.wholeWindow().locator(`${LIST} > li`).evaluateAll((rows, { want, sectionSelector, itemSelector }) => {
     let section: string | null = null
     const found: Array<string | null> = []
     for (const row of rows) {
-      const heading = row.querySelector('[data-testid="palette-section"]')
+      const heading = row.querySelector(sectionSelector)
       if (heading !== null) section = heading.textContent?.trim() ?? null
-      const item = row.querySelector('[data-testid="palette-item"]')
+      const item = row.querySelector(itemSelector)
       const label = item?.querySelector("span span")?.textContent?.trim() ?? item?.innerText?.split("\n")[0]?.trim()
       if (label === want) found.push(section)
     }
     return found
-  }, label)
+  }, { want: label, sectionSelector: SECTION, itemSelector: PALETTE_ITEM })
   assert.deepStrictEqual(groups, list(sections), `the section holding ${JSON.stringify(label)}`)
 })
