@@ -9,23 +9,20 @@
  *   what it draws (`./elsewhere.ts`). {@link follow} keeps it.
  * - **Going to a place** is a press in the sidebar or its folded strip, a page
  *   taken in the palette, a page a key or a command opens, a chat's row. It
- *   lands by ONE rule ({@link goToPlace}):
- *   1. the tab that already shows it comes forward, with that pane focused;
- *   2. else it opens in a tab of its own, in front;
- *   3. else — no tab owner, or one whose strip is not drawn (a phone, the
- *      tabs plugin off) — it goes in place, as a window with no tabs always
- *      has.
+ *   lands in place ({@link goToPlace}): a page goes into the pane with the
+ *   caret, a wider opening becomes the window's own workspace, and an opening
+ *   already drawn beside the caret focuses that pane instead of drawing it
+ *   twice.
  *
  * ### Why one place decides
  *
  * Because the answer is the part that moves, and the askers move for other
  * reasons on other days. A region of the sidebar, a palette row and a
- * plugin's key each used to spell "the pane with the caret", and a chat's row
- * spelled "bring forward, else a tab, else in place" with four of the
- * router's verbs in its hands. Each spelling had to be found and changed when
- * the answer did. Now an asker says only WHAT it goes to, and navigation —
- * which owns panes, presses and the window's history — says where that lands.
- * No caller outside navigation chooses between a pane and a tab.
+ * plugin's key each could spell "the pane with the caret" for themselves, and
+ * a chat's row could spell the workspace it opens with four of the router's
+ * verbs in its hands. Each spelling had to be found and changed when the
+ * answer did. Now an asker says only WHAT it goes to, and navigation — which
+ * owns panes, presses and the window's history — says where that lands.
  *
  * ### Found by one thing, opened as another
  *
@@ -45,7 +42,7 @@
  */
 import type { Intent } from "@olai/surface"
 
-import type { Router, TabOwner } from "./routing.tsx"
+import type { Router } from "./routing.tsx"
 import type { Route } from "./routes.ts"
 import { isLone, layoutHref, lone, panesOf, type Workspace } from "./workspace.ts"
 
@@ -62,7 +59,7 @@ export const PLACES_SELECTOR = `[${GOES_TO_PLACES}]`
  *  folded strip, the palette's box. One spelling, so no face makes its own. */
 export const PRESSES_GO_TO_PLACES = { [GOES_TO_PLACES]: "" } as const
 
-/** WHAT A PLACE IS FOUND BY: one page, wherever a tab shows it — alone or
+/** WHAT A PLACE IS FOUND BY: one page, wherever a pane shows it — alone or
  *  beside others — or a whole layout, whose pages in their order are the
  *  place. */
 export type Finding =
@@ -77,7 +74,7 @@ export const openingOf = (found: Finding): Workspace => "page" in found ? lone(f
  *  Pass one to {@link shownIn}:
  *
  *   - {@link sameAddress}: the same address, so a pane narrowed by a filter is
- *     another page. Going to a place and the tab owner read this one;
+ *     another page. Going to a place reads this one;
  *   - the router's own `routes.samePage`: the same page whatever its filter,
  *     for a face that means the page itself (a chat's subject door). */
 export type SamePage = (a: Route, b: Route) => boolean
@@ -87,9 +84,8 @@ export const sameAddress = (href: (route: Route) => string): SamePage => (a, b) 
  *  pane that shows the page; for a layout that is the same pages in the same
  *  order — what a saved layout is, widths and focus left out — the pane it has
  *  focused already, so bringing it forward moves nothing in it. `-1` where it
- *  does not show it. The one reading of "already shows it", for navigation's
- *  third step, for the tab owner's first, and for a face that asks it of the
- *  page whatever its filter. */
+ *  does not show it. The one reading of "already shows it" for navigation's
+ *  place rule and for a face that asks it of the page whatever its filter. */
 export const shownIn = (same: SamePage, workspace: Workspace, found: Finding): number => {
   if ("whole" in found) return layoutHref(workspace) === layoutHref(found.whole) ? workspace.focus : -1
   return panesOf(workspace).findIndex((pane) => same(pane.route, found.page))
@@ -111,25 +107,19 @@ export const screenStill = (router: Pick<Router, "workspace">): (() => boolean) 
  *  table (`./places.test.ts`) can be held to it, and FOR THE TABLE ONLY: no
  *  caller branches on it, because where a place landed is the rule's
  *  business and not the asker's. The router drops it. */
-export type Arrival = "brought forward" | "opened in a tab" | "in place"
+export type Arrival = "in place"
 
-/** The doors the rule spends: the tab owner, when there is one, and the
- *  window's own panes for the third step. */
+/** The doors the rule spends: the window's own panes. */
 export interface PlaceDoors {
-  readonly owner: TabOwner | undefined
   readonly here: Pick<Router, "workspace" | "focusIndex" | "focus" | "goIn" | "open" | "routes">
 }
 
 /**
- * THE ONE RULE. With no tab owner, or one that is not drawing its tabs, both
- * of its doors answer no, and the place goes in place, AS IT ALWAYS HAS: a
- * page into the pane with the caret; a wider opening as the window's own
- * workspace — unless a pane in front already shows the page it is found by,
- * which is then focused rather than drawn twice.
+ * THE ONE RULE: a page into the pane with the caret; a wider opening as the
+ * window's own workspace — unless a pane in front already shows the page it is
+ * found by, which is then focused rather than drawn twice.
  */
 export const goToPlace = (doors: PlaceDoors, found: Finding, open: Workspace = openingOf(found)): Arrival => {
-  if (doors.owner?.bringForward(found) === true) return "brought forward"
-  if (doors.owner?.open(open) === true) return "opened in a tab"
   const here = doors.here
   if (isLone(open)) {
     here.goIn(here.focusIndex(), panesOf(open)[0]!.route)

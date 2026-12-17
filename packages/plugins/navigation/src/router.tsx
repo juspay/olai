@@ -18,7 +18,7 @@ import { createLane } from "./live.ts"
  * a tree of a thousand rows does not thread a navigate callback through every
  * one of them.
  */
-import type { Lane, NavigationRouter, TabOwner } from "./routing.tsx"
+import type { Lane, NavigationRouter } from "./routing.tsx"
 import {
 createEffect,
 createSignal,
@@ -31,7 +31,6 @@ onCleanup
 } from "solid-js"
 
 import { type Landings, landingsOf, nowhere } from "./landing.ts"
-import { adopted, forgotten, type LaneRows, pushedAt, seek } from "./lanes.ts"
 import { goToPlace } from "./places.ts"
 import { routing } from "./pages.ts"
 import { createScrollMemory } from "./scroll.ts"
@@ -39,18 +38,10 @@ import { legacyZoomHref, hrefOfWorkspace, isLone, focusedRoute, type Workspace, 
 
 /** What this app keeps on a history entry, which is a NAME for it and nothing
  *  else: what was on screen is derived from the address, and a second copy of
- *  it in `history.state` would be a copy that could disagree with the URL.
- *
- *  ...AND WHERE IT IS. `lane` is the tab the entry was written under (`null`
- *  while no row keeps tabs) and `at` its position in the stack — a push is one
- *  further than the entry it was pushed over, a replace keeps the position — so
- *  a traversal can tell which way it went and whose entry it reached
- *  (`./lanes.ts`). */
+ *  it in `history.state` would be a copy that could disagree with the URL. */
 interface Entry {
   readonly links?: 2
   readonly key: string
-  readonly lane: string | null
-  readonly at: number
 }
 
 let minted = 0
@@ -61,11 +52,6 @@ const keyIn = (state: unknown): string | undefined => {
   return typeof entry?.key === "string" ? entry.key : undefined
 }
 
-const atIn = (state: unknown): number | undefined => {
-  const entry = state as Partial<Entry> | null
-  return typeof entry?.at === "number" && Number.isSafeInteger(entry.at) ? entry.at : undefined
-}
-
 const here = (): string => {
   const href = location.pathname + location.search + location.hash
   return keyIn(history.state) !== undefined && history.state?.links !== 2 ? legacyZoomHref(href) : href
@@ -73,66 +59,28 @@ const here = (): string => {
 
 export const createRouter = (): NavigationRouter => {
   const owner = getOwner()
-  // `named` is the name as it stands, beside the signal that publishes it: the
-  // verbs below look a lane up by name in the same frame one was renamed in
-  // (the tab store adopts a lane and forgets another in one press), and a
-  // signal read there would answer with the name from before the adoption.
-  type Live = ReturnType<typeof createLane> & { dispose: () => void; name: ReturnType<typeof createSignal<string | null>>; named: string | null }
+  type Live = ReturnType<typeof createLane> & { dispose: () => void }
   const [contentVisibility, setContentVisibility] = createSignal<readonly { shown: () => boolean }[]>([])
   const drawn = createMemo(() => contentVisibility().length === 0 || contentVisibility().some(row => row.shown()))
-  const retiring = new Set<Live>()
-  const workspace = () => front().value.workspace()
-  // ...and the two writes, which are a popstate's: they put the page on the
-  // lane in front AS IT STANDS, because a switch and an arrival can land in
-  // one frame and the signal would hand this one the lane before the switch.
-  const setWorkspace = (next: Workspace) => frontNow.setWorkspace(next, here())
-  const setLandings = (next: Landings) => frontNow.setLandings(next)
+  let first!: Live
+  const workspace = () => first.value.workspace()
+  const setWorkspace = (next: Workspace) => first.setWorkspace(next, here())
+  const setLandings = (next: Landings) => first.setLandings(next)
 
   // THE NAME OF THE ENTRY UNDER THE READER, kept turn and turn about — the
   // one question a popstate cannot answer from its payload alone: did the
   // event TRAVERSE to another entry (whose key the router knows, every entry
   // it ever wrote being keyed once — a push mints, a replace keeps THE SAME
-  // entry's name — and every one it traversed to below), or did the BROWSER
-  // move inside this document? A same-document navigation births an entry
-  // with no name of ours on it: that popstate is the address bar SPEAKING,
-  // not the reader going back.
-  //
-  // THE LANE IN FORCE, and the table of which entry is whose. The table is this
-  // DOCUMENT's: an entry written before a reload has no row, so while a lane is
-  // in force it is dead, and history is per document (`./lanes.ts`). With no
-  // lane in force nothing below reads it.
-  const [lane, setLane] = createSignal<string | null>(null)
-  // THE LANE, THE FRONT AND THE LIST AS THEY STAND NOW, kept plainly beside
-  // the signals that publish them: the verbs below decide from them, and two
-  // verbs in one frame (the tab store forgets a lane and switches in the same
-  // press) must see what the first one wrote, which a signal shows only after
-  // the flush. Every write goes through the three setters that keep both.
-  let laneNow: string | null = null
-  const putLane = (next: string | null): void => { laneNow = next; setLane(next) }
-  let currentAt = atIn(history.state) ?? 0
-  let rows: LaneRows = new Map([[currentAt, null]])
-  /**
-   * A TRAVERSAL STILL TRAVELLING — it reached another lane's entry and is on
-   * its way to one of ours, or back to the entry it started from (which is
-   * `currentAt`, unchanged until it lands). `steps` is how many entries from
-   * there the browser is now; `pending` is a lane switch asked for meanwhile,
-   * whose write to the entry waits until the browser is back on it.
-   */
-  let seeking: { readonly direction: 1 | -1; steps: number; pending?: () => void } | undefined
-  const stamp = (key: string): Entry => ({ links: 2, key, lane: laneNow, at: currentAt })
-  /** An entry pushed over the one under the reader, by this router or by the
-   *  browser: one position further, belonging to the lane in force, and every
-   *  entry beyond it discarded. */
-  const pushed = (): void => {
-    currentAt += 1
-    rows = pushedAt(rows, currentAt, laneNow)
-  }
+  // entry's name), or did the BROWSER move inside this document? A
+  // same-document navigation births an entry with no name of ours on it: that
+  // popstate is the address bar SPEAKING, not the reader going back.
+  const stamp = (key: string): Entry => ({ links: 2, key })
   /** The name of the entry under the reader, minted and written onto it where
-   *  it has none — and its position, where a build before positions wrote it. */
+   *  it has none. */
   const nameHere = (): string => {
     const known = keyIn(history.state)
-    if (known !== undefined && atIn(history.state) !== undefined) return known
-    const key = known ?? mintKey()
+    if (known !== undefined) return known
+    const key = mintKey()
     history.replaceState(stamp(key), "")
     return key
   }
@@ -179,7 +127,6 @@ export const createRouter = (): NavigationRouter => {
     const href = hrefOfWorkspace(next)
     if (how === "push") {
       currentKey = mintKey()
-      pushed()
       history.pushState(stamp(currentKey), "", href)
     } else {
       history.replaceState(stamp(keyIn(history.state) ?? mintKey()), "", href)
@@ -202,8 +149,7 @@ export const createRouter = (): NavigationRouter => {
   }
 
   /** Land on the entry a traversal reached: the page the reader left there. */
-  const arrive = (target: string, at: number | undefined): void => {
-    if (at !== undefined) currentAt = at
+  const arrive = (target: string): void => {
     currentKey = target
     // NOBODY IS OWED AN ARRIVAL ON THE WAY BACK, in any pane: a browser applies
     // a hash when you follow a link and does not re-apply it when you come back
@@ -227,61 +173,9 @@ export const createRouter = (): NavigationRouter => {
     scroll.restore(nameHere())
   }
 
-  /** Keep travelling: `delta` entries further, from wherever the browser is. */
-  const travel = (delta: number): void => {
-    if (seeking === undefined) return
-    seeking.steps += delta
-    history.go(delta)
-  }
-  /** On toward the lane's next entry, or back home. */
-  const steer = (decision: "seek" | "bounce"): void =>
-    travel(decision === "seek" ? seeking!.direction : -seeking!.steps)
-
-  /**
-   * WHILE TRAVELLING nothing on screen moves — no workspace, no landing, no
-   * scroll: the entries passed through are not pages anyone asked for. The
-   * traversal stops on one of this lane's entries, or back on the one it
-   * started from, and only then does anything change (a switch asked for
-   * meanwhile is written to that entry then).
-   */
-  const onTravel = (target: string | undefined, at: number | undefined): void => {
-    const trip = seeking!
-    if (at !== undefined) trip.steps = at - currentAt
-    if (at !== undefined && at === currentAt) {
-      seeking = undefined
-      trip.pending?.()
-      return
-    }
-    if (trip.pending !== undefined || at === undefined) {
-      // HOME, and nowhere else: a switch is waiting, or the browser is on an
-      // entry with no position (its own, or a build's before positions) and so
-      // cannot say whether anything of this lane lies beyond it. Travelling on
-      // past one could run off the end of the stack, where no popstate ever
-      // comes and the trip would never finish; the entry it started from is
-      // always there, `steps` away.
-      travel(-trip.steps)
-      return
-    }
-    const decision = seek(rows, currentAt, at, laneNow)
-    if (decision === "apply") {
-      seeking = undefined
-      arrive(target!, at)
-    } else steer(decision)
-  }
-
   const onPopState = () => {
     const target = keyIn(history.state)
-    const at = atIn(history.state)
-    if (seeking !== undefined) return onTravel(target, at)
-    if (target === undefined || (target === currentKey && (at === undefined || at === currentAt))) {
-      // A same-document navigation the browser made is an entry pushed over
-      // this one, and it belongs to whichever lane is in force. THAT IS AN
-      // ASSUMPTION, and the one this reading rests on: a state-less entry the
-      // reader TRAVERSED to would be read as a push too. None is reachable —
-      // every entry is stamped the moment it is landed on (`nameHere` below),
-      // so the only state-less entry a traversal can meet is one the browser
-      // made and this document never drew.
-      if (target === undefined) pushed()
+    if (target === undefined || target === currentKey) {
       // THE ADDRESS BAR, MOVING INSIDE THIS DOCUMENT — a fragment arrived
       // hand-carried, or the very address on screen was asked for again.
       // That is an ARRIVAL the way the first paint is one (the browser's
@@ -292,149 +186,28 @@ export const createRouter = (): NavigationRouter => {
       // position you left" belongs to entries, and none was traversed to.
       const next = workspaceOf(routing, here())
       currentKey = nameHere()
-      if (isLone(next) && frontNow.revealVisible(focusedRoute(next))) return
+      if (isLone(next) && first.revealVisible(focusedRoute(next))) return
       setLandings(landingsOf(next))
       setWorkspace(next)
       return
     }
-    const inForce = laneNow
-    if (inForce !== null) {
-      if (at === undefined) {
-        // AN ENTRY FROM A BUILD BEFORE POSITIONS, still in the stack after the
-        // upgrade's reload: this document did not write it, so it is dead —
-        // and it has no position to say how far away it is. Such entries only
-        // lie behind every entry this document wrote, so Back reached it by
-        // one step, and one step forward is home.
-        seeking = { direction: -1, steps: -1 }
-        travel(1)
-        return
-      }
-      // A TRAVERSAL WITH A LANE IN FORCE may have reached another tab's entry.
-      const decision = seek(rows, currentAt, at, inForce)
-      if (decision !== "apply") {
-        seeking = { direction: Math.sign(at - currentAt) as 1 | -1, steps: at - currentAt }
-        steer(decision)
-        return
-      }
-    }
-    arrive(target, at)
+    arrive(target)
   }
   addEventListener("popstate", onPopState)
-  onCleanup(() => {
-    removeEventListener("popstate", onPopState)
-    // A trip in flight ends with the router: its write waited for an entry
-    // this router will never be told it reached, so it is refused, not joined.
-    seeking = undefined
-  })
+  onCleanup(() => removeEventListener("popstate", onPopState))
 
-  /**
-   * NAME THE LANE THE ENTRY UNDER THE READER BELONGS TO — and, given `to`, put
-   * that lane's workspace on it, which is what a tab brought to the front is.
-   * Not a history event either way: the entry is replaced, so Back from here is
-   * the lane's own history.
-   *
-   * Without `to` nothing on screen moves and the address is left alone: a lane
-   * taken over the first paint arrives before every tenant has claimed its URL,
-   * and a plugin's page printed then would be the front page. With `to` it is
-   * a previously visited lane keeps its landing and the scroll place `to.key`
-   * was left. A newly created lane performs the workspace's initial `#row`
-   * landing, just as opening that address in the first lane does.
-   */
-  const switchLane = (next: string | null, to?: { readonly workspace: Workspace; readonly key?: string }): string => {
-    scroll.leave()
-    const previous = frontNow
-    const adopting = laneNow === null && next !== null
-    let target = next === null || adopting ? previous : liveNow.find(one => one.named === next)
-    // THE LIST AS IT WILL BE, carried through the passes below, each of which
-    // filters what the one before it left.
-    let standing = liveNow
-    if (!target) {
-      target = makeLane(next, to?.workspace ?? previous.standing())
-      standing = [...standing, target]
-      putLive(standing)
-    }
-    target.named = next
-    target.name[1](next)
-    const name = to === undefined ? currentKey : (to.key ?? mintKey())
-    const owned = adopting ? adopted(rows, next!) : rows
-    putLane(next)
-    currentKey = name
-    rows = new Map(owned).set(currentAt, next)
-    const href = to === undefined ? undefined : hrefOfWorkspace(target.standing())
-    const write = () => history.replaceState(stamp(name), "", href)
-    if (seeking !== undefined) seeking.pending = write
-    else write()
-    putFront(target)
-    retiring.delete(target)
-    const retired = [...retiring]
-    retiring.clear()
-    if (retired.length) {
-      standing = standing.filter(one => !retired.includes(one))
-      putLive(standing)
-      for (const one of retired) one.dispose()
-    }
-    if (next === null) {
-      const gone = standing.filter(one => one !== target)
-      putLive([target])
-      for (const one of gone) one.dispose()
-    }
-    if (to !== undefined) queueMicrotask(() => { if (alive && currentKey === name) scroll.restore(name) })
-    return name
-  }
-
-  const forgetLane = (gone: string) => {
-    rows = forgotten(rows, gone)
-    const target = liveNow.find(one => one.named === gone)
-    // The tab store may forget the front immediately before switching it.
-    // Keep that view until the replacement is installed in the same transaction.
-    if (target === frontNow) {
-      rows = new Map(rows).set(currentAt, gone)
-      retiring.add(target)
-      return
-    }
-    if (target) {
-      putLive(liveNow.filter(one => one !== target))
-      target.dispose()
-    }
-  }
-  const makeLane = (name: string | null, seed: Workspace): Live => {
+  const makeLane = (seed: Workspace): Live => {
     return runWithOwner(owner, () => createRoot(dispose => {
-      const nameSignal = createSignal(name)
-      // WHETHER THIS LANE IS THE FRONT, one memo per lane: moving the front
-      // wakes the two lanes whose answer changed and no other. Lazy, because
-      // the lane it asks about is the one this call is still building.
-      const inFront = createMemo(() => front() === result, { lazy: true })
-      // GOING TO A PLACE is the window's, whichever lane is asked
-      // (`./routing.tsx`'s `Router.goTo`).
-      const state = createLane(seed, { lane: nameSignal[0], goTo: (found, open) => goTo(found, open) },
-        () => inFront() && drawn(), (next, how, apply) => {
-          if (frontNow === result) commit(next, how, apply)
-          else apply()
-        }, name === null ? here() : undefined)
-      const result: Live = { ...state, dispose, name: nameSignal, named: name }
+      const state = createLane(seed, { goTo: (found, open) => goTo(found, open) },
+        drawn, (next, how, apply) => commit(next, how, apply), here())
+      const result: Live = { ...state, dispose }
       return result
     }))
   }
-  /** A lane made hidden, for {@link NavigationRouter.warmLane}. Only while a
-   *  lane is in force: with the window's own history there is one lane, and a
-   *  switch to `null` would dispose this one again. */
-  const warmLane = (name: string, seed: Workspace): void => {
-    if (laneNow === null || liveNow.some(one => one.named === name)) return
-    putLive([...liveNow, makeLane(name, seed)])
-  }
-  // THE FIRST LANE is made before the two signals that name it, so each starts
-  // from it rather than being written after it. Nothing reads either signal
-  // while the lane is built: its front memo is lazy, and its writer runs on a
-  // navigation.
-  const first = makeLane(null, workspaceOf(routing, here()))
-  const [live, setLive] = createSignal<readonly Live[]>([first])
-  const [front, setFront] = createSignal<Live>(first)
-  let liveNow: readonly Live[] = [first]
-  let frontNow: Live = first
-  const putLive = (next: readonly Live[]): void => { liveNow = next; setLive(next) }
-  const putFront = (next: Live): void => { frontNow = next; setFront(next) }
-  const lanes = createMemo(() => live().map(one => one.value))
-  onCleanup(() => { for (const one of liveNow) one.dispose() })
+  // THE ONE LANE: the window's own workspace and history.
+  first = makeLane(workspaceOf(routing, here()))
+  const lanes = createMemo(() => [first.value])
+  onCleanup(() => first.dispose())
   /**
    * AN ADDRESS THAT HANDS ITS READER OVER SHOWS THE PAGE IT HANDED THEM TO.
    *
@@ -465,31 +238,18 @@ export const createRouter = (): NavigationRouter => {
     if (answered === undefined) return
     history.replaceState(stamp(keyIn(history.state) ?? mintKey()), "", answered)
   })
-  let tabOwner: TabOwner | undefined
-  // Service READERS follow the front and wake when it moves; lane readers
-  // retain their own view. A VERB acts on the front as it stands, because two
-  // in one frame (a tab brought forward and then navigated) is the second one
-  // acting on what the first did, which the signal publishes only after the
-  // flush — the navigation would be written into the lane left behind.
-  const current = (): Lane => front().value
-  const now = (): Lane => frontNow.value
-  // THE ONE RULE (`./places.ts`), asked of the lane in front as it stands and
-  // of whichever tab owner is lending its doors right now.
-  const goTo: NavigationRouter["goTo"] = (found, open) => { goToPlace({ owner: tabOwner, here: now() }, found, open) }
+  const current = (): Lane => first.value
+  const now = (): Lane => first.value
+  // THE ONE RULE (`./places.ts`), asked of the window's own panes.
+  const goTo: NavigationRouter["goTo"] = (found, open) => { goToPlace({ here: now() }, found, open) }
   return {
-    offerTabs(owner) {
-      if (tabOwner) throw new Error("navigation already has a tab owner")
-      tabOwner = owner
-      return () => { if (tabOwner === owner) tabOwner = undefined }
-    },
     goTo,
-    warmLane,
     drawContent(shown) {
       const row = { shown }
       setContentVisibility(rows => [...rows, row])
       return () => setContentVisibility(rows => rows.filter(one => one !== row))
     },
-    lanes, lane, entryKey: () => currentKey, switchLane, forgetLane,
+    lanes,
     routes: routing,
     workspace,
     panes: createMemo(() => current().panes()),

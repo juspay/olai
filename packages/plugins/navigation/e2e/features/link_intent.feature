@@ -28,11 +28,9 @@ Feature: Every link has one destination and one gesture vocabulary
       | see          | Alt       | 1    | 2     |
       | see          | Alt-Shift | 1    | 2     |
 
-  Scenario Outline: Links keep the link menu even inside an outline row
+  Scenario Outline: Links inside an outline row leave middle-click to the browser
     Given I open the outline "preview.olai"
     And I open the note of "preview-source"
-    When I open the unified "<surface>" link menu
-    And I press "Escape"
     Then the unified "<surface>" link leaves "middle" to the browser
 
     Examples:
@@ -91,10 +89,8 @@ Feature: Every link has one destination and one gesture vocabulary
       | card | Alt | preview-destination | 1 |
       | card | Alt-Shift | preview-destination | 1 |
 
-  Scenario Outline: Browser modifiers and link menus do not select an outline row
+  Scenario Outline: Browser modifiers do not select an outline row
     Given I prepare the unified "<surface>" surface
-    When I open the unified "<surface>" link menu
-    And I press "Escape"
     Then the unified "<surface>" link leaves "Ctrl" to the browser
     And the unified "<surface>" link leaves "Meta" to the browser
     And the unified "<surface>" link leaves "middle" to the browser
@@ -164,14 +160,6 @@ Feature: Every link has one destination and one gesture vocabulary
       | Enter | 0 |
       | Alt | 1 |
       | Alt-Shift | 1 |
-
-  Scenario: Old layout segments retain zoom destinations
-    Given I open the outline "house.olai"
-    When I open the address "/#install"
-    Then the zoomed node is "install"
-    And the address is exactly "/zoom/#install"
-    When I open the address "/s/house.olai/%23order"
-    Then the zoomed node in pane 1 is "order"
 
   Scenario: A restored legacy history entry keeps its zoom destination
     Given I open the outline "house.olai"
@@ -272,8 +260,6 @@ Feature: Every link has one destination and one gesture vocabulary
     When I open the address "<address>"
     Then holding the dated link does not open the row menu
     And the dated link leaves its row unselected on Ctrl-click
-    When I open the unified "dated" link menu
-    And I press "Escape"
     And I activate the unified "dated" link with "click"
     Then the unified destination row "preview-target" is selected
     Examples:

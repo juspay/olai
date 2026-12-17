@@ -2,8 +2,7 @@
  *  `focusAgent` as a caller of navigation's one rule for going to a place,
  *  holding no verb of the router's but that one.
  *
- *  WHICH of the rule's answers a press gets — the pane in front focused, a
- *  tab brought forward, a new tab, or in place — is navigation's own table
+ *  WHERE a press lands is navigation's own table
  *  (`olai-plugin-navigation`'s `places.test.ts`). What is chat's is what the
  *  place IS: found by the chat's own page, opened as the pair. */
 import { describe, expect, test } from "bun:test"

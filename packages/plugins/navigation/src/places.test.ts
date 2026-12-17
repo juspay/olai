@@ -9,7 +9,6 @@ import { intentOf, type Press } from "@olai/surface"
 
 import { gestureOf, goToPlace, GOES_TO_PLACES, openingOf, PLACES_SELECTOR, sameAddress, shownIn, type Finding, type PlaceDoors } from "./places.ts"
 import { atFile, zoomNode, type Route } from "./routes.ts"
-import type { TabOwner } from "./routing.tsx"
 import { lone, openRight, panesOf, type Workspace } from "./workspace.ts"
 
 const HOUSE = atFile("house.olai")
@@ -71,16 +70,11 @@ describe("what already shows a place", () => {
   })
 })
 
-describe("the rule's three answers", () => {
-  /** Navigation's doors, answering as told, recording what was asked. */
-  const doors = (front: Workspace, answers: { readonly forward: boolean; readonly opens: boolean } | null) => {
+describe("the rule's one answer", () => {
+  /** Navigation's doors, recording what was asked. */
+  const doors = (front: Workspace) => {
     const asked: Array<string> = []
-    const owner: TabOwner = {
-      bringForward: (found) => { asked.push(`bring forward ${JSON.stringify(found)}`); return answers!.forward },
-      open: (workspace) => { asked.push(`open a tab ${JSON.stringify(panesOf(workspace).map((pane) => pane.route))}`); return answers!.opens },
-    }
     const place: PlaceDoors = {
-      owner: answers === null ? undefined : owner,
       here: {
         routes: { href } as never,
         workspace: () => front,
@@ -96,50 +90,28 @@ describe("the rule's three answers", () => {
   const PAIR = row(HOUSE, PLAN)
   const LAYOUT: Finding = { whole: row(HOUSE, INSTALL) }
 
-  test("1. the tab that already shows it comes forward, and nothing else is asked", () => {
-    for (const [found, open] of [[PAGE, undefined], [PAGE, PAIR], [LAYOUT, undefined]] as const) {
-      const { place, asked } = doors(lone(HOUSE), { forward: true, opens: true })
-      expect(goToPlace(place, found, open)).toBe("brought forward")
-      expect(asked).toEqual([`bring forward ${JSON.stringify(found)}`])
-    }
-  })
+  const inPlace = (front: Workspace, found: Finding, open?: Workspace) => {
+    const { place, asked } = doors(front)
+    expect(goToPlace(place, found, open)).toBe("in place")
+    return asked
+  }
 
-  test("2. else it opens in a tab of its own: the page alone, the pair, or the layout", () => {
-    const opened = (found: Finding, open?: Workspace) => {
-      const { place, asked } = doors(lone(HOUSE), { forward: false, opens: true })
-      expect(goToPlace(place, found, open)).toBe("opened in a tab")
-      return asked[1]
-    }
-    expect(opened(PAGE)).toBe(`open a tab ${JSON.stringify([PLAN])}`)
-    expect(opened(PAGE, PAIR)).toBe(`open a tab ${JSON.stringify([HOUSE, PLAN])}`)
-    expect(opened(LAYOUT)).toBe(`open a tab ${JSON.stringify([HOUSE, INSTALL])}`)
+  test("a page opens as itself", () => {
     expect(openingOf(PAGE)).toEqual(lone(PLAN))
   })
 
-  /** NO STRIP DRAWN answers no to both doors, and NO TAB OWNER asks neither:
-   *  either way the place goes where it always went. */
-  for (const [why, answers] of [["no strip drawn", { forward: false, opens: false }], ["no tab owner", null]] as const) {
-    describe(`3. else, with ${why}, it goes in place as it always has`, () => {
-      const inPlace = (front: Workspace, found: Finding, open?: Workspace) => {
-        const { place, asked } = doors(front, answers)
-        expect(goToPlace(place, found, open)).toBe("in place")
-        return asked.filter((one) => !one.startsWith("bring forward") && !one.startsWith("open a tab"))
-      }
+  test("a page goes into the pane with the caret, even where another pane shows it", () => {
+    expect(inPlace(row(HOUSE, INSTALL), PAGE)).toEqual([`in pane 1: ${JSON.stringify(PLAN)}`])
+    expect(inPlace({ ...row(PLAN, INSTALL), focus: 1 }, PAGE)).toEqual([`in pane 1: ${JSON.stringify(PLAN)}`])
+  })
 
-      test("a page goes into the pane with the caret, even where another pane shows it", () => {
-        expect(inPlace(row(HOUSE, INSTALL), PAGE)).toEqual([`in pane 1: ${JSON.stringify(PLAN)}`])
-        expect(inPlace({ ...row(PLAN, INSTALL), focus: 1 }, PAGE)).toEqual([`in pane 1: ${JSON.stringify(PLAN)}`])
-      })
+  test("a pair focuses the pane in front that draws its page, and otherwise becomes the window", () => {
+    expect(inPlace(row(INSTALL, PLAN), PAGE, PAIR)).toEqual(["focus 1"])
+    expect(inPlace(lone(INSTALL), PAGE, PAIR)).toEqual([`open in place ${JSON.stringify([HOUSE, PLAN])}`])
+  })
 
-      test("a pair focuses the pane in front that draws its page, and otherwise becomes the window", () => {
-        expect(inPlace(row(INSTALL, PLAN), PAGE, PAIR)).toEqual(["focus 1"])
-        expect(inPlace(lone(INSTALL), PAGE, PAIR)).toEqual([`open in place ${JSON.stringify([HOUSE, PLAN])}`])
-      })
-
-      test("a layout becomes the window, as a pinned layout always did", () => {
-        expect(inPlace(lone(INSTALL), LAYOUT)).toEqual([`open in place ${JSON.stringify([HOUSE, INSTALL])}`])
-        expect(inPlace(row(HOUSE, INSTALL), LAYOUT)).toEqual([`open in place ${JSON.stringify([HOUSE, INSTALL])}`])
-      })
-    })
-  }
+  test("a layout becomes the window, as a pinned layout always did", () => {
+    expect(inPlace(lone(INSTALL), LAYOUT)).toEqual([`open in place ${JSON.stringify([HOUSE, INSTALL])}`])
+    expect(inPlace(row(HOUSE, INSTALL), LAYOUT)).toEqual([`open in place ${JSON.stringify([HOUSE, INSTALL])}`])
+  })
 })

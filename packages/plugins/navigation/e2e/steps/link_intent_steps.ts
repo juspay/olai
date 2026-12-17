@@ -55,9 +55,6 @@ When("I activate the unified {string} link with {string}", async function(this: 
   else await anchor.click({ modifiers: gesture === "Alt" ? ["Alt"] : gesture === "Alt-Shift" ? ["Alt", "Shift"] : [] })
   assert.ok(await this.pageStillMarked(), "link must stay in the live application")
 })
-When("I open the unified {string} link menu", async function(this: OlaiWorld, surface: string) {
-  await link(this, surface).click({ button: "right" })
-})
 /** THE ROW ITSELF, asked wherever it is drawn: a tree row says it is the one
  *  with `data-focused`, and a dated row — on a day's page or on the Agenda
  *  part of **Now**, where a row has no bullet to zoom from — says it with

@@ -25,13 +25,11 @@ Feature: Chat references share the app link vocabulary
       | chat-reference | Alt | 1 |
       | chat-reference | Alt-Shift | 1 |
 
-  Scenario Outline: Chat references retain browser modifiers, previews and menus
+  Scenario Outline: Chat references retain browser modifiers and previews
     Then the unified "<surface>" link leaves "Ctrl" to the browser
     And the unified "<surface>" link leaves "Meta" to the browser
     And the unified "<surface>" link leaves "middle" to the browser
     And the unified "<surface>" link previews "order the new cabinets"
-    When I open the unified "<surface>" link menu
-    And I press "Escape"
 
     Examples:
       | surface |
@@ -78,17 +76,15 @@ Feature: Chat references share the app link vocabulary
     And the chat page conversation is ready
     And there should be no page errors
 
-  Scenario: Written transcript links retain browser gestures, preview and the tab menu
+  Scenario: Written transcript links retain browser gestures and preview
     When I ask the agent "links"
     Then the agent's answer mentions "the order row"
     And the unified "chat-written" link leaves "Ctrl" to the browser
     And the unified "chat-written" link leaves "Meta" to the browser
     And the unified "chat-written" link leaves "middle" to the browser
     And the unified "chat-written" link previews "order the new cabinets"
-    When I open the unified "chat-written" link menu
-    And I press "Escape"
 
-  Scenario: Roster anchors retain browser gestures, preview and the tab menu
+  Scenario: Roster anchors retain browser gestures and preview
     # THE ROW CARRIES THE PAIR, so a gesture the browser keeps opens the node
     # beside its conversation rather than the conversation on its own.
     Then the unified "roster" link leads to the panes "/zoom/#kitchen" and "/chat/kitchen"
@@ -96,8 +92,6 @@ Feature: Chat references share the app link vocabulary
     And the unified "roster" link leaves "Meta" to the browser
     And the unified "roster" link leaves "middle" to the browser
     And the unified "roster" link previews "kitchen"
-    When I open the unified "roster" link menu
-    And I press "Escape"
 
   Scenario Outline: Chat local fragments stay outside navigation and tab menus
     When I ask the agent "fragments"

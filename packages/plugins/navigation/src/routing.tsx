@@ -111,12 +111,9 @@ export interface Router {
   readonly expand: (index: number) => void
   readonly resize: (widths: ReadonlyArray<number>) => void
   readonly reorder: (from: number, to: number) => void
-  readonly lane: Accessor<string | null>
   /**
    * GO TO A PLACE — found by `found`, opened as `open` (the page alone, or
-   * the layout, when not named). The tab that already shows it comes
-   * forward, else it opens in a tab of its own, else — no tab owner, or no
-   * strip drawn — it goes in place. The one rule, and the one door every
+   * the layout, when not named). It goes in place, and the one door every
    * asker goes through (`./places.ts`).
    *
    * THE WINDOW'S RULE, WHICHEVER ROUTER IS ASKED: a lane's router hands the
@@ -127,62 +124,13 @@ export interface Router {
   readonly goTo: (found: Finding, open?: Workspace) => void
 }
 
-/**
- * WHAT A TAB OWNER LENDS NAVIGATION — the two doors the rule for going to a
- * place spends (`./places.ts`), without naming the plugin that keeps the
- * tabs. Supplied through {@link NavigationRouter.offerTabs} and withdrawn with
- * its answer. Navigation is their one caller.
- */
-export interface TabOwner {
-  /** Open `workspace` in a new tab in front; answers whether a tab was
-   *  opened. An owner whose tabs are not being drawn answers `false`, and the
-   *  place goes in place. */
-  readonly open: (workspace: Workspace) => boolean
-  /** Bring forward the tab that already shows what `found` names (`./places.ts`'s
-   *  `shownIn`), with that pane focused; answers whether there was one. An
-   *  owner whose tabs are not being drawn answers `false`. */
-  readonly bringForward: (found: Finding) => boolean
-}
-
 /** Window-wide controls belong to the declared navigation service, never to
  * the lane router handed to a page. */
 export interface NavigationRouter extends Router {
-  /** The tab owner's doors, lent for as long as the answer is not called. One
-   *  owner at a time: a second offer throws. */
-  readonly offerTabs: (owner: TabOwner) => () => void
   readonly lanes: Accessor<readonly Lane[]>
   /** Layouts register content visibility independently. Any shown registration draws
    * the front lane; with no registrations the front lane is shown. */
   readonly drawContent: (shown: Accessor<boolean>) => () => void
-  /**
-   * WHICH TAB THE HISTORY BELONGS TO, or `null` for the window's own.
-   *
-   * A row that keeps several workspaces open names a LANE for the one in front,
-   * and from then on Back and Forward walk only that lane's entries: a
-   * traversal that reaches another lane's entry keeps travelling the same way,
-   * or returns to where it started when there is none of this lane's beyond it
-   * (`./lanes.ts`). The lane is this document's: an entry written before a
-   * reload belongs to nobody. With `null` in force every entry is everyone's,
-   * which is the router with no tabs at all.
-   */
-  readonly lane: Accessor<string | null>
-  /** The name of the entry under the reader — what the scroll memory keys the
-   *  place it was left at by. */
-  readonly entryKey: () => string
-  /** Name the lane the current entry belongs to; given `to`, also replace the
-   *  entry with `to.workspace`, reusing `to.key` if given so the scroll memory
-   *  finds that entry's place. Not a history event. Returns the entry's key. */
-  readonly switchLane: (lane: string | null, to?: { readonly workspace: Workspace; readonly key?: string }) => string
-  /** Entries of this lane are dead from now on: a traversal passes over them. */
-  readonly forgetLane: (lane: string) => void
-  /**
-   * MAKE A LANE WITHOUT SHOWING IT: the lane named `lane` is built holding
-   * `workspace` and drawn hidden, so a later {@link switchLane} to it finds its
-   * pages already there. Nothing on screen moves and history is not touched.
-   * A lane that already exists is left as it is. It goes as any lane goes:
-   * {@link forgetLane}, or a switch to `null`.
-   */
-  readonly warmLane: (lane: string, workspace: Workspace) => void
 }
 
 // OPTIONAL: a face drawn outside a router (the sidebar, a test) asks for it
@@ -415,22 +363,22 @@ export interface LinkTarget {
   readonly router: Router
   readonly index: number
   readonly anchor: HTMLAnchorElement
-  readonly tabs?: NavigationRouter
+  readonly window?: NavigationRouter
 }
-/** `here` is the router the reader holds; `tabs`, the window's navigation, when
- *  the anchor may sit in any of its lanes. */
-export const targetOf = (here: Router, anchor: HTMLAnchorElement, tabs?: NavigationRouter): LinkTarget | undefined => {
+/** `here` is the router the reader holds; `window`, the window's navigation,
+ *  when the anchor may sit in any of its lanes. */
+export const targetOf = (here: Router, anchor: HTMLAnchorElement, window?: NavigationRouter): LinkTarget | undefined => {
   if (localLink(anchor)) return
   const destination = here.routes.destinationIn(anchor.href)
   if (!destination) return
   const id = anchor.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId
-  const router = id ? (tabs?.lanes() ?? [here]).find(lane => lane.panes().some(pane => pane.id === id)) : here
+  const router = id ? (window?.lanes() ?? [here]).find(lane => lane.panes().some(pane => pane.id === id)) : here
   if (!router || !router.shown()) return
   const index = id ? router.panes().findIndex(pane => pane.id === id) : router.focusIndex()
-  return index < 0 ? undefined : { destination, router, index, anchor, tabs }
+  return index < 0 ? undefined : { destination, router, index, anchor, window }
 }
 export const follow = (target: LinkTarget, intent: Intent): void => {
-  const { destination, router, index, anchor, tabs } = target
+  const { destination, router, index, anchor, window } = target
   const workspace = workspaceFor(destination)
   /**
    * WHICH KIND OF GESTURE THIS IS (`./places.ts`'s `gestureOf`), read once.
@@ -441,7 +389,7 @@ export const follow = (target: LinkTarget, intent: Intent): void => {
    * listener hands it in, and a reader that has none (a preview card, the
    * frame bridge) READS ON even under a mark, as it holds no such face.
    */
-  const placesOwner = anchor.closest(PLACES_SELECTOR) === null ? undefined : tabs
+  const placesOwner = anchor.closest(PLACES_SELECTOR) === null ? undefined : window
   const gesture = gestureOf(intent, placesOwner !== undefined)
   if (placesOwner !== undefined && gesture === "go to a place") {
     placesOwner.goTo(destination.kind === "page" ? { page: destination.route } : { whole: workspace })
