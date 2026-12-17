@@ -2613,8 +2613,8 @@ export interface Compacting {
    *  cannot be built apart. */
   readonly at: (choice: CompactAt) => Compaction
   /** The variables that would override what decides, taken from the spawn —
-   *  added to the adapter's own `unset` — whenever the chat decides, whether
-   *  with a number or by leaving it to the agent's own settings. */
+   *  added to the adapter's own `unset` — whenever the chat tells the engine
+   *  where to compact. */
   readonly unset: ReadonlyArray<string>
 }
 

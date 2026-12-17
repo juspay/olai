@@ -57,7 +57,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 - the account it is signed in as[^account]
 - the model, which you can change[^model]
-- how much context is used and where it compacts, such as `22k/1M`[^context][^compact]
+- context used and where it compacts, such as `22k/967k`[^context][^compact]
 - **Working…**, **Waiting on you** or **Ready**
 - chips for the plan, tools, running tasks and sleep[^chips]
 
@@ -118,11 +118,11 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     The closed block at the foot of this page covers the agent's other settings and `/model`.
 
-[^context]: `22k/1M` means the conversation holds 22,000 tokens of the 1,000,000 it stops growing at. The agent sends it several times a turn, so it moves while the agent works. A fraction rather than a percentage, because the limit changes.
+[^context]: `22k/967k` means the conversation holds 22,000 tokens of the 967,000 it is compacted at. The agent sends it several times a turn, so it moves while the agent works. A fraction rather than a percentage, because the limit changes.
 
-    An agent that reports no number leaves the line blank, which is different from a conversation that has spent nothing and says `0/200k`. You see that before a new conversation's first turn, and when you open a stored conversation, which replays its messages without any report of usage. The next turn fills the number in.
+    An agent that reports no number leaves the line blank, which is different from a conversation that has spent nothing and says `0/167k`. You see that before a new conversation's first turn, and when you open a stored conversation, which replays its messages without any report of usage. The next turn fills the number in.
 
-[^compact]: The chat plugin's `compact-at` setting tells Claude Code where to compact. At `model-limit`, the default, it compacts when the model's window is nearly full. `auto-compact` at `no` stops this and the variables that override Claude Code's settings. The second number is where the conversation compacts for being full when olai told the agent, and the model's window otherwise.
+[^compact]: The chat plugin's `compact-at` setting tells Claude Code where to compact. At `model-limit`, the default, it compacts when the model's window is nearly full. At `auto-compact` `no`, olai sends none of this and leaves the host variables that would override Claude Code's settings. The second number is where the conversation compacts for being full when olai told the agent, and the model's window otherwise.
 
     A Claude Code chat over 200k left idle for about 54 minutes may be compacted by the adapter before then.
 

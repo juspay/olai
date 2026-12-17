@@ -78,7 +78,7 @@ Feature: A parked draft owns its input while becoming active
     And I type "driveway"
     Then "house.olai" holds a node titled "garage"
     When the tab's connection check comes due
-    And the tab opens a new socket
+    And the tab replaces its silent socket
     And this tab's socket answers again
     And I type " entrance"
     And I press "Enter"
@@ -106,7 +106,7 @@ Feature: A parked draft owns its input while becoming active
     And the tab has sent the request kept from the server
     And I type "driveway"
     And the tab's connection check comes due
-    And the tab opens a new socket
+    And the tab replaces its silent socket
     And this tab's socket answers again
     And I type " entrance"
     And I press "Enter"

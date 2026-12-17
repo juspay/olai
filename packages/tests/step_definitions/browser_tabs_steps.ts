@@ -102,7 +102,7 @@ When("the tab has sent the request kept from the server", async function (this: 
   await hold.until(() => !hold.keeping, "the tab sent the request kept from the server", POLL_TIMEOUT);
 });
 
-When("the tab opens a new socket", async function (this: OlaiWorld) {
+When("the tab replaces its silent socket", async function (this: OlaiWorld) {
   const hold = heldWire(this);
   const since = dueFrom.get(this);
   assert.ok(since, "no connection check has come due in this scenario");

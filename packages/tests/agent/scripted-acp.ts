@@ -4337,9 +4337,9 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         return
       }
       // What the pinned Claude CLI says when `set_model` names a model the
-      // account is not entitled to (`fable_unavailable`), as the adapter
-      // (0.117.1) forwards it: the SDK's `errorToResult` makes the thrown
-      // `Error` a `-32603` and keeps the sentence in `data.details`.
+      // account is not entitled to (`fable_unavailable`), captured at 0.81.2
+      // and not re-measured at 0.117.1: the SDK's `errorToResult` makes the
+      // thrown `Error` a `-32603` and keeps the sentence in `data.details`.
       if (value === refusedForAccount()) {
         const name = MODEL_ROWS.find(row => row.value === value)?.name ?? value
         refuse(id, -32603, "Internal error", {

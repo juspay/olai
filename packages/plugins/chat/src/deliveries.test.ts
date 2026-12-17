@@ -582,8 +582,7 @@ describe("a plugin's words and the interruption", () => {
   test("a doorbell's words wait for the turn to end, and the interruption stays on offer", async () => {
     const chat = await panel()
     await closing(chat, async () => {
-      // The control is on offer: this agent advertises the gesture and nothing
-      // has queued in this conversation.
+      // The control is on offer: this agent advertises the gesture.
       await until("the handshake", () => talking(chat)?.steers === true)
 
       await run(chat.send("wait:1200", [], []))

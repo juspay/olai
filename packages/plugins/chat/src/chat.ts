@@ -824,9 +824,9 @@ interface Bound {
   /** The version of the fetched copy it started on ({@link Prepared.version}). */
   readonly version: string | null
   /** Where this conversation compacts given the window its agent states: the
-   *  engine's answer for the choice this bring-up opened it with; `null` when
-   *  this chat told the engine nothing. */
-  readonly point: Compaction["point"] | null
+   *  engine's answer for the choice this bring-up opened it with, or the
+   *  window the agent states when this chat told it nothing. */
+  readonly point: Compaction["point"]
 }
 
 /** {@link PanelOptions.prepare}'s answer: the row to spawn, and the version of
@@ -970,20 +970,21 @@ const remembranceLost = (failure: AcpAgent.MemoryFailure): string =>
  * WHAT ONE BRING-UP OPENS THIS ROW WITH — its registered leg and adapter, or,
  * when this chat decides where to compact ({@link PanelOptions.compactAt}) and
  * the engine can be told ({@link Installed.compacting}), the engine's own
- * answer for that choice: the leg it opens with, the point that leg makes
- * Claude Code compact, and the adapter with the variables the engine names
- * taken away AS WELL AS its own — the engine's `unset` is extended, never
- * replaced, so what it strips for every spawn is still stripped.
+ * answer for that choice: the leg it opens with, the point that leg makes the
+ * agent compact, and the adapter with the variables the engine names taken
+ * away AS WELL AS its own — the engine's `unset` is extended, never replaced,
+ * so what it strips for every spawn is still stripped.
  *
  * Either half missing is the row as registered — `null` (the switch off) or an
- * engine that cannot be told — so nothing is said about compaction and the
- * point is `null`.
+ * engine that cannot be told — and where it compacts is then the window the
+ * agent states.
  */
 const openingOf = (
   row: Installed,
   compactAt: CompactAt | null,
-): Pick<Installed, "leg" | "adapter"> & { readonly point: Compaction["point"] | null } => {
-  if (compactAt === null || row.compacting === undefined) return { leg: row.leg, adapter: row.adapter, point: null }
+): Pick<Installed, "leg" | "adapter"> & { readonly point: Compaction["point"] } => {
+  if (compactAt === null || row.compacting === undefined)
+    return { leg: row.leg, adapter: row.adapter, point: (window) => window }
   const told = row.compacting.at(compactAt)
   return {
     leg: told.leg,
@@ -993,11 +994,11 @@ const openingOf = (
 }
 
 /** What a panel is told about the context: how much is used, and where it
- *  stops growing — the compaction point this chat told the agent, or the
- *  window the agent states when this chat told it nothing. The one place the
- *  limit is worked out. */
-const limited = (usage: Usage | null, point: Bound["point"]): ChatState["usage"] =>
-  usage === null ? null : { used: usage.used, limit: point === null ? usage.size : point(usage.size) }
+ *  stops growing. The one place the limit is worked out: `point` is the
+ *  engine's answer for the choice this chat opened with, or the window the
+ *  agent states when this chat told it nothing. */
+const limited = (usage: Usage | null, point: Compaction["point"]): ChatState["usage"] =>
+  usage === null ? null : { used: usage.used, limit: point(usage.size) }
 
 /**
  * THE ONE ENTRY FOR OLAI'S OWN SERVER — an `HttpServer` for the row's spelling.

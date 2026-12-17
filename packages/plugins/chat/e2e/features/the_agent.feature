@@ -2410,9 +2410,9 @@ Feature: Talking to a node agent
   @scratch:chat
   Scenario: A model the account is not entitled to says so, in the agent's words
     # The pinned Claude adapter answers every refused switch with
-    # -32603 "Internal error" and keeps the CLI's sentence in `data.details`.
-    # The person reads the sentence — never the code word — and nothing else
-    # moves.
+    # -32603 "Internal error" and keeps the CLI's sentence in `data.details`
+    # (captured at 0.81.2, not re-measured at 0.117.1). The person reads the
+    # sentence — never the code word — and nothing else moves.
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     Given the signed-in account may not use the model "fable"
