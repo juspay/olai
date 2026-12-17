@@ -1,9 +1,9 @@
 /**
  * A STEP READS THE PAGE THROUGH ONE OF TWO NAMES, and this holds it.
  *
- * Going to a place opens a tab of its own, and a tab behind keeps its page
+ * Going to a place opens a lane of its own, and a lane behind keeps its page
  * drawn, out of sight. A step that looks for a row, a document or a chat with
- * `page.locator` finds the first one in the WINDOW, which may be the copy a tab
+ * `page.locator` finds the first one in the WINDOW, which may be the copy a lane
  * behind still holds: it presses something nobody can see, or reads words the
  * reader is not looking at, and passes or fails for that. So the world names
  * the two readings (`support/world.ts`):

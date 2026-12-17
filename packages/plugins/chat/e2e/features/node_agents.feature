@@ -20,6 +20,9 @@ Feature: A node with an `agent-session` property IS an agent
   one of each: eight node agents nobody has started a session for, and one whose
   property names the conversation its serve opens.
 
+  Background:
+    When I narrow the window
+
   @corpus:lanes
   Scenario: The roster is the query, and nothing else
     # Nine rows carry `agent-session` on this board and six do not. The roster
@@ -423,6 +426,7 @@ Feature: A node with an `agent-session` property IS an agent
 
   @corpus:lanes
   Scenario: A node agent's panel offers a fresh session, labelled with what it means
+    Given I narrow the window to a phone's width
     # The affordance the panel owed a person and did not have. Its label says
     # what a fresh session keeps — the memory is the subtree, and a fresh
     # session reads it — and the question it asks before starting says what
@@ -444,6 +448,7 @@ Feature: A node with an `agent-session` property IS an agent
 
   @agent-stored @scratch:lanes
   Scenario: A node agent whose conversation the engine has lost can still be got out of
+    Given I narrow the window to a phone's width
     # THE TRAP, and it is a trap rather than a refusal: every part of it is
     # working as designed and the person cannot move.
     #
@@ -686,7 +691,8 @@ Feature: A node with an `agent-session` property IS an agent
 
   @agent-stored @scratch:lanes
   Scenario: A node tied to a stored conversation has the session controls immediately
-    Given I open the outline "lanes.olai"
+    Given I narrow the window to a phone's width
+    And I open the outline "lanes.olai"
     And node "lane-fresh" in "lanes.olai" is tied to the stored "claude" conversation "the last conversation"
     When I press the agent "lane-fresh"
     And I open the fold history
@@ -739,6 +745,7 @@ Feature: A node with an `agent-session` property IS an agent
     Then the chat page is about the node "door-live" named "watch the connector" in "lanes.olai"
     And the Chats row "door-live" is current
     When I open the fold history
+    And I press Model & controls on the chat page
     Then the panel offers a fresh session, saying "nothing under it yet"
 
   @scratch:lanes

@@ -15,6 +15,7 @@ Feature: The outline and the chat point at each other
 
   Background:
     Given I open the outline "house.olai"
+    And I narrow the window
     # The write these scenarios press is so often a DONE mark, and the row it
     # is about must still be on the page to land on — done-hidden's landing
     # half (`@olai/web`'s `fold/landing.ts`) is its own ruling, not this

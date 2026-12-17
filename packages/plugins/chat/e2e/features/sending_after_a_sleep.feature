@@ -101,15 +101,19 @@ Feature: Sending to a chat put to sleep wakes it
   Scenario: A send from the fold of a chat put to sleep wakes it
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
+    And I narrow the window
     When I open the "claude" agent on node "hinges"
     And the node agent's fold is ready
     And I ask the agent "the hinges are brass"
     Then the agent has answered "the hinges are brass" exactly once
     And I mark the page
+    When I open another browser tab
+    And I open the address "/chats"
     When I open the Chats menu of "hinges"
     And I choose "Put to sleep" from the Chats menu
     Then the agent "hinges" stands "asleep"
-    When I ask the agent "after the sleep"
+    When I use the original browser tab
+    And I ask the agent "after the sleep"
     Then the agent has answered "after the sleep" exactly once
     And the agent has answered "the hinges are brass" exactly once
     And the chat shows no refusal

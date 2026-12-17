@@ -160,7 +160,7 @@ Feature: The palette is a modal the browser owns
     And I open the node "install"
     When I press the palette shortcut
     And I choose "Move to Trash" from the palette
-    Then the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash in the sidebar."
+    Then the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash."
     When I press the palette scrim
     Then the palette is not asking anything
     And the command palette is open

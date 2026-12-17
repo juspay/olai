@@ -12,8 +12,6 @@
  *   - the WEIGHT of an unread row's name, which `data-unread` cannot claim —
  *     the mark a reader actually sees is the type, and an attribute that said
  *     `true` over a row drawn at 400 would pass every assertion in the suite;
- *   - the folded sidebar's strip of chats, which is the same list one column
- *     narrower and has no steps at all;
  *   - a note whose front matter carries a key olai no longer reads, and the
  *     bytes of it afterwards.
  *
@@ -38,11 +36,6 @@ import { chatRow, CHATS_ROSTER, seatedChat } from "../chats_rows.ts";
 const NAME = selector(TESTID.chatName);
 const ASLEEP_FOLD = selector(TESTID.agentAsleepFold);
 const WORKING_FOR = selector(TESTID.agentWorkingFor);
-const RAIL_CHAT = selector(TESTID.railChat);
-
-/** One chat's mark on the folded column's strip. */
-const markOf = (world: OlaiWorld, name: string) =>
-  world.wholeWindow().locator(`${RAIL_CHAT}${attr("data-agent", world.nodeId(name))}`);
 
 // ── the Asleep line ────────────────────────────────────────────────────
 //
@@ -175,87 +168,6 @@ Then("the open row reads {string}", async function (this: OlaiWorld, text: strin
   const editor = this.frontLane().locator(`${TITLE_EDITOR}:visible`).first();
   await editor.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   assert.strictEqual(await editor.inputValue(), text, "the line that was being written");
-});
-
-// ── the same list, one column narrower ─────────────────────────────────
-//
-// With the sidebar folded to its strip of icons every chat holding a seat
-// keeps a mark on it (`../../src/browser/agents/ChatsRail.tsx`), in the list's
-// own order. NO `showChats()` in any of these: expanding the column is
-// exactly the state these steps are about not being in.
-
-Then("the Chats strip holds {string}", async function (this: OlaiWorld, names: string) {
-  const wanted = names.split(" ").filter((one) => one !== "").map((one) => this.nodeId(one)).join(" ");
-  await this.waitUntil(
-    async () =>
-      (await this.wholeWindow().locator(RAIL_CHAT).evaluateAll((marks) =>
-        marks.map((mark) => mark.getAttribute("data-agent"))
-      )).join(" ") === wanted,
-    `the folded column's strip to hold ${wanted}`,
-  );
-});
-
-Then("the Chats strip holds no chats", async function (this: OlaiWorld) {
-  await this.waitUntil(
-    async () => (await this.wholeWindow().locator(RAIL_CHAT).count()) === 0,
-    "the folded column's strip to hold no chats",
-  );
-});
-
-/** HOW A STANDING IS SAID, in the words the app draws (`roster.ts`'s `LOOK`)
- *  — written out here rather than imported, because a test that read the same
- *  table the page reads would pass whatever that table said. */
-const SAID: Record<string, string> = {
-  "needs-you": "Needs you",
-  working: "Working…",
-  waking: "Starting…",
-  idle: "Idle",
-  gone: "Not running",
-  asleep: "Asleep",
-  unbound: "No agent",
-};
-
-/** THE STANDING A READER WITH NO COLUMN GETS: the mark's own name carries it,
- *  since the dot beside the glyph is the only other place it is said and a dot
- *  is not read out. The dot must also be DRAWN — asserted off the painted box
- *  rather than off `data-standing`, which a stylesheet that dropped the dot
- *  would still satisfy. */
-Then("the Chats strip mark {string} stands {string}", async function (this: OlaiWorld, name: string, standing: string) {
-  const mark = markOf(this, name);
-  await mark.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  const said = SAID[standing];
-  assert.ok(said !== undefined, `no words for the standing ${standing}`);
-  await this.waitUntil(
-    async () => (await mark.getAttribute("aria-label"))?.endsWith(`, ${said}`) === true,
-    `the strip's mark for ${name} to be named "…, ${said}", and it is named ${JSON.stringify(await mark.getAttribute("aria-label"))}`,
-  );
-  assert.strictEqual(await mark.getAttribute("data-standing"), standing, `the strip's mark for ${name}`);
-  const dot = mark.locator(selector(TESTID.railChatDot));
-  await dot.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  const painted = await dot.evaluate((one) => {
-    const box = one.getBoundingClientRect();
-    const style = getComputedStyle(one);
-    return { width: box.width, height: box.height, background: style.backgroundColor, border: style.borderTopWidth };
-  });
-  assert.ok(painted.width > 0 && painted.height > 0, `the strip's dot for ${name} has no box: ${JSON.stringify(painted)}`);
-  const filled = painted.background !== "rgba(0, 0, 0, 0)" && painted.background !== "transparent";
-  assert.ok(filled || parseFloat(painted.border) > 0, `the strip's dot for ${name} is not painted: ${JSON.stringify(painted)}`);
-});
-
-/** ...and the first half of that name, which is what the chat is called: the
- *  button's own label, and the tip the pointer finds. */
-Then("the Chats strip mark {string} is named {string}", async function (this: OlaiWorld, name: string, label: string) {
-  const mark = markOf(this, name);
-  await mark.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  const said = await mark.getAttribute("aria-label");
-  assert.ok(said?.startsWith(`${label}, `) === true, `the strip's mark for ${name} is named ${JSON.stringify(said)}`);
-});
-
-When("I press the Chats strip mark {string}", async function (this: OlaiWorld, name: string) {
-  const mark = markOf(this, name);
-  await mark.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  this.activeAgent = name;
-  await this.press(mark);
 });
 
 // ── every way of opening a row ─────────────────────────────────────────

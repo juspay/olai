@@ -115,6 +115,7 @@ Feature: The chat on a phone
     And there should be no page errors
 
   Scenario: On a desktop a node's typing box stays put as the page scrolls up from its end
+    When I narrow the window
     Given I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
@@ -222,6 +223,7 @@ Feature: The chat on a phone
   # ...and in a fold, which scrolls inside itself: the way back stands over
   # the fold's own last lines, and takes the fold, not the page, to its end.
   Scenario: In a fold Latest stands over its last lines and takes the fold back to its end
+    When I narrow the window
     Given I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
@@ -697,6 +699,7 @@ Feature: The chat on a phone
   # The row is the last of a long list, so its fold stands far enough down
   # the page that a list opened above its line has room for every row.
   Scenario: On a desktop a fold's model list opened at the foot of the window is whole and on screen
+    When I narrow the window
     Given I rewrite "house.olai" as:
       """
       {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
@@ -756,7 +759,7 @@ Feature: The chat on a phone
     When I ask the agent "hello"
     And the agent is idle
     When I open the address "/chats"
-    Then the address is "/chats"
+    Then the Chats page is open
     And the Chats row "plan-chat" keeps Say clear of its time
     And there should be no page errors
 
@@ -764,6 +767,16 @@ Feature: The chat on a phone
 
   # IN EVERY STATE THE PAGE DRAWS: the door of an item with no chat yet, the
   # conversation, and the note that went while its chat was open.
+  @phone
+  Scenario: On a phone a chat's page offers the way back to Chats
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    When I open the address "/chat/notes/plan.md"
+    Then the chat page offers to chat about "plan"
+    When I press the chat page's way back to Chats
+    Then the address is "/chats"
+    And the Chats page is open
+    And there should be no page errors
+
   @phone
   Scenario: On a phone a chat's page draws no thumb bar, with a door, a conversation or a lost note
     Given the vault holds "notes/plan.md" saying "# Plan"
@@ -789,7 +802,7 @@ Feature: The chat on a phone
     Then the note "notes/plan.md" carries a chat as "plan-chat"
     And the chat page conversation is ready
     And there is no thumb bar
-    When I press the chat's name on its page
+    When I alt-click the chat's name on its page
     Then the pane tabs read "plan · chat | plan"
     And pane 1 is focused
     And the thumb bar is drawn

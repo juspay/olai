@@ -16,14 +16,20 @@
  * the panes out, so what a press opens is described in one place.
  */
 import { Then, When } from "@olai/tests/harness/runner.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
+import { selector } from "@olai/web/testlib";
 import { attr, HYDRATION_TIMEOUT, PANE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
-import { chatRow } from "../chats_rows.ts";
+import { revealChat } from "../chats_rows.ts";
 import { chatPageConversationIsReady } from "./chat_page_steps.ts";
 
+When("I show the Chats list", async function (this: OlaiWorld) {
+  await this.showChats();
+});
+
 When("I alt-click the Chats row {string}", async function (this: OlaiWorld, name: string) {
-  const row = await chatRow(this, this.nodeId(name));
+  const row = await revealChat(this, this.nodeId(name));
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   this.activeAgent = name;
   await this.press(row, "click", ["Alt"]);
@@ -42,7 +48,13 @@ Then("the chat {string} is open as a press opens it", async function (this: Olai
   );
   await this.paneShows(0, `/chat/${this.nodeId(name)}`);
   await this.expectAttribute(`${PANE}${attr("data-pane", "0")}`, "data-pane-focused", "true", "pane 0");
-  await chatPageConversationIsReady(this);
+  const here = this.frontLane().locator(`${selector(PLUGIN_TESTID.chatPage)}${attr("data-item", this.nodeId(name))}`);
+  const foot = here.locator(selector(PLUGIN_TESTID.agentPageFoot));
+  const about = here.locator(selector(PLUGIN_TESTID.chatAbout));
+  await this.waitUntil(async () => await foot.count() > 0 || await about.isVisible().catch(() => false),
+    "the chat page to draw its conversation or its door", HYDRATION_TIMEOUT);
+  if (await foot.count() > 0) await chatPageConversationIsReady(this);
+  else await about.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 });
 
 /**

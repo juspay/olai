@@ -235,7 +235,7 @@ Feature: Mail and Calendar from Google on the Now page
     And the fake mailbox receives thread "t-oak" titled "oak samples" from "bob@olai.example.com" at "2026-08-12T11:00:00Z" saying "The oak samples came this morning."
     And I close the plugins panel
     And I open the address "/"
-    Then the sidebar has no Now entry
+    Then the header names the rooms "Files Chats"
     And the fake Google received no call since
     And there should be no page errors
 

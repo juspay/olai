@@ -1,14 +1,14 @@
 @scratch:good
 Feature: Unfinished outline rows survive an unrelated plugin change
-  Scenario: Navigating another phone tab preserves the inactive outline skeleton
-    Given I open the address "/s/house.olai/house.olai"
+  Scenario: Switching to another phone tab preserves the inactive outline skeleton
+    Given I open the address "/s/house.olai/garden.olai"
     When I shrink the window to a phone
     And I click the title of "handles"
     And I press "Enter"
     Then a new row is being typed
     When I tap pane tab 1
-    And I click the outline "garden.olai"
-    And I tap pane tab 0
+    Then 0 new rows are being typed
+    When I tap pane tab 0
     Then a new row is being typed
     When I click the first new row
     And I type "surviving row"
@@ -109,5 +109,8 @@ Feature: Unfinished outline rows survive an unrelated plugin change
     Then a new row is being typed
     When I alt-click the outline "garden.olai"
     Then there are 2 panes
-    And 1 new rows are being typed
+    And pane 1 is focused
+    And 0 new rows are being typed in pane 1
+    When I focus pane 0
+    Then 1 new rows are being typed
     And there should be no page errors

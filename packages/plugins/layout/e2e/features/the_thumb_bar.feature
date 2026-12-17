@@ -38,7 +38,7 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
 
   @phone
   Scenario: Now and Files are one tap away, and the one open is lit
-    Given I open the outline "house.olai"
+    Given I open the address "/files"
     Then the thumb "Files" is current
     And the thumb "Now" is not current
     When I tap the thumb "Now"
@@ -46,9 +46,14 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And the thumb "Now" is current
     And the thumb "Files" is not current
     When I tap the thumb "Files"
-    Then the address is "/house.olai"
+    Then the address is "/files"
+    And the Files list is the page
     And the thumb "Files" is current
     And the thumb "Now" is not current
+    When I press the file "house.olai" in the Files page
+    Then the address is "/house.olai"
+    When I go back
+    Then the address is "/files"
     And there should be no page errors
 
   @phone

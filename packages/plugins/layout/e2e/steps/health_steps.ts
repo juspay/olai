@@ -188,6 +188,6 @@ Then("the desktop header holds only its calm controls", async function (this: Ol
       "a status readout belongs in the health popover",
   );
   assert.ok(standing.includes(TESTID.health), `the bar has no health dot: ${JSON.stringify(standing)}`);
-  assert.ok(await chrome.locator(HEADER_SEARCH_OPEN).isVisible(), `the bar has no search door: ${JSON.stringify(standing)}`);
+  assert.ok(await this.wholeWindow().locator(APP_HEADER).locator(HEADER_SEARCH_OPEN).isVisible(), `the bar has no search door: ${JSON.stringify(standing)}`);
   assert.equal(await chrome.locator(PREFS_TRIGGER).count(), 0, "the preferences door stands in the bar rather than in the dot's list");
 });

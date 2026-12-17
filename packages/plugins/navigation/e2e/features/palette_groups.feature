@@ -41,4 +41,7 @@ Feature: The palette groups its rows under headings
     Then the palette sections are "Commands, Chats, Capture"
     When I press "ArrowDown"
     Then the palette's active row is "New outline"
+    And the palette's active row is a row, not a heading
+    When I press "Enter"
+    Then the palette placeholder is "notes/plan"
     And there should be no page errors

@@ -33,6 +33,17 @@ Feature: The Now page draws the chat that updates it, and a message there is ans
     And the Now chat draws no update as my message
     And there should be no page errors
 
+  Scenario: A chat started on a row after Now was updated starts empty
+    Given the agent answers Now with "one-list"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "list full"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "alcove"
+    And the node agent's fold is ready
+    Then the chat is empty
+    And there should be no page errors
+
   Scenario: With no agent picked there is no card, and the line asks for one
     When I open the app
     Then the Now agent line reads "pick"

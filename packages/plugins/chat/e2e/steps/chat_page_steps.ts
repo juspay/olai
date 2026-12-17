@@ -154,6 +154,10 @@ Then("the chat page conversation is ready", async function (this: OlaiWorld) {
   await chatPageConversationIsReady(this);
 });
 
+When("I press the chat page's way back to Chats", async function (this: OlaiWorld) {
+  await this.frontLane().getByRole("link", { name: "Chats", exact: true }).first().click();
+});
+
 // ── the door on a page whose item has no chat yet ──────────────────────
 
 Then("the chat page offers to chat about {string}", async function (this: OlaiWorld, name: string) {

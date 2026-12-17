@@ -154,7 +154,7 @@ Feature: The ⌘K palette writes
     Given I open the node "install"
     When I press the palette shortcut
     And I choose "Move to Trash" from the palette
-    Then the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash in the sidebar."
+    Then the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash."
     And "house.olai" holds a node titled "install the cabinets"
 
   Scenario: The question takes the caret, and Tab stays inside the modal

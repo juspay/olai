@@ -66,11 +66,25 @@ Then(
   "the tab is titled what the manifest names the app",
   async function (this: OlaiWorld) {
     const named = await servedName(this);
+    const wanted = `Now · ${named}`;
     // Waited for, not read: the word crosses on `app.get` after the socket
     // is up, and `I open the app` mounts the page without waiting for it.
     await this.waitUntil(
-      async () => (await this.page.title()) === named,
-      `the tab's title to become "${named}"`,
+      async () => (await this.page.title()) === wanted,
+      `the tab's title to become "${wanted}"`,
+      POLL_TIMEOUT,
+    );
+  },
+);
+
+Then(
+  "the document is titled {string} before the app's name",
+  async function (this: OlaiWorld, page: string) {
+    const named = await servedName(this);
+    const wanted = `${page} · ${named}`;
+    await this.waitUntil(
+      async () => (await this.page.title()) === wanted,
+      `the document's title to become "${wanted}"`,
       POLL_TIMEOUT,
     );
   },

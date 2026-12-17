@@ -51,7 +51,7 @@ Feature: An agent is offered only where one can start
     When I open the node menu of "order"
     Then chat's "Start an agent" in the node menu runs at once
     When I choose "Start an agent" from the node menu
-    Then node agent "order" is unfolded
+    Then the conversation on node agent "order" appears
     And the header names the agent "claude"
 
   @codex @scratch:chat
@@ -62,7 +62,7 @@ Feature: An agent is offered only where one can start
     When I open the node menu's "Start an agent" agents
     Then the node menu's "Start an agent" offers the agents "Claude Code|Codex"
     When I pick "Codex" in the "Start an agent" submenu of the node menu
-    Then node agent "order" is unfolded
+    Then the conversation on node agent "order" appears
     And the header names the agent "codex"
     And there should be no page errors
 
@@ -74,7 +74,7 @@ Feature: An agent is offered only where one can start
     Then the node menu's "Start an agent" offers the agents "Claude Code|Codex"
     When I press "ArrowDown"
     And I press Enter on "Codex" in the node menu's agents
-    Then node agent "order" is unfolded
+    Then the conversation on node agent "order" appears
     And the header names the agent "codex"
 
   @no-agent @scratch:chat
@@ -166,5 +166,5 @@ Feature: An agent is offered only where one can start
     Then the agent start pill on "order" is visible
     And the agent start pill on "install" is visible
     When I tap the agent start pill on "order"
-    Then node agent "order" is unfolded
+    Then the conversation on node agent "order" appears
     And there should be no page errors

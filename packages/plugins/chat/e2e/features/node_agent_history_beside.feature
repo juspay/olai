@@ -1,9 +1,8 @@
 @scratch:chat
-Feature: A chat's own tab opens its earlier chats
-  A press on a Chats row opens the chat's own desk — the node zoomed on the
-  left and the conversation on its right — and the conversation's CHAT pill
-  opens the same list of earlier chats there as it does in the fold under the
-  row. Picking one opens it on the page in front.
+Feature: A chat's own page opens its earlier chats
+  A press on a Chats row opens the chat's own page, and the conversation's
+  CHAT pill opens the list of earlier chats there as it does in the fold under
+  the row. Picking one opens it in the page in front.
 
   The fold under the row stays mounted once it has been opened, so the chat is
   drawn in two places at once: the list is one reader's gesture on ONE of them
@@ -26,11 +25,9 @@ Feature: A chat's own tab opens its earlier chats
     Then the agent has answered "cabinet second session" exactly once
     And I remember this conversation as "second"
 
-  Scenario: An earlier chat opens on the chat's own tab, with the fold left open
+  Scenario: An earlier chat opens on the chat's own page, with the fold left open
     When I press the Chats row "install"
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And the panel is in the remembered conversation "second"
     When I open the fold history
     And I open the past session "cabinet first session"
@@ -38,10 +35,10 @@ Feature: A chat's own tab opens its earlier chats
     And the agent has answered "cabinet first session" exactly once
     And there should be no page errors
 
-  Scenario: An earlier chat opens on the chat's own tab with the fold shut first
+  Scenario: An earlier chat opens on the chat's own page with the fold shut first
     When I close the agent fold
     And I press the Chats row "install"
-    Then pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And the panel is in the remembered conversation "second"
     When I open the fold history
     And I open the past session "cabinet first session"

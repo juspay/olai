@@ -128,7 +128,7 @@ export const markScreen = async (world: OlaiWorld): Promise<void> => {
       const took: string[] = [];
       let emptied = false;
       let batch = 0;
-      new MutationObserver((records) => {
+      if (side !== null) new MutationObserver((records) => {
         batch++;
         for (const record of records) {
           if (record.type !== "attributes" || record.attributeName === null) continue;
@@ -142,7 +142,7 @@ export const markScreen = async (world: OlaiWorld): Promise<void> => {
             now: target.getAttribute(record.attributeName),
           });
         }
-      }).observe(side ?? document.body, {
+      }).observe(side, {
         subtree: true,
         childList: true,
         attributes: true,

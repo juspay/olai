@@ -6,10 +6,8 @@
  * `every` and `soon` settings.
  */
 import * as assert from "node:assert";
-import { execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { selector } from "@olai/web/testlib";
@@ -20,7 +18,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { NOW_AGENT_LINE, NOW_ALSO, NOW_EVERY, NOW_LINE, NOW_LINE_DETAIL, NOW_NEED, NOW_NEEDS, NOW_PAGE } from "../selectors.ts";
 
-const WIDGET = `${NOW_PAGE} [data-widget]`;
+const WIDGET = `${NOW_PAGE} [data-widget]:not([data-widget="focus"]):not([data-widget="list"])`;
 
 /** One of the plugin's settings on its row of `_olai/Settings.olai`. */
 const setting = (world: OlaiWorld, key: "every" | "soon", value: string): void => {
@@ -60,29 +58,35 @@ When("the agent holds its next update of Now", function (this: OlaiWorld) {
   writeFileSync(join(this.scratch(), MARKER.holdNow), "");
 });
 
-/** THE ACCEPTED DRAFT, read from the server: focus and list widgets have no
- *  cells of their own on the page now, so the DOM alone cannot name them. */
-const run = promisify(execFile);
-export const draftWidgets = async (world: OlaiWorld): Promise<ReadonlyArray<string>> => {
-  const bin = process.env.OLAI_BIN;
-  assert.ok(bin !== undefined && bin !== "", "these steps read the app's own olai binary; set OLAI_BIN");
-  const { stdout } = await run(bin, ["surface", "now", "read", "--url", world.baseUrl], {
-    env: { ...process.env, OLAI_SURFACE_URL: "http://127.0.0.1:1" },
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  const reading = JSON.parse(stdout) as { readonly widgets: ReadonlyArray<{ readonly kind: string; readonly width: string }> };
-  return reading.widgets.map((one) => `${one.kind} ${one.width}`);
+/** WHAT THE PAGE DRAWS, in the agent's order: each widget cell as
+ *  `kind width` with its `data-at`, and the Needs-you rows of a focus or list
+ *  widget by the widget they first belong to (`data-at`). */
+export const pageWidgets = async (world: OlaiWorld): Promise<{
+  readonly cells: ReadonlyArray<{ readonly at: number; readonly kind: string; readonly width: string }>;
+  readonly needs: ReadonlyArray<{ readonly at: number; readonly id: string }>;
+}> => {
+  const cells = await world.wholeWindow().locator(`${NOW_PAGE} [data-widget]:not([data-widget="focus"]):not([data-widget="list"]), ${NOW_PAGE} [data-declared-widget]`).evaluateAll((all) =>
+    all.map((one) => ({ at: Number(one.getAttribute("data-at")), kind: one.getAttribute("data-widget") ?? one.getAttribute("data-declared-widget") ?? "", width: one.getAttribute("data-width") ?? "" })));
+  const needs = await world.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED}`).evaluateAll((all) =>
+    all.map((one) => ({ at: Number(one.getAttribute("data-at")), id: one.getAttribute("data-line-id") ?? "" })));
+  return { cells, needs };
 };
 
 /** The widgets, in the agent's order, each as `kind width`. */
 Then("Now's widgets are {string}", async function (this: OlaiWorld, wanted: string) {
   const want = wanted.split(",").map((one) => one.trim());
-  let seen: ReadonlyArray<string> = [];
+  let seen: Array<string> = [];
   await this.waitUntil(async () => {
-    try {
-      seen = await draftWidgets(this);
-    } catch {
-      return false;
+    const { cells, needs } = await pageWidgets(this);
+    const ats = new Set([...cells.map((one) => one.at), ...needs.map((one) => one.at)]);
+    if (ats.size !== want.length) return false;
+    const seenCells = new Map(cells.map((one) => [one.at, one] as const));
+    seen = [];
+    for (let at = 0; at < want.length; at += 1) {
+      const [kind = "", width = ""] = want[at]!.split(" ");
+      const cell = seenCells.get(at);
+      if (cell === undefined || cell.kind !== kind || cell.width !== width) return false;
+      seen.push(`${cell.kind} ${cell.width}`);
     }
     return JSON.stringify(seen) === JSON.stringify(want);
   }, `Now's widgets to be ${wanted}`).catch((error: unknown) => {
@@ -93,7 +97,7 @@ Then("Now's widgets are {string}", async function (this: OlaiWorld, wanted: stri
 /** The kinds in one place of the board (top, main or side), in the agent's order. */
 Then("Now's {word} holds {string}", async function (this: OlaiWorld, seat: string, wanted: string) {
   const want = wanted.split(",").map((one) => one.trim());
-  const cells = this.wholeWindow().locator(`${NOW_PAGE} [data-widget]${attr("data-seat", seat)}`);
+  const cells = this.wholeWindow().locator(`${NOW_PAGE} [data-widget]:not([data-widget="focus"]):not([data-widget="list"])${attr("data-seat", seat)}`);
   let seen: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
     seen = (await cells.evaluateAll((all) => all.map((one) => ({
@@ -116,26 +120,19 @@ Then("Now shows no widget", async function (this: OlaiWorld) {
 Then("widget {int} on Now holds {string}", async function (this: OlaiWorld, n: number, labels: string) {
   const want = labels.split(",").map((one) => one.trim());
   const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
-  const rows = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED} .now-need-label`);
+  const needs = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED}${attr("data-at", String(n - 1))} .now-need-label`);
   await this.waitUntil(async () => {
     if ((await widget.count()) > 0) {
       return JSON.stringify((await widget.locator(".wk-label").allInnerTexts()).map(oneLine)) === JSON.stringify(want);
     }
-    const seen = (await rows.allInnerTexts()).map(oneLine);
-    let at = 0;
-    for (const label of want) {
-      const found = seen.indexOf(label, at);
-      if (found < 0) return false;
-      at = found + 1;
-    }
-    return true;
+    return JSON.stringify((await needs.allInnerTexts()).map(oneLine)) === JSON.stringify(want);
   }, `widget ${n} on Now to hold ${labels}`);
 });
 
 /** ...and the words in it (a headline, a reason, a caption, a count). */
 Then("widget {int} on Now says {string}", async function (this: OlaiWorld, n: number, said: string) {
   const widget = this.wholeWindow().locator(`${WIDGET}${attr("data-at", String(n - 1))}`);
-  const needs = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS}`);
+  const needs = this.wholeWindow().locator(`${NOW_PAGE} ${NOW_NEEDS} ${NOW_NEED}${attr("data-at", String(n - 1))}`);
   // The words as read, whatever case a stylesheet draws them in.
   await this.waitUntil(async () => {
     const where = (await widget.count()) > 0 ? widget : needs;

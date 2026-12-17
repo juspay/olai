@@ -2,6 +2,7 @@
 Feature: A node agent keeps its session navigation while reading history
   Background:
     Given I open the outline "lanes.olai"
+    And I narrow the window
     And node "lane-fresh" in "lanes.olai" is tied to the stored "claude" conversation "the last conversation"
     When I press the agent "lane-fresh"
 

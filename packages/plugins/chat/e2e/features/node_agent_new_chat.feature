@@ -162,7 +162,8 @@ Feature: A new chat asks which node or note, then what to say, inside the palett
   Scenario: Here is the note the focused pane is reading
     Given the vault holds "notes/plan.md" saying "The kitchen plan."
     And I open the document "notes/plan.md"
-    When I press new chat in Chats
+    When I press the palette shortcut
+    And I open new chat from the palette
     Then the new chat items are "notes/plan.md"
     And the palette sections are "Here"
     And there should be no page errors
@@ -266,7 +267,8 @@ Feature: A new chat asks which node or note, then what to say, inside the palett
 
   Scenario: An item that vanishes between choosing and sending refuses and keeps the words
     Given I open the outline "house.olai"
-    When I press new chat in Chats
+    When I press the palette shortcut
+    And I open new chat from the palette
     And I type "order the new" into the palette
     And I choose the new chat item "order"
     And I type new chat draft "keep after trash"
@@ -341,7 +343,9 @@ Feature: A new chat asks which node or note, then what to say, inside the palett
     And the agent is released
     Then new chat in Chats is not starting
     # THE SERVER DELIVERS THE FIRST MESSAGE, so leaving the palette does not
-    # lose the words — and nothing navigated, because nobody is looking.
+    # lose the words.
+    When I click the outline "house.olai"
+    And I unfold node agent "hinges"
     And the item "hinges" carries a chat on "claude"
     And the agent has answered "keep this first message" exactly once
     And there should be no page errors

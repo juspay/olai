@@ -631,6 +631,7 @@ Feature: Talking to a node agent
 
   @agent-stored @scratch:chat
   Scenario: A stored conversation refused after restart can be retried
+    When I narrow the window
     Given node "kitchen" in "house.olai" is tied to the stored "claude" conversation "the last conversation"
     When I press the agent "kitchen" in its outline
     And the node agent's fold is ready
@@ -2284,7 +2285,8 @@ Feature: Talking to a node agent
 
   @scratch:chat
   Scenario: A background task the agent armed is visible from where the reader is, and so is its death
-    When I open the "claude" agent on node "kitchen"
+    When I narrow the window
+    And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     # The incident this is about: an orchestrator armed
     # `kolu watch --states waiting,awaiting --nag 10m` as a persistent Monitor
@@ -2501,7 +2503,8 @@ Feature: Talking to a node agent
 
   @scratch:chat
   Scenario: Claude's olai write has its title, outline, clickable story and one reply
-    When I open the "claude" agent on node "kitchen"
+    When I narrow the window
+    And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "done order"
     Then the chat shows a tool call named "Mark done"

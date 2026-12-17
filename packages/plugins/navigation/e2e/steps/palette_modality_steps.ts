@@ -119,18 +119,11 @@ When("I press where the filter box is", async function (this: OlaiWorld) {
   assert.ok(behind !== null, "the filter box is not on screen, so there is nothing to aim at");
   const sheet = await this.wholeWindow().locator(PALETTE).boundingBox();
   assert.ok(sheet !== null, "the palette is not on screen");
-  const points = [
-    { x: behind.x + behind.width / 2, y: behind.y + behind.height / 2 },
-    { x: behind.x + 4, y: behind.y + behind.height / 2 },
-    { x: behind.x + behind.width - 4, y: behind.y + behind.height / 2 },
-    { x: behind.x + behind.width / 2, y: behind.y + 2 },
-    { x: behind.x + behind.width / 2, y: behind.y + behind.height - 2 },
-  ];
-  const at = points.find((point) =>
-    point.x < sheet.x || point.x > sheet.x + sheet.width ||
-    point.y < sheet.y || point.y > sheet.y + sheet.height,
-  );
-  assert.ok(at !== undefined, "the filter box sits under the palette, so a press there would not be a press past it");
+  // The top-left corner of the filter box: outside the palette sheet, so the
+  // press is aimed past it rather than at it.
+  const at = { x: behind.x + 2, y: behind.y + 2 };
+  assert.ok(at.x < sheet.x || at.x > sheet.x + sheet.width || at.y < sheet.y || at.y > sheet.y + sheet.height,
+    "the filter box sits under the palette, so a press there would not be a press past it");
   await this.page.mouse.click(at.x, at.y);
   await this.waitForFrame();
 });

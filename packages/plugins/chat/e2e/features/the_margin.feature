@@ -20,6 +20,19 @@ Feature: A conversation sits in the page's margin
     Given I open the outline "house.olai"
     Then the page has no margin
 
+  Scenario: The text column keeps its edges as the caret enters a row, with and without a chat
+    Given I open the outline "house.olai"
+    And I show the done nodes
+    When I note the edges of the row "order"
+    And I click the title of "order"
+    Then the row "order" keeps the edges it had
+    When I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    When I note the edges of the row "install"
+    And I click the title of "install"
+    Then the margin holds the conversation
+    And the row "install" keeps the edges it had
+
   Scenario: Moving the caret to a row with no chat leaves the margin without a conversation
     Given I open the outline "house.olai"
     And I show the done nodes
@@ -28,9 +41,7 @@ Feature: A conversation sits in the page's margin
     When I click the title of "order"
     Then the page has a margin
     When I press "ArrowDown"
-    Then the page has a margin
-    And the margin has no conversation
-    And the margin shows the heading "Linked from"
+    Then the page has no margin
 
   Scenario: A zoomed row's page keeps its conversation and backlinks in the margin
     Given I open the outline "garden.olai"
@@ -47,7 +58,9 @@ Feature: A conversation sits in the page's margin
     Given another writer ties a chat to the note "finishes.md" as "finishes-chat"
     When I open the document "finishes.md"
     Then the page has a margin
-    And the margin holds the conversation
+    And the margin shows the chat "finishes-chat" asleep
+    When I press the margin's chat "finishes-chat"
+    Then the margin holds the conversation
     And the margin shows the heading "Linked from"
     And the margin holds the referrers
     And the document's foot draws no referrers
@@ -78,14 +91,53 @@ Feature: A conversation sits in the page's margin
     Then the page has no margin
     And the page's foot holds the backlinks
 
+  Scenario: On a wide page the margin follows the caret and the fold holds no transcript
+    Given I open the outline "house.olai"
+    And I show the done nodes
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    When I click the title of "order"
+    Then the margin holds the conversation
+    And the fold on "order" holds no conversation
+    When I click the title of "install"
+    Then the page has no margin
+    And the fold on "order" holds no conversation
+
+  Scenario: Two wide panes on the same outline draw one transcript
+    Given I make the window wide enough for a split margin
+    And I open the address "/s/house.olai/house.olai"
+    And I show the done nodes
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    When I focus pane 0
+    And I click the title of "order"
+    When I focus pane 1
+    And I click the title of "order"
+    Then there are 2 panes
+    And the whole window draws one conversation
+    And the margin holds the conversation
+    And one margin names the conversation as shown in the margin
+
+  Scenario: The margin's box stays inside the window at 900 tall
+    Given I make the window wide enough for a split margin
+    And the window is 1900 by 900
+    And I open the outline "house.olai"
+    And I show the done nodes
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    When I click the title of "order"
+    Then the margin holds the conversation
+    And the margin has one transcript and one box
+    And Send is at most a line above the foot of the screen
+    And there should be no page errors
+
   Scenario: A conversation open in another pane is not drawn in the margin but named there
     Given I make the window wide enough for a split margin
     And I open the outline "house.olai"
     And I show the done nodes
     And I open the "claude" agent on node "order"
     And the node agent's fold is ready
-    When I click the title of "install"
-    And I open the chat beside the fold on "order"
+    When I open the chat beside from the agent line
     Then there are 2 panes
     When I focus pane 0
     And I click the title of "order"

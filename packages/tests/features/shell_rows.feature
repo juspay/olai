@@ -95,13 +95,13 @@ Feature: The renderer and layout are browser rows
     And I open the plugins panel
     And I switch the plugin "sidebar" off
     And I use the original browser tab
-    Then the sidebar plugin has no rendered column or rail
+    Then the sidebar plugin has no rendered list
     And the node "handles" was never taken away
     When I type "|"
     And I use the other browser tab
     And I switch the plugin "sidebar" on
     And I use the original browser tab
-    Then the sidebar plugin has a rendered column
+    Then the sidebar plugin has a rendered list
     And the node "handles" was never taken away
     When I click away from the editor
     Then "house.olai" holds a node titled "abc|de"

@@ -15,7 +15,8 @@ Feature: A chat is a page of its own
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
-    Then pane 1 is showing "/chat/notes/plan.md"
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page shows no breadcrumb
     And the Chats row "plan-chat" is current
@@ -35,14 +36,11 @@ Feature: A chat is a page of its own
     When I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I press the Chats row "install"
-    Then pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And the chat page is about the node "install" named "install the cabinets" in "house.olai"
     And the chat page shows no breadcrumb
-    And the chat page conversation is ready
     And the chat page offers to put the chat to sleep
-    # A ROW HAS NO FILE, so what the name opens is the row zoomed — and the
-    # press that opened this page put it in the pane on the left already.
-    And the chat's name says "install the cabinets" is shown beside
+    And the chat's name offers to open "install the cabinets"
     And there should be no page errors
 
   # ON A DESKTOP ONLY THE NAME LINE STAYS AT THE TOP of a long conversation,
@@ -54,7 +52,8 @@ Feature: A chat is a page of its own
   # closes it and puts the caret back on the button. Alone, the document
   # scrolls between the two; beside its row, the chat's own column does.
   Scenario: A long chat keeps its name at the top and its status bar on the box, alone and beside its row
-    Given I open the plain node composer for "install"
+    When I narrow the window
+    And I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
     And the agent is idle
@@ -73,12 +72,13 @@ Feature: A chat is a page of its own
     When I press "Escape"
     Then the model and controls panel is shut
     And the caret is back on Model & controls
-    # ...AND BESIDE ITS ROW, where the chat's own column is what scrolls: the
-    # chat's name is the door, and it puts the row's own page on the left.
-    When I press the chat's name on its page
+    # ...AND BESIDE ITS ROW, opened explicitly as a split: the chat's own
+    # column is what scrolls.
+    When I open the address "/s/zoom%2F%23install/chat%2Finstall"
     Then there are 2 panes
     And pane 0 is showing "/zoom/#install"
     And pane 1 is showing "/chat/install"
+    And the chat page conversation is ready
     When I scroll pane 1 to the bottom
     Then the chat page keeps only its name line at the top and its status bar on the box
     When I press Model & controls on the chat page
@@ -96,7 +96,8 @@ Feature: A chat is a page of its own
   # directory allows a pass.
   @sleep-fast
   Scenario: The status bar folds the model, sign-in, strips and close behind Model & controls
-    Given I open the plain node composer for "install"
+    When I narrow the window
+    And I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
     And the agent is idle
@@ -134,8 +135,7 @@ Feature: A chat is a page of its own
     Then the node page conversation is ready for "install"
     And the agent is idle
     When I press the Chats row "install"
-    Then pane 1 is showing "/chat/install"
-    And the chat page conversation is ready
+    Then the chat "install" is open as a press opens it
     When I ask the agent "flood"
     And the agent is idle
     And I scroll the page to its end
@@ -144,36 +144,21 @@ Feature: A chat is a page of its own
     And the chat page draws no status bar
     And there should be no page errors
 
-  Scenario: The chat's name puts the note on the left, names both panes, and then only focuses it
+  Scenario: The chat's name goes to its subject in this pane
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
-    # THE CHAT ALONE, which is what its own address opens.
     When I open the address "/chat/notes/plan.md"
     Then there are 1 panes
-    And the chat's name offers to open "plan" beside
+    And the chat's name offers to open "plan"
     When I press the chat's name on its page
-    Then there are 2 panes
+    Then there are 1 panes
     And pane 0 is showing "/notes/plan.md"
-    And pane 1 is showing "/chat/notes/plan.md"
-    And pane 1 is focused
-    # THE PANES ARE HEADED BY THE NAME: a column headed `/notes/plan.md` or a
-    # row id is a column nobody can tell from the one beside it — and the
-    # chat's column says it is the chat, or these two would read the same word.
-    And pane 0's header reads "plan", and its close button is called "Close plan"
-    And pane 1's header reads "plan · chat", and its close button is called "Close plan · chat"
-    # ...and the conversation came with it: the chat moved, it did not reopen.
+    When I go back
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And the chat page conversation is ready
-    # ONCE THE ITEM IS BESIDE IT the name says so and opens nothing: a second
-    # press would quietly grow a third pane.
-    And the chat's name says "plan" is shown beside
-    When I press the chat's name on its page
-    Then there are 2 panes
-    And pane 0 is focused
     And there should be no page errors
 
-  # ONE PRESS, ONE ENTRY. The name is two acts — this pane becomes the note,
-  # the chat opens to its right — and a Back that undid only half of it left
-  # the reader somewhere they had never been.
   Scenario: The name is one step of history, so Back returns to the chat alone
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
@@ -181,8 +166,8 @@ Feature: A chat is a page of its own
     Then there are 1 panes
     And pane 0 is showing "/chat/notes/plan.md"
     When I press the chat's name on its page
-    Then there are 2 panes
-    And pane 1 is showing "/chat/notes/plan.md"
+    Then there are 1 panes
+    And pane 0 is showing "/notes/plan.md"
     When I go back
     Then there are 1 panes
     And pane 0 is showing "/chat/notes/plan.md"
@@ -258,7 +243,7 @@ Feature: A chat is a page of its own
     And I open the outline "yard.olai"
     And I press the palette shortcut
     And I pick the Agents palette row "install"
-    Then pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And the chat page is about the node "install" named "install the cabinets" in "house.olai"
     And there should be no page errors
 
@@ -274,8 +259,9 @@ Feature: A chat is a page of its own
     Then the chat page is about the node "link-row" named "plan" in "link-row.olai"
     # THE BOX THAT WOULD START ONE says the same word.
     And the chat page offers to chat about "plan"
-    # ...AND SO DOES THE COLUMN, which is read outside the page altogether.
-    When I press the chat's name on its page
+    # ...AND SO DOES THE COLUMN, read outside the page altogether.
+    When I alt-click the chat's name on its page
     Then there are 2 panes
-    And pane 1's header reads "plan · chat", and its close button is called "Close plan · chat"
+    And pane 0's header reads "plan · chat", and its close button is called "Close plan · chat"
+    And pane 1's header reads "plan", and its close button is called "Close plan"
     And there should be no page errors

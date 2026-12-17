@@ -56,6 +56,20 @@ Feature: A press on a chat goes to that chat
     And pane 0 is focused
     And there should be no page errors
 
+  Scenario: Alt on a Chats row opens the conversation in a pane to the right
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    When I open the address "/chats"
+    When I alt-click the Chats row "order"
+    Then there are 2 panes
+    And pane 0 is showing "/chats"
+    And pane 1 is showing "/chat/order"
+    And pane 1 is focused
+    And the chat page conversation is ready
+    And there should be no page errors
+
   # THE OTHER PRESS: the conversation beside what is open — the reader's own
   # column arrangement, with the chat added to it. `Alt` + click and *Open
   # beside* in the row's `•••` are one verb, and the second of them reuses the

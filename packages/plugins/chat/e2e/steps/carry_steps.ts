@@ -60,7 +60,8 @@ Then("no conversation is lit for a carry", async function(this: OlaiWorld) {
 When("I quote the last {string} row into the conversation", async function(this: OlaiWorld, kind: string) {
   const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", kind)}`).last();
   const grip = entry.locator("..").locator(CHAT_GRIP).first();
-  await entry.hover();
+  await grip.scrollIntoViewIfNeeded();
+  await grip.hover();
   const source = await this.box(grip, "transcript grip"), target = await this.box(this.chat(CHAT_INPUT), "composer");
   await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -90,6 +91,11 @@ When("I hold the last {string} transcript row", async function(this: OlaiWorld, 
 When("I hold sidebar file {string}", async function(this: OlaiWorld, path: string) {
   await this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`).scrollIntoViewIfNeeded();
   await this.holdDown(this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`));
+});
+Then("the file {string} is carried", async function(this: OlaiWorld, path: string) {
+  const row = this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`);
+  await this.waitUntil(async () => await row.evaluate((el) => el.closest("[data-carried]") !== null),
+    `the file ${JSON.stringify(path)} to be carried`, POLL_TIMEOUT);
 });
 When("I drop the last message above outline row {string}", async function(this: OlaiWorld, id: string) {
   const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();

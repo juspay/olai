@@ -5,6 +5,10 @@ Feature: An outline is findable by its file name
       """
       {"id":"home-note","ord":"a0","title":"remember the address","desc":"home"}
       """
+    And I rewrite "notes/cabinets.md" as:
+      """
+      A home for the spare handles.
+      """
     And I open the outline "house.olai"
 
   Scenario: The outline is findable by its file name, under Files, and opens the outline
@@ -12,6 +16,7 @@ Feature: An outline is findable by its file name
     And I type "Home" into the palette
     Then the "palette-item" result "Home" has place "Home.olai"
     And node "home-note" ranks before the outline hit "Home.olai"
+    And the hit "Home.olai" ranks before the hit "notes/cabinets.md"
     When I point the palette at outline "Home.olai"
     And I press "Enter"
     Then the sidebar marks the outline "Home.olai" as the one open

@@ -49,6 +49,9 @@ Feature: A node agent tidies its own memory when nobody is looking
   the fixture — and the two scenarios that are about the mark being absent or
   taken off say so themselves.
 
+  Background:
+    When I narrow the window
+
   @scratch:chat @git:repo
   Scenario: A node agent whose memory moved sleeps, and the pass is one commit
     Given the harness keeps distinct sessions on disk

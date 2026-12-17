@@ -18,7 +18,7 @@ Feature: A plugin change keeps the page and says what it is doing
   it.
 
   @shipped-build @agent-stored @scratch:chat
-  Scenario: Switching tabs keeps every row of a long conversation and the connection
+  Scenario: Switching a plugin keeps every row of a long conversation and the connection
     Given I open the outline "house.olai"
     And node "kitchen" in "house.olai" is tied to the stored "claude" conversation "the last conversation"
     When I press the agent "kitchen"
@@ -33,17 +33,17 @@ Feature: A plugin change keeps the page and says what it is doing
     When I mark every element of the "conversation"
     And I watch the connection and the cards
     And I open the plugins panel
-    And I switch the plugin "tabs" off
+    And I switch the plugin "search" off
     Then the "conversation" kept every element it had
     And the connection never left "live"
     And the "Updating plugins…" card went up once
     And the offline overlay never appeared
     And no modal dialog opened
-    When I switch the plugin "tabs" on
+    When I switch the plugin "search" on
     Then the "conversation" kept every element it had
 
   @shipped-build @agent-stored @scratch:chat
-  Scenario: Switching tabs keeps the rows a long conversation draws as it opens
+  Scenario: Switching a plugin keeps the rows a long conversation draws as it opens
     Given I open the outline "house.olai"
     And node "kitchen" in "house.olai" is tied to the stored "claude" conversation "the last conversation"
     When I press the agent "kitchen"
@@ -56,7 +56,7 @@ Feature: A plugin change keeps the page and says what it is doing
     When I mark every element of the "conversation"
     And I watch the connection and the cards
     And I open the plugins panel
-    And I switch the plugin "tabs" off
+    And I switch the plugin "search" off
     Then the "conversation" kept every element it had
     And the connection never left "live"
     And the "Updating plugins…" card went up once
@@ -106,7 +106,7 @@ Feature: A plugin change keeps the page and says what it is doing
     Then the "outline" kept every element it had
 
   @shipped-build @agent-stored @scratch:chat
-  Scenario: Switching tabs keeps every row of a node's own long conversation
+  Scenario: Switching a plugin keeps every row of a node's own long conversation
     # The conversation whose address is the node, not a past session picked
     # from its history: what the node's fold draws as it opens.
     Given I open the outline "house.olai"
@@ -120,7 +120,7 @@ Feature: A plugin change keeps the page and says what it is doing
     When I mark every element of the "conversation"
     And I watch the connection and the cards
     And I open the plugins panel
-    And I switch the plugin "tabs" off
+    And I switch the plugin "search" off
     Then the "conversation" kept every element it had
     And the connection never left "live"
     And the "Updating plugins…" card went up once
@@ -157,15 +157,15 @@ Feature: A plugin change keeps the page and says what it is doing
     Then the open file is "vocabulary.olai"
 
   @shipped-build @scratch:chat
-  Scenario: Switching tabs keeps every row of a long outline
+  Scenario: Switching a plugin keeps every row of a long outline
     Given the outline "long.olai" holds 300 rows, each title carrying a mark
     And I open the outline "long.olai"
     Then the outline draws 300 rows
     When I mark every element of the "outline"
     And I open the plugins panel
-    And I switch the plugin "tabs" off
+    And I switch the plugin "search" off
     Then the "outline" kept every element it had
-    When I switch the plugin "tabs" on
+    When I switch the plugin "search" on
     Then the "outline" kept every element it had
 
   @shipped-build @scratch:chat

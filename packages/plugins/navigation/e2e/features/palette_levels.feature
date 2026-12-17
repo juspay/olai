@@ -401,7 +401,7 @@ Feature: Levels in the command palette
     Then "_olai/Inbox.olai" holds a node titled "captured at the root"
     When I type "" into the palette
     And I choose "Move to Trash" from the palette
-    Then the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash in the sidebar."
+    Then the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash."
     When I choose "Cancel" from the palette
     Then the palette is not asking anything
     And "house.olai" holds a node titled "install the cabinets"

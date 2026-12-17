@@ -8,6 +8,7 @@ Feature: Web action errors stay with the web action
   Background:
     Given I open the outline "house.olai"
     And I show the done nodes
+    When I narrow the window
     And I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready

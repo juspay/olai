@@ -1,22 +1,23 @@
 @scratch:now-plugin
 Feature: Now says what is in motion and what is quietly waiting
-  In motion lists each awake chat with its engine mark, its name, what it is
-  doing in the Chats list's words, and the last thing its agent said on one
-  line. A chat waiting on you is a link to its page, and nothing on Now takes
+  In motion lists each chat that is working, waking or waiting on you, with its
+  engine mark, its name, what it is doing in the Chats list's words, and the
+  last thing its agent said on one line. Idle chats and the page's own chat
+  are not in motion. A chat waiting on you is a link to its page, and nothing on Now takes
   an answer. Quiet counts lists each list's waiting count, the Inbox's count,
   and the chats asleep with how many are unread; a zero count is not drawn.
 
   Background:
     Given the row "alcove" is due today in "house.olai"
 
-  Scenario: In motion lists each awake chat with its mark, name, standing and last words
+  Scenario: In motion lists each chat in motion with its mark, name and standing
     Given the harness keeps distinct sessions on disk
     And I open the app
     When I open another browser tab
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    And I ask the agent "hello"
-    Then the agent is idle
+    And I ask the agent "hold"
+    Then the agent is working
     When I use the original browser tab
     And I open the address "/"
     Then the Now page is drawn
@@ -24,8 +25,7 @@ Feature: Now says what is in motion and what is quietly waiting
     And In motion's chats are "kitchen"
     And the In motion row "kitchen" has the mark "claude"
     And the In motion row "kitchen" says "kitchen"
-    And the In motion row "kitchen" stands "Idle"
-    And the In motion row "kitchen" says "you said: hello"
+    And the In motion row "kitchen" stands "Working"
     And the In motion row "kitchen" is not a link
     And there should be no page errors
 
@@ -95,8 +95,8 @@ Feature: Now says what is in motion and what is quietly waiting
     And I open another browser tab
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    And I ask the agent "hello"
-    Then the agent is idle
+    And I ask the agent "hold"
+    Then the agent is working
     When I use the original browser tab
     And I open the address "/"
     Then In motion is drawn

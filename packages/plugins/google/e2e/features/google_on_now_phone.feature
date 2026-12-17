@@ -8,8 +8,7 @@ Feature: Mail and Calendar from Google on the Now page, on a phone
     Given the fake calendar holds today's events
     And the agent answers Now with the Google recording "google-on-now"
     And I open the app
-    When I tap the burger
-    And I open the plugins panel
+    When I open the plugins panel
     And I press Connect in the Google row
     And I close the plugins panel
     And the Google setting "now" is "yes"

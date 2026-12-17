@@ -50,30 +50,38 @@ Feature: Chat references share the app link vocabulary
       | Alt | 1 |
       | Alt-Shift | 1 |
 
-  # A CHAT HAS ITS OWN ADDRESS, and the roster's rows carry the PAIR that
-  # address belongs in: the row or document on the left, the conversation on
-  # the right with the caret. The gestures are the pane vocabulary, unchanged.
-  Scenario Outline: The agent roster row opens the chat beside the row it is about
+  # A CHAT HAS ITS OWN ADDRESS, and a plain press on a Chats row opens that
+  # page alone. `Alt` and `Alt` + `Shift` remain the ways to open it beside.
+  Scenario Outline: A plain press on the roster row opens the chat as a press does
+    When I show the Chats list
     When I activate the unified "roster" link with "<gesture>"
-    Then pane <pane> is showing "/chat/kitchen"
-    And there are <count> panes
+    Then the chat "kitchen" is open as a press opens it
     And there should be no page errors
 
     Examples:
-      | gesture   | pane | count |
-      | click     | 1    | 2     |
-      | Enter     | 1    | 2     |
-      | Alt       | 1    | 2     |
-      | Alt-Shift | 1    | 2     |
+      | gesture |
+      | click   |
+      | Enter   |
+
+  Scenario Outline: Alt on the roster row opens the chat beside
+    When I show the Chats list
+    When I activate the unified "roster" link with "<gesture>"
+    Then pane 1 is showing "/chat/kitchen"
+    And there are 2 panes
+    And there should be no page errors
+
+    Examples:
+      | gesture   |
+      | Alt       |
+      | Alt-Shift |
 
   Scenario: A roster row lands on the conversation, not the file that holds it
+    When I show the Chats list
     When I activate the unified "roster" link with "click"
-    Then pane 1 is showing "/chat/kitchen"
-    And pane 0 is showing "/zoom/#kitchen"
+    Then the chat "kitchen" is open as a press opens it
     # THE CHAT IS NOT INSIDE ANYTHING: its page is headed by the name of the
     # row it belongs to and draws no trail above it.
     And the chat page shows no breadcrumb
-    And the chat page conversation is ready
     And there should be no page errors
 
   Scenario: Written transcript links retain browser gestures and preview
@@ -85,9 +93,8 @@ Feature: Chat references share the app link vocabulary
     And the unified "chat-written" link previews "order the new cabinets"
 
   Scenario: Roster anchors retain browser gestures and preview
-    # THE ROW CARRIES THE PAIR, so a gesture the browser keeps opens the node
-    # beside its conversation rather than the conversation on its own.
-    Then the unified "roster" link leads to the panes "/zoom/#kitchen" and "/chat/kitchen"
+    When I show the Chats list
+    Then the unified "roster" link leads to "/chat/kitchen"
     And the unified "roster" link leaves "Ctrl" to the browser
     And the unified "roster" link leaves "Meta" to the browser
     And the unified "roster" link leaves "middle" to the browser
@@ -104,6 +111,6 @@ Feature: Chat references share the app link vocabulary
 
   Scenario: Ctrl-clicking the roster does not visit the conversation
     When I close the agent fold
+    And I show the Chats list
     Then the unified "roster" link leaves "Ctrl" to the browser
-    And the roster has not unfolded the conversation
-    And the address is "/house.olai"
+    And the address is "/chats"

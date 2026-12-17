@@ -33,7 +33,6 @@ const link = (world: OlaiWorld, surface: string) => {
     case "backlink": return page.locator(`${BACKLINKS} a[href="/#preview-source"]`).first()
     case "breadcrumb": return page.locator(`${BREADCRUMBS} a[href="/#preview-target"]`).first()
     case "palette": return world.wholeWindow().locator(`${PALETTE_ITEM}[href="/#preview-target"]`).first()
-    case "files-rail": return world.wholeWindow().getByTestId("rail-files")
     case "dated": return page.locator('[data-node-id="dated-link"] a[href="/#preview-target"]').first()
     case "card": return world.wholeWindow().locator(`${LINK_PREVIEW} a`).getByText("nested", { exact: true }).first()
     case "html": return page.frameLocator('iframe').first().getByRole("link", { name: "target row", exact: true })
@@ -131,17 +130,6 @@ Then("the unified {string} link leads to {string}", async function(this: OlaiWor
   assert.ok(href !== null, `the ${surface} surface has no href`)
   const url = new URL(href, this.page.url())
   assert.equal(url.pathname + url.hash, place)
-})
-/** A LINK WHOSE DESTINATION IS A LAYOUT, read one pane at a time: a **Chats**
- *  row carries the pair its press opens, so what the gestures the browser
- *  keeps will land on is the two addresses under `/s/`. */
-Then("the unified {string} link leads to the panes {string} and {string}", async function(this: OlaiWorld, surface: string, left: string, right: string) {
-  const href = await link(this, surface).getAttribute("href")
-  assert.ok(href !== null, `the ${surface} surface has no href`)
-  const url = new URL(href, this.page.url())
-  assert.ok(url.pathname.startsWith("/s/"), `the ${surface} surface is not a layout address: ${href}`)
-  const panes = url.pathname.slice("/s/".length).split("/").map(segment => "/" + decodeURIComponent(segment))
-  assert.deepEqual(panes, [left, right])
 })
 Then("the unified {string} link leaves {string} to the browser", async function(this: OlaiWorld, surface: string, gesture: string) {
   const anchor = link(this, surface), before = this.page.url()
@@ -246,12 +234,6 @@ Then("no page says it was not found", async function(this: OlaiWorld) {
 When("I open local fragments at {string}", async function(this: OlaiWorld, address: string) {
   await this.open(address)
   if (!address.startsWith("/zoom/") && address !== `/${LOCAL_DOCUMENT}`) await this.frontLane().locator(`[data-node-id="preview-source"] ${NOTE_MARK}`).click()
-})
-Then("the files sidebar remains collapsed", async function(this: OlaiWorld) {
-  assert.equal(await this.wholeWindow().getByTestId("sidebar-collapse").isVisible(), false)
-})
-Then("the roster has not unfolded the conversation", async function(this: OlaiWorld) {
-  assert.equal(await this.frontLane().locator(`${AGENT_STANDING}[data-agent="kitchen"]`).getAttribute("aria-expanded"), "false")
 })
 Then("holding the dated link does not open the row menu", async function(this: OlaiWorld) {
   await this.hold(link(this, "dated"))

@@ -46,8 +46,9 @@ Feature: A note's chat is named, opened and lit by its note
     Then the Chats row "plan-chat" is not current
     When I press the Chats row "plan-chat"
     # THE CHAT ITSELF, at its own address — the note is one press away on it
-    # (*Open plan beside ›*), and the conversation is drawn once.
-    Then pane 1 is showing "/chat/notes/plan.md"
+    # (*Open plan ›*), and the conversation is drawn once.
+    Then there are 1 panes
+    And pane 0 is showing "/chat/notes/plan.md"
     And the chat page is about the note "notes/plan.md" named "plan"
     And the Chats row "plan-chat" is current
     And the chat page conversation is ready
@@ -66,6 +67,8 @@ Feature: A note's chat is named, opened and lit by its note
     When I open the outline "house.olai"
     And I open the "claude" agent on node "install"
     And the node agent's fold is ready
+    And I ask the agent "install the hinges"
+    Then the agent has answered "install the hinges" exactly once
     Then the Chats row "install" reads "install the cabinets" with no file mark
     And the Chats row "plan-chat" reads "plan" with a file mark
     # A MARK COSTS A ROW NO HEIGHT. A kind's glyph draws itself into whatever
@@ -90,7 +93,9 @@ Feature: A note's chat is named, opened and lit by its note
     Then the chat page conversation is ready
     # ...AND THE SAME SENTENCE NAMES THE NOTE, because that is where this
     # chat's tie is kept.
-    And the close control says "Close the chat. The tie comes off this note, and the conversation is listed nowhere in olai afterwards."
-    When I open the Chats menu of "plan-chat"
+    When I press Model & controls on the chat page
+    Then the close control says "Close the chat. The tie comes off this note, and the conversation is listed nowhere in olai afterwards."
+    When I press "Escape"
+    And I open the Chats menu of "plan-chat"
     Then the Chats menu offers "Open beside, Put to sleep, Close the chat"
     And there should be no page errors

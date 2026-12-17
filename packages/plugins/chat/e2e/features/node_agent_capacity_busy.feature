@@ -80,10 +80,13 @@ Feature: A full pool of busy node agents refuses new work visibly
     Then the panel is waiting for a seat, saying "All 8 agents are awake — put one to sleep in Chats."
     # ...AND THE WAY OUT IS THE COLUMN THE SENTENCE NAMES. Nothing is pressed
     # in the panel afterwards: a seat frees, and the chat opens itself.
+    When I open another browser tab
+    And I open the address "/chats"
     When I open the Chats menu of "task-1"
     And I choose "Put to sleep" from the Chats menu
     Then the agent "task-1" stands "asleep"
-    And the panel is in the remembered conversation "ninth"
+    When I use the original browser tab
+    Then the panel is in the remembered conversation "ninth"
     And the agent has answered "message for task 9" exactly once
     When I ask the agent "the ninth chat carried on"
     Then the agent has answered "the ninth chat carried on" exactly once
@@ -98,6 +101,7 @@ Feature: A full pool of busy node agents refuses new work visibly
     Given the harness keeps distinct sessions on disk
     And I rewrite "capacity.olai" as its nine tasks
     And I open the outline "capacity.olai"
+    And I narrow the window
     When I open the node menu of "task-9"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 9"
@@ -110,9 +114,12 @@ Feature: A full pool of busy node agents refuses new work visibly
     And the agent "task-9" stands "asleep"
     When I unfold node agent "task-9" under its row
     Then the panel is waiting for a seat, saying "All 8 agents are awake — put one to sleep in Chats."
+    When I open another browser tab
+    And I open the address "/chats"
     When I open the Chats menu of "task-1"
     And I choose "Put to sleep" from the Chats menu
     Then the agent "task-1" stands "asleep"
-    And the panel is in the remembered conversation "ninth"
+    When I use the original browser tab
+    Then the panel is in the remembered conversation "ninth"
     And the agent has answered "message for task 9" exactly once
     And there should be no page errors

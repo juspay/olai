@@ -15,7 +15,8 @@ Feature: The conversations you have not read yet
   an editor are all the same thing here.
 
   Background:
-    Given I open the outline "house.olai"
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     And the notification worker is ready
@@ -161,7 +162,8 @@ Feature: The conversations you have not read yet
     And the agent is released
     Then the Asleep fold is folded over 2 chats
     And the Asleep fold says 1 unread
-    When I unfold node agent "kitchen" under its row
+    When I open the outline "house.olai"
+    And I unfold node agent "kitchen" under its row
     Then the agent's answer says "and done"
     And the Chats row "kitchen" is not unread
     And the Asleep fold is folded over 1 chat
@@ -177,13 +179,15 @@ Feature: The conversations you have not read yet
     And I close the agent fold
     And the agent is released
     Then the Asleep fold is folded over 1 chat
-    When I open the "claude" agent on node "order"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "order"
     And the node agent's fold is ready
     And I ask the agent "hold"
     And I close the agent fold
     And the agent is released
     Then the Asleep fold is folded over 2 chats
-    When I open the "claude" agent on node "install"
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I ask the agent "hello"
     Then the agent's answer mentions "you said: hello"

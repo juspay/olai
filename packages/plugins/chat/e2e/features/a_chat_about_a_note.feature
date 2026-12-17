@@ -45,10 +45,14 @@ Feature: A chat about a note
     When I ask about this page "when do the cabinets land"
     Then the note "notes/plan.md" carries a chat as "plan-chat"
     And the chat page conversation is ready
-    When I focus pane 0
-    Then the line stands on the chat "plan-chat"
-    And the line says the chat is shown beside
+    When I go back
+    Then the document open is "notes/plan.md"
+    And the line stands on the chat "plan-chat"
+    And the line offers to open the chat beside
     And the line offers no chat box
+    When I open the chat beside from the line
+    Then there are 2 panes
+    And the line says the chat is shown beside
     And the conversation is drawn once
     And there should be no page errors
 
@@ -271,15 +275,13 @@ Feature: A chat about a note
   Scenario: A note whose chat is asleep leaves it asleep until the line is pressed
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "theirs"
-    And I open the outline "house.olai"
-    When I expand the folder "notes"
-    # THE NOTE IN A NARROW PANE, where there is no margin to draw its chat:
-    # opening it reads the roster and wakes nothing.
-    And I alt-click the document "notes/plan.md"
-    Then there are 2 panes
-    And the note line is about the note "notes/plan.md"
+    # OPENING THE DOCUMENT WAKES NOTHING: the margin draws the asleep chat as
+    # its standing line and mounts no conversation until somebody presses.
+    When I open the document "notes/plan.md"
+    Then the note line is about the note "notes/plan.md"
     And the line stands on the chat "theirs"
     And the line stands "asleep"
+    And the margin shows the chat "theirs" asleep
     And the agent "theirs" stands "asleep"
     # AWAY AND BACK, with nothing woken in between: the other document opens
     # where the note was, and Back is the way to the note again.
@@ -288,9 +290,11 @@ Feature: A chat about a note
     When I go back
     Then the document open is "notes/plan.md"
     And the agent "theirs" stands "asleep"
+    When I open the document "notes/plan.md"
     # ...and the press is what opens it, in the pane beside the note.
     When I open the chat from the line
-    Then pane 2 is showing "/chat/notes/plan.md"
+    Then there are 2 panes
+    And pane 1 is showing "/chat/notes/plan.md"
     And the chat page conversation is ready
     And the agent "theirs" stands "idle"
     And there should be no page errors
@@ -352,7 +356,8 @@ Feature: A chat about a note
     Then the agent has answered "edit: notes/plan.md" exactly once
     And the served bytes of "notes/plan.md" are the remembered ones with "on Tuesday" replaced by "on **Thursday**"
     And the note "notes/plan.md" carries a chat as "plan-chat"
-    And the document renders bold text "Thursday"
+    When I go back
+    Then the document renders bold text "Thursday"
     And the page has not reloaded
     And there should be no page errors
 

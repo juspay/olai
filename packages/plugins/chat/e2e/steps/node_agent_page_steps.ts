@@ -52,7 +52,7 @@ Then("the node page conversation is ready for {string}", async function(this: Ol
   // The agent line: the page's head, or — where a zoom landed on the chat's
   // own page on a desktop — the status bar on its box.
   const of = attr("data-agent", this.nodeId(node));
-  await this.frontLane().locator(`${head}${of}, ${foot}${of} ${selector(PLUGIN_TESTID.chatStatusBar)}`).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.frontLane().locator(`${head}${of}, ${foot}${of} ${selector(PLUGIN_TESTID.chatStatusBar)}, ${selector(PLUGIN_TESTID.chatMargin)}${of}`).first().waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.chat(CHAT_INPUT).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.waitUntil(async () => await this.chat(CHAT_PANEL).getAttribute("data-session-id") !== null, "the page's conversation identity", HYDRATION_TIMEOUT);
 });

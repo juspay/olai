@@ -1,6 +1,6 @@
 # ONE PANE'S HISTORY, walked by Back and Forward inside the pane in front: the
 # pane moves by reading on, a link in a row to the document, which is what
-# keeps the move in this tab rather than opening another.
+# keeps the move in this pane rather than opening another.
 @scratch:good
 Feature: Browser history restores positions across outline and document rendering
   Background:

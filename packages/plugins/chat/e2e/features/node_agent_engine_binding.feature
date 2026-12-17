@@ -38,6 +38,7 @@ Feature: A node's engine is the one its panel acts on
   @scratch:chat
   Scenario: A node bound to an engine this machine has not got is told about that engine
     Given node "install" in "house.olai" names the "omp" engine with no session
+    When I narrow the window
     And I open the plain node composer for "install"
     # The composer draws the ONE row it is about. Claude is installed and
     # running on this serve, so "this machine has no agent installed" would be

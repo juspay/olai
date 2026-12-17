@@ -14,11 +14,9 @@ Feature: A sidebar file becomes a path in the message
     And the composer is armed with nothing
     And no conversation is lit for a carry
 
-  @phone
   Scenario: A held file lands in the visible conversation
-    When I open the address "/files"
-    And I hold sidebar file "house.olai"
-    Then the Files list is the page
+    When I hold sidebar file "house.olai"
+    Then the file "house.olai" is carried
     When I drag the held finger into the conversation
     And I let the finger go
     Then the composer contains exactly:

@@ -1956,11 +1956,28 @@ export class OlaiWorld extends World {
   /** Make the Chats list reachable, the same way. */
   async showChats(page: Page = this.page): Promise<void> {
     const roster = page.locator(selector(PLUGIN_TESTID.agentRoster)).first();
-    if (await roster.isVisible().catch(() => false)) return;
+    const back = page.locator(`${selector(PLUGIN_TESTID.chatPageHead)} a[href="/chats"]`).first();
     const room = page
       .locator(`${selector(PLUGIN_TESTID.room)}${attr("data-room", "chats")}`)
       .filter({ visible: true })
       .first();
+    await this.waitUntil(async () =>
+      await roster.isVisible().catch(() => false)
+      || await back.isVisible().catch(() => false)
+      || await room.isVisible().catch(() => false),
+      "the Chats list, its room word or a chat page's way back");
+    if (await roster.isVisible().catch(() => false)) return;
+    if (await back.isVisible().catch(() => false)) {
+      await this.press(back);
+      await roster.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+      return;
+    }
+    if (await room.count() === 0) {
+      const back = page.locator('a[href="/chats"]').filter({ visible: true }).first();
+      await this.press(back);
+      await roster.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+      return;
+    }
     await room.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.press(room);
     await this.waitUntil(
@@ -1968,10 +1985,10 @@ export class OlaiWorld extends World {
         (await room.getAttribute("aria-current")) === "page",
       "the Chats list or the Chats page",
     );
-    if (!(await roster.isVisible().catch(() => false))) {
+    if (!(await roster.locator("h1").isVisible().catch(() => false))) {
       await this.press(room);
     }
-    await roster.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await roster.locator("h1").waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   }
 
   /**
@@ -2159,11 +2176,7 @@ export class OlaiWorld extends World {
    * replaces the page in front, so Back is the way.
    */
   async returnTo(place: string): Promise<void> {
-    for (let steps = 0; steps < 5 && this.place() !== place; steps += 1) {
-      await this.page.goBack();
-      await this.waitUntil(() => Promise.resolve(this.place() === place),
-        `to be back at ${place}`, steps === 4 ? POLL_TIMEOUT : 2_000).catch(() => undefined);
-    }
+    await this.page.goBack();
     await this.waitUntil(() => Promise.resolve(this.place() === place), `to be back at ${place}`);
   }
 
@@ -2220,7 +2233,9 @@ export class OlaiWorld extends World {
    *  step that types into "the chat" finds the conversation wherever the
    *  scenario put it. */
   private chatHosts(...hosts: ReadonlyArray<string>): string {
-    assert.ok(this.activeAgent, "select a node agent before addressing its conversation");
+    if (this.activeAgent === null) {
+      return `:is(${FRONT_LANE}) ${selector(PLUGIN_TESTID.chatPage)}`;
+    }
     const of = attr("data-agent", this.nodeId(this.activeAgent));
     return `:is(${FRONT_LANE}) :is(${hosts.join(", ")})${of}`;
   }
@@ -2506,7 +2521,24 @@ export class OlaiWorld extends World {
     const before = first.offscreen
       ? await this.intoView(target)
       : first;
-    if (before.pressable || !before.pinned) return;
+    if (before.pressable) return;
+    // A control inside an inner scroll container (a margin's transcript, a
+    // bounded list) is reached by scrolling that container, not the document.
+    const inner = await target.evaluate((el) => {
+      for (let node: Element | null = el.parentElement; node !== null; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if ((style.overflowY === "auto" || style.overflowY === "scroll")
+          && node.scrollHeight > node.clientHeight + 1) return true;
+      }
+      return false;
+    });
+    if (inner) {
+      await target.evaluate((el) => { el.scrollIntoView({ block: "nearest", inline: "nearest" }) });
+      await this.waitForFrame();
+      const recovered = await coverOf(target);
+      if (recovered.pressable) return;
+    }
+    if (!before.pinned) return;
     // A control inside a `fixed` panel (the plugins drawer, preferences) is
     // not in the page's scroll. Scrolling the document under a sticky header
     // cannot uncover it; a reader scrolls the panel. Try that before asking

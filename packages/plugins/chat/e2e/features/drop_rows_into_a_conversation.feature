@@ -52,7 +52,8 @@ Feature: Rows land in the conversation chosen by the pointer
     And I use the original browser tab
     And I release the carry
     Then no conversation is lit for a carry
-    When I use the fold on node "kitchen"
+    When I narrow the window
+    And I unfold node agent "kitchen"
     Then the composer is armed with nothing
     When I drop row "order" into the conversation
     Then the composer is armed with "order"
@@ -92,7 +93,8 @@ Feature: Rows land in the conversation chosen by the pointer
     And I use the original browser tab
     And I release the carry
     Then no conversation is lit for a carry
-    When I unfold node agent "kitchen"
+    When I narrow the window
+    And I unfold node agent "kitchen"
     And I use the fold on node "kitchen"
     Then the composer is armed with nothing
     When I drop row "order" into the conversation

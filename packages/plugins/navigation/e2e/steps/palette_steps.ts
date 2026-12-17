@@ -417,7 +417,7 @@ Then(
 When(
   "I pick the palette item {string}",
   async function (this: OlaiWorld, label: string) {
-    const item = this.wholeWindow().locator(PALETTE_ITEM).filter({ hasText: label });
+    const item = this.wholeWindow().locator(`${PALETTE_ITEM}:not([data-id^="prefix-"])`).filter({ hasText: label });
     await item.click();
     await this.wholeWindow().locator(PALETTE)
       .waitFor({ state: "hidden", timeout: POLL_TIMEOUT });

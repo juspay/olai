@@ -13,6 +13,8 @@ import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 
 import { attr } from "@olai/tests/harness/selectors.ts";
+import { selector } from "@olai/web/testlib";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import {
   HYDRATION_TIMEOUT,
   OUTLINE_TREE,
@@ -76,16 +78,17 @@ Then("Inbox stands above Trash", async function (this: OlaiWorld) {
   await this.showFiles();
   await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  // The whole column, not only its scrolling body: the Trash stands in the
-  // sidebar's pinned foot, below the list.
-  const doors = `${SIDEBAR} ${INBOX_LINK}, ${SIDEBAR} ${TRASH_LINK}`;
-  const order = await this.wholeWindow().locator(doors)
-    .evaluateAll((all) => all.map((one) => one.getAttribute("data-testid")));
-  assert.deepEqual(
-    order,
-    ["inbox-link", "trash-link"],
-    `the directory doors are ${JSON.stringify(order)}, not Inbox then Trash`,
-  );
+  // The column's order, read from the DOM itself: Today, then Inbox, then the
+  // files. Trash is pinned in the foot, so comparing only Inbox against Trash
+  // could never fail.
+  const order = await this.page.evaluate(([today, inbox, files]) => {
+    const found = [today, inbox, files].map((one) => document.querySelector(one));
+    if (found.some((one) => one === null)) return { missing: found.map((one) => one === null) };
+    const follows = (one: Element, two: Element): boolean =>
+      (one.compareDocumentPosition(two) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    return { ok: follows(found[0]!, found[1]!) && follows(found[1]!, found[2]!) };
+  }, [selector(PLUGIN_TESTID.calendarToday), selector(PLUGIN_TESTID.inboxLink), selector(PLUGIN_TESTID.sidebarFiles)] as const);
+  assert.ok(order.ok === true, `the Inbox is not below Today and above the files: ${JSON.stringify(order)}`);
 });
 
 /**

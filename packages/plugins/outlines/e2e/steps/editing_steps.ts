@@ -553,6 +553,13 @@ Then("{int} new rows are being typed", async function (this: OlaiWorld, n: numbe
   );
 });
 
+Then("{int} new rows are being typed in pane {int}", async function (this: OlaiWorld, n: number, index: number) {
+  await this.waitUntil(
+    async () => (await this.pane(index).locator(`${NEW_ROW}:visible`).count()) === n,
+    `pane ${index} to hold ${n} new rows being typed`,
+  );
+});
+
 Then(
   "the note of {string} is being typed",
   async function (this: OlaiWorld, id: string) {

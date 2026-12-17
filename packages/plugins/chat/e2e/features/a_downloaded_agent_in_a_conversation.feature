@@ -56,11 +56,13 @@ Feature: A downloaded agent, seen from the conversation it is for
     And I ask the agent "which copy"
     Then the conversation's latest answer is "copy: 1"
     # NOTHING OF OPENCODE'S RUNS AFTER THIS, so the question "what has it stored
-    # here" costs a process of its own.
+    # here" costs a process of its own. The baseline is taken while it is still
+    # running, before the sleep's own session revision asks the door.
+    When what this serve has made sure of "opencode" is counted
     When I open the Chats menu of "kitchen"
     And I choose "Put to sleep" from the Chats menu
     Then the agent "kitchen" stands "asleep"
-    When what this serve has made sure of "opencode" is counted
+    And I open the outline "house.olai"
     And I open the "claude" agent on node "order"
     And the node agent's fold is ready
     And I open the fold history

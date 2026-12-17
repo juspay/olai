@@ -27,8 +27,6 @@ import { TESTID as NOW_TESTID } from "olai-plugin-now/testids";
 import { TESTID } from "../src/testids.ts";
 
 const NOW_ROOM = `${selector(PLUGIN_TESTID.room)}${attr("data-room", "now")}`;
-/** The collapsed column is gone; the rail's door has no surface. */
-export const RAIL_AGENDA = `${NOW_ROOM}[data-never]`;
 /** The `/agenda` face that stands when the Now row is off — the only thing
  *  left at that address, since the page it named was retired. */
 export const AGENDA_PAGE = selector(TESTID.agendaPage);
@@ -82,11 +80,6 @@ export const NOW_DAY = selector(NOW_TESTID.nowDay);
 /** The number on it. Absent when nothing is owed — a quiet entry wears no chip
  *  rather than a zero. */
 export const AGENDA_COUNT = selector(PLUGIN_TESTID.roomCount);
-/** The owed rows under the old column have left with the column. */
-export const AGENDA_ROWS = `${NOW_ROOM}[data-never]`;
-export const AGENDA_ROW = `${NOW_ROOM}[data-never]`;
-export const AGENDA_MORE = `${NOW_ROOM}[data-never]`;
-export const AGENDA_FOLD = `${NOW_ROOM}[data-never]`;
 
 /** THE day's note, above those groups: a document named for the date itself.
  *  `data-file` is which. */

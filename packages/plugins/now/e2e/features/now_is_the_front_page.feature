@@ -13,20 +13,20 @@ Feature: olai opens on Now
     And Now shows no widget
     And Now's frame has no "Also waiting"
     And the address is "/"
-    And the document is titled "Now"
-    And the sidebar's first entry is Now
+    And the document is titled "Now" before the app's name
+    And the header's first room is Now
     And there should be no page errors
 
   @corpus:good
-  Scenario: Go home lands on Now, and its hint says so
+  Scenario: Go to Now lands on Now
     Given I open the outline "house.olai"
     When I press the palette shortcut
-    And I type "go home" into the palette
-    Then the palette's "Go home" row hints "Open Now"
-    When I choose "Go home" from the palette
+    And I type "go to now" into the palette
+    Then the palette's "Go to Now" row hints "The front page"
+    When I choose "Go to Now" from the palette
     Then the address is "/"
     And the Now page is drawn
-    And the document is titled "Now"
+    And the document is titled "Now" before the app's name
     And there should be no page errors
 
   @corpus:good
@@ -58,16 +58,16 @@ Feature: olai opens on Now
     And I close the plugins panel
     Then the Now page is not drawn
     And the tree is shown
-    And the sidebar has no Now entry
+    And the header has no Now room
     When I press the palette shortcut
-    And I type "go home" into the palette
-    Then the palette's "Go home" row hints "Open the first outline"
+    And I type "go to now" into the palette
+    Then the palette does not offer "Go to Now"
     When I press "Escape"
     And I open the plugins panel
     And I switch the plugin "now" on
     And I close the plugins panel
     Then the Now page is drawn
-    And the sidebar's first entry is Now
+    And the header's first room is Now
     And the page has not reloaded
     And there should be no page errors
 

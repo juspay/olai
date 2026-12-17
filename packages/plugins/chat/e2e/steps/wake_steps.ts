@@ -79,6 +79,7 @@ const pointedAt = async (
   plugin: string,
   expected: string,
 ): Promise<void> => {
+  await thePicker(world, plugin);
   await world.expectAttribute(
     world.chatSelector(`${CHAT_WAKE_PICKER}${attr("data-plugin", plugin)}`),
     "data-file",
@@ -127,6 +128,8 @@ Then(
 );
 
 Then("this conversation offers no {string} wake control", async function (this: OlaiWorld, plugin: string) {
+  // Open the panel first, so an absent control is not just a shut panel.
+  await this.uncover(this.chat(CHAT_WAKE));
   await this.chat(`${CHAT_WAKE_PICKER}${attr("data-plugin", plugin)}`).waitFor({
     state: "detached", timeout: POLL_TIMEOUT,
   });

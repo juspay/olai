@@ -191,7 +191,7 @@ Feature: The ••• menu opens and shuts
     And I press "End"
     Then the node menu's "Move to Trash" has the caret
     When I press "Enter"
-    Then the node menu asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash in the sidebar."
+    Then the node menu asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash."
     And the node menu's "Move to Trash" has the caret
     When I press "Escape"
     Then the node menu is closed

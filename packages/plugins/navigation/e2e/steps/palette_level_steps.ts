@@ -235,6 +235,14 @@ Then("the palette's second way names no key", async function (this: OlaiWorld) {
   assert.strictEqual(await this.wholeWindow().locator(`${SECOND} ${tid(TESTID.paletteSubmitSecondKey)}`).isVisible(), false, "the second way names a key this screen does not have");
 });
 
+Then("the palette's active row is a row, not a heading", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => {
+    const active = await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-active", "true")}`).count();
+    const heading = await this.wholeWindow().locator(`${SECTION}${attr("data-active", "true")}`).count();
+    return active === 1 && heading === 0;
+  }, "the palette's lit row to be a row and never a heading");
+});
+
 Then("the palette's active row is {string}", async function (this: OlaiWorld, label: string) {
   const rows = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-active", "true")}`)
   await this.waitUntil(

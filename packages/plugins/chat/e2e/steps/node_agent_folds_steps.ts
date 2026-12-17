@@ -28,6 +28,7 @@ import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { CHATS_ROSTER, CHATS_ROW, revealChat } from "../chats_rows.ts";
 
 const fold = (world: OlaiWorld, node: string) => world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}:visible`);
+const marginOf = (world: OlaiWorld, node: string) => world.frontLane().locator(`${selector(PLUGIN_TESTID.chatMargin)}${attr("data-agent", world.nodeId(node))}`);
 const standing = (world: OlaiWorld, node: string) => world.node(node).locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(node))}`);
 
 /**
@@ -134,11 +135,14 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
   if (await onConversationPage(world, node)) {
     if (await world.crumbs().getByText(file, { exact: true }).count() > 0) {
       await world.crumbs().getByText(file, { exact: true }).first().click();
-    } else {
+    } else if (await world.wholeWindow().locator(`${selector(PLUGIN_TESTID.room)}${attr("data-room", "files")}`).first().isVisible().catch(() => false)) {
       await world.showFiles();
       const link = world.outlineLink(file);
       await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
       await link.click();
+    } else {
+      // A phone's chat page has no bottom bar to reach Files through.
+      await world.openDocument(file);
     }
     await world.waitUntil(async () => !(await onConversationPage(world, node)),
       `the outline to take the place of ${node}'s conversation in the front lane`,
@@ -150,7 +154,8 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
   // fold is open — for that fold's box to hold still across a frame.
   const control = standing(world, node);
   await control.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
-  if (await control.getAttribute("aria-expanded") === "true") {
+  if (await control.getAttribute("aria-expanded") === "true"
+    && await world.frontLane().locator(selector(PLUGIN_TESTID.chatMargin)).count() === 0) {
     const box = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
     await box.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
     await world.waitUntil(async () => {
@@ -173,7 +178,6 @@ export const returnToOutline = async (world: OlaiWorld, node: string) => {
  *  A row whose agent is not bound has no conversation and no fold; this door
  *  still gets back to it, which is what the palette and menu steps want. */
 export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: string) => {
-  await world.showFiles();
   await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await world.press(row);
   await world.waitUntil(() => onConversationPage(world, node),
@@ -183,7 +187,8 @@ export const openRowInOutline = async (world: OlaiWorld, row: Locator, node: str
   if (await control.count() === 0) return;
   if (await control.getAttribute("data-standing") === "unbound") return;
   if (await control.getAttribute("aria-expanded") !== "true") await world.press(control);
-  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await world.waitUntil(async () => await fold(world, node).isVisible().catch(() => false) || await marginOf(world, node).count() > 0,
+    `the conversation for ${node} in its fold or margin`, HYDRATION_TIMEOUT);
 };
 
 /** ...BY ITS ROSTER ROW, wherever **Chats** keeps it: a chat holding no seat
@@ -199,10 +204,27 @@ export const openAgentRowInOutline = async (world: OlaiWorld, node: string) => {
  *  property face arrives, so the sidebar is used only when the row is
  *  absent. */
 const pressTheFoldOpen = async (world: OlaiWorld, node: string) => {
+  await world.waitForFrame();
   if (!(await world.node(node).isVisible())) await openAgentRowInOutline(world, node);
   const control = standing(world, node);
   await control.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  if (await control.getAttribute("aria-expanded") !== "true") await world.press(control);
+  const dozing = world.frontLane().locator(`${selector(PLUGIN_TESTID.chatMarginAsleep)}${attr("data-agent", world.nodeId(node))}`);
+  const open = await fold(world, node).isVisible().catch(() => false)
+    || await marginOf(world, node).count() > 0
+    || await dozing.isVisible().catch(() => false);
+  if (!open || await control.getAttribute("aria-expanded") !== "true") await world.press(control);
+  await world.waitForFrame();
+  const wide = await world.frontLane().locator(selector(PLUGIN_TESTID.pageMargin)).count() > 0;
+  if (wide) {
+    await world.waitUntil(async () => await marginOf(world, node).count() > 0 || await dozing.isVisible().catch(() => false),
+      `the margin for ${node} to answer`, HYDRATION_TIMEOUT);
+    if (await marginOf(world, node).count() === 0 && await dozing.isVisible().catch(() => false)) {
+      await world.press(dozing);
+      await world.waitUntil(async () => await marginOf(world, node).count() > 0, `the conversation for ${node} to wake`, HYDRATION_TIMEOUT);
+    }
+    return;
+  }
+  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
 };
 
 /** EITHER FACE OF THE CONVERSATION — the fold below its outline row, or its
@@ -217,13 +239,14 @@ const pressTheFoldOpen = async (world: OlaiWorld, node: string) => {
 export const openFold = async (world: OlaiWorld, node: string) => {
   world.activeAgent = node;
   const drawn = async () => await chatPageOf(world, node).count() > 0;
-  if (await drawn()) return;
+  const inMargin = async () => await marginOf(world, node).count() > 0;
+  if (await drawn() || await inMargin()) return;
   if (!(await world.node(node).isVisible())) await openAgentRowInOutline(world, node);
-  if (await drawn()) return;
+  if (await drawn() || await inMargin()) return;
   await pressTheFoldOpen(world, node);
   // EITHER FACE: a restored desk can arrive in the pane beside this row while
   // the press is in flight, and then the fold is that one line for good.
-  await world.waitUntil(async () => await fold(world, node).isVisible() || await drawn(),
+  await world.waitUntil(async () => await fold(world, node).isVisible() || await drawn() || await inMargin(),
     `a face for ${node}'s conversation`, HYDRATION_TIMEOUT);
 };
 
@@ -235,8 +258,8 @@ export const openFold = async (world: OlaiWorld, node: string) => {
 export const openFoldItself = async (world: OlaiWorld, node: string) => {
   world.activeAgent = node;
   await pressTheFoldOpen(world, node);
-  await fold(world, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-    .catch(() => {
+  await world.waitUntil(async () => await fold(world, node).isVisible().catch(() => false) || await marginOf(world, node).count() > 0,
+    `the conversation for ${node} in its fold or margin`, HYDRATION_TIMEOUT).catch(() => {
       throw new Error(`no agent fold under ${node}'s row — this scenario is about the fold, and the conversation's page is not one`);
     });
 };
@@ -246,8 +269,9 @@ export const openFoldItself = async (world: OlaiWorld, node: string) => {
  *  (`the start pill`, `Enter`) cannot use one of them: the app's open and the
  *  step's press can cross, and the press then shuts what just arrived. This
  *  clicks nothing and gives the start the suite's thirty-second limit. */
-Given("the fold on node agent {string} appears", async function(this: OlaiWorld, node: string) {
-  await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+Given("the conversation on node agent {string} appears", async function(this: OlaiWorld, node: string) {
+  await this.waitUntil(async () => await fold(this, node).isVisible().catch(() => false) || await marginOf(this, node).count() > 0,
+    `the conversation for ${node} to appear`, HYDRATION_TIMEOUT);
 });
 
 Given("I open the {string} agent on node {string}", async function(this: OlaiWorld, engine: string, node: string) {
@@ -258,13 +282,13 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
     await openFold(this, node);
     return;
   }
-  const pill = this.node(node).locator(`${selector(PLUGIN_TESTID.agentStart)}${attr("data-agent", this.nodeId(node))}`);
+  const pill = this.node(node).locator(`${selector(PLUGIN_TESTID.agentStart)}${attr("data-agent", this.nodeId(node))}`).first();
   // The pill is an OFFER: on a phone it is in the row but not drawn until the
   // row is tapped, so a phone takes the row menu (a long press) instead.
   if (await pill.count() && await pill.isVisible()) {
     await this.press(pill);
     const menu = this.wholeWindow().locator(selector(PLUGIN_TESTID.agentEngineMenu));
-    await this.waitUntil(async () => await menu.isVisible() || await fold(this, node).isVisible(), "a choice or the new conversation", HYDRATION_TIMEOUT);
+    await this.waitUntil(async () => await menu.isVisible() || await fold(this, node).isVisible() || await marginOf(this, node).count() > 0, "a choice or the new conversation", HYDRATION_TIMEOUT);
     if (await menu.isVisible()) {
       // Scenarios name an engine by id or by its full display name. Neither
       // may substring-match another engine's absence sentence.
@@ -295,7 +319,7 @@ Given("I open the {string} agent on node {string}", async function(this: OlaiWor
         .or(sub.getByRole("menuitem", { name: engine, exact: true })).click();
     }
   }
-  await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitUntil(async () => await fold(this, node).isVisible() || await marginOf(this, node).count() > 0 || await chatPageOf(this, node).count() > 0, "the new conversation", HYDRATION_TIMEOUT);
 });
 /** BACK TO THE CONVERSATION, whichever face it has: most scenarios that say
  *  this are on their way to the panel after a reload or a restart, and a

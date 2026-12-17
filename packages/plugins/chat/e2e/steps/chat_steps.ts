@@ -59,6 +59,7 @@ import {
   OUTLINES_STORY,
   expectBefore,
   HYDRATION_TIMEOUT,
+  NODE,
   NODE_TITLE,
   nodeSelector,
   oneLine,
@@ -1384,6 +1385,20 @@ Then(
 export const closeTheAgentFold = async (world: OlaiWorld): Promise<void> => {
   assert.ok(world.activeAgent);
   await returnToOutline(world, world.activeAgent);
+  if (await world.frontLane().locator(selector(PLUGIN_TESTID.chatMargin)).count() > 0) {
+    // On a wide page the conversation follows the row in front and has no
+    // fold; moving to a row with no chat leaves it out of the margin.
+    const quiet = world.frontLane().locator(
+      `${NODE}:not(:has(${selector(PLUGIN_TESTID.agentStanding)}))`,
+    ).last();
+    const title = quiet.locator(NODE_TITLE).first();
+    await title.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await world.press(title);
+    await world.page.keyboard.press("Escape");
+    await world.waitForFrame();
+    await world.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+    return;
+  }
   const standing = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(world.activeAgent))}`);
   await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   if (await standing.getAttribute("aria-expanded") === "true") await standing.click();
@@ -3386,12 +3401,10 @@ Then(
     // The model arrives on the session's config options and is LABELLED from
     // the picker the agent offers — so asserting the label rather than the raw
     // id is what says the labelling happened at all.
+    const header = await this.uncover(this.chat(CHAT_MODEL));
     await this.waitUntil(
-      async () => {
-        const header = this.chat(CHAT_MODEL);
-        return (await header.count()) > 0 &&
-          oneLine(await header.innerText()) === model;
-      },
+      async () => (await header.count()) > 0 &&
+        oneLine(await header.innerText()) === model,
       `the header to name the model "${model}"`,
       HYDRATION_TIMEOUT,
     );

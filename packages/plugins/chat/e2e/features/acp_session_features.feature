@@ -3,6 +3,7 @@ Feature: Agent session controls and progress
   Background:
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
+    When I narrow the window
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     And I zoom into the node "kitchen"

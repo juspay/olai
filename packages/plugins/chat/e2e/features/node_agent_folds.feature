@@ -3,6 +3,7 @@ Feature: A node agent's conversation unfolds in the outline
   Background:
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
+    And I narrow the window
     And I show the done nodes
 
   Scenario: A fold owns a transcript and composer and its send writes the vault
@@ -103,7 +104,7 @@ Feature: A node agent's conversation unfolds in the outline
     Then the agent "order" stands "needs-you"
     When the notification is pressed
     Then the chat in front is "install"
-    And the zoomed node is "install"
+    And the page is the agent "install"
     And the chat shows a question
     And the panel is open at the question
 

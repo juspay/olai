@@ -202,7 +202,7 @@ Then("the terminal was given each widget's own reasons", async function (this: O
   let seenCells: ReadonlyArray<ReadonlyArray<string>> = [];
   let seenNeeds: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    seenCells = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`).evaluateAll((all) =>
+    seenCells = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]:not([data-widget="focus"]):not([data-widget="list"])`).evaluateAll((all) =>
       all
         .slice()
         .sort((one, two) => Number(one.getAttribute("data-at")) - Number(two.getAttribute("data-at")))
@@ -261,7 +261,7 @@ Then("the terminal's widgets stand where the page's do", async function (this: O
   let seen: ReadonlyArray<{ readonly kind: string | null; readonly width: string | null; readonly seat: string | null }> = [];
   let seenNeeds: ReadonlyArray<string> = [];
   await this.waitUntil(async () => {
-    seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]`).evaluateAll((all) =>
+    seen = await this.wholeWindow().locator(`${NOW_PAGE} [data-widget]:not([data-widget="focus"]):not([data-widget="list"])`).evaluateAll((all) =>
       all
         .slice()
         .sort((one, two) => Number(one.getAttribute("data-at")) - Number(two.getAttribute("data-at")))

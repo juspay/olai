@@ -1,5 +1,8 @@
 @agent-review @scratch:chat
 Feature: A node's page holds its memory and conversation
+  Background:
+    When I narrow the window
+
   Scenario: Opening the page keeps the fold's draft and puts memory before conversation
     Given I open the outline "house.olai"
     When I open the "claude" agent on node "install"

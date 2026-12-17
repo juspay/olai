@@ -19,6 +19,12 @@ Feature: A long chat leaves the note beside it alone
     Then the note "notes/plan.md" carries a chat as "plan-chat"
     And the chat page is about the note "notes/plan.md" named "plan"
     And the chat page conversation is ready
+    When I go back
+    Then the document open is "notes/plan.md"
+    When I open the chat beside from the line
+    Then there are 2 panes
+    And pane 0 is showing "/notes/plan.md"
+    And pane 1 is showing "/chat/notes/plan.md"
     # SOMEBODY IS READING, part way down the note and nowhere near either end:
     # the position a chat that moved the page would cost them.
     When I scroll the note beside the chat down

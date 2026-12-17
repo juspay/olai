@@ -17,7 +17,6 @@ import {
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 const PAGE_MARGIN = selector(PLUGIN_TESTID.pageMargin);
-const ANY_MARGIN = `${PAGE_MARGIN}, aside[aria-label="Margin"]`;
 const CHAT_MARGIN_LINE = selector(PLUGIN_TESTID.chatMarginLine);
 const CHAT_BESIDE_LINE = selector(PLUGIN_TESTID.chatBesideLine);
 const BACKLINKS = selector(PLUGIN_TESTID.backlinks);
@@ -25,7 +24,7 @@ const REFERRERS = selector(PLUGIN_TESTID.documentReferrers);
 const PAGE_FOOT = selector(PLUGIN_TESTID.agentPageFoot);
 
 const margin = (world: OlaiWorld) =>
-  world.frontLane().locator(`${PAGE_MARGIN}:visible, aside[aria-label="Margin"]:visible`).first();
+  world.frontLane().locator(`${PAGE_MARGIN}:visible`).first();
 
 When("I make the window wide enough for a split margin", async function (this: OlaiWorld) {
   await this.sizeWindow(2600, 1000);
@@ -38,7 +37,7 @@ Then("the page has a margin", async function (this: OlaiWorld) {
 
 Then("the page has no margin", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await this.frontLane().locator(ANY_MARGIN).count()) === 0,
+    async () => (await this.frontLane().locator(PAGE_MARGIN).count()) === 0,
     "the page to have no margin",
   );
 });
@@ -89,6 +88,64 @@ Then("the margin shows the heading {string}", async function (this: OlaiWorld, h
   await shown.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
+Then("the margin shows no heading {string}", async function (this: OlaiWorld, heading: string) {
+  await this.waitUntil(
+    async () => (await margin(this).getByRole("heading", { name: heading, exact: true }).count()) === 0,
+    `the margin to show no heading ${JSON.stringify(heading)}`,
+  );
+});
+
+const notedEdges = new WeakMap<OlaiWorld, { readonly left: number; readonly right: number }>();
+
+When("I note the edges of the row {string}", async function (this: OlaiWorld, id: string) {
+  const box = await this.box(this.node(id), `the row ${JSON.stringify(id)}`);
+  notedEdges.set(this, { left: box.x, right: box.x + box.width });
+});
+
+Then("the row {string} keeps the edges it had", async function (this: OlaiWorld, id: string) {
+  const before = notedEdges.get(this);
+  assert.ok(before !== undefined, "the row's edges were not noted");
+  await this.waitUntil(async () => {
+    const box = await this.node(id).boundingBox();
+    return box !== null && Math.abs(box.x - before.left) <= 1 && Math.abs(box.x + box.width - before.right) <= 1;
+  }, `the row ${JSON.stringify(id)} to keep its left and right edges`);
+});
+
+Then("the margin names the conversation as shown in the margin", async function (this: OlaiWorld) {
+  await margin(this).locator(`${CHAT_MARGIN_LINE}:visible`).first()
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+Then("one margin names the conversation as shown in the margin", async function (this: OlaiWorld) {
+  await this.frontLane().locator(`${PAGE_MARGIN} ${CHAT_MARGIN_LINE}:visible`).first()
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+When("I press the margin's chat {string}", async function (this: OlaiWorld, name: string) {
+  const dozing = margin(this).locator(`${selector(PLUGIN_TESTID.chatMarginAsleep)}${attr("data-agent", this.nodeId(name))}`).first();
+  await dozing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.press(dozing);
+});
+
+Then("the margin shows the chat {string} asleep", async function (this: OlaiWorld, name: string) {
+  await margin(this).locator(`${selector(PLUGIN_TESTID.chatMarginAsleep)}${attr("data-agent", this.nodeId(name))}`).first()
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => (await margin(this).locator(`${CHAT_PANEL}:visible`).count()) === 0,
+    "the margin to draw no conversation for an asleep chat");
+});
+
+Then("the whole window draws one conversation", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => (await this.wholeWindow().locator(`${CHAT_PANEL}:visible`).count()) === 1,
+    "the whole window to draw exactly one conversation", POLL_TIMEOUT);
+});
+
+Then("the fold on {string} holds no conversation", async function (this: OlaiWorld, id: string) {
+  await this.waitUntil(
+    async () => (await this.node(id).locator(`${CHAT_PANEL}:visible`).count()) === 0,
+    `the fold on ${JSON.stringify(id)} to hold no conversation`,
+  );
+});
+
 Then("the margin holds the backlinks", async function (this: OlaiWorld) {
   await margin(this).locator(BACKLINKS).first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -121,7 +178,7 @@ Then("the document's foot draws no referrers", async function (this: OlaiWorld) 
     if (shown === 0) return true;
     const outside = await live.locator(REFERRERS).evaluateAll(
       (found, inside) => found.filter((element) => element.closest(inside) === null).length,
-      ANY_MARGIN,
+      PAGE_MARGIN,
     );
     return outside === 0;
   }, "the document's foot to draw no referrers");

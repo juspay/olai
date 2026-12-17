@@ -38,17 +38,15 @@ Feature: Waiting node agents alert the tab
     And the tab says nothing is waiting
 
   # A PRESS ON THE NOTIFICATION IS GOING TO A PLACE: the window in front
-  # becomes the chat's pair, its row's page beside its conversation.
+  # becomes the chat's own page, its conversation open at the question.
   @scratch:chat @alerts
-  Scenario: Pressing the notification opens the chat's desk, with its conversation open at the question
+  Scenario: Pressing the notification opens the chat's own page, with its conversation open at the question
     When I ask the agent "ask later"
     And I close the agent fold
     And the agent is released
     Then a notification says "Waiting on your answer"
     When the notification is pressed
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#kitchen"
-    And the chat in front is "kitchen"
+    Then the chat in front is "kitchen"
     And the panel is open at the question
 
   @scratch:chat @alerts

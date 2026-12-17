@@ -14,11 +14,11 @@ Feature: A plugin page that draws itself
     When I open the address "/fixture/alpha"
     Then pane 0 draws the fixture page for "alpha"
     And pane 0 is showing "/fixture/alpha"
-    And the document is titled "Fixture alpha"
+    And the document is titled "Fixture alpha" before the app's name
     When I reload the page
     Then pane 0 draws the fixture page for "alpha"
     And the address is "/fixture/alpha"
-    And the document is titled "Fixture alpha"
+    And the document is titled "Fixture alpha" before the app's name
     And there should be no page errors
 
   Scenario: A malformed word under the claimed prefix opens the front page, not a file
@@ -34,7 +34,7 @@ Feature: A plugin page that draws itself
     Then pane 0 draws the fixture page for "beta"
     And the address is "/fixture/beta"
     And there are 1 panes
-    And the document is titled "Fixture beta"
+    And the document is titled "Fixture beta" before the app's name
     When I go back
     Then pane 0 draws the fixture page for "alpha"
     And the address is "/fixture/alpha"

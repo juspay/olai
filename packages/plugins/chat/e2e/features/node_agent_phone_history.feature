@@ -62,7 +62,7 @@ Feature: Node chat history remains usable in phone folds
     And the chat input reads "unsent cabinet thought"
     When I send the chat message
     Then the agent has answered "unsent cabinet thought" exactly once
-    When I close the agent fold
+    When I open the address "/chats"
     And I press the agent "order"
     Then the panel header names the node agent "order the new cabinets"
     And the chat input reads ""

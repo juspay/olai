@@ -31,7 +31,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { selector } from "@olai/web/testlib"
 
-import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
+import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT, SIDEBAR_BODY } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import type { Locator } from "@olai/tests/harness/playwright.ts"
 
@@ -179,10 +179,18 @@ export const shownPage = async (world: OlaiWorld, word: string): Promise<Locator
     await page.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
     return page
   }
-  await world.showFiles()
-  const row = sectionRowFor(world, word)
-  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
-  await world.press(row)
+  if (await world.wholeWindow().locator(SIDEBAR_BODY).isVisible().catch(() => false)) {
+    await world.showFiles()
+    const row = sectionRowFor(world, word)
+    await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+    await world.press(row)
+  } else {
+    await world.showPlugins()
+    const row = await world.showPluginRow(word)
+    const link = row.locator(selector(PANEL_TESTID.pluginsPage))
+    await link.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+    await world.press(link)
+  }
   await page.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
   return page
 }

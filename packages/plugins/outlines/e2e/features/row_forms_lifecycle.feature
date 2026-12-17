@@ -165,7 +165,10 @@ Feature: Row forms retain drafts and submission state across page changes
     And I draft the date "2026-10-14"
     And I alt-click the outline "garden.olai"
     Then there are 2 panes
-    And the date picker is open
+    And pane 1 is focused
+    And the date picker is closed in pane 1
+    When I focus pane 0
+    Then the date picker is open
     And the date picker holds "2026-10-14"
     And there should be no page errors
 

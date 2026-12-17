@@ -61,7 +61,6 @@ import {
   AGENDA_TRAIL,
   AGENDA_WORD,
   NOW_DAY,
-  RAIL_AGENDA,
   THUMB_NOW,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
@@ -129,14 +128,6 @@ Then("the column has no Now row", async function (this: OlaiWorld) {
  *  is owed since the Agenda entry was retired. */
 When("I follow the agenda link", async function (this: OlaiWorld) {
   await this.press(this.wholeWindow().locator(AGENDA_LINK).first());
-});
-
-/** ...and the same door on the folded strip of icons, landed in the tab in
- *  front: the rail's **Now** icon, which goes where the row it folds down
- *  goes. */
-When("I open Now from the rail", async function (this: OlaiWorld) {
-  await this.press(this.wholeWindow().locator(RAIL_AGENDA));
-  await this.frontLane().locator(AGENDA_PART).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 /** The part, unfolded or folded — the one fact the fold is, read off the part
@@ -687,15 +678,6 @@ Then("the Now button carries no count", async function (this: OlaiWorld) {
   const thumb = this.wholeWindow().locator(THUMB_NOW).first();
   await thumb.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   await this.expectChromeAttribute(THUMB_NOW, "data-owed", "quiet", "the Now button");
-});
-
-/** The collapsed column: the same reading, as a dot — three rem has no room for
- *  a number, and news that went out when the sidebar was put away would be news
- *  nobody could act on. */
-Then("the rail's agenda icon is on fire", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(RAIL_AGENDA)
-    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await this.expectChromeAttribute(RAIL_AGENDA, "data-owed", "overdue", "the rail's agenda icon");
 });
 
 // ── writing into the days the fixtures cannot name ─────────────────────

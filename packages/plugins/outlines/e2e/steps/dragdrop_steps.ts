@@ -189,6 +189,13 @@ Then("no rows are picked", async function (this: OlaiWorld) {
   );
 });
 
+Then("no rows are picked in pane {int}", async function (this: OlaiWorld, index: number) {
+  await this.waitUntil(
+    async () => (await this.pane(index).locator(SELECTION_BAR).count()) === 0,
+    `pane ${index} to hold no picked rows`,
+  );
+});
+
 Then("the row {string} is picked", async function (this: OlaiWorld, id: string) {
   await this.expectNodeAttribute(id, "data-picked", "true");
 });

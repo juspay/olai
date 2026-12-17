@@ -42,11 +42,7 @@ import {
   readable,
   SIDEBAR_BODY,
 } from "@olai/tests/harness/world.ts";
-import {
-  AGENDA_FOLD,
-  AGENDA_COUNT,
-  AGENDA_ROWS,
-} from "../selectors.ts";
+import { AGENDA_COUNT } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 // ── opening a day ──────────────────────────────────────────────────────
@@ -76,8 +72,7 @@ Then("the day is empty", async function (this: OlaiWorld) {
  * composed. Wait for core's sidebar before counting so an undrawn app cannot
  * satisfy an absence assertion. */
 Then("the journal chrome is absent", async function (this: OlaiWorld) {
-  await this.showFiles();
-  await this.wholeWindow().locator(SIDEBAR_BODY)
+  await this.wholeWindow().getByRole("navigation", { name: "Main" }).first()
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitForFrame();
   for (const [selector, label] of [
@@ -86,10 +81,6 @@ Then("the journal chrome is absent", async function (this: OlaiWorld) {
     // The **Now** row itself is the Now plugin's and stays; what this row
     // hangs on it — the chip, the chevron and the list — leaves with it.
     [AGENDA_COUNT, "owed chip"],
-    // ...and the rows under it, with the chevron that folds them: the whole
-    // contribution leaves together, which is this row's promise.
-    [AGENDA_ROWS, "owed rows"],
-    [AGENDA_FOLD, "fold's chevron"],
   ] as const) {
     assert.strictEqual(
       await this.wholeWindow().locator(selector).count(),
@@ -343,6 +334,25 @@ Then("the Today row names today", async function (this: OlaiWorld) {
 
 Then("the day open is today", async function (this: OlaiWorld) {
   await this.expectAttribute(DAY_PAGE, "data-date", isoDayOf(new Date()), "the day page");
+});
+
+const anotherDay = new WeakMap<OlaiWorld, string>();
+
+When("I tap another day of the shown month in the calendar", async function (this: OlaiWorld) {
+  const today = isoDayOf(new Date());
+  const day = today.endsWith("-01") ? "02" : "01";
+  const date = `${today.slice(0, 8)}${day}`;
+  anotherDay.set(this, date);
+  await this.showFiles();
+  await this.openCalendar();
+  await this.press(this.dayLink(date), "tap");
+});
+
+Then("the day open is that day and the address names it", async function (this: OlaiWorld) {
+  const date = anotherDay.get(this);
+  assert.ok(date !== undefined, "no other day was tapped");
+  await this.expectAttribute(DAY_PAGE, "data-date", date, "the day page");
+  await this.waitUntil(async () => this.address() === `/d/${date}`, `the address to be /d/${date}`);
 });
 
 Then("the Today row and its chevron are at least a finger's size", async function (this: OlaiWorld) {

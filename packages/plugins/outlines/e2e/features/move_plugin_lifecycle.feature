@@ -82,7 +82,10 @@ Feature: Preparing a move survives rebuilding the same page
     And I search the move picker for "compost"
     And I alt-click the outline "garden.olai"
     Then there are 2 panes
-    And the move picker is open on "knobs"
+    And pane 1 is focused
+    And no move picker is open in pane 1
+    When I focus pane 0
+    Then the move picker is open on "knobs"
     And the move picker search reads "compost"
     And the page has not reloaded
     And there should be no page errors

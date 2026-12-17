@@ -13,7 +13,7 @@ import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { NOW_AGENT_LINE, NOW_AGENT_PICK, NOW_NEED, NOW_NEEDS, NOW_PAGE, NOW_PART, NOW_REFRESH, NOW_UPDATE, NOW_STANDING } from "../selectors.ts";
-import { draftWidgets } from "./now_compose_steps.ts";
+import { pageWidgets } from "./now_compose_steps.ts";
 
 Then("the Now page is drawn", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
@@ -41,7 +41,7 @@ Then("Now says {string}", async function (this: OlaiWorld, said: string) {
   assert.strictEqual(oneLine(await nothing.innerText()), said);
 });
 
-Then("the sidebar's first entry is Now", async function (this: OlaiWorld) {
+Then("the header's first room is Now", async function (this: OlaiWorld) {
   const word = this.wholeWindow().locator(NOW_LINK).first();
   await word.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.strictEqual(oneLine(await word.innerText()).replace(/\s+\d+$/, "").trim(), "Now");
@@ -50,7 +50,7 @@ Then("the sidebar's first entry is Now", async function (this: OlaiWorld) {
   assert.strictEqual(first, "now", "Now to be the first room in the header");
 });
 
-Then("the sidebar has no Now entry", async function (this: OlaiWorld) {
+Then("the header has no Now room", async function (this: OlaiWorld) {
   await this.waitUntil(async () => (await this.wholeWindow().locator(NOW_LINK).count()) === 0, "the Now room entry to be gone");
 });
 
@@ -192,12 +192,24 @@ Then("Now's standing says {string}", async function (this: OlaiWorld, said: stri
 
 Then("Now shows the widgets {string}", async function (this: OlaiWorld, kinds: string) {
   const want = kinds.split(",").map((one) => one.trim());
-  let seen: ReadonlyArray<string> = [];
+  let seen: Array<string> = [];
   await this.waitUntil(async () => {
-    try {
-      seen = (await draftWidgets(this)).map((one) => one.split(" ")[0]!);
-    } catch {
-      return false;
+    const { cells, needs } = await pageWidgets(this);
+    const ats = new Set([...cells.map((one) => one.at), ...needs.map((one) => one.at)]);
+    if (ats.size !== want.length) return false;
+    const byAt = new Map(cells.map((one) => [one.at, one.kind] as const));
+    const needsAt = new Set(needs.map((one) => one.at));
+    seen = [];
+    for (let at = 0; at < want.length; at += 1) {
+      const kind = want[at]!;
+      if (kind === "focus" || kind === "list") {
+        if (!needsAt.has(at)) return false;
+        seen.push(kind);
+      } else {
+        const got = byAt.get(at);
+        if (got !== kind) return false;
+        seen.push(got);
+      }
     }
     return JSON.stringify(seen) === JSON.stringify(want);
   }, `Now to show the widgets ${kinds}`).catch((error: unknown) => {

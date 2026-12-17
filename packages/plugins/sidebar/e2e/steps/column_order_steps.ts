@@ -117,7 +117,6 @@ Then("the sidebar draws no {string}", async function (this: OlaiWorld, name: str
 /** The column's `+` buttons and chevrons, by what they are called. */
 const CONTROL: Readonly<Record<string, string>> = {
   "New outline or document": selector(PLUGIN_TESTID.newFile),
-  "New chat": selector(PLUGIN_TESTID.chatNew),
   "New plugin": selector(PLUGIN_TESTID.sectionNew),
   "Show month": selector(PLUGIN_TESTID.calendarToggle),
 };

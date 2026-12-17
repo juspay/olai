@@ -52,6 +52,21 @@ Feature: The header names Now, Files and Chats
     Given I open the app
     Then the header names the rooms "Files Chats"
     And the room "Files" is marked
+    And there should be no page errors
+
+  @scratch:good @rows-off:chat
+  Scenario: With chat switched off the header names Now and Files
+    Given I open the outline "house.olai"
+    Then the header names the rooms "Now Files"
+    And the room "Files" is marked
+    And there should be no page errors
+
+  @scratch:good @rows-off:sidebar
+  Scenario: With the Files plugin switched off the header names Now and Chats
+    Given I open the address "/chats"
+    Then the header names the rooms "Now Chats"
+    And the room "Chats" is marked
+    And there should be no page errors
 
   @scratch:chat
   Scenario: Chats counts the chats that need you
@@ -98,6 +113,24 @@ Feature: The header names Now, Files and Chats
     Then the column beside the page is the "Files" list
     And the address is "/house.olai"
 
+  Scenario Outline: At <width> the search door overlaps no room word, and each word can be pressed
+    Given I open the app
+    When the window is <width> by 900
+    Then the search door overlaps no room word
+    When I press the room "Files"
+    Then the room "Files" is marked
+    When I press the room "Chats"
+    Then the room "Chats" is marked
+    When I press the room "Now"
+    Then the room "Now" is marked
+    And there should be no page errors
+
+    Examples:
+      | width |
+      | 1024  |
+      | 1280  |
+      | 1440  |
+
   Scenario: Cmd + Shift + . steps forward, and , steps back
     Given I open the app
     When I press "ControlOrMeta+Shift+Period"
@@ -112,5 +145,5 @@ Feature: The header names Now, Files and Chats
     And I type "Keyboard shortcuts" into the palette
     And I press "Enter" in the palette
     Then the shortcuts are showing
-    And the shortcuts list says "Next of Now, Files and Chats" as "⌘⇧. / Ctrl+⇧."
-    And the shortcuts list says "Previous of Now, Files and Chats" as "⌘⇧, / Ctrl+⇧,"
+    And the shortcuts list "Next of Now, Files and Chats" as "⌘⇧. / Ctrl+⇧."
+    And the shortcuts list "Previous of Now, Files and Chats" as "⌘⇧, / Ctrl+⇧,"

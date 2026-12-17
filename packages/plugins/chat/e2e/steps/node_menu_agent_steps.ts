@@ -12,7 +12,7 @@
  */
 import assert from "node:assert/strict";
 import { Then, When } from "@olai/tests/harness/runner.ts";
-import { TESTID } from "@olai/tests/harness/testids.ts";
+import { PLUGIN_TESTID, TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import {
   attr,
@@ -51,9 +51,11 @@ const started = async (world: OlaiWorld): Promise<void> => {
   const node = world.menuNode;
   if (node === null) return;
   const owned = world.frontLane().locator(`${selector(TESTID.agentFold)}${attr("data-agent", world.nodeId(node))}`);
+  const margin = world.frontLane().locator(`${selector(PLUGIN_TESTID.chatMargin)}${attr("data-agent", world.nodeId(node))}`);
   const said = world.wholeWindow().locator(selector(TESTID.nodeMenuSaid));
-  await world.waitUntil(async () => await owned.isVisible() || await said.isVisible(), "the start to finish", HYDRATION_TIMEOUT);
-  if (await owned.isVisible()) world.activeAgent = node;
+  await world.waitUntil(async () => await owned.isVisible() || await margin.count() > 0 || await said.isVisible(),
+    "the start to finish", HYDRATION_TIMEOUT);
+  if (await owned.isVisible() || await margin.count() > 0) world.activeAgent = node;
 };
 
 When(

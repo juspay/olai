@@ -76,26 +76,36 @@ Feature: A chat opens in the pane beside what it is about
     And the chat page conversation is ready
     And there should be no page errors
 
-  # THE REGRESSION THIS WHOLE RULE EXISTS FOR: a plain press on a link in a
-  # transcript used to replace the pane the transcript was in.
-  Scenario: A link in a chat pane lands in the pane beside it, and the conversation stays
+  # ALT ON A LINK IN A CHAT PANE: the conversation stays in its pane and the
+  # thing it names opens to its right.
+  Scenario: Alt on a link in a chat pane opens it in the pane beside it, and the conversation stays
     Given the vault holds "notes/plan.md" saying "# Plan"
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
-    # THE PRESS OPENS THE CHAT ALONE: one pane, and the conversation in it.
     When I press the Chats row "plan-chat"
     Then there are 1 panes
     And pane 0 is showing "/chat/notes/plan.md"
     And I mark the page
     When I ask the agent "links"
     Then the agent's answer mentions "the cabinets note"
-    When I follow the link "the cabinets note" in the agent's answer
+    When I alt-click the link "the cabinets note" in the agent's answer
     Then there are 2 panes
     And pane 0 is showing "/chat/notes/plan.md"
     And pane 1 is showing "/notes/cabinets.md"
     And pane 1 is focused
     And the chat page conversation is ready
     And the page has not reloaded
+    And there should be no page errors
+
+  Scenario: A plain link in a chat page goes in place
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    When I ask the agent "links"
+    Then the agent's answer mentions "the cabinets note"
+    When I follow the link "the cabinets note" in the agent's answer
+    Then there are 1 panes
+    And pane 0 is showing "/notes/cabinets.md"
     And there should be no page errors
 
   # WITH NOTHING ON ITS LEFT a chat opens the column itself — once, and then
@@ -110,12 +120,12 @@ Feature: A chat opens in the pane beside what it is about
     And pane 0 is showing "/chat/notes/plan.md"
     When I ask the agent "links"
     Then the agent's answer mentions "the cabinets note"
-    When I follow the link "the cabinets note" in the agent's answer
+    When I alt-click the link "the cabinets note" in the agent's answer
     Then there are 2 panes
     And pane 0 is showing "/chat/notes/plan.md"
     And pane 1 is showing "/notes/cabinets.md"
     And pane 1 is focused
-    When I follow the link "the order row" in the agent's answer
+    When I alt-click the link "the order row" in the agent's answer
     Then there are 2 panes
     And pane 0 is showing "/chat/notes/plan.md"
     And the unified destination row "order" is selected in pane 1
@@ -133,7 +143,7 @@ Feature: A chat opens in the pane beside what it is about
     And I ask the agent "wikilinks"
     Then the agent's answer mentions "the cabinets by name"
     And the rendered link to "nowhere" is marked dead
-    When I follow the link "the cabinets by name" in the agent's answer
+    When I alt-click the link "the cabinets by name" in the agent's answer
     Then there are 2 panes
     # THE PANE BESIDE THE CONVERSATION: the chat stays where it is, alone in
     # its pane, and the link opens the note to its right.

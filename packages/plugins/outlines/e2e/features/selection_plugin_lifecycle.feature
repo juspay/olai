@@ -48,7 +48,10 @@ Feature: A selection belongs to the open page through plugin rebuilds
     Then 2 rows are picked
     When I alt-click the outline "garden.olai"
     Then there are 2 panes
-    And 2 rows are picked
+    And pane 1 is focused
+    And no rows are picked in pane 1
+    When I focus pane 0
+    Then 2 rows are picked
     And the row "hinges" is picked
     And the row "knobs" is picked
     And the node "hinges" is a child of "install"

@@ -69,6 +69,6 @@ Feature: Today is one row, and the month folds under it
     Then the Today row and its chevron are at least a finger's size
     When I press the month's chevron
     Then the month is unfolded under the Today row
-    When I tap today in the calendar
-    Then the day open is today
+    When I tap another day of the shown month in the calendar
+    Then the day open is that day and the address names it
 

@@ -69,6 +69,7 @@ Feature: Saying something to a chat without opening it
   # ── sending, and staying ──────────────────────────────────────────────
 
   Scenario: Enter sends to an idle chat and stays where it is
+    When I open the address "/chats"
     When I note where I am
     And I press Say on the Chats row "order"
     And I type "hello from the palette" into the palette
@@ -337,15 +338,14 @@ Feature: Saying something to a chat without opening it
     And the Chats row "order" is current
     And the agent's answer mentions "hello, and open"
 
-  Scenario: Cmd/Ctrl + Enter opens a chat the reader has already been to
-    When I press the Chats row "order"
-    Then the Chats row "order" is current
-    When I go back
+  Scenario: Cmd/Ctrl + Enter from the chat's own page keeps it there
+    When I open the address "/chat/order"
     And I press Say on the Chats row "order"
     And I type "hello again" into the palette
     And I press "ControlOrMeta+Enter"
     Then the command palette is closed
-    And the chat "order" is open as a press opens it
+    And there are 1 panes
+    And the address is "/chat/order"
     And the Chats row "order" is current
     And the agent's answer mentions "hello again"
 
@@ -377,6 +377,7 @@ Feature: Saying something to a chat without opening it
   Scenario: A chat whose agent advertised a queue: the line says it keeps the message, which waits its turn
     When I ask the agent "hold"
     Then the agent is working
+    When I open the address "/chat/order"
     When I press Say on the Chats row "order"
     Then the line above Enter means "kept"
     And the line above Enter reads "order the new cabinets is working. Claude Code keeps your message and answers it when this turn is over."
@@ -396,6 +397,7 @@ Feature: Saying something to a chat without opening it
     And the node agent's fold is ready
     And I ask the agent "hold"
     Then the agent is working
+    When I open the address "/chat/install"
     When I press Say on the Chats row "install"
     Then the line above Enter means "taken"
     And the line above Enter reads "install the cabinets is working. Your message goes into what Codex is doing now."
@@ -413,6 +415,7 @@ Feature: Saying something to a chat without opening it
     And the node agent's fold is ready
     And I ask the agent "slow"
     Then the chat shows a running tool call
+    When I open the address "/chat/install"
     When I press Say on the Chats row "install"
     Then the line above Enter means "ends"
     And the line above Enter reads "install the cabinets is working. Oh My Pi stops what it is doing and answers this instead."
@@ -432,6 +435,7 @@ Feature: Saying something to a chat without opening it
     And I ask the agent "hold"
     Then the agent is working
     And the composer says nothing about queueing
+    When I open the address "/chat/install"
     When I press Say on the Chats row "install"
     Then the line above Enter means "unsaid"
     And the line above Enter reads "install the cabinets is working. Claude Code has not said what it does with a message while it works."
@@ -455,6 +459,7 @@ Feature: Saying something to a chat without opening it
     Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     Then the sleep item says "running"
+    When I open the address "/chat/install"
     When I press Say on the Chats row "install"
     Then the line above Enter means "kept"
     And the line above Enter reads "install the cabinets is working. Codex keeps your message and answers it when this turn is over."
@@ -472,15 +477,19 @@ Feature: Saying something to a chat without opening it
     And the next agent boot will hang
     And I start a fresh session
     Then the fresh start's own open is held
-    When I press Say on the Chats row "order"
+    When I press "ControlOrMeta+u"
+    And I type "order" into the palette
+    And I press "Enter"
     And I type "said while it opens" into the palette
     And I press "Enter"
     Then the old box says the agent is starting, with my message waiting
     And the conversation "before" holds no message "said while it opens"
     When the agent is released
-    Then the Chats row "order" says Sent
-    And the Say box holds ""
+    Then the Say box holds ""
     When I press "Escape"
+    When I show the Chats list
+    Then the Chats row "order" says Sent
+    When I press the Chats row "order"
     Then the panel has a different conversation from "before"
     And the agent has answered "said while it opens" exactly once
     And the chat input reads ""
@@ -544,6 +553,8 @@ Feature: Saying something to a chat without opening it
     When I type "awake again" into the palette
     And I press "Enter"
     Then the Chats row "order" says Sent
+    When I press "Escape"
+    And I press the Chats row "order"
     And the agent's answer mentions "awake again"
     And the Chats row "order" stands "idle"
     And the page has not reloaded
@@ -567,6 +578,7 @@ Feature: Saying something to a chat without opening it
     And I press "Enter"
     Then Say to a chat lists "order"
     When I press "Escape"
+    When I open the outline "house.olai"
     And I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I ask the agent "awake now"
@@ -685,10 +697,10 @@ Feature: Saying something to a chat without opening it
     And the chat input reads "words for the chat itself"
 
   Scenario: A draft belongs to the chat: words left in the box are in the chat's own box
+    When I open the address "/chat/order"
     When I press Say on the Chats row "order"
     And I type "half a thought" into the palette
     And I press "Escape"
-    And I press the Chats row "order"
     Then the chat input reads "half a thought"
 
   @alerts
@@ -764,7 +776,7 @@ Feature: Saying something to a chat without opening it
     Then the palette's second way names no key
     When I press Send and open
     Then the command palette is closed
-    And pane 1 is showing "/chat/order"
+    And the chat "order" is open as a press opens it
 
   Scenario: With chat off there is no Say, no palette row and no key; switching it back restores all three without a reload
     # SOMETHING SAID TO EACH CHAT FIRST, so each conversation is one the agent

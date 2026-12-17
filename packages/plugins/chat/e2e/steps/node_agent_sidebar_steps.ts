@@ -3,9 +3,10 @@ import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import { pressed } from "@olai/tests/harness/settling.ts";
-import { attr, CHAT_PANEL, HYDRATION_TIMEOUT, PALETTE_ITEM, POLL_TIMEOUT, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
+import { attr, CHAT_PANEL, HYDRATION_TIMEOUT, PALETTE_ITEM, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { CHATS_ROSTER as recent, CHATS_ROW as row, revealChat, seatedChat } from "../chats_rows.ts";
+import { readingChats } from "./node_agents_steps.ts";
 const count = selector(PLUGIN_TESTID.agentNeedCount);
 Given("the sidebar has eleven agents with dated vault edits", function(this: OlaiWorld) {
   this.writeServed("recent.olai", Array.from({ length: 11 }, (_, i) => JSON.stringify({ id: `recent-${i}`, ord: `a${i.toString(36)}`, title: `Chats agent ${i}`, changed: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00Z`, custom: { "chat-agent-session": i === 1 ? "claude" : `claude:fake-session-${i + 1}` } })).join("\n") + "\n");
@@ -19,13 +20,15 @@ Then("Chats lists {string}", async function(this: OlaiWorld, ids: string) {
 });
 /** The count beside the heading, by its words: *1 needs you*, *2 need you*. */
 Then("the Chats count reads {string}", async function(this: OlaiWorld, words: string) {
-  await this.showChats();
-  await this.waitUntil(async () => await this.wholeWindow().locator(count).count() === 1
-    && (await this.wholeWindow().locator(count).innerText()).trim() === words, `the Chats count to read "${words}"`);
+  await readingChats(this, async () => {
+    await this.waitUntil(async () => await this.wholeWindow().locator(count).count() === 1
+      && (await this.wholeWindow().locator(count).innerText()).trim() === words, `the Chats count to read "${words}"`);
+  });
 });
 Then("the Chats count is not drawn", async function(this: OlaiWorld) {
-  await this.showChats();
-  await this.wholeWindow().locator(count).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await readingChats(this, async () => {
+    await this.wholeWindow().locator(count).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  });
 });
 When("I press the Chats count", async function(this: OlaiWorld) {
   await this.showChats();
@@ -52,14 +55,6 @@ Then("the Agents palette lists {int} agents", async function(this: OlaiWorld, co
 When("I pick the Agents palette row {string}", async function(this: OlaiWorld, id: string) {
   this.activeAgent = id;
   await this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `agent-${this.nodeId(id)}`)}`).click();
-});
-
-/** THE ROOT OF THE PAGE, by the conversation's id — the assertion the report
- *  needs, because "the row is selected in the file the reader was on" was the
- *  bug: a page rooted at that file can also mark a chat row. */
-Then("the conversation {string} is the root of the page", async function(this: OlaiWorld, id: string) {
-  const node = this.nodeId(id);
-  await this.waitUntil(async () => await this.frontLane().locator(ZOOM_TITLE).getAttribute("data-node-id") === node, `the page to be rooted at ${node}`);
 });
 
 /** An unbound node's page draws the plain composer and no conversation at all:

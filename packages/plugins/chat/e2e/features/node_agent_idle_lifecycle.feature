@@ -12,6 +12,7 @@ Feature: Node agent idle timers preserve read conversations and durable conversa
     Background:
       Given the harness keeps distinct sessions on disk
       And I open the outline "house.olai"
+      And I narrow the window
       When I open the node menu of "install"
       And I choose "Start an agent" from the node menu
       Then the panel header names the node agent "install the cabinets"

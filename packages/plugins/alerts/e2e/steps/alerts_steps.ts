@@ -28,6 +28,7 @@ import * as assert from "node:assert";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 
 import { alertsOn } from "@olai/tests/harness/alerts.ts";
+import { manifestOf } from "@olai/tests/harness/manifest.ts";
 import { CHAT_ASK, CHAT_PANEL, POLL_TIMEOUT, attr } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
@@ -174,28 +175,34 @@ const tabMark = (world: OlaiWorld) =>
     return { title: document.title, dotted: drawn.includes("<circle") };
   });
 
+/** The title is `<page> · <the app's own word>`, or the app's own word alone
+ *  where a page names none. */
+const titleOf = async (world: OlaiWorld, title: string): Promise<void> => {
+  const named = (await manifestOf(world))["name"];
+  if (typeof named !== "string") throw new Error("the manifest has no name");
+  assert.ok(title === named || title.endsWith(` · ${named}`) && title.length > named.length + 3,
+    `the tab title is ${JSON.stringify(title)}, not "<page> · ${named}" or "${named}" alone`);
+};
+
 Then("the tab says something is waiting", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => (await tabMark(this)).title.startsWith("●"),
+    async () => (await tabMark(this)).title.startsWith("● "),
     "the tab's title to carry the waiting mark",
     POLL_TIMEOUT,
   );
   const mark = await tabMark(this);
-  assert.ok(mark.dotted, "the tab's icon carries no dot");
+  await titleOf(this, mark.title.slice(2));
+  assert.ok(mark.dotted, "the tab's icon carries a dot");
 });
 
 Then("the tab says nothing is waiting", async function (this: OlaiWorld) {
   await this.waitUntil(
-    async () => !(await tabMark(this)).title.startsWith("●"),
+    async () => !(await tabMark(this)).title.startsWith("● "),
     "the tab's title to lose the waiting mark",
     POLL_TIMEOUT,
   );
   const mark = await tabMark(this);
-  // The page's own title stands in the tab, or the deployment's word where a
-  // page names none (`the_app_is_named.feature` pins that crossing). Which
-  // name is not this step's business — that the mark came OFF and left a
-  // name standing is.
-  assert.ok(mark.title.trim() !== "" && !mark.title.startsWith("●"), `the tab title is ${JSON.stringify(mark.title)}`);
+  await titleOf(this, mark.title);
   assert.ok(!mark.dotted, "the tab's icon still carries a dot");
 });
 

@@ -31,9 +31,9 @@ import * as assert from "node:assert";
 import { Given, When } from "@cucumber/cucumber";
 
 import type { OlaiWorld } from "../support/world.ts";
-import { HYDRATION_TIMEOUT, POLL_TIMEOUT } from "../support/world.ts";
+import { attr, HYDRATION_TIMEOUT, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT } from "../support/world.ts";
+import { pressed } from "../support/settling.ts";
 
-import { pressChatsRow } from "../../plugins/chat/e2e/steps/chat_about_steps.ts";
 import { chatPageConversationIsReady } from "../../plugins/chat/e2e/steps/chat_page_steps.ts";
 import {
   answeredExactlyOnce,
@@ -129,7 +129,12 @@ const MODES: Readonly<
     task,
   ) => {
     await answered(world, task);
-    await pressChatsRow(world, nodeOf(task));
+    await pressed(world, "ControlOrMeta+k");
+    const box = world.wholeWindow().locator(PALETTE_INPUT);
+    await box.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    await box.fill("Agents");
+    await world.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", `agent-${nodeOf(task)}`)}`).click();
+    world.activeAgent = nodeOf(task);
     await chatPageConversationIsReady(world);
     await world.page.goBack();
     await world.waitForFrame();

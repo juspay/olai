@@ -115,13 +115,17 @@ Then("browser startup has recovered", async function (this: OlaiWorld) {
   await this.page.waitForFunction(() => (document.getElementById("root")?.childElementCount ?? 0) > 0);
 });
 
-Then("the sidebar plugin has no rendered column or rail", async function (this: OlaiWorld) {
+Then("the sidebar plugin has no rendered list", async function (this: OlaiWorld) {
   await this.wholeWindow().getByTestId(TESTID.sidebar).waitFor({ state: "detached" });
   await this.wholeWindow().getByTestId(TESTID.column).waitFor({ state: "detached" });
 });
 
-Then("the sidebar plugin has a rendered column", async function (this: OlaiWorld) {
+Then("the sidebar plugin has a rendered list", async function (this: OlaiWorld) {
   await this.wholeWindow().getByTestId(TESTID.sidebar).waitFor({ state: "visible" });
+});
+
+Then("the sidebar plugin has a rendered column", async function (this: OlaiWorld) {
+  await this.wholeWindow().getByTestId(TESTID.column).waitFor({ state: "visible" });
 });
 
 const dependencyFailures = new WeakMap<OlaiWorld, { requests: number; available: boolean }>();

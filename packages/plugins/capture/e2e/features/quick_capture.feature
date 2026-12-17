@@ -117,6 +117,16 @@ Feature: A line captured from a terminal arrives on the page
     And there should be no page errors
 
   @own-scratch
+  Scenario: Typing a word that matches capture's own row draws only the typed row
+    Given I open the outline "house.olai"
+    When I press the palette shortcut
+    And I type "capture" into the palette
+    Then the palette rows are "prefix-+"
+    And the palette sections are "Capture"
+    And the palette offers "Capture to the Inbox: capture"
+    And there should be no page errors
+
+  @own-scratch
   Scenario: With matching rows the capture row is last, and Enter on it captures
     Given I open the outline "house.olai"
     When I press the palette shortcut
@@ -168,18 +178,19 @@ Feature: A line captured from a terminal arrives on the page
     And I click the palette box
     And I type "buy the walnut stain" into the palette
     Then the palette does not offer "Capture to the Inbox: buy the walnut stain"
-    And the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash in the sidebar."
+    And the palette asks "Move “install the cabinets” and the 3 rows under it to Trash? You can put them back from Trash."
     And there should be no page errors
 
   @own-scratch
-  Scenario: The capture row is one element while the text changes
-    Given I open the outline "house.olai"
+  Scenario: The capture row waits for the search and names the latest line
+    Given incoming updates to this browser tab can be held
+    And I open the outline "house.olai"
+    And the answers to this tab's search requests are held
     When I press the palette shortcut
-    And I type "buy the walnut" into the palette
-    Then the palette rows are "prefix-+"
-    When I remember the palette row "prefix-+"
     And I type "buy the walnut stain" into the palette
+    And the tab's search question is in flight
+    Then the palette does not offer "Capture to the Inbox: buy the walnut stain"
+    When the held search answers reach the page
     Then the palette rows are "prefix-+"
     And the palette offers "Capture to the Inbox: buy the walnut stain"
-    And the palette row "prefix-+" is still the same element
     And there should be no page errors

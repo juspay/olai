@@ -17,7 +17,6 @@ Feature: Panes keep their pages
     And pane 0 keeps the filter "cabinets"
     And there should be no page errors
 
-  @scratch:good
   Scenario: Closing the left neighbour reindexes the surviving page without losing state
     Given I open the address "/s/garden.olai/house.olai"
     When I focus pane 1

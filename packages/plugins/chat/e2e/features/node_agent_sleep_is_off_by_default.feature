@@ -15,6 +15,7 @@ Feature: With no sleep setting, olai never tidies a node agent's memory
   Scenario: With no sleep setting, a due node is left alone and a pass is refused
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
+    And I narrow the window
     # A NODE THAT WOULD BE DUE if a pass existed: its memory has moved, and it
     # has never slept. Nothing about that matters while the directory says
     # nothing, which is the claim below.

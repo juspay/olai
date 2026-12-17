@@ -6,6 +6,7 @@ Feature: Enter preserves prose that happens to match a node's note
       {"id":"review-hinges","ord":"a0","title":"Review hinges","done":"2026-08-03","desc":"alex and we can look at the hinges and decide what to do about the doors and then"}
       """
     And I open the outline "house.olai"
+    When I narrow the window
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
 

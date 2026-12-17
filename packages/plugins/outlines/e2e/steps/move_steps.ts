@@ -92,6 +92,13 @@ Then("no move picker is open", async function (this: OlaiWorld) {
   );
 });
 
+Then("no move picker is open in pane {int}", async function (this: OlaiWorld, index: number) {
+  await this.waitUntil(
+    async () => (await this.pane(index).locator(MOVE_PICKER).count()) === 0,
+    `pane ${index} to have no move picker`,
+  );
+});
+
 // ── choosing a destination ─────────────────────────────────────────────
 
 When(

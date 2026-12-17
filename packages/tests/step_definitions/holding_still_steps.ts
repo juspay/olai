@@ -31,11 +31,9 @@ import { HYDRATION_TIMEOUT, PANE, SIDEBAR, type OlaiWorld } from "../support/wor
  *  sidebar and the pane. The twin of "I mark the page", one layer in: that one
  *  proves the DOCUMENT survived, this one proves the elements did. */
 Given("I mark the screen", async function (this: OlaiWorld) {
-  // The header can paint before the pane. Establish both regions before
-  // marking them; all navigation and remount assertions happen afterwards.
-  await Promise.all([SIDEBAR, PANE].map((region) =>
-    this.wholeWindow().locator(region).first().waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT })
-  ));
+  // The header can paint before the pane. Establish the pane before marking
+  // it; the list column may not exist on a page at all.
+  await this.wholeWindow().locator(PANE).first().waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
   await markScreen(this);
 });
 

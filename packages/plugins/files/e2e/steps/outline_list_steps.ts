@@ -3,6 +3,7 @@
  */
 
 import { TESTID } from "@olai/tests/harness/testids.ts";
+import { selector } from "@olai/web/testlib";
 import * as assert from "node:assert";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 
@@ -461,7 +462,7 @@ const drawnAs = async (
 // Outlines and every other file stand in one list under one heading, by name at
 // each level, folders and files together. What a row is, is its glyph.
 
-const FILE_GROUP = attr("data-testid", TESTID.fileGroup);
+const FILE_GROUP = selector(TESTID.fileGroup);
 /** The group headings of the file list, in order: Outlines, Documents,
  *  Folders, Other files, with the empty ones left out. `textContent`,
  *  because the heading is drawn in capitals by CSS. */

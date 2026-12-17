@@ -948,7 +948,7 @@ Then(
 When("I narrow the window", async function (this: OlaiWorld) {
   const size = this.viewport();
   await this.page.setViewportSize({
-    width: Math.round(size.width * 0.7),
+    width: Math.round(size.width * 0.65),
     height: size.height,
   });
   await this.waitForFrame();

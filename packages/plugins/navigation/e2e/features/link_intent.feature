@@ -104,7 +104,6 @@ Feature: Every link has one destination and one gesture vocabulary
       | backlink |
       | breadcrumb |
       | palette |
-      | rail |
       | card |
       | heading |
       | toc |
@@ -149,17 +148,11 @@ Feature: Every link has one destination and one gesture vocabulary
       | Alt | 1 |
       | Alt-Shift | 1 |
 
-  Scenario Outline: Sidebar rail entries are ordinary navigable anchors
-    Given I prepare the unified "rail" surface
-    When I activate the unified "rail" link with "<gesture>"
-    Then pane <pane> is showing "/trash"
-
-    Examples:
-      | gesture | pane |
-      | click | 0 |
-      | Enter | 0 |
-      | Alt | 1 |
-      | Alt-Shift | 1 |
+  Scenario: Old background tabs and layout segments retain zoom destinations
+    When I open the address "/s/house.olai/%23order"
+    Then there are 2 panes
+    And pane 1 is showing "/zoom/#order"
+    And there should be no page errors
 
   Scenario: A restored legacy history entry keeps its zoom destination
     Given I open the outline "house.olai"
@@ -271,7 +264,3 @@ Feature: Every link has one destination and one gesture vocabulary
     Given I prepare the unified "title" surface
     Then the unified "title" link leaves "Shift" to the browser
 
-  Scenario: Ctrl-clicking the files rail keeps the sidebar collapsed
-    Given I prepare the unified "rail" surface
-    Then the unified "files-rail" link leaves "Ctrl" to the browser
-    And the files sidebar remains collapsed

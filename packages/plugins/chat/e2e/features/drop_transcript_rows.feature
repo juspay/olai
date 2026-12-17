@@ -88,6 +88,8 @@ Feature: A transcript row carries its source words
       """
 
   Scenario: Another conversation receives the settled answer's source words
+    When I narrow the window
+    And I unfold node agent "kitchen"
     When I ask the agent "hello"
     Then the agent is idle
     When I ask the agent "hello again"
@@ -110,6 +112,8 @@ Feature: A transcript row carries its source words
     And the quote contains "> +"
 
   Scenario: Rebuilding chat cancels its held transcript carry
+    When I narrow the window
+    And I unfold node agent "kitchen"
     When I ask the agent "hello"
     Then the agent is idle
     When I carry the last "user" row over the conversation
@@ -187,6 +191,8 @@ Feature: A transcript row carries its source words
       """
 
   Scenario: Rebuilding an outline receiver clears its held drop line
+    When I narrow the window
+    And I unfold node agent "kitchen"
     When I ask the agent "A cancelled addition"
     Then the agent is idle
     When I carry the last message above outline row "kitchen"

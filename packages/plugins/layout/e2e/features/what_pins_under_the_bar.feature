@@ -41,8 +41,10 @@ Feature: What pins under the bar
 
   @agent-review @scratch:chat
   Scenario: A long chat page keeps the header reachable
-    Given I open the plain node composer for "install"
+    # A narrow desktop keeps the conversation under its row rather than in the
+    # wide margin, so the page itself is long enough to scroll.
     When I narrow the window
+    And I open the plain node composer for "install"
     And I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
     And the agent is idle

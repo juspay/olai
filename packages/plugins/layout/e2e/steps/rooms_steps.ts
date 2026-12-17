@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { Then, When } from "@olai/tests/harness/runner.ts"
 import { attr } from "@olai/tests/harness/selectors.ts"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
-import { POLL_TIMEOUT, SHORTCUTS, SIDEBAR } from "@olai/tests/harness/world.ts"
+import { POLL_TIMEOUT, SIDEBAR, WORDMARK } from "@olai/tests/harness/world.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { selector } from "@olai/web/testlib"
 import { TESTID } from "../../src/testids.ts"
@@ -13,6 +13,35 @@ const ROSTER = selector(PLUGIN_TESTID.agentRoster)
 const roomsNav = (world: OlaiWorld) => world.wholeWindow().getByRole("navigation", { name: "Main" }).first()
 const roomOf = (world: OlaiWorld, name: string) =>
   roomsNav(world).locator(`${ROOM}${attr("data-room", name.toLowerCase())}`).first()
+
+Then("the app's name stands over the list column and the room words start where the page does", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => {
+    const side = await this.box(this.wholeWindow().locator(COLUMN), "the list column");
+    const name = await this.box(this.wholeWindow().locator(WORDMARK).locator(".."), "the name's cell");
+    const words = await this.box(this.wholeWindow().locator(ROOM).first(), "the room words");
+    const page = await this.box(this.frontLane(), "the page in front");
+    return Math.abs(name.x - side.x) <= 1
+      && Math.abs(name.width - side.width) <= 1
+      && Math.abs(words.x - page.x) <= 1
+      && Math.abs(name.x + name.width - page.x) <= 1;
+  }, "the app's name to stand over the list column and the room words to start at the page's left edge");
+});
+
+Then("the search door overlaps no room word", async function (this: OlaiWorld) {
+  const overlapping = await this.page.evaluate(([doorSelector, roomSelector]) => {
+    const door = document.querySelector<HTMLElement>(doorSelector);
+    const words = [...document.querySelectorAll<HTMLElement>(roomSelector)];
+    if (door === null) return ["search door missing"];
+    const box = door.getBoundingClientRect();
+    return words.flatMap((word) => {
+      const other = word.getBoundingClientRect();
+      if (other.width === 0 || other.height === 0) return [];
+      const overlaps = box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom;
+      return overlaps ? [word.getAttribute("data-room") ?? "room"] : [];
+    });
+  }, [selector(PLUGIN_TESTID.headerSearchOpen), ROOM] as const);
+  assert.deepEqual(overlapping, [], `the search door covers ${JSON.stringify(overlapping)}`);
+});
 
 Then("the header names the rooms {string}", async function (this: OlaiWorld, names: string) {
   const wanted = names.split(" ").map((one) => one.toLowerCase())
@@ -89,10 +118,3 @@ Then("the column has no resize handle or collapse button", async function (this:
   assert.equal(await column.getByRole("button", { name: /resize/i }).count(), 0, "the column draws a resize handle")
 })
 
-Then("the shortcuts list says {string} as {string}", async function (this: OlaiWorld, said: string, keys: string) {
-  await this.wholeWindow().locator(SHORTCUTS).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  const rows = await this.wholeWindow().locator(`${SHORTCUTS} li`).evaluateAll((items) =>
-    items.map((item) => [item.querySelector("span")?.textContent?.trim(), item.querySelector("kbd")?.textContent?.trim()]))
-  assert.ok(rows.some(([what, spelled]) => what === said && spelled === keys),
-    `the shortcuts list does not say "${said}" as "${keys}"; it lists ${JSON.stringify(rows)}`)
-})

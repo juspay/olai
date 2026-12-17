@@ -24,16 +24,18 @@ const parts: Readonly<Record<string, ReadonlyArray<string>>> = {
   capture: [selector(TESTID.inboxLink)],
   trash: [`${SIDEBAR_FOOT} ${selector(TESTID.trashLink)}`],
   chat: [selector(TESTID.agentRoster), selector(TESTID.chatNew)],
-  // The **Now** row is the Now plugin's and stays either way; what the
-  // journal hangs on it is the chip, which goes with the journal.
-  journal: [selector(TESTID.agendaCount), selector(TESTID.calendarRow), selector(TESTID.calendarToggle)],
+  // What the journal draws in the Files list: the calendar row and its toggle.
+  journal: [selector(TESTID.calendarRow), selector(TESTID.calendarToggle)],
 };
 
 Then("every sidebar part of {string} is {word} in this tab", async function(this: OlaiWorld, feature: string, state: string) {
   const selectors = parts[feature];
   assert.ok(selectors, `unknown directory feature ${feature}`);
   assert.ok(state === "present" || state === "absent");
-  await this.showFiles();
+  if (feature === "chat" && state === "present") await this.showChats();
+  else if (feature !== "chat") await this.showFiles();
+  else await this.wholeWindow().getByRole("navigation", { name: "Main" }).first()
+    .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   for (const one of selectors) {
     await this.wholeWindow().locator(one).first().waitFor({
       state: state === "present" ? "attached" : "detached",

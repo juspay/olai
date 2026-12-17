@@ -1,6 +1,6 @@
 import * as assert from "node:assert"
 import { Then, When } from "@olai/tests/harness/runner.ts"
-import { attr, PALETTE, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
+import { PALETTE, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT } from "@olai/tests/harness/world.ts"
 import { answered } from "@olai/tests/harness/shortlist.ts"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
 import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts"
@@ -13,23 +13,6 @@ Then("the last palette row is {string}", async function (this: OlaiWorld, label:
     async () => (await last.innerText()).replace(/\s+/g, " ").includes(label),
     `the last palette row to read ${JSON.stringify(label)}`,
   )
-})
-
-When("I remember the palette row {string}", async function (this: OlaiWorld, id: string) {
-  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", id)}`)
-  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  await row.evaluate((element) => {
-    (window as unknown as { __olaiPaletteRow?: Element }).__olaiPaletteRow = element
-  })
-})
-
-Then("the palette row {string} is still the same element", async function (this: OlaiWorld, id: string) {
-  const row = this.wholeWindow().locator(`${PALETTE_ITEM}${attr("data-id", id)}`)
-  await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  const same = await row.evaluate((element) =>
-    (window as unknown as { __olaiPaletteRow?: Element }).__olaiPaletteRow === element,
-  )
-  assert.ok(same, `the palette row ${JSON.stringify(id)} was drawn again while the text changed`)
 })
 
 When("the answers to this tab's search requests are held", function (this: OlaiWorld) {

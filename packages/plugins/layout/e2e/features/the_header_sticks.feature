@@ -130,4 +130,5 @@ Feature: The header sticks
     When I open the outline "house.olai"
     Then nothing stands between the app header and the page
     And the app header wears its own height
+    And the app's name stands over the list column and the room words start where the page does
     And there should be no page errors

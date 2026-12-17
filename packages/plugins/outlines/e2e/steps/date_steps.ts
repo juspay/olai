@@ -69,6 +69,13 @@ Then("the date picker is closed", async function (this: OlaiWorld) {
   );
 });
 
+Then("the date picker is closed in pane {int}", async function (this: OlaiWorld, index: number) {
+  await this.waitUntil(
+    async () => (await this.pane(index).locator(`${DATE_PICKER}:visible`).count()) === 0,
+    `no date picker to be visible in pane ${index}`,
+  );
+});
+
 // ── what it holds, and what it says ────────────────────────────────────
 
 /** The DAY in the box — `""` for a node with none, and the day of a stored

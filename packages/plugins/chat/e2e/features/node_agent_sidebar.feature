@@ -21,8 +21,7 @@ Feature: Agent activity is reachable from Chats and the palette
     And I type "Agents" into the palette
     Then the Agents palette lists 11 agents
     When I pick the Agents palette row "recent-0"
-    Then pane 1 is showing "/chat/recent-0"
-    And the chat page conversation is ready
+    Then the chat "recent-0" is open as a press opens it
     When I ask the agent "palette reached the oldest agent"
     Then the agent has answered "palette reached the oldest agent" exactly once
     And the Chats row "recent-0" is current
@@ -44,7 +43,7 @@ Feature: Agent activity is reachable from Chats and the palette
     When I press the palette shortcut
     And I type "Agents" into the palette
     And I pick the Agents palette row "recent-1"
-    Then pane 1 is showing "/chat/recent-1"
+    Then the chat "recent-1" is open as a press opens it
     And the chat page offers to chat about "Chats agent 1"
     And there should be no page errors
 
@@ -92,13 +91,11 @@ Feature: Agent activity is reachable from Chats and the palette
     When I choose "Put to sleep" from the Chats menu
     Then the agent "order" stands "asleep"
     # THE COUNT IS A DOOR, and it goes where every press on a chat goes: the
-    # conversation's own page, in its own tab beside what it is about, and not
-    # the file the row lives in.
+    # conversation's own page, and not the file the row lives in.
     When I press the Chats count
-    Then pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And the chat page is about the node "install" named "install the cabinets" in "house.olai"
     And the Chats row "install" is current
-    And the conversation "install" is the root of the page
     And there should be no page errors
 
   Scenario: Disabling chat withdraws the Chats list and its palette rows

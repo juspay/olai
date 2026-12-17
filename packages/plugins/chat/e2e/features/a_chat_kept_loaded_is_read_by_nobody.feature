@@ -131,14 +131,17 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     And I ask the agent "message for task 8"
     Then the agent has answered "message for task 8" exactly once
     When I close the agent fold
-    And I press the Chats row "task-8"
+    And I press the palette shortcut
+    And I type "Agents" into the palette
+    And I pick the Agents palette row "task-8"
     Then the chat page conversation is ready
     # BACK TO THE OUTLINE, its eight folds shut: none of them holds a seat, so
     # nothing on the page in front keeps a chat awake.
     When I go back
     Then the agent "task-1" stands "idle"
     And the agent "task-8" stands "idle"
-    When I open the node menu of "task-9"
+    When I open the outline "capacity.olai"
+    And I open the node menu of "task-9"
     And I choose "Start an agent" from the node menu
     Then the panel header names the node agent "capacity task 9"
     And the node agent's fold is ready
@@ -232,7 +235,7 @@ Feature: A chat kept loaded for the Chats list is read by nobody
     When I close the agent fold
     Then the agent "install" stands "asleep"
     When I open the agent fold again
-    Then the agent "install" stands "idle"
+    Then the aside on "install" stands "idle"
     And the panel is in the remembered conversation "cabinet"
     And the agent has answered "before the deadline" exactly once
     When I ask the agent "after the deadline"

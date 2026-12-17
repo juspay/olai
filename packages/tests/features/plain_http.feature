@@ -16,12 +16,12 @@ Feature: Reading olai from another machine over plain http
     And there should be no page errors
 
   # The row's own **Copy link** is the one way to take an address away from the
-  # page, and the browser withholds the clipboard here, so the page has to SAY
-  # the copy did not happen rather than look exactly like one that did.
-  Scenario: A copy the browser withholds is said on the page
+  # page, and the browser withholds the clipboard here, so the address is
+  # offered in a prompt to copy by hand.
+  Scenario: A row's address is offered to copy by hand
     Given I open the outline "house.olai"
     Then this page is not a secure context
     When I open the node menu of "kitchen"
     And I choose "More › Copy link" from the node menu
-    Then the node menu of "kitchen" says "“Copy link” didn’t work"
+    Then the page offers the link to "/#kitchen" to copy by hand
     And there should be no page errors

@@ -608,7 +608,8 @@ Feature: Choosing a node agent's engine
 
   @opencode @scratch:chat
   Scenario: OpenCode's olai write has its title, outline, clickable story and one reply
-    When I open the "opencode" agent on node "kitchen"
+    When I narrow the window
+    And I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "done order"
     Then the chat shows a tool call named "Mark done"
@@ -828,7 +829,8 @@ Feature: Choosing a node agent's engine
 
   @pi @scratch:chat
   Scenario: Pi's olai write has its title, outline, clickable story and one reply
-    When I open the "pi" agent on node "kitchen"
+    When I narrow the window
+    And I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "mcp done order"
     Then the chat shows a tool call named "Mark done"
@@ -942,7 +944,8 @@ Feature: Choosing a node agent's engine
 
   @omp @scratch:chat
   Scenario: omp's olai write has its title, outline, clickable story and one reply
-    When I open the "Oh My Pi" agent on node "kitchen"
+    When I narrow the window
+    And I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
     # WHAT THE PATH BUYS, walked as one row: because the leg recognises the
     # `xd://mcp__olai_outlines_done` the `write` was dispatched through, this
@@ -1144,7 +1147,8 @@ Feature: Choosing a node agent's engine
     # walks must drag the list so the row they would take stays visible, which
     # is the case the box exists for (omp's real list is 84). The DOWN arm of
     # the wrap is this walk; the UP arm is the second press at the top.
-    When I open the "Oh My Pi" agent on node "kitchen"
+    When I narrow the window
+    And I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
     When I open the session settings
     And I press "ArrowDown" 20 times in the model filter
@@ -1243,9 +1247,9 @@ Feature: Choosing a node agent's engine
     Then the agent menu's first entry has the caret
     When I press "Enter" without waiting
     Then the agent menu is shut
-    # Passive: the app opens this fold when the start answers, and the ready
-    # step that follows would otherwise press the row's toggle.
-    And the fold on node agent "kitchen" appears
+    # Passive: the app opens this conversation when the start answers, and the
+    # ready step that follows would otherwise press the row's toggle.
+    And the conversation on node agent "kitchen" appears
     And the node agent's fold is ready
     And the header names the agent "claude"
     And there should be no page errors

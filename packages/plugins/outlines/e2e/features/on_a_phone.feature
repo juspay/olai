@@ -177,7 +177,7 @@ Feature: On a phone
     When I hold a finger on the node "kitchen"
     Then the node menu is open
     When I tap "Move to Trash" in the node menu
-    Then the node menu asks "Move “kitchen remodel #home” and the 7 rows under it to Trash? You can put them back from Trash in the sidebar."
+    Then the node menu asks "Move “kitchen remodel #home” and the 7 rows under it to Trash? You can put them back from Trash."
     And the address is "/house.olai"
     And the page has not reloaded
 
@@ -296,8 +296,8 @@ Feature: On a phone
   @corpus:journal @phone
   Scenario: A tap on a day of the month opens that day
     Given I open the address "/files"
-    When I tap today in the calendar
-    Then the day open is today
+    When I tap another day of the shown month in the calendar
+    Then the day open is that day and the address names it
 
   @corpus:good @phone
   Scenario: The page knows how much of itself the browser is showing

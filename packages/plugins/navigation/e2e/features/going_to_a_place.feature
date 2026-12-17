@@ -9,8 +9,8 @@ Feature: Going to a place opens it where you are
 
   # ── from the sidebar, with a chat in front ───────────────────────────
   #
-  # The chat is a desk: the row's own page and the conversation. Each place
-  # the sidebar names opens in the window, and Back returns to the desk.
+  # The chat is its own page. Each place the sidebar names opens in place,
+  # and Back returns to the chat.
 
   @scratch:chat
   Scenario: Now opens in place and Back returns to the chat
@@ -18,14 +18,12 @@ Feature: Going to a place opens it where you are
     And I open the "claude" agent on node "install"
     And the node agent's fold is ready
     And I press the Chats row "install"
-    Then pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     When I follow the agenda link
     Then the Now page is drawn
     And there are 1 panes
     When I go back
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And there should be no page errors
 
   @scratch:chat
@@ -44,9 +42,7 @@ Feature: Going to a place opens it where you are
     When I go back
     Then the address is "/house.olai"
     When I go back
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And there should be no page errors
 
   @scratch:chat
@@ -61,9 +57,7 @@ Feature: Going to a place opens it where you are
     When I go back
     Then the address is "/house.olai"
     When I go back
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And there should be no page errors
 
   @scratch:chat
@@ -78,9 +72,7 @@ Feature: Going to a place opens it where you are
     When I go back
     Then the address is "/house.olai"
     When I go back
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And there should be no page errors
 
   @scratch:chat
@@ -95,9 +87,7 @@ Feature: Going to a place opens it where you are
     When I go back
     Then the address is "/house.olai"
     When I go back
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And there should be no page errors
 
   @scratch:chat
@@ -112,9 +102,7 @@ Feature: Going to a place opens it where you are
     When I go back
     Then the address is "/house.olai"
     When I go back
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the chat "install" is open as a press opens it
     And there should be no page errors
 
   @scratch:chat
@@ -128,11 +116,11 @@ Feature: Going to a place opens it where you are
     Then there are 1 panes
     And pane 0 is showing "/plugins/management-controller"
     When I go back
-    Then the address is "/house.olai"
+    Then the chat "install" is open as a press opens it
     When I go back
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#install"
-    And pane 1 is showing "/chat/install"
+    Then the address is "/chats"
+    When I go back
+    Then the address is "/house.olai"
     And there should be no page errors
 
   # ── the page already on screen ───────────────────────────────────────
@@ -272,16 +260,14 @@ Feature: Going to a place opens it where you are
     And I open the "claude" agent on node "amber"
     And the node agent's fold is ready
     And I press the Chats row "amber"
-    Then pane 1 is showing "/chat/amber"
+    Then the chat "amber" is open as a press opens it
     When I press the palette shortcut
     And I open New plugin from the palette
     And I type "draws a tiny bar beside any number" into the palette box
     And I press "Enter" in the palette
     And I name the plugin "Bar beside"
     And I accept the name
-    Then the address is "/s/zoom%2F%23amber/plugins%2Fbar-beside/chat%2Fplugins%2Fbar-beside%2FREADME.md"
-    And pane 0 is showing "/zoom/#amber"
-    And pane 1 is showing "/plugins/bar-beside"
+    Then pane 0 is showing "/plugins/bar-beside"
     And there should be no page errors
 
   # The step row is the `test-palette` fixture's level, the same door every
@@ -328,22 +314,19 @@ Feature: Going to a place opens it where you are
     And I open the "claude" agent on node "deck"
     And the node agent's fold is ready
     And I press the Chats row "deck"
-    Then pane 1 is showing "/chat/deck"
+    Then the chat "deck" is open as a press opens it
     And the notification worker is ready
     And I click the page
     When a task is due today
     Then a notification says "1 due today"
     When the notification is pressed
     Then the agenda says it is today
-    And there are 2 panes
+    And there are 1 panes
     And pane 0 is showing "/now/agenda"
-    And pane 1 is showing "/chat/deck"
     When I go back
-    Then pane 0 is showing "/zoom/#deck"
-    And pane 1 is showing "/chat/deck"
+    Then the chat "deck" is open as a press opens it
     When the notification is pressed
     Then pane 0 is showing "/now/agenda"
-    And pane 1 is showing "/chat/deck"
     And there should be no page errors
 
   # The chat that needs you is a chat pressed: it opens where the reader is,
@@ -361,13 +344,11 @@ Feature: Going to a place opens it where you are
     When the agent is released
     Then a notification says "Waiting on your answer"
     When the notification is pressed
-    Then pane 0 is showing "/zoom/#kitchen"
-    And pane 1 is showing "/chat/kitchen"
+    Then the chat in front is "kitchen"
     And the panel is open at the question
     # ALREADY IN FRONT: nothing moves.
     When the notification is pressed
-    Then pane 0 is showing "/zoom/#kitchen"
-    And pane 1 is showing "/chat/kitchen"
+    Then the chat in front is "kitchen"
     When I go back
     Then the address is "/yard.olai"
     And there should be no page errors
@@ -404,17 +385,14 @@ Feature: Going to a place opens it where you are
     Then the Plugins row "timer" is "review"
     And the notification is titled "Timer is ready for you"
     When I press the Chats row "amber"
-    Then there are 2 panes
-    And pane 0 is showing "/zoom/#amber"
-    And pane 1 is showing "/chat/amber"
+    Then the chat "amber" is open as a press opens it
     When the notification is pressed
     Then the plugin page is about "timer"
-    And pane 0 is showing "/zoom/#amber"
-    And pane 1 is showing "/plugins/timer"
+    And there are 1 panes
+    And pane 0 is showing "/plugins/timer"
     When the notification is pressed
     Then the plugin page is about "timer"
-    And pane 0 is showing "/zoom/#amber"
-    And pane 1 is showing "/plugins/timer"
+    And pane 0 is showing "/plugins/timer"
     And there should be no page errors
 
   # ONE DOOR for "take me to the chat that needs me", by the human's decision:
@@ -438,12 +416,10 @@ Feature: Going to a place opens it where you are
     Then a notification says "Waiting on your answer"
     # ONE WAITING: both open the same chat.
     When I press "ControlOrMeta+j"
-    Then pane 0 is showing "/zoom/#kitchen"
-    And pane 1 is showing "/chat/kitchen"
+    Then the chat in front is "kitchen"
     When I click the outline "yard.olai"
     And the notification is pressed
-    Then pane 0 is showing "/zoom/#kitchen"
-    And pane 1 is showing "/chat/kitchen"
+    Then the chat in front is "kitchen"
     # TWO WAITING, `order` asking after `kitchen`. From the same page in
     # front, the key and the press open the same chat: `kitchen`, first in
     # the list. `order` asks at once (`askstrict`), so no second release.
@@ -458,16 +434,13 @@ Feature: Going to a place opens it where you are
     Then the agent "order" stands "needs-you"
     When I open the address "/house.olai"
     When I press "ControlOrMeta+j"
-    Then pane 0 is showing "/zoom/#kitchen"
-    And pane 1 is showing "/chat/kitchen"
+    Then the chat in front is "kitchen"
     # PRESSED AGAIN FROM THERE, each goes on to the other waiting chat.
     When I press "ControlOrMeta+j"
-    Then pane 0 is showing "/zoom/#order"
-    And pane 1 is showing "/chat/order"
+    Then the chat in front is "order"
     When I click the outline "yard.olai"
     And I press "ControlOrMeta+j"
-    Then pane 0 is showing "/zoom/#kitchen"
-    And pane 1 is showing "/chat/kitchen"
+    Then the chat in front is "kitchen"
     And there should be no page errors
 
   # ── on a phone ───────────────────────────────────────────────────────

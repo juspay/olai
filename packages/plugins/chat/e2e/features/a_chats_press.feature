@@ -281,7 +281,7 @@ Feature: A press in Chats opens the chat's own page
     And I press Alt+Left
     # THE LINK OPENS ITS NOTE IN THE OTHER TAB — a page that tab has never
     # shown, so it arrives at its first line.
-    When I follow the link "the cabinets note" in the agent's answer
+    When I alt-click the link "the cabinets note" in the agent's answer
     Then pane 1 is showing "/notes/cabinets.md"
     And pane 1 is focused
     And this tab is at the top of what it shows
