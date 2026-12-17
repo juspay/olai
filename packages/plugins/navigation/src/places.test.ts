@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test"
 import { intentOf, type Press } from "@olai/surface"
 
-import { gestureOf, goToPlace, GOES_TO_PLACES, openingOf, PLACES_SELECTOR, sameAddress, shownIn, type Finding, type PlaceDoors } from "./places.ts"
+import { gestureOf, goToPlace, GOES_TO_PLACES, OPENS_THE_WINDOW, openingOf, PLACES_SELECTOR, PRESSES_OPEN_THE_WINDOW, sameAddress, shownIn, WINDOW_SELECTOR, type Finding, type PlaceDoors } from "./places.ts"
 import { atFile, zoomNode, type Route } from "./routes.ts"
 import { lone, openRight, panesOf, type Workspace } from "./workspace.ts"
 
@@ -22,34 +22,37 @@ const row = (...routes: ReadonlyArray<Route>): Workspace =>
 describe("which kind of gesture a press is", () => {
   const press = (over: Partial<Press>): Press =>
     ({ defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over }) as Press
-  const kind = (over: Partial<Press>, marked: boolean) => {
+  const kind = (over: Partial<Press>, mark: "place" | "window" | undefined) => {
     const intent = intentOf(press(over))
-    return intent === null ? "the browser's" : gestureOf(intent, marked)
+    return intent === null ? "the browser's" : gestureOf(intent, mark)
   }
 
-  test("a plain press under the mark goes to a place, and anywhere else reads on", () => {
-    expect(kind({}, true)).toBe("go to a place")
-    expect(kind({}, false)).toBe("read on")
+  test("a plain press under a mark goes to a place or replaces the whole window, and anywhere else reads on", () => {
+    expect(kind({}, "window")).toBe("the whole window")
+    expect(kind({}, "place")).toBe("go to a place")
+    expect(kind({}, undefined)).toBe("read on")
   })
 
-  test("Alt and Alt + Shift open beside, marked or not", () => {
-    for (const marked of [true, false]) {
-      expect(kind({ altKey: true }, marked)).toBe("beside")
-      expect(kind({ altKey: true, shiftKey: true }, marked)).toBe("beside")
+  test("Alt and Alt + Shift open beside under either mark", () => {
+    for (const mark of ["place", "window", undefined] as const) {
+      expect(kind({ altKey: true }, mark)).toBe("beside")
+      expect(kind({ altKey: true, shiftKey: true }, mark)).toBe("beside")
     }
   })
 
   test("Ctrl, Cmd, Shift and the middle button stay the browser's, marked or not", () => {
-    for (const marked of [true, false]) {
-      expect(kind({ ctrlKey: true }, marked)).toBe("the browser's")
-      expect(kind({ metaKey: true }, marked)).toBe("the browser's")
-      expect(kind({ shiftKey: true }, marked)).toBe("the browser's")
-      expect(kind({ button: 1 }, marked)).toBe("the browser's")
+    for (const mark of ["place", "window", undefined] as const) {
+      expect(kind({ ctrlKey: true }, mark)).toBe("the browser's")
+      expect(kind({ metaKey: true }, mark)).toBe("the browser's")
+      expect(kind({ shiftKey: true }, mark)).toBe("the browser's")
+      expect(kind({ button: 1 }, mark)).toBe("the browser's")
     }
   })
 
-  test("the selector is the attribute a face marks its subtree with", () => {
+  test("the selectors are the attributes a face marks its subtree with", () => {
     expect(PLACES_SELECTOR).toBe(`[${GOES_TO_PLACES}]`)
+    expect(WINDOW_SELECTOR).toBe(`[${OPENS_THE_WINDOW}]`)
+    expect(PRESSES_OPEN_THE_WINDOW).toEqual({ [OPENS_THE_WINDOW]: "" })
   })
 })
 
