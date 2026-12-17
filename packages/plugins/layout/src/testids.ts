@@ -25,6 +25,8 @@ export const TESTID = {
   paneResize: "pane-resize",
   paneTabs: "pane-tabs",
   paneTab: "pane-tab",
+  rooms: "rooms",
+  room: "room",
 } as const
 
 export type TestId = (typeof TESTID)[keyof typeof TESTID]

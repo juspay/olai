@@ -105,6 +105,7 @@ import { Leaf } from "@olai/web/client/Leaf.tsx"
 import { WORDMARK } from "@olai/web/client/look.ts"
 import { calledApp } from "./named.ts"
 import { PluginHeaders } from "./Chrome.tsx"
+import { RoomWords } from "./Rooms.tsx"
 import { Health } from "./Health.tsx"
 import { PluginViewer } from "./Seats.tsx"
 
@@ -185,10 +186,12 @@ export function Header(props: {
         </h1>
       </div>
 
-      {/* The cell between the name and the tools takes the width between
-          them, so the tools keep the right edge and the bar keeps its height. */}
+      {/* THE THREE WORDS — Now, Files and Chats — in the cell between the
+          name and the tools. Each is a real link, and each carries the window
+          mark so a plain press replaces the whole window. */}
       <Show when={desktop()}>
         <div class="min-w-0 flex-1">
+          <RoomWords slots={props.slots} />
         </div>
       </Show>
 
