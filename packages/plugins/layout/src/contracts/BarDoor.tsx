@@ -70,7 +70,6 @@ import { Tip } from "@olai/web/client/Tip.tsx"
 
 import type { Anchor } from "@olai/web/client/anchor.ts"
 import type { ToolWhere } from "olai-plugin-layout/contract"
-import { ENTRY_INK, ENTRY_SHAPE, ROW_GAP } from "olai-plugin-layout/entry"
 import { createPopover, type HeldOpen } from "@olai/web/client/popover.ts"
 import { ICON_BUTTON, STATUS_ROW } from "@olai/web/client/readout.ts"
 
@@ -105,9 +104,9 @@ const placeInFoot = (foot: HTMLElement, box: HTMLElement, order: number): void =
 }
 
 export function BarDoor(props: {
-  /** `closet` is the phone drawer row, `health` a row at the foot of the
-   *  desktop health popover. Default is the header chip, which is the GLYPH
-   *  alone: the word rides the accessible name and the tip. */
+  /** `health` is a row at the foot of the health popover. Default is the
+   *  header chip, which is the GLYPH alone: the word rides the accessible
+   *  name and the tip. */
   readonly where?: ToolWhere
   /** One character, drawn `aria-hidden` — the word is the name. */
   readonly glyph: string
@@ -149,7 +148,6 @@ export function BarDoor(props: {
   // dot is read where the box is measured, so a shell rebuilt around a door
   // that is ALREADY OPEN measures it once its own ref has run rather than
   // never (`popover.ts`'s `anchor`).
-  const closet = () => props.where === "closet"
   const health = () => props.where === "health"
   const seat = health() ? useContext(HealthSeat) ?? undefined : undefined
   const popover = createPopover({
@@ -170,12 +168,8 @@ export function BarDoor(props: {
           if (seat === undefined) popover.setTrigger(el)
         }}
         class={[
-          closet()
-            ? `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP} w-full`
-            : health()
-            ? STATUS_ROW
-            : `${ICON_BUTTON} !px-0 md:!w-7`,
-          { "bg-pill/60": !closet() && health() && open() },
+          health() ? STATUS_ROW : `${ICON_BUTTON} !px-0 md:!w-7`,
+          { "bg-pill/60": health() && open() },
         ]}
         data-testid={props.testid}
         aria-expanded={open() ? "true" : "false"}
@@ -186,7 +180,7 @@ export function BarDoor(props: {
         }}
       >
         <span aria-hidden="true" class={{ "inline-block w-2 text-center text-muted": health() }}>{props.glyph}</span>
-        <span class={{ "sr-only": !closet() && !health() }}>
+        <span class={{ "sr-only": !health() }}>
           {props.name}
         </span>
       </button>

@@ -136,7 +136,7 @@ export function Health(props: { readonly slots: RendererSlots }) {
             setDot(el)
             popover.setTrigger(el)
           }}
-          class={`${ICON_BUTTON} !px-0 md:!w-7`}
+          class={`${ICON_BUTTON} min-w-11 !px-0 md:!w-7 md:min-w-7`}
           data-testid={TESTID.health}
           data-health={tone()}
           // The connection's own state rides the dot too: it is the bar's own

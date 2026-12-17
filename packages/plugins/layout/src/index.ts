@@ -31,9 +31,9 @@ export interface Room {
 }
 export const rooms = location<Room>("layout.rooms")
 
-/** Where a tool's door is drawn: the desktop bar (`header`), the foot of the
- *  desktop health popover (`health`), or the phone drawer's foot (`closet`). */
-export type ToolWhere = "header" | "health" | "closet"
+/** Where a tool's door is drawn: the bar itself (`header`) or the foot of the
+ *  health popover (`health`). */
+export type ToolWhere = "header" | "health"
 
 /** Application tools can be drawn in the header or mobile directory footer.
  * Placement is shell policy; each entry owns its own controls and child seats.
@@ -44,9 +44,7 @@ export type ToolWhere = "header" | "health" | "closet"
 export interface LayoutTool {
   readonly body: (props: { readonly where: ToolWhere }) => JSX.Element
   readonly headerOrder: number
-  readonly closetOrder: number
-  readonly mobileWithoutSidebar?: boolean
-  readonly desktop?: Exclude<ToolWhere, "closet">
+  readonly desktop?: ToolWhere
 }
 export const tools = location<LayoutTool>("layout.tools")
 

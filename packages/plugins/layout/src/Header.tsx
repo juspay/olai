@@ -190,30 +190,11 @@ export function Header(props: {
             names no row: what a `place` word means is still the bar's decision
             and it is these two lines (`./plugins/Chrome.tsx`). */}
         <PluginHeaders place="lead" />
+        <Health slots={props.slots} />
         <Show when={desktop()}>
-          {/* THE HEALTH DOT: one mark for everything the bar used to stand
-              a pill for — the connection, every plugin's `cluster` readout
-              (git's Commit readout, kolu, odu, mail, spaces), and under them
-              the uptime line and the doors that ask for its foot
-              (`desktop: "health"`: Preferences and Plugins). It wears the
-              worst tone among them and names what is wrong; its popover draws
-              each as a row, still the owner's own face (`./Health.tsx`). A
-              calm bar's right end is search, this dot and who is looking. */}
-          <Health slots={props.slots} />
           {/* A door that asks for the bar itself (`desktop: "header"`, the
               default) stands here. None of olai's own does. */}
           <Tools slots={props.slots} where="header" />
-        </Show>
-        {/* Phone screens with no directory drawer (the error report, the
-            waiting page) still need a door into preferences. When the
-            drawer exists the trigger lives at the foot of it.
-            PREFERENCES ONLY, and the asymmetry is deliberate: these are the
-            two pages a reader lands on when something is wrong, and the one
-            thing they may need there is the theme or the type. Which plugins
-            an instance runs is not actionable on a page that could not draw
-            itself, and the phone bar has no room for a chip that is not. */}
-        <Show when={!desktop()}>
-          <Tools slots={props.slots} where="header" mobileWithoutSidebar />
         </Show>
         {/* LAST: who is looking, top right — the one seat in this bar that
             is about the READER rather than about the app, which is why it

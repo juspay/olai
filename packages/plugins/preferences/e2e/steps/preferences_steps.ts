@@ -93,6 +93,12 @@ When("I open the preferences", async function (this: OlaiWorld) {
   await showPreferences(this.page);
 });
 
+When("I tap the Preferences door", async function (this: OlaiWorld) {
+  const trigger = this.wholeWindow().locator(PREFS_TRIGGER).locator("visible=true");
+  await trigger.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.press(trigger, "tap");
+});
+
 Then("the preferences are open", async function (this: OlaiWorld) {
   await this.wholeWindow().locator(PREFS_PANEL)
     .waitFor({ state: "visible", timeout: POLL_TIMEOUT });

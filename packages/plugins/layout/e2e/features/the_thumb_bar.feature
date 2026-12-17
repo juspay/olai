@@ -19,6 +19,18 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And there should be no page errors
 
   @phone
+  Scenario: On a phone the status dot holds Preferences and Plugins
+    Given I open the outline "house.olai"
+    When I open the health popover
+    Then the health popover lists, in order:
+      | connection      |
+      | prefs-trigger   |
+      | plugins-trigger |
+    When I tap the Preferences door
+    Then the preferences are open
+    And there should be no page errors
+
+  @phone
   Scenario: A phone has no menu button and no drawer
     Given I open the outline "house.olai"
     Then a phone has no menu button and no drawer
