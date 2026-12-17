@@ -13,7 +13,9 @@ export const followRooms = (all: () => readonly Room[], router: Navigation): voi
   const seed = parseMemory(readPreference(ROOMS_KEY))
   const memory = createMemo<Memory>((was = seed) =>
     noted(was, frontOf(all(), paneHrefs(router)), hrefOfWorkspace(router.workspace())), { name: "layout.rooms" })
-  createEffect(memory, (next) => writePreference(ROOMS_KEY, printMemory(next)), { name: "layout.rooms.write" })
+  createEffect(memory, (next) => {
+    writePreference(ROOMS_KEY, printMemory(next))
+  }, { name: "layout.rooms.write" })
   const release = runWithOwner(null, () => holdMemory(memory))
   onCleanup(release)
 }
