@@ -11,9 +11,11 @@
  * server stops` kills the process, so the tab that comes back presents a
  * process id nobody minted and is RETIRED at the handshake — which is the only
  * way to reach that state, and the reason a page can never be watched coming
- * back live through it. `the browser goes offline` cuts the socket and leaves
- * the process alive, so the redial is accepted and the freeze lifts: the other
- * half of §5b's ruling, unreachable any other way.
+ * back live through it. `the browser goes offline` takes the network away and
+ * leaves the process alive: the open socket stops answering, the page's check
+ * gives up on it and the freeze goes up, and when the network is back the same
+ * socket answers and the freeze lifts — the other half of §5b's ruling. A
+ * scenario that needs a NEW socket drops one (`the wire blinks`).
  */
 
 import * as assert from "node:assert";

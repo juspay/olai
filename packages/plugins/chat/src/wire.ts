@@ -704,7 +704,7 @@ export const faces = {
  * WHAT DOES NOT COME THROUGH IT is the vocabulary chat only PASSES ON.
  * `OpFailure`, `UsageFailure`, `BusyFailure`, `isOpFailure` and `kindOf` are
  * `@olai/format`'s; `AskAnswer`, `AskChoice`, `AskField`, `AskOutcome`,
- * `AuthStatus`, `FileDiff`, `Usage` and `YES_NO` are `@kolu/acp/wire`'s. A
+ * `AuthStatus`, `FileDiff` and `YES_NO` are `@kolu/acp/wire`'s. A
  * reader that wants one of those goes to the package that owns it — a plugin
  * re-publishing the floor's words would put the fence's own arrow through: a
  * general package importing a refusal shape from a row is a general package

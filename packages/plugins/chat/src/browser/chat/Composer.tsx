@@ -12,9 +12,9 @@ import { insertAt, type Insertion } from "./insertion.ts"
  *   - **Alt+Enter INTERRUPTS**, and it is the only way to. A plain send goes to
  *     the agent at once and waits its turn there, which is what it does whether
  *     the agent is idle or three minutes into something; the modifier asks for
- *     the words to go INTO the turn in flight instead. Breaking into a turn
- *     tears down whatever it was doing (a `/compact` most visibly), so it is
- *     the modifier rather than the default — interruption is always on purpose.
+ *     the words to go INTO the turn in flight instead. Words put into a turn
+ *     change what that turn does, so it is the modifier rather than the
+ *     default — interruption is always on purpose.
  *     The same gesture is a button beside `send`, because a chord is no gesture
  *     at all on a phone.
  *   - **Cancel appears BESIDE send while a turn is running**, rather than

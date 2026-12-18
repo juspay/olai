@@ -5,9 +5,10 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
   (the default) or a size a person types under `custom`, from `100k` to
   `1000k`. With a size, olai puts auto-compaction on at the size plus the 33k
   Claude Code keeps in reserve, into the settings every session open carries.
-  With `model-limit`, the open carries nothing. Either way olai takes away the
-  host variables that would override what decides. Off, olai says nothing and
-  takes nothing away.
+  With `model-limit`, olai puts auto-compaction on at a window no model has, so
+  Claude Code compacts when the model's own window is full. Either way olai
+  takes away the host variables that would override what decides. Off, olai
+  says nothing and takes nothing away.
 
   The fake answers `compaction <label>` with what its last session open said
   and which overriding variables its own spawn sees, so each check reads what
@@ -29,10 +30,13 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
 
-  Scenario: Nothing set: olai names no size, and the host's override does not reach the agent
+  Scenario: Nothing set: olai asks for the model's whole window, and the host's override does not reach the agent
     When I ask the agent "compaction first"
     Then the agent is idle
-    And the agent's answer mentions "compaction first: not set; overrides seen: none"
+    And the agent's answer mentions "compaction first: on at window 1000033000; overrides seen: none"
+    When I ask the agent "carried first"
+    Then the agent is idle
+    And the agent's answer mentions "carried first: autoCompactEnabled=true, autoCompactWindow=1000033000; opened by session/new"
     When I open the plugins panel
     Then the "chat" setting "compact-at" shows "model-limit" pressed
     And the plugin "chat" marks "compact-at" as authored by "default"
@@ -109,6 +113,9 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     When I ask the agent "compaction off"
     Then the agent is idle
     And the agent's answer mentions "compaction off: not set; overrides seen: DISABLE_AUTO_COMPACT"
+    When I ask the agent "hello"
+    Then the agent is idle
+    And the panel header says the context is "13k/200k"
     Given the agent notes every conversation it loads
     And I remember the chat composer before leaving
     When I open the plugins panel
@@ -119,7 +126,10 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     And the node agent's fold is ready
     When I ask the agent "compaction on again"
     Then the agent is idle
-    And the agent's answer mentions "compaction on again: not set; overrides seen: none"
+    And the agent's answer mentions "compaction on again: on at window 1000033000; overrides seen: none"
+    When I ask the agent "hello"
+    Then the agent is idle
+    And the panel header says the context is "13k/167k"
     And there should be no page errors
 
   Scenario: A typed size is saved on Enter, and the default puts model-limit back
@@ -159,7 +169,7 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     And the node agent's fold is ready
     When I ask the agent "compaction default"
     Then the agent is idle
-    And the agent's answer mentions "compaction default: not set; overrides seen: none"
+    And the agent's answer mentions "compaction default: on at window 1000033000; overrides seen: none"
     And there should be no page errors
 
   Scenario: A typed size is saved by leaving the field
@@ -233,7 +243,7 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     And the agent's answer mentions "compaction smallest: on at window 133000; overrides seen: none"
     And there should be no page errors
 
-  Scenario: Choosing model-limit from a size stops sending one
+  Scenario: Choosing model-limit from a size asks for the model's whole window
     When I ask the agent "before the choice"
     Then the agent is idle
     And the agent notes every conversation it loads
@@ -260,7 +270,7 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     And the node agent's fold is ready
     When I ask the agent "compaction at the limit"
     Then the agent is idle
-    And the agent's answer mentions "compaction at the limit: not set; overrides seen: none"
+    And the agent's answer mentions "compaction at the limit: on at window 1000033000; overrides seen: none"
     And there should be no page errors
 
   Scenario: A size saved before custom existed carries on, and is drawn as custom
@@ -346,7 +356,7 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     And the node agent's fold is ready
     When I ask the agent "compaction after the typo"
     Then the agent is idle
-    And the agent's answer mentions "compaction after the typo: not set; overrides seen: none"
+    And the agent's answer mentions "compaction after the typo: on at window 1000033000; overrides seen: none"
     When I open the plugins panel
     Then the "chat" setting "compact-at" shows refused file text "42" inline with default "model-limit"
     And there should be no page errors
@@ -418,4 +428,29 @@ Feature: A Claude chat is told where to compact its conversation, or left to its
     When I ask the agent "compaction off at 250k"
     Then the agent is idle
     And the agent's answer mentions "compaction off at 250k: not set; overrides seen: DISABLE_AUTO_COMPACT"
+    And there should be no page errors
+
+  Scenario: The limit beside the context is where the conversation is compacted
+    # AT model-limit THE LIMIT IS THE WINDOW THE AGENT STATES, LESS THE 33k
+    # CLAUDE CODE KEEPS IN RESERVE: 167k of a 200k window, 967k of a 1M one.
+    When I ask the agent "hello"
+    Then the agent is idle
+    And the panel header says the context is "13k/167k"
+    When I ask the agent "window 1000000"
+    Then the agent is idle
+    And the panel header says the context is "26k/967k"
+    # A SIZE BELOW THE WINDOW IS THE LIMIT, whatever the window is: the agent
+    # states 1M and the conversation still compacts at the 200k olai asked for.
+    Given the agent notes every conversation it loads
+    And I remember the chat composer before leaving
+    When I open the plugins panel
+    And I pick "200k" for "chat" setting "compact-at"
+    Then file "_olai/Settings.olai" has namespace "chat" setting "compact-at" as "200k"
+    When I close the plugins panel
+    Then the remembered chat composer is detached
+    And the agent has reopened the conversation on node "kitchen" in "house.olai"
+    And the node agent's fold is ready
+    When I ask the agent "window 1000000"
+    Then the agent is idle
+    And the panel header says the context is "13k/200k"
     And there should be no page errors
