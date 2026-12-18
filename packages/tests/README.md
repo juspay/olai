@@ -57,11 +57,11 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 374 features and 3027 Gherkin `Scenario`/`Scenario Outline` entries, 78 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 353 of the 374 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
+This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entries, 78 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 353 of the 374 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
-| `chat` | 85 | 844 | | `plugin-inspector` | 4 | 33 |
+| `chat` | 85 | 845 | | `plugin-inspector` | 4 | 33 |
 | `outlines` | 65 | 597 | | `search` | 9 | 32 |
 | `navigation` | 16 | 192 | | `vault` | 5 | 31 |
 | `markdown` | 19 | 183 | | `codex` | 6 | 30 |
