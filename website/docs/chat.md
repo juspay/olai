@@ -122,9 +122,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     An agent that reports no number leaves the line blank, which is different from a conversation that has spent nothing and says `0/167k`. You see that before a new conversation's first turn, and when you open a stored conversation, which replays its messages without any report of usage. The next turn fills the number in.
 
-[^compact]: The chat plugin's `compact-at` setting tells Claude Code where to compact. At `model-limit`, the default, it compacts when the model's window is nearly full. At `auto-compact` `no`, olai sends none of this and leaves the host variables that would override Claude Code's settings. The second number is where the conversation compacts for being full when olai told the agent, and the model's window otherwise.
-
-    A Claude Code chat over 200k left idle for about 54 minutes may be compacted by the adapter before then.
+[^compact]: The chat plugin's `compact-at` setting tells Claude Code where to compact ([chat's settings](plugins/chat.md), [Claude Code](plugins/claude.md)). The second number is where the conversation compacts for being full when olai told the agent, and the model's window otherwise.
 
 [^chips]: Each chip is there only while it has something to show: **Plan 2/5**, **✓ 4 tools** (a **×** when one did not connect), **2 running** and **Sleep · On**, which reads **Alert** for a chat that does not sleep. Clicking a chip opens that list over the conversation, with its own buttons, such as **Tidy memory** and the switches. Click it again or press `Escape` to close it. On a phone the lists sit under the agent line instead.
 
@@ -172,9 +170,13 @@ A model you chose comes back after a restart, and the agent line names it before
 
 Output keeps the newest whole characters and says that it was cut: 64 KiB by default, and up to 1 MiB where the agent asks for more. Commands that olai itself runs start in the directory olai serves, unless the agent gives an absolute directory, and cancelling stops them together with the processes they started.
 
-A tool call that failed discloses what it was asked to do rather than what came back. The reason is already on the call's own line, and showing it again under the line would say one error twice.
+A tool call that failed discloses what it was asked to do rather than what came back, since the reason is already on the call's own line.
 
-When the agent asks you something through a form, the form is the only thing drawn: the call it asked through gets no line of its own, because the question is already the question.
+When the agent asks you something through a form, the call it asked through gets no line of its own.
+
+Claude Code can send a preview with an option: a sketch of what picking it means. It shows in a box under the options, in fixed-width type, as written.
+
+The box shows the option you moved to with `Tab` or a click, else your last pick, else the first with a preview. An option without one reads **No preview**. The box keeps its size until you answer, then shows only your answer's preview.
 
 A turn that ends having produced nothing gets a notice naming the agent and asking you to check that it is signed in, and that its provider key is set in the environment olai itself runs in.
 

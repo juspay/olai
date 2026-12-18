@@ -90,8 +90,9 @@ const openChat = (agents: Roster, key: string): void => {
  * A QUESTION THE CHAT IS WAITING ON, as the box draws it: its words, and —
  * when it is one set of choices — the choices, one press each, answered
  * through the held conversation's own `answer`, the path the form uses. A
- * press answers and the box stays. A question with several parts is not cut
- * down: its words, and the way into the chat.
+ * press answers and the box stays. A question with more than that (several
+ * parts, or options with previews) is not cut down: its words, and the way
+ * into the chat.
  */
 function SayQuestion(props: { readonly entry: AskEntry; readonly chat: Chat; readonly open: () => void }) {
   const whole = createMemo(() => heldWhole(props.entry.ask), { name: "say.question" })
@@ -106,7 +107,7 @@ function SayQuestion(props: { readonly entry: AskEntry; readonly chat: Chat; rea
     <p class="m-0 text-body font-medium text-ink">{props.entry.text}</p>
     <Show when={whole()} fallback={
       <p class="m-0 mt-1 text-label text-muted">
-        This question has more than one part.{" "}
+        This question has more than this box can show.{" "}
         <button type="button" class="cursor-pointer text-accent hover:underline" data-testid={TESTID.chatSayQuestionOpen}
           onMouseDown={(event) => event.preventDefault()} onClick={() => props.open()}>Open this chat</button>{" "}
         to answer it.

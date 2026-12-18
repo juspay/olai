@@ -1712,6 +1712,8 @@ Feature: Talking to a node agent
     When I ask the agent "ask"
     Then the chat shows a question
     And the question offers "oak"
+    # Options the agent sent no preview for draw as they always did: no box.
+    And the question shows no preview
     # The turn is STOPPED on a person and nothing times out, so every place a
     # reader might be looking has to say so.
     And the composer says the agent is waiting on me
@@ -1723,6 +1725,216 @@ Feature: Talking to a node agent
     # The form stays where it was asked, disabled, with what was chosen on it.
     And the question has been answered
     And the question can no longer be answered
+
+  @scratch:chat
+  Scenario: An option's preview is shown under the question, as the agent wrote it
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    # Claude can send a preview with an option: a mockup of what picking it
+    # means. Before anything is picked, the first option that has one is
+    # shown, named, with its spaces and line breaks as written.
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+
+  @scratch:chat
+  Scenario: Picking an option shows its preview, and one without a preview says so
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I choose "birch"
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    # `pine` has none, and another option's preview beside it would read as
+    # pine's, so the box stays where it is and says pine has none.
+    When I choose "pine"
+    Then the question's preview box says "pine" has no preview
+
+  @scratch:chat
+  Scenario: Moving keyboard focus to an option shows its preview without picking it
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I tab from "oak" to "birch" in the question
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    When I tab from "birch" to "pine" in the question
+    Then the question's preview box says "pine" has no preview
+    # Focus leaving the options gives the box back to the first option that
+    # has a preview, since nothing is picked.
+    When I tab from "pine" into the question's other box
+    Then the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+
+  @scratch:chat
+  Scenario: An answered question keeps the chosen option's preview, after a reload too
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I choose "birch"
+    And I answer the question
+    Then the question has been answered
+    And the agent's answer mentions "\"question_0\":\"birch\""
+    And the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    # The preview rides the saved row, so a fresh page draws it from the
+    # transcript alone.
+    When I reload the page
+    And the node agent's fold is ready
+    Then the question has been answered
+    And the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+
+  # A PRESS IS TWO HALVES, and a click needs both on the same control: a press
+  # moves focus at its start, and anything that moved the control before its
+  # end made the press do nothing. These press with the keyboard on an option
+  # whose preview is not the one that takes over when focus moves, in a fold
+  # that scrolls and follows its newest line and on a page too short to scroll.
+  @scratch:chat
+  Scenario: Answer stays put under a press, in a conversation that scrolls
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "flood"
+    Then the agent is idle
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript is scrolled to the newest line
+    When I tab from "oak" to "birch" in the question
+    And I press the question's answer button in two halves
+    Then the question has been answered
+
+  @scratch:chat
+  Scenario: Answer stays put under a press, in a conversation too short to scroll
+    When the window is 1440 by 2000
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I press the Chats row "kitchen"
+    And the chat page conversation is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript does not scroll
+    When I tab from "oak" to "birch" in the question
+    And I press the question's answer button in two halves
+    Then the question has been answered
+
+  @scratch:chat
+  Scenario: Options stay put under a press, in a conversation that scrolls
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "flood"
+    Then the agent is idle
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript is scrolled to the newest line
+    # A first press, with nothing focused.
+    When I press the option "birch" in two halves
+    Then the question shows "birch" as what I chose
+    # A press on another option, with the keyboard on one that has none.
+    When I tab from "birch" to "pine" in the question
+    And I press the option "oak" in two halves
+    Then the question shows "oak" as what I chose
+
+  # A press on the preview's own text, to select or copy it, moves focus off
+  # the option. It moves it INTO the box, so the box stays on the option whose
+  # text is under the pointer.
+  @scratch:chat
+  Scenario: Pressing inside a preview keeps the box on that option
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I tab from "oak" to "birch" in the question
+    And I press inside the preview of "birch" in two halves
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+
+  @scratch:chat
+  Scenario: The other box stays put under a press, in a conversation too short to scroll
+    When the window is 1440 by 2000
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I press the Chats row "kitchen"
+    And the chat page conversation is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript does not scroll
+    When I tab from "oak" to "birch" in the question
+    And I press into the question's other box in two halves
+    Then the question's other box has focus
+
+  @scratch:chat
+  Scenario: The preview box keeps one size while the question waits
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+    When I note the size of the question's preview box
+    And I tab from "oak" to "birch" in the question
+    Then the question's preview box is the size I noted
+    When I tab from "birch" to "pine" in the question
+    Then the question's preview box says "pine" has no preview
+    And the question's preview box is the size I noted
+    When I choose "birch"
+    Then the question shows "birch" as what I chose
+    And the question's preview box is the size I noted
+    When I choose "pine"
+    Then the question's preview box says "pine" has no preview
+    And the question's preview box is the size I noted
+
+  @scratch:chat
+  Scenario: A preview longer than its box scrolls inside it, and Answer is still there
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask longpreview"
+    Then the chat shows a question
+    And the transcript is scrolled to the newest line
+    And the question's preview of "tall" scrolls inside its cap, with Answer still on screen
+    When I answer the question
+    Then the question has been answered
 
   @scratch:chat
   Scenario: The free-text box beside a question is what travels

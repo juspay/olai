@@ -1,5 +1,19 @@
 import { expect, test } from "bun:test"
-import { lastTwoTurns, sayLine, sayMeaning } from "./say-line.ts"
+import type { AskChoice, AskField } from "@kolu/acp/wire"
+import { heldWhole, lastTwoTurns, sayLine, sayMeaning } from "./say-line.ts"
+
+test("the box holds one set of choices whole, and not one whose options carry previews", () => {
+  const choice = (value: string, preview: string | null): AskChoice => ({ value, label: value, hint: null, preview })
+  const own: AskField = { key: "question_0_custom", label: "Other", hint: null, kind: "text", choices: [], required: false, attachedTo: "question_0" }
+  const field = (choices: ReadonlyArray<AskChoice>): AskField =>
+    ({ key: "question_0", label: null, hint: null, kind: "choice", choices, required: false, attachedTo: null })
+  const question = (choices: ReadonlyArray<AskChoice>) => ({ fields: [field(choices), own], link: null, outcome: null })
+  const plain = [choice("oak", null), choice("birch", null)]
+  expect(heldWhole(question(plain))).toEqual({ field: field(plain), own })
+  // ONE PREVIEW IS ENOUGH: a press on any option in the box would be made
+  // without what the agent wrote to show what it means.
+  expect(heldWhole(question([choice("oak", "  | drawer |"), choice("birch", null)]))).toBeNull()
+})
 
 test("the line above Enter has seven meanings, from how the chat stands and what its agent said", () => {
   const nothing = { queues: false, steers: false } as const

@@ -98,7 +98,7 @@ A chat that fell asleep while the box was open on it says so, and `Enter` wakes 
 
 A refused send keeps your words and gives the reason in the palette's own line, in the words of whatever refused it. A chat that could not be opened reads *All 8 agents are awake — put one to sleep in Chats. Your message was kept.*
 
-While the box is aimed at a chat, that chat's replies count as read ([attention](attention.md)). The box offers the awake chats only, one chat at a time. It takes no files, no slash commands and no attached rows, and a question with more than one part shows its words and **Open this chat** instead of a form.
+While the box is aimed at a chat, that chat's replies count as read ([attention](attention.md)). The box offers the awake chats only, one chat at a time. It takes no files, no slash commands and no attached rows, and a question with several parts or previews shows its words and **Open this chat** instead of a form.
 
 With the chat plugin switched off, the button, the palette row and the key go with it.
 

@@ -329,7 +329,7 @@ Then("the Say box asks {string} and offers to open the chat instead of a form", 
   const question = this.wholeWindow().locator(`${QUESTION}[data-whole="false"]`);
   await question.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(async () => (await question.innerText()).includes(words), `the box to ask "${words}"`);
-  assert.equal(await question.locator(CHOICE).count(), 0, "a question with several parts is drawn with no choices");
+  assert.equal(await question.locator(CHOICE).count(), 0, "a question the box cannot hold whole is drawn with no choices");
   await question.locator(selector(TESTID.chatSayQuestionOpen)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 

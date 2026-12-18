@@ -141,7 +141,13 @@ import {
   CHAT_TOOL_REPLY,
   CHAT_ASK_CHOICE,
   CHAT_ASK_DISMISS,
+  CHAT_ASK_FIELD,
   CHAT_ASK_OUTCOME,
+  CHAT_ASK_PREVIEW,
+  CHAT_ASK_PREVIEW_LABEL,
+  CHAT_ASK_PREVIEW_NONE,
+  CHAT_ASK_PREVIEW_OPTION,
+  CHAT_ASK_PREVIEW_TEXT,
   CHAT_ASK_SUBMIT,
   CHAT_ASK_TEXT,
   CHAT_COMPLETION_ROW,
@@ -1670,6 +1676,266 @@ Then(
       "true",
       `the chosen option "${value}"`,
       HYDRATION_TIMEOUT,
+    );
+  },
+);
+
+// ── an option's preview ────────────────────────────────────────────────
+//
+// The box is drawn under its field's options and its text is the agent's,
+// character for character: the scripted agent's previews (`ask previews`)
+// have leading spaces and aligned columns, so a box that trimmed, collapsed or
+// rendered them would read differently here.
+//
+// While the question waits the box lays out every option's layer in one cell
+// and shows one, so these read the layer in sight and hold that it is the only
+// one a person or a screen reader can reach.
+
+/** The box, once it is on `value`, and that option's layer, held to be the
+ *  one in sight and the only one. */
+const previewOn = async (world: OlaiWorld, value: string) => {
+  const box = question(world).locator(CHAT_ASK_PREVIEW);
+  await world.waitUntil(
+    async () =>
+      (await box.count()) === 1 && (await box.getAttribute("data-value")) === value,
+    `the question's preview box to be on "${value}"`,
+    POLL_TIMEOUT,
+  );
+  const layer = box.locator(`${CHAT_ASK_PREVIEW_OPTION}${attr("data-value", value)}`);
+  const sight = await box.locator(CHAT_ASK_PREVIEW_OPTION).evaluateAll((layers) =>
+    layers.map((each) => ({
+      value: each.getAttribute("data-value"),
+      seen: getComputedStyle(each).visibility === "visible",
+    })).filter((each) => each.seen).map((each) => each.value)
+  );
+  assert.deepStrictEqual(sight, [value], `the preview box is on "${value}" but shows ${JSON.stringify(sight)}`);
+  assert.strictEqual(
+    (await layer.locator(CHAT_ASK_PREVIEW_LABEL).textContent())?.trim(),
+    value,
+    "the preview does not say whose it is",
+  );
+  assert.strictEqual(
+    await layer.getAttribute("aria-label"),
+    `Preview of ${value}`,
+    "the preview is not named for its option, so a screen reader landing in " +
+      "it cannot say whose it is",
+  );
+  return { box, layer };
+};
+
+Then(
+  "the question shows the preview of {string}, reading:",
+  async function (this: OlaiWorld, value: string, text: string) {
+    const { box, layer } = await previewOn(this, value);
+    const shown = layer.locator(CHAT_ASK_PREVIEW_TEXT);
+    assert.strictEqual(
+      await shown.textContent(),
+      text,
+      "the preview is not the text the agent wrote: its spaces and line breaks " +
+        "are the picture, so anything trimmed or collapsed draws a different one",
+    );
+    assert.strictEqual(
+      await shown.evaluate((element) => getComputedStyle(element).whiteSpace),
+      "pre-wrap",
+      "the preview's text is not kept as written, so its spaces and line breaks collapse",
+    );
+    // UNDER THE OPTIONS AND ABOVE THE "OTHER" BOX, which is where it reads as
+    // about the options rather than about what is typed.
+    const order = await box.evaluate(
+      (preview, selectors) => {
+        const field = preview.closest(selectors.field);
+        const chip = [...(field?.querySelectorAll(selectors.chip) ?? [])].at(-1);
+        const other = field?.querySelector(selectors.other) ?? null;
+        const after = (a: Element | null | undefined, b: Element | null) =>
+          a != null && b != null &&
+          (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        return { afterChips: after(chip, preview), beforeOther: other === null || after(preview, other) };
+      },
+      { field: CHAT_ASK_FIELD, chip: CHAT_ASK_CHOICE, other: CHAT_ASK_TEXT },
+    );
+    assert.deepStrictEqual(
+      order,
+      { afterChips: true, beforeOther: true },
+      "the preview is not between its options and the question's other box",
+    );
+  },
+);
+
+Then("the question shows no preview", async function (this: OlaiWorld) {
+  await this.waitUntil(
+    async () => (await question(this).locator(CHAT_ASK_PREVIEW).count()) === 0,
+    "the question to show no preview",
+    POLL_TIMEOUT,
+  );
+});
+
+Then(
+  "the question's preview box says {string} has no preview",
+  async function (this: OlaiWorld, value: string) {
+    const { layer } = await previewOn(this, value);
+    assert.strictEqual(
+      (await layer.locator(CHAT_ASK_PREVIEW_NONE).textContent())?.trim(),
+      "No preview",
+      `the preview box is on "${value}" and does not say it has none`,
+    );
+  },
+);
+
+/** THE BOX'S SIZE, noted per scenario: the form keeps its shape while it is
+ *  being answered, so whichever option is looked at or picked, the box must
+ *  read the same. */
+const notedPreviewBox = new WeakMap<OlaiWorld, { width: number; height: number }>();
+
+When("I note the size of the question's preview box", async function (this: OlaiWorld) {
+  const { width, height } = await this.box(question(this).locator(CHAT_ASK_PREVIEW), "the question's preview box");
+  notedPreviewBox.set(this, { width, height });
+});
+
+Then("the question's preview box is the size I noted", async function (this: OlaiWorld) {
+  const noted = notedPreviewBox.get(this);
+  assert.ok(noted, "no size of the preview box was noted");
+  const { width, height } = await this.box(question(this).locator(CHAT_ASK_PREVIEW), "the question's preview box");
+  assert.deepStrictEqual({ width, height }, noted, "the preview box changed size while the question waits");
+});
+
+/** A PREVIEW LONGER THAN THE CAP: the text scrolls inside its own box, which
+ *  stays at the cap, and the form under it is still there to press. */
+Then(
+  "the question's preview of {string} scrolls inside its cap, with Answer still on screen",
+  async function (this: OlaiWorld, value: string) {
+    const { layer } = await previewOn(this, value);
+    const text = await layer.locator(CHAT_ASK_PREVIEW_TEXT).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        overflowY: style.overflowY,
+        cap: parseFloat(style.maxHeight),
+        shown: element.clientHeight,
+        whole: element.scrollHeight,
+      };
+    });
+    assert.strictEqual(text.overflowY, "auto", "the long preview does not scroll inside its box");
+    assert.ok(text.whole > text.shown, `the long preview is not longer than its box (${JSON.stringify(text)})`);
+    assert.ok(text.shown <= text.cap, `the long preview's box is past its cap (${JSON.stringify(text)})`);
+    assert.strictEqual(
+      await this.topmostTestidOver(question(this).locator(CHAT_ASK_SUBMIT), "the question's Answer button"),
+      PLUGIN_TESTID.chatAskSubmit,
+      "a long preview pushed Answer out of reach",
+    );
+  },
+);
+
+Then("the question's other box has focus", async function (this: OlaiWorld) {
+  assert.match(
+    await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset["field"] ?? ""),
+    /_custom$/,
+    "the press into the question's other box did not put the caret there",
+  );
+});
+
+/**
+ * A PRESS IN TWO HALVES: the pointer goes down on the target, the page is let
+ * draw what that did (two frames, as a person's press is several), the
+ * target's place is read again, and only then does the pointer come up.
+ *
+ * A press is a pair of events, and a click only happens if both land on the
+ * same control. Whatever moves the control between them (a focus change at
+ * pointer-down that resizes something above it) makes the press do nothing,
+ * and a plain `click()` cannot see that: it goes down and up at once. So this
+ * fails if the target moved at all, saying by how much, before the release.
+ */
+const pressInTwoHalves = async (
+  world: OlaiWorld,
+  target: Locator,
+  what: string,
+  /** A claim about the page while the pointer is still down. */
+  between?: () => Promise<void>,
+): Promise<void> => {
+  const before = await world.box(target, what);
+  await world.page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await world.page.mouse.down();
+  await world.waitForFrame();
+  await between?.();
+  const after = await world.box(target, what);
+  const moved = { x: after.x - before.x, y: after.y - before.y };
+  await world.page.mouse.up();
+  assert.deepStrictEqual(
+    moved,
+    { x: 0, y: 0 },
+    `${what} moved by ${JSON.stringify(moved)}px between pointer down and pointer up, ` +
+      "so the press came up somewhere else and did nothing",
+  );
+};
+
+When("I press the question's answer button in two halves", async function (this: OlaiWorld) {
+  await pressInTwoHalves(this, question(this).locator(CHAT_ASK_SUBMIT), "the question's Answer button");
+});
+
+When("I press the option {string} in two halves", async function (this: OlaiWorld, value: string) {
+  await pressInTwoHalves(
+    this,
+    question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", value)}`),
+    `the option "${value}"`,
+  );
+});
+
+/** A PRESS ON A PREVIEW'S TEXT, to select or copy it: what is under the
+ *  pointer at pointer-down must still be that option's preview while the
+ *  pointer is down, not whichever one the box falls back to. */
+When("I press inside the preview of {string} in two halves", async function (this: OlaiWorld, value: string) {
+  const box = question(this).locator(CHAT_ASK_PREVIEW);
+  await pressInTwoHalves(
+    this,
+    box.locator(`${CHAT_ASK_PREVIEW_OPTION}${attr("data-value", value)} ${CHAT_ASK_PREVIEW_TEXT}`),
+    `the preview text of "${value}"`,
+    async () =>
+      assert.strictEqual(
+        await box.getAttribute("data-value"),
+        value,
+        `a press on "${value}"'s preview swapped the box to another option's under the pointer`,
+      ),
+  );
+});
+
+When("I press into the question's other box in two halves", async function (this: OlaiWorld) {
+  await pressInTwoHalves(this, question(this).locator(`${CHAT_ASK_TEXT}[data-field$="_custom"]`), "the question's other box");
+});
+
+Then("the transcript does not scroll", async function (this: OlaiWorld) {
+  const at = await scrollOf(this);
+  assert.ok(at.overflow <= 0, `the transcript scrolls by ${at.overflow}px, so this is not the short case`);
+});
+
+/** The KEYBOARD, not a click: focus lands on `from`, and Tab moves it on. A
+ *  click would pick the option too, and looking before picking is the point. */
+When(
+  "I tab from {string} to {string} in the question",
+  async function (this: OlaiWorld, from: string, to: string) {
+    await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", from)}`).focus();
+    await this.page.keyboard.press("Tab");
+    assert.strictEqual(
+      await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset["value"] ?? null),
+      to,
+      `Tab from "${from}" did not land on "${to}"`,
+    );
+    assert.strictEqual(
+      await question(this)
+        .locator(`${CHAT_ASK_CHOICE}${attr("data-value", to)}`)
+        .getAttribute("aria-pressed"),
+      "false",
+      `moving focus to "${to}" picked it`,
+    );
+  },
+);
+
+When(
+  "I tab from {string} into the question's other box",
+  async function (this: OlaiWorld, from: string) {
+    await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", from)}`).focus();
+    await this.page.keyboard.press("Tab");
+    assert.match(
+      await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset["field"] ?? ""),
+      /_custom$/,
+      `Tab from "${from}" did not land in the question's other box`,
     );
   },
 );
