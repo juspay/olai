@@ -1,18 +1,23 @@
 /**
- * THE WALKS, AS THEY WERE — the six readers that once answered by walking the
- * whole file-kinds table, kept here verbatim so the lookups that replaced them
- * can be held to the same answers over a matrix of paths and names.
+ * THE WALKS — the six readers that once answered by walking the whole
+ * file-kinds table, kept here so the lookups that replaced them can be held to
+ * the same answers over a matrix of paths and names.
  *
  * Bench-only: nothing in the product imports this. A reader that changes what
- * it answers on purpose changes its test, not this file.
+ * it answers on purpose changes its test, not this file — with one exception,
+ * made once: THE RULE ITSELF moved (juspay/olai#720). Capitals in a suffix
+ * decide nothing for any kind now, so each walk here states that rule the slow
+ * way, suffix by suffix, and is still a second road to the answer the lookup
+ * gives.
  */
 import { type Claim, type Claims } from "./kinds.ts"
 import { basenameOf } from "./paths.ts"
 import { resolveRelative } from "./links/paths.ts"
 
 export const claimOfWalked = (claims: Claims, path: string): Claim | undefined => {
-  for (const [ext, owner] of claims.byExt) {
-    if (!path.endsWith(ext)) continue
+  const lower = path.toLowerCase()
+  for (const [ext, owner] of claims.folded) {
+    if (!lower.endsWith(ext)) continue
     const claim = claims.byKind.get(owner)
     if (claim !== undefined && (claim.under === undefined || path.startsWith(claim.under))) return claim
   }
@@ -20,7 +25,8 @@ export const claimOfWalked = (claims: Claims, path: string): Claim | undefined =
 }
 
 const withoutExt = (claim: Claim | undefined, name: string): string => {
-  for (const ext of claim?.exts ?? []) if (name.endsWith(ext)) return name.slice(0, -ext.length)
+  const lower = name.toLowerCase()
+  for (const ext of claim?.exts ?? []) if (lower.endsWith(ext.toLowerCase())) return name.slice(0, -ext.length)
   return name
 }
 
@@ -36,8 +42,8 @@ export const nameOfWalked = (claims: Claims, path: string): string => {
 
 export const hasSuffixWalked = (claims: Claims, name: string): boolean => {
   const lower = name.toLowerCase()
-  for (const ext of claims.byExt.keys()) {
-    if (lower.length > ext.length && lower.endsWith(ext.toLowerCase())) return true
+  for (const ext of claims.folded.keys()) {
+    if (lower.length > ext.length && lower.endsWith(ext)) return true
   }
   return false
 }
@@ -70,7 +76,7 @@ export const wikilinkPictureWalked = (claims: Claims, target: string): boolean =
 
 const suffixed = (path: string, extensions: ReadonlyArray<string>): boolean => {
   const lower = path.toLowerCase()
-  return extensions.some((extension) => lower.endsWith(extension))
+  return extensions.some((extension) => lower.endsWith(extension.toLowerCase()))
 }
 export const isPictureWalked = (claims: Claims, path: string): boolean =>
   [...claims.byKind.values()].some(claim => claim.picture === true && suffixed(path, claim.exts))
@@ -78,17 +84,23 @@ export const isPictureWalked = (claims: Claims, path: string): boolean =>
 /**
  * THE MATRIX: for every suffix the table claims, the shapes a path takes
  * around it — at the top and in a folder, inside and outside a claim's scope,
- * in capitals and in lower case, alone as a whole name, buried before another
- * suffix, and behind a dotted folder — and a handful of names with no claimed
- * suffix at all. Built from the table so no suffix is spelled here.
+ * in capitals, in lower case and in both mixes of the two, alone as a whole
+ * name, buried before another suffix, and behind a dotted folder — and a
+ * handful of names with no claimed suffix at all. Built from the table, as
+ * each claim writes its suffixes, so no suffix is spelled here.
  */
 export const pathsFor = (claims: Claims): ReadonlyArray<string> => {
   const fixed = ["", "README", "a.b.c", ".hidden", "dir.d/name", "dir.d/name.org", "trailing.", "a/b/", "x..y"]
-  const around = [...claims.byExt.keys()].flatMap((ext) => [
+  const around = [...claims.byKind.values()].flatMap((claim) => claim.exts).flatMap((ext) => [
     `a${ext}`,
     `dir/a${ext}`,
     `A${ext.toUpperCase()}`,
     `a${ext.toLowerCase()}`,
+    `a${mixed(ext, 0)}`,
+    `dir/A${mixed(ext, 1)}`,
+    `plugins/one/half${ext.toUpperCase()}`,
+    `src/index${ext.toUpperCase()}`,
+    `A${ext.toUpperCase()}.BAK`,
     ext,
     `dir/${ext}`,
     `a${ext}.bak`,
@@ -101,3 +113,8 @@ export const pathsFor = (claims: Claims): ReadonlyArray<string> => {
   ])
   return [...fixed, ...around]
 }
+
+/** A suffix with every other letter in capitals, starting at `from`: `.Md` and
+ *  `.mD` for a document's. */
+const mixed = (ext: string, from: number): string =>
+  [...ext].map((letter, at) => (at + from) % 2 === 1 ? letter.toUpperCase() : letter.toLowerCase()).join("")

@@ -3570,7 +3570,7 @@ const planCreate = (
   const claim = scope.claims.byKind.get(scope.outlineRow)
   if (claim === undefined) return Result.fail(new UsageFailure({ reason: `the ${scope.outlineRow} row is off, so no outline can be created` }))
   if (claim.holds !== "nodes") return Result.fail(new UsageFailure({ reason: `the ${scope.outlineRow} row does not hold outlines` }))
-  if (creatable(request.file, "") === null) return Result.fail(new UsageFailure({ reason: `\`${request.file}\` is not a relative file path under the served directory (no absolute path, no \`..\`, no \`.\`, and no directory the serve's walk prunes).` }))
+  if (creatable(request.file) === null) return Result.fail(new UsageFailure({ reason: `\`${request.file}\` is not a relative file path under the served directory (no absolute path, no \`..\`, no \`.\`, and no directory the serve's walk prunes).` }))
   const path = claimedOf(scope.claims, request.file)
   if (path === null) return Result.fail(unclaimedPath(request.file, scope.asked.outlines))
   if (admitOutline(scope.claims, { kind: "document", path }) === null) {
@@ -3659,13 +3659,14 @@ const planCreate = (
  *
  * Same discipline as `mediaTarget` in `@olai/surface`: judge segments after
  * they are read, refuse empty / `.` / `..` / separators / NUL rather than
- * resolving them, and require the name the format already treats as an outline.
+ * resolving them, and require the name the format already treats as an outline
+ * of this row's — asked of the table, so `shed.OLAI` is one as `shed.olai` is.
  * Absolute paths (leading `/`) and Windows-style backslash separators never
  * become a segment that could be joined under the root by accident.
  */
 export const outlinePath = (claims: Claims, row: string, raw: string): string | null => {
-  const ext = mintExt(claims, row)
-  return ext === null || claims.byKind.get(row)?.holds !== "nodes" ? null : creatable(raw, ext)
+  const file = claims.byKind.get(row)?.holds === "nodes" ? creatable(raw) : null
+  return file !== null && fileKind(claims, file) === row ? file : null
 }
 
 /**
@@ -3685,12 +3686,12 @@ export const outlinePath = (claims: Claims, row: string, raw: string): string | 
  * reader will read back, which is exactly a kept text claim.
  */
 export const documentPath = (claims: Claims, raw: string): string | null => {
-  if (creatable(raw, "") === null) return null
+  if (creatable(raw) === null) return null
   const claim = claims.byKind.get(fileKind(claims, raw) ?? "")
   return claim?.holds === "text" && claim.kept ? raw : null
 }
 
-const creatable = (raw: string, extension: string): string | null => {
+const creatable = (raw: string): string | null => {
   if (raw === "" || raw.startsWith("/") || raw.includes("\\") || raw.includes("\0")) {
     return null
   }
@@ -3713,8 +3714,7 @@ const creatable = (raw: string, extension: string): string | null => {
     if (directory.startsWith(".") || directory === "node_modules") return null
   }
 
-  const file = segments.join("/")
-  return file.endsWith(extension) ? file : null
+  return segments.join("/")
 }
 
 // ── archive ────────────────────────────────────────────────────────────
@@ -5725,7 +5725,7 @@ const planCreateDocument = (
   scope: Scope,
   request: Extract<Request, { op: "create-doc" }>,
 ): Planned => {
-  if (creatable(request.file, "") === null) return Result.fail(new UsageFailure({ reason: `\`${request.file}\` is not a relative file path under the served directory (no absolute path, no \`..\`, no \`.\`, and no directory the serve's walk prunes).` }))
+  if (creatable(request.file) === null) return Result.fail(new UsageFailure({ reason: `\`${request.file}\` is not a relative file path under the served directory (no absolute path, no \`..\`, no \`.\`, and no directory the serve's walk prunes).` }))
   if (claimedOf(scope.claims, request.file) === null) return Result.fail(unclaimedPath(request.file, [...scope.asked.serves]))
   const file = documentPath(scope.claims, request.file)
   if (file === null) {

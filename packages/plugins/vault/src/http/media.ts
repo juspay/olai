@@ -103,7 +103,7 @@ export const mediaLayer = (root: string, table: () => Claims) =>
             if (target === null) return missing
 
             if (servingOf(claims, target).sealed) {
-              return yield* page(disk, root, target, request.headers["host"] ?? "", [...claims.byExt.keys()])
+              return yield* page(disk, root, target, request.headers["host"] ?? "", [...claims.folded.keys()])
             }
 
             // Handed to the engine as a path of its own, re-encoded because

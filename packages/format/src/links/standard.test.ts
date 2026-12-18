@@ -68,6 +68,22 @@ test("4. a fragment is a heading by its words, a block by its id, and anything e
   expect(section === null ? null : printAddress(section)).toBe("page.html#Section_One")
 })
 
+// ...AND THE DOCUMENT THERE IS FOUND WHATEVER CAPITALS ITS SUFFIX IS WRITTEN
+// IN: `[x](UPPER)` beside an `UPPER.MD` is that file. Step 2 is about a PATH —
+// that folder and no other — so a same-named file elsewhere is not taken for
+// it, and the suffix as the table writes it still comes first.
+test("2. a path with no suffix finds the document there in any capitals", () => {
+  const found = (served: ReadonlyArray<string>, from: string, href: string): string | null => {
+    const address = standardAddress(namesOf(TEST_CLAIMS, served), TEST_CLAIMS, from, cut(href))
+    return address === null ? null : printAddress(address)
+  }
+  expect(found(["notes/UPPER.MD", "notes/pointer.md"], "notes/pointer.md", "UPPER")).toBe("notes/UPPER.MD")
+  expect(found(["notes/UPPER.MD", "other/UPPER.md", "pointer.md"], "pointer.md", "notes/UPPER")).toBe("notes/UPPER.MD")
+  expect(found(["notes/UPPER.MD", "notes/UPPER.md", "notes/pointer.md"], "notes/pointer.md", "UPPER")).toBe("notes/UPPER.md")
+  // The path as written still wins outright, and it is written with capitals.
+  expect(found(["notes/UPPER.MD", "notes/pointer.md"], "notes/pointer.md", "UPPER.MD")).toBe("notes/UPPER.MD")
+})
+
 test("a link that is not to a file of the directory is not this rule's", () => {
   expect(lands("x.md", "https://example.org/almanac.md")).toBeNull()
   expect(lands("x.md", "/almanac.md")).toBeNull()

@@ -69,7 +69,8 @@ import type { FiledPageReading } from "@olai/format"
 export default definePlugin({
   name, needs: [Directory, Ops, Vault, Surfaces, FileKinds],
   apply: Effect.gen(function*() {
-    yield* (yield* FileKinds).register(claim)
+    const kinds = yield* FileKinds
+    yield* kinds.register(claim)
     const store = (yield* Directory).store as Store
     const gate = (yield* Ops).gate
     /** This row's `edit.apply`: an edit sent again with its press is written
@@ -121,7 +122,7 @@ export default definePlugin({
        *  reader's bad address must not withdraw the row from everyone. */
       streams: { documentPage: {
         read: input => {
-          if (!claim.exts.some(ext => input.address.path.endsWith(ext))) return Promise.reject(new Error("this page requires this row's claimed Markdown file"))
+          if (kinds.kindOf(input.address.path) !== name) return Promise.reject(new Error("this page requires this row's claimed Markdown file"))
           return Effect.runPromise(Effect.map(gate.page(input), value => {
           if (value.shows.kind !== "document" && value.shows.kind !== "nothing") throw new Error("this page requires a claimed body file")
           return value as FiledPageReading

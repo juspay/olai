@@ -11,7 +11,7 @@ export const ClaimData = Schema.Struct({
   article: Schema.Literals(["a", "an"]),
   /** The vault wraps fetched pages in its sealed iframe document. */
   serving: Schema.optionalKey(Schema.Literal("sealed-frame")),
-  /** Case-folded picture references may be served and drawn inline. */
+  /** A file of this kind is a picture: markdown may draw it inline. */
   picture: Schema.optionalKey(Schema.Boolean),
   /** Claimed suffixes whose response is served inert: reached as a document
    *  rather than as a picture, it runs and fetches nothing. */
@@ -81,9 +81,9 @@ export const FileKind = Schema.String
  *  is what lets a reader be told which answers it read (`asking`, below). */
 export interface Claims {
   readonly byKind: ReadonlyMap<string, Claim>
-  readonly byExt: ReadonlyMap<string, string>
-  /** Each suffix in lower case → its kind, for the readers that set capitals
-   *  aside. */
+  /** Each claimed suffix, in lower case → its kind. THE ONE MAP A SUFFIX IS
+   *  LOOKED UP IN, because capitals in a suffix decide nothing for any kind:
+   *  a reader puts the suffix it holds in lower case and asks here. */
   readonly folded: ReadonlyMap<string, string>
   /** The suffixes of every kept text kind read as prose, in table order — what
    *  a path with no suffix is tried with as a document. */
@@ -93,10 +93,11 @@ export interface Claims {
 }
 
 /** Build an independent snapshot. Ambiguous suffixes are refused in either
- * insertion order; the caller receives no partially built table. */
+ * insertion order, and they are compared the way they are looked up — in
+ * lower case, so `.MD` beside `.md` is one suffix claimed twice. The caller
+ * receives no partially built table. */
 export const claims = (list: Iterable<Claim>): Claims => {
   const byKind = new Map<string, Claim>()
-  const byExt = new Map<string, string>()
   const folded = new Map<string, string>()
   const prose: Array<string> = []
   const pictures: Array<string> = []
@@ -107,19 +108,19 @@ export const claims = (list: Iterable<Claim>): Claims => {
       if (!ext.startsWith(".") || ext.length < 2 || /[\\/\s]/.test(ext)) {
         throw new Error(`file kinds: invalid suffix "${ext}"`)
       }
-      for (const [previous, owner] of byExt) {
-        if (ext.endsWith(previous) || previous.endsWith(ext)) {
+      const lower = ext.toLowerCase()
+      for (const [previous, owner] of folded) {
+        if (lower.endsWith(previous) || previous.endsWith(lower)) {
           throw new Error(`file kinds: "${claim.kind}" claims "${ext}", overlapping "${previous}" claimed by "${owner}"`)
         }
       }
-      byExt.set(ext, claim.kind)
-      folded.set(ext.toLowerCase(), claim.kind)
+      folded.set(lower, claim.kind)
     }
     if (claim.holds === "text" && claim.kept && claim.opaque !== true) prose.push(...claim.exts)
     if (claim.picture === true) pictures.push(...claim.exts)
     byKind.set(claim.kind, Object.freeze({ ...claim, ...(claim.inert === undefined ? {} : { inert: Object.freeze([...claim.inert]) }), exts: Object.freeze([...claim.exts]) as Claim["exts"] }))
   }
-  return Object.freeze({ byKind, byExt, folded, prose: Object.freeze(prose), pictures: Object.freeze(pictures) })
+  return Object.freeze({ byKind, folded, prose: Object.freeze(prose), pictures: Object.freeze(pictures) })
 }
 
 const sameClaimData = Schema.toEquivalence(ClaimData)
@@ -136,7 +137,7 @@ const sameClaim = (a: Claim, b: Claim): boolean => a === b || (a.format === b.fo
  * reconnect, and {@link claims} builds a fresh table from it each time; a
  * reader keyed by the table (every drawing on a page is) would treat an
  * unchanged frame as a new vault. The order is part of the answer because
- * readers walk the table in it. `byExt` is derived from the claims, so they
+ * readers walk the table in it. `folded` is derived from the claims, so they
  * decide it too.
  */
 export const sameClaims = (a: Claims, b: Claims): boolean => {
@@ -152,11 +153,11 @@ export const sameClaims = (a: Claims, b: Claims): boolean => {
 
 /**
  * ONE ANSWER THE TABLE GIVES — what a reader can be said to have read off it.
- * A kind's claim, the kind a suffix names (as written, or in lower case), one
- * of the two lists, or `all`: a walk of a whole map, or its size, which is an
- * answer about every row at once.
+ * A kind's claim, the kind a suffix names (in lower case), one of the two
+ * lists, or `all`: a walk of a whole map, or its size, which is an answer
+ * about every row at once.
  */
-export type ClaimKey = `kind:${string}` | `ext:${string}` | `folded:${string}` | "prose" | "pictures" | "all"
+export type ClaimKey = `kind:${string}` | `folded:${string}` | "prose" | "pictures" | "all"
 
 /** What marks a NOTING VIEW: the table it answers from and the keys it was
  *  asked. A symbol rather than a side table, so the view carries its own
@@ -170,7 +171,7 @@ type Viewed = Claims & { readonly [NOTING]?: Noting }
 
 /** A map answering as `map` does, noting each key looked up under `prefix`
  *  and noting `all` for a walk or a count. */
-const notingMap = <V>(map: ReadonlyMap<string, V>, prefix: "kind" | "ext" | "folded", asked: Set<ClaimKey>): ReadonlyMap<string, V> => {
+const notingMap = <V>(map: ReadonlyMap<string, V>, prefix: "kind" | "folded", asked: Set<ClaimKey>): ReadonlyMap<string, V> => {
   const walked = (): ReadonlyMap<string, V> => {
     asked.add("all")
     return map
@@ -205,7 +206,6 @@ export const asking = (claims: Claims): { readonly claims: Claims; readonly aske
   const asked = new Set<ClaimKey>()
   const view: Viewed = {
     byKind: notingMap(table.byKind, "kind", asked),
-    byExt: notingMap(table.byExt, "ext", asked),
     folded: notingMap(table.folded, "folded", asked),
     get prose() {
       asked.add("prose")
@@ -237,13 +237,8 @@ export const answerOf = (claims: Claims, key: ClaimKey): unknown => {
   if (key === "prose") return table.prose
   if (key === "pictures") return table.pictures
   if (key === "all") return table
-  const colon = key.indexOf(":")
-  const name = key.slice(colon + 1)
-  switch (key.slice(0, colon)) {
-    case "kind": return table.byKind.get(name)
-    case "ext": return table.byExt.get(name)
-    default: return table.folded.get(name)
-  }
+  const name = key.slice(key.indexOf(":") + 1)
+  return key.startsWith("kind:") ? table.byKind.get(name) : table.folded.get(name)
 }
 
 /** Every key the table has an answer for. A key it has none for answers
@@ -252,7 +247,6 @@ export const keysOf = (claims: Claims): ReadonlyArray<ClaimKey> => {
   const table = tableOf(claims)
   return [
     ...[...table.byKind.keys()].map((kind): ClaimKey => `kind:${kind}`),
-    ...[...table.byExt.keys()].map((ext): ClaimKey => `ext:${ext}`),
     ...[...table.folded.keys()].map((ext): ClaimKey => `folded:${ext}`),
     "prose",
     "pictures",
@@ -284,6 +278,8 @@ export const sameAnswer = (key: ClaimKey, a: unknown, b: unknown): boolean => {
  * one into the sidebar's file tree and into the revision's memory. {@link
  * Claim.under} is the answer: a claim may say WHERE it applies, and a path
  * outside that folder is unclaimed, exactly as it was before the claim existed.
+ * The folder is a path and is matched as written; only a suffix sets its
+ * capitals aside.
  *
  * A SCOPED CLAIM OWNS ITS SUFFIX OUTRIGHT, and the scope narrows which PATHS
  * it answers for rather than which claims may hold the suffix: {@link claims}
@@ -292,16 +288,23 @@ export const sameAnswer = (key: ClaimKey, a: unknown, b: unknown): boolean => {
  * through to — a `.ts` in a checkout beside the notes is unclaimed, which is
  * the whole point of the scope.
  *
+ * CAPITALS IN A SUFFIX DECIDE NOTHING, FOR ANY KIND. `UPPER.MD` is a document,
+ * `IMG_1234.JPG` a picture and `a.OLAI` an outline: how a suffix is cased is
+ * an accident of whatever wrote the file — a camera, another operating
+ * system, a person's habit — and never a statement about what the file holds
+ * (juspay/olai#720). It is one rule for the whole table rather than a folded
+ * corner of it, and it is kept HERE: every reader that needs a path's kind
+ * asks this function, so none of them matches a suffix by hand.
+ *
  * ASKED BY LOOKUP, not by walking the table: each suffix of the last segment
- * that starts at a dot, longest first, is looked up in `byExt`. A claimed
- * suffix never holds a `/`, so it can only end the last segment, and since no
- * claimed suffix ends another, at most one of those lookups finds a claim —
- * the same claim the walk found.
+ * that starts at a dot, longest first, is put in lower case and looked up in
+ * `folded`. A claimed suffix never holds a `/`, so it can only end the last
+ * segment, and since no claimed suffix ends another, at most one of those
+ * lookups finds a claim — the same claim the walk found.
  */
-const claimOf = (claims: Claims, path: string): Claim | undefined => {
+export const claimOf = (claims: Claims, path: string): Claim | undefined => {
   for (let dot = path.indexOf(".", path.lastIndexOf("/") + 1); dot !== -1; dot = path.indexOf(".", dot + 1)) {
-    const ext = path.slice(dot)
-    const owner = claims.byExt.get(ext) ?? (ext.toLowerCase() === ".md" ? claims.byExt.get(".md") : undefined)
+    const owner = claims.folded.get(path.slice(dot).toLowerCase())
     if (owner === undefined) continue
     const claim = claims.byKind.get(owner)
     return claim !== undefined && (claim.under === undefined || path.startsWith(claim.under)) ? claim : undefined
@@ -311,14 +314,20 @@ const claimOf = (claims: Claims, path: string): Claim | undefined => {
 export const fileKind = (claims: Claims, path: string): string | null => claimOf(claims, path)?.kind ?? null
 /** The path without the suffix that claimed it, and the whole path when
  *  nothing claims it. */
-export const bareOf = (claims: Claims, path: string): string => withoutExt(claimOf(claims, path), path)
+export const bareOf = (claims: Claims, path: string): string => withoutExt(claims, claimOf(claims, path), path)
 /** ...and the same, of the basename — asked of the FULL path, so a scoped
  *  claim is judged where the file actually is rather than on a bare name that
  *  has had its folder cut off. */
 export const stemOf = (claims: Claims, path: string): string =>
-  withoutExt(claimOf(claims, path), path.slice(path.lastIndexOf("/") + 1))
-const withoutExt = (claim: Claim | undefined, name: string): string => {
-  for (const ext of claim?.exts ?? []) if (name.toLowerCase().endsWith(ext.toLowerCase())) return name.slice(0, -ext.length)
+  withoutExt(claims, claimOf(claims, path), path.slice(path.lastIndexOf("/") + 1))
+/** `name` cut at the dot its claimed suffix starts at — found the way
+ *  {@link claimOf} found the claim, so the suffix is taken off as the file
+ *  writes it, whatever its capitals, and `UPPER.MD` is `UPPER`. */
+const withoutExt = (claims: Claims, claim: Claim | undefined, name: string): string => {
+  if (claim === undefined) return name
+  for (let dot = name.indexOf(".", name.lastIndexOf("/") + 1); dot !== -1; dot = name.indexOf(".", dot + 1)) {
+    if (claims.folded.has(name.slice(dot).toLowerCase())) return name.slice(0, dot)
+  }
   return name
 }
 /** The name a file is drawn by, in the sidebar and in a tab alike: a document
@@ -328,7 +337,7 @@ const withoutExt = (claim: Claim | undefined, name: string): string => {
 export const nameOf = (claims: Claims, path: string): string => {
   const claim = claimOf(claims, path)
   const base = basenameOf(path)
-  return claim?.kept === true ? withoutExt(claim, base) : base
+  return claim?.kept === true ? withoutExt(claims, claim, base) : base
 }
 export const holdsBody = (claims: Claims, kind: string): boolean => {
   const claim = claims.byKind.get(kind)

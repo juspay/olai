@@ -2723,6 +2723,11 @@ export type ComposedClaim = import("@olai/format").Claim
  * conflicting kind or overlapping suffix defects without installing anything. */
 export interface FileKinds {
   readonly current: () => ReadonlyMap<string, ComposedClaim>
+  /** The kind whose claim a path falls under, or `null` — the table's own
+   *  answer (`@olai/format`'s `fileKind`): the suffix with its capitals set
+   *  aside, inside the folder a scoped claim names. A row that needs to know
+   *  whose file a path is asks here rather than matching a suffix itself. */
+  readonly kindOf: (path: string) => string | null
   readonly changes: Stream.Stream<void>
   readonly register: (claim: FileClaim) => Effect.Effect<void, never, Scope.Scope>
 }

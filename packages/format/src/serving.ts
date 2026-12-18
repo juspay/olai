@@ -8,21 +8,21 @@
  * by markdown — so it lives here rather than in the link file, where it sat
  * beside a question it is not part of.
  */
-import { type Claims, isFetched } from "./kinds.ts"
+import { type Claims, claimOf, isFetched } from "./kinds.ts"
 
-/** Whether a path ends in one of these suffixes, case-folded — the matching
- *  RULE, held once for the two lists below it. Case-folding, exact suffix, no
- *  dot boundary: two allowlists answering the same shape of question should not
- *  be two chances to refine one of them and not the other. */
+/** Whether a path ends in one of these suffixes, capitals aside — the matching
+ *  RULE for the two lists that are not the table's: a claim's own `inert`
+ *  suffixes and the companion assets below. Which KIND a path is, is never
+ *  asked here: that is `./kinds.ts`'s `claimOf`, for every reader. */
 const suffixed = (path: string, extensions: ReadonlyArray<string>): boolean => {
   const lower = path.toLowerCase()
-  return extensions.some((extension) => lower.endsWith(extension))
+  return extensions.some((extension) => lower.endsWith(extension.toLowerCase()))
 }
 
 /**
  * Whether Markdown may draw this path as an inline picture.
  *
- * READ OFF THE CLAIMS: `picture` admits the case-folded suffix. A picture used
+ * READ OFF THE CLAIMS: the path's claim says `picture`. A picture used
  * to be the one thing under the served directory that was neither an outline
  * nor a document — nothing loaded one, nothing validated one, and one existed
  * only as the target of a relative `![](…)` — so this was a closed allowlist
@@ -42,12 +42,12 @@ const suffixed = (path: string, extensions: ReadonlyArray<string>): boolean => {
  * (`@olai/surface`'s `attach.ts` keeps its own list of what may be handed to
  * an agent, and that list holds no `.svg`.)
  */
-export const isPicture = (claims: Claims, path: string): boolean => suffixed(path, claims.pictures)
+export const isPicture = (claims: Claims, path: string): boolean => claimOf(claims, path)?.picture === true
 
-/** Serving policy comes from the current claim, including case-folded images. */
+/** Serving policy comes from the path's claim, whatever capitals its suffix is
+ *  written in: `page.HTML` is sealed exactly as `page.html` is. */
 export const servingOf = (claims: Claims, path: string): { sealed: boolean; inert: boolean } => {
-  const claim = [...claims.byKind.values()].find(claim =>
-    claim.exts.some(ext => path.endsWith(ext) || (claim.picture === true && path.toLowerCase().endsWith(ext))))
+  const claim = claimOf(claims, path)
   return { sealed: claim?.serving === "sealed-frame", inert: suffixed(path, claim?.inert ?? []) }
 }
 
@@ -117,10 +117,9 @@ const ASSET_EXTENSIONS: ReadonlyArray<string> = [
  * unkept, and still handed to its page over the wire — is not. Which of those
  * is which is one column of one table, not a list to keep in step over here.
  *
- * The SECOND term is not redundant with the first, and the difference is one
- * character of case: the registry matches a suffix exactly, so `SHOT.PNG` is a
- * file no kind claims, while {@link isPicture} has case-folded since before
- * there was a picture kind — and a document naming one has always drawn it.
+ * The SECOND term is the claim's other column: a kind that says `picture` is
+ * drawn by an `<img>` pointed at the file, in a document as on its own page,
+ * so it is fetched whether or not its row also said `fetched`.
  */
 export const isAsset = (claims: Claims, path: string): boolean =>
   isFetched(claims, path) || isPicture(claims, path) || suffixed(path, ASSET_EXTENSIONS)
