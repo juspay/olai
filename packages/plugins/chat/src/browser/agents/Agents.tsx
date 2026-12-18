@@ -151,13 +151,13 @@ function ChatRow(props: {
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="flex min-w-0 items-center gap-1.5">
           {/* THE NAME IS THE ROW'S WORD, and the file and time are the lesser
-              facts beside it. The file takes only the width the name leaves
-              and gives all of it up before the name is cut: its shrink factor
-              is far above the name's, so an overflowing line cuts the file to
-              nothing first. The time stays whole. */}
+              facts beside it. The file has no width of its own: it grows only
+              into what the name and the time leave, so a long name keeps its
+              room and the file is cut down to nothing first. The time stays
+              whole at the right edge. */}
           <ChatName row={props.row} class={["min-w-0 shrink truncate", { "font-semibold": props.row.unread }]} />
           <Show when={fileOf()}>{(file) =>
-            <span class="min-w-0 shrink-[10000] truncate text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
+            <span class="min-w-0 flex-1 truncate text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
           <Show when={props.row.unread}><span class="sr-only"> Unread</span></Show>
           <span class="ml-auto flex shrink-0"><RowState row={props.row} ago={props.ago} ticking={props.ticking} /></span>
         </span>

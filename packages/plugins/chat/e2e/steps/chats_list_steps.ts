@@ -163,15 +163,24 @@ const rowBoxes = async (world: OlaiWorld, id: string) => {
     const box = (selector: string) => {
       const one = el.querySelector(selector);
       if (one === null) return null;
+      const rect = one.getBoundingClientRect();
       return {
-        width: one.getBoundingClientRect().width,
+        width: rect.width,
+        right: rect.right,
         client: one.clientWidth,
         scroll: one.scrollWidth,
       };
     };
-    return { name: box(selectors.name), file: box(selectors.file) };
-  }, { name: selector(TESTID.chatName), file: selector(TESTID.agentRowFile) });
+    const name = box(selectors.name);
+    const firstLine = el.querySelector(selectors.name)?.parentElement?.getBoundingClientRect() ?? null;
+    return { name, file: box(selectors.file), time: box(selectors.time), lineRight: firstLine?.right ?? null };
+  }, { name: selector(TESTID.chatName), file: selector(TESTID.agentRowFile), time: selector(TESTID.agentAgo) });
   assert.ok(boxes.name !== null && boxes.file !== null, `the Chats row for ${id} lost its name or file line`);
+  assert.ok(boxes.time !== null && boxes.lineRight !== null, `the Chats row for ${id} lost its time`);
+  assert.ok(boxes.time.scroll <= boxes.time.client,
+    `the time of ${id} is cut at ${boxes.time.client}px of ${boxes.time.scroll}px`);
+  assert.ok(Math.abs(boxes.time.right - boxes.lineRight) <= 1,
+    `the time of ${id} ends ${Math.abs(boxes.time.right - boxes.lineRight)}px from the line's right edge`);
   return { name: boxes.name!, file: boxes.file! };
 };
 
