@@ -118,9 +118,10 @@ Feature: File kinds follow their claiming rows
   # said "Page not found". Capitals in a suffix decide nothing, for any kind,
   # so this walks the whole of what a document is for — listed, opened at its
   # own address, edited, linked to — with the suffix in capitals throughout.
-  # The edit is the half a lookup-only fix would miss: the page is this row's
-  # only if the row agrees the file is its own, and the write has to land in
-  # the file that was opened rather than mint a lower-case twin beside it.
+  # The page is the half a lookup-only fix misses: the file is listed, and its
+  # page still does not load unless the markdown row agrees the file is its
+  # own. The save has to land in the file that was opened rather than mint a
+  # lower-case twin beside it.
   Scenario: A document whose suffix is in capitals is listed, opened, edited and linked to
     Given I rewrite "notes/UPPER.MD" as:
       """

@@ -66,8 +66,15 @@ Then("the unclaimed file {string} is absent and refused by the outline tool", as
  *  claim is that a save wrote the file that was opened and minted no twin. */
 Then("the served folder {string} holds exactly the files {string}", async function(this: OlaiWorld, folder: string, names: string) {
   const expected = names.split(",").map(name => name.trim()).sort()
-  const held = () => readdirSync(join(this.scratch(), folder)).sort()
-  await this.waitUntil(async () => JSON.stringify(held()) === JSON.stringify(expected), `the folder ${folder} to hold ${expected.join(", ")}, not ${held().join(", ")}`)
+  let held: ReadonlyArray<string> = []
+  // Waited for, since a save lands a moment after the page says so; then
+  // asserted on the LAST listing read, so a failure names what the folder held
+  // when the wait gave up rather than when it began.
+  await this.waitUntil(async () => {
+    held = readdirSync(join(this.scratch(), folder)).sort()
+    return JSON.stringify(held) === JSON.stringify(expected)
+  }, `the folder ${folder} to hold exactly ${expected.join(", ")}`).catch(() => undefined)
+  assert.deepEqual(held, expected)
 })
 Then("the directory reports both ambiguous Trash convention files", async function(this: OlaiWorld) {
   await this.waitUntil(async () => {
