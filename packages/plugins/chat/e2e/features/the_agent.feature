@@ -1817,6 +1817,37 @@ Feature: Talking to a node agent
         +-----------------+
       """
 
+  # A PRESS IS TWO HALVES, and a click needs both on the same control. These
+  # press Answer with the keyboard on an option whose preview is not the one
+  # that takes over when focus leaves, once in a fold that scrolls and follows
+  # its newest line and once on a page tall enough not to scroll.
+  @scratch:chat
+  Scenario: Answer stays put under a press, in a conversation that scrolls
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "flood"
+    Then the agent is idle
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript is scrolled to the newest line
+    When I tab from "oak" to "birch" in the question
+    And I press the question's answer button in two halves
+    Then the question has been answered
+
+  @scratch:chat
+  Scenario: Answer stays put under a press, in a conversation too short to scroll
+    When the window is 1440 by 2000
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I press the Chats row "kitchen"
+    And the chat page conversation is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript does not scroll
+    When I tab from "oak" to "birch" in the question
+    And I press the question's answer button in two halves
+    Then the question has been answered
+
   @scratch:chat
   Scenario: The free-text box beside a question is what travels
     When I open the "claude" agent on node "kitchen"

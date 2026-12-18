@@ -1748,6 +1748,54 @@ Then("the question shows no preview", async function (this: OlaiWorld) {
   );
 });
 
+/**
+ * A PRESS IN TWO HALVES: the pointer goes down on the target, the page is let
+ * draw what that did (two frames, as a person's press is several), the
+ * target's place is read again, and only then does the pointer come up.
+ *
+ * A press is a pair of events, and a click only happens if both land on the
+ * same control. Whatever moves the control between them (a focus change at
+ * pointer-down that resizes something above it) makes the press do nothing,
+ * and a plain `click()` cannot see that: it goes down and up at once. So this
+ * fails if the target moved at all, saying by how much, before the release.
+ */
+const pressInTwoHalves = async (world: OlaiWorld, target: Locator, what: string): Promise<void> => {
+  const before = await world.box(target, what);
+  await world.page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await world.page.mouse.down();
+  await world.waitForFrame();
+  const after = await world.box(target, what);
+  const moved = { x: after.x - before.x, y: after.y - before.y };
+  await world.page.mouse.up();
+  assert.deepStrictEqual(
+    moved,
+    { x: 0, y: 0 },
+    `${what} moved by ${JSON.stringify(moved)}px between pointer down and pointer up, ` +
+      "so the press came up somewhere else and did nothing",
+  );
+};
+
+When("I press the question's answer button in two halves", async function (this: OlaiWorld) {
+  await pressInTwoHalves(this, question(this).locator(CHAT_ASK_SUBMIT), "the question's Answer button");
+});
+
+When("I press the option {string} in two halves", async function (this: OlaiWorld, value: string) {
+  await pressInTwoHalves(
+    this,
+    question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", value)}`),
+    `the option "${value}"`,
+  );
+});
+
+When("I press into the question's other box in two halves", async function (this: OlaiWorld) {
+  await pressInTwoHalves(this, question(this).locator(`${CHAT_ASK_TEXT}[data-field$="_custom"]`), "the question's other box");
+});
+
+Then("the transcript does not scroll", async function (this: OlaiWorld) {
+  const at = await scrollOf(this);
+  assert.ok(at.overflow <= 0, `the transcript scrolls by ${at.overflow}px, so this is not the short case`);
+});
+
 /** The KEYBOARD, not a click: focus lands on `from`, and Tab moves it on. A
  *  click would pick the option too, and looking before picking is the point. */
 When(
