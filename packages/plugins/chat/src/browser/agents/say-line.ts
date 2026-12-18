@@ -91,15 +91,17 @@ export const lastTwoTurns = (
 /**
  * A QUESTION THE BOX CAN HOLD WHOLE: one set of choices, and at most the box
  * the agent paired with it for an answer in the person's own words. Anything
- * more — several parts, typed fields, a place to go instead — is `null`, and
- * the box shows its words and the way into the chat rather than cutting it
- * down.
+ * more — several parts, typed fields, a place to go instead, options that
+ * carry a preview the box has no room to show — is `null`, and the box shows
+ * its words and the way into the chat rather than cutting it down. A choice
+ * pressed there without its preview would be answered blind.
  */
 export const heldWhole = (ask: AskEntry["ask"]) => {
   if (ask.link !== null) return null
   const blocks = ask.fields.filter((field) => field.attachedTo === null)
   const field = blocks[0]
   if (blocks.length !== 1 || field === undefined || field.kind !== "choice" || field.choices.length === 0) return null
+  if (field.choices.some((choice) => choice.preview !== null)) return null
   return { field, own: ask.fields.find((each) => each.attachedTo === field.key) ?? null }
 }
 

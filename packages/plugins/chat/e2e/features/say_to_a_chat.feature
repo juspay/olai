@@ -303,6 +303,18 @@ Feature: Saying something to a chat without opening it
     Then the command palette is closed
     And the Chats row "order" is current
 
+  # A choice pressed in the box without the preview it came with would be
+  # answered blind, so a question whose options carry previews is held whole
+  # nowhere but the chat.
+  Scenario: A question whose options carry previews is not answered blind: its words, and the way into the chat
+    When I ask the agent "ask previews"
+    Then the Chats row "order" stands "needs-you"
+    When I press Say on the Chats row "order"
+    Then the Say box asks "Which cabinets should I order?" and offers to open the chat instead of a form
+    When I press Open this chat on the question
+    Then the command palette is closed
+    And the Chats row "order" is current
+
   # ── the key, and the second way ───────────────────────────────────────
 
   Scenario: Cmd/Ctrl + U opens the choosing step with nothing chosen, and works while typing in a row without touching it
