@@ -155,6 +155,44 @@ Then("the Chats row {string} is drawn bold", async function (this: OlaiWorld, na
   assert.ok(weight >= 600, `the unread row for ${name} draws its name at ${weight}, which is not bold`);
 });
 
+/** At the column's narrow width a long name and its file cannot both be
+ *  whole. They shrink in proportion to their words, so the file cannot stay
+ *  full while the name is cut down. */
+Then("the Chats row {string} truncates its file alongside its name", async function (this: OlaiWorld, id: string) {
+  const row = await seatedChat(this, this.nodeId(id));
+  const name = row.locator(NAME);
+  const file = row.locator(selector(TESTID.agentRowFile));
+  await name.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await file.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const boxes = await row.evaluate((el, selectors) => {
+    const box = (selector: string) => {
+      const one = el.querySelector(selector);
+      if (one === null) return null;
+      return { client: one.clientWidth, scroll: one.scrollWidth };
+    };
+    return { name: box(selectors.name), file: box(selectors.file) };
+  }, { name: selector(TESTID.chatName), file: selector(TESTID.agentRowFile) });
+  assert.ok(boxes.name !== null && boxes.file !== null, "the Chats row lost its name or file line");
+  assert.ok(boxes.file.client < boxes.file.scroll,
+    `the file stays full at ${boxes.file.client}px beside a name given ${boxes.name.client}px`);
+  const kept = (one: { readonly client: number; readonly scroll: number }) =>
+    one.scroll === 0 ? 1 : Math.min(1, one.client / one.scroll);
+  assert.ok(kept(boxes.name) >= kept(boxes.file) - 0.05,
+    `the name keeps ${kept(boxes.name).toFixed(2)} of its width while the file keeps ${kept(boxes.file).toFixed(2)}: `
+      + JSON.stringify(boxes));
+});
+
+/** A file name that only repeats the chat's name is not drawn beside it. */
+Then("the Chats row {string} draws no file name beside its name", async function (this: OlaiWorld, id: string) {
+  const row = await seatedChat(this, this.nodeId(id));
+  await row.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await this.waitForFrame();
+  const file = row.locator(selector(TESTID.agentRowFile));
+  assert.equal(await file.count(), 0, `the row repeats its file name beside its name for ${id}`);
+  const name = await row.locator(NAME).evaluate((one) => ({ client: one.clientWidth, scroll: one.scrollWidth }));
+  assert.ok(name.client >= name.scroll, `the name is cut at ${name.client}px of ${name.scroll}px when the file is absent`);
+});
+
 /**
  * THE LINE SOMEBODY IS IN THE MIDDLE OF WRITING, as its open editor holds it.
  *

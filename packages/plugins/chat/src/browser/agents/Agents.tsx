@@ -114,11 +114,14 @@ function ChatRow(props: {
    *  this row lands where a plain press does. */
   const href = () => router.routes.href(chatRouteOf(itemOf(props.row.id)))
   /** THE FILE AN OUTLINE CHAT'S ROW IS IN, its suffix dropped: named beside
-   *  the chat's name so a person knows which outline the row belongs to. */
+   *  the chat's name so a person knows which outline the row belongs to —
+   *  unless that would repeat the chat's own name word for word. */
   const fileOf = () => {
     if (props.row.kind !== "node") return undefined
     const claims = servedDirectory()?.claims()
-    return claims === undefined ? undefined : nameOf(claims, props.row.file)
+    if (claims === undefined) return undefined
+    const file = nameOf(claims, props.row.file)
+    return file === agents.named(props.row).name ? undefined : file
   }
   // WHERE NOTHING HOVERS, THE ROW KEEPS ROOM FOR ITS CONTROLS. Say (and the
   // `•••` where it is drawn) are on all the time there (`SHOWN_WITHOUT_HOVER`),
@@ -144,9 +147,15 @@ function ChatRow(props: {
       </Show>
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="flex min-w-0 items-center gap-1.5">
-          <ChatName row={props.row} class={["min-w-0 truncate", { "font-semibold": props.row.unread }]} />
+          {/* THE NAME IS THE ROW'S WORD, and the file and time are the lesser
+              facts beside it. Both the name and the file share the line's
+              shortage in proportion to their words — the file, not the name,
+              is the one that keeps a full width when the line gets narrow.
+              Giving the name `flex-1` would not do that: a zero basis leaves
+              the file full and only grows the name into what remains. */}
+          <ChatName row={props.row} class={["min-w-0 shrink truncate", { "font-semibold": props.row.unread }]} />
           <Show when={fileOf()}>{(file) =>
-            <span class="shrink-0 text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
+            <span class="min-w-0 max-w-[45%] shrink truncate text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
           <Show when={props.row.unread}><span class="sr-only"> Unread</span></Show>
           <span class="ml-auto flex shrink-0"><RowState row={props.row} ago={props.ago} ticking={props.ticking} /></span>
         </span>

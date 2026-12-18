@@ -125,6 +125,23 @@ Feature: The Chats list is the first thing in the column
     And the Chats row "install" names its file "house"
     And there should be no page errors
 
+  Scenario: In a narrow column the row shares its width with the name and drops a file that repeats it
+    Given I rewrite "Garden.olai" as:
+      """
+      {"id":"garden-long","ord":"a0","title":"Gardening the raised beds"}
+      {"id":"garden-same","parent":"garden-long","ord":"a0","title":"Garden"}
+      """
+    And I open the outline "Garden.olai"
+    When I open the "claude" agent on node "garden-long"
+    And the node agent's fold is ready
+    And I open the "claude" agent on node "garden-same"
+    And the node agent's fold is ready
+    When the window is 900 by 900
+    And I open the address "/chat/garden-same"
+    Then the Chats row "garden-long" truncates its file alongside its name
+    And the Chats row "garden-same" draws no file name beside its name
+    And there should be no page errors
+
   Scenario: A stopped chat reads Not running, keeps its seat, and is not counted
     Given the harness keeps distinct sessions on disk
     And I open the outline "house.olai"
