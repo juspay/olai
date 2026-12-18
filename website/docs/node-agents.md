@@ -50,7 +50,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^chats]: The **Chats** list holds every chat whose agent holds a seat, awake or not running, each named by the thing it belongs to: a row's title, or a document's name with its file mark. A `README` is named after its folder, so the chat of `plugins/swatch/README.md` is `swatch`.
 
-    Seated rows come in three groups: **Needs you**, **Working** and **Idle**, in that order and by the name each shows inside a group. Each group has a heading with its count, and an empty group draws no heading.
+    Seated rows come in three groups: **Needs you**, **Working** and **Idle**, in that order and by the name each shows inside a group. Each group has a heading with its count, and an empty group draws no heading. A starting chat stands under **Working** and reads **Starting…**.
 
 [^rowlines]: A seated row shows the last thing its agent said under its name, and an outline chat names its file beside its name. It wears a dot for its state, and a bold title means it has spoken since you last read it ([attention.md](attention.md)).
 

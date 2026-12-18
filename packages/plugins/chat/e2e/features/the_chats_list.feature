@@ -125,20 +125,48 @@ Feature: The Chats list is the first thing in the column
     And the Chats row "install" names its file "house"
     And there should be no page errors
 
-  Scenario: In a narrow column the row shares its width with the name and drops a file that repeats it
-    Given I rewrite "Garden.olai" as:
+  Scenario: A starting chat sits under Working and reads Starting instead of an age
+    Given the harness keeps distinct sessions on disk
+    And I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    And the agent "install" stands "waking"
+    And Chats lists "install"
+    And the Chats groups read "Working 1"
+    And the Chats row "install" says "Starting…"
+    And the Chats row "install" shows no age
+    When the agent is released
+    Then the agent "install" stands "idle"
+    And the Chats groups read "Idle 1"
+    And there should be no page errors
+
+  Scenario: In a narrow column the name wins its width and drops a file that repeats it
+    Given the harness keeps distinct sessions on disk
+    And I rewrite "Garden.olai" as:
       """
-      {"id":"garden-long","ord":"a0","title":"Gardening the raised beds"}
+      {"id":"garden-long","ord":"a0","title":"Gardening the whole raised vegetable bed"}
       {"id":"garden-same","parent":"garden-long","ord":"a0","title":"Garden"}
+      """
+    And I rewrite "Conservatory seed order.olai" as:
+      """
+      {"id":"seed-list","ord":"a0","title":"Seed list"}
       """
     And I open the outline "Garden.olai"
     When I open the "claude" agent on node "garden-long"
     And the node agent's fold is ready
     And I open the "claude" agent on node "garden-same"
     And the node agent's fold is ready
+    When I open the outline "Conservatory seed order.olai"
+    And I open the "claude" agent on node "seed-list"
+    And the node agent's fold is ready
     When the window is 900 by 900
     And I open the address "/chat/garden-same"
-    Then the Chats row "garden-long" truncates its file alongside its name
+    Then the Chats row "garden-long" gives its width to its name before its file
+    And the Chats row "seed-list" keeps its name whole beside its file cut to fit
     And the Chats row "garden-same" draws no file name beside its name
     And there should be no page errors
 

@@ -155,31 +155,53 @@ Then("the Chats row {string} is drawn bold", async function (this: OlaiWorld, na
   assert.ok(weight >= 600, `the unread row for ${name} draws its name at ${weight}, which is not bold`);
 });
 
-/** At the column's narrow width a long name and its file cannot both be
- *  whole. They shrink in proportion to their words, so the file cannot stay
- *  full while the name is cut down. */
-Then("the Chats row {string} truncates its file alongside its name", async function (this: OlaiWorld, id: string) {
-  const row = await seatedChat(this, this.nodeId(id));
+const rowBoxes = async (world: OlaiWorld, id: string) => {
+  const row = await seatedChat(world, world.nodeId(id));
   const name = row.locator(NAME);
-  const file = row.locator(selector(TESTID.agentRowFile));
   await name.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await file.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   const boxes = await row.evaluate((el, selectors) => {
     const box = (selector: string) => {
       const one = el.querySelector(selector);
       if (one === null) return null;
-      return { client: one.clientWidth, scroll: one.scrollWidth };
+      return {
+        width: one.getBoundingClientRect().width,
+        client: one.clientWidth,
+        scroll: one.scrollWidth,
+      };
     };
     return { name: box(selectors.name), file: box(selectors.file) };
   }, { name: selector(TESTID.chatName), file: selector(TESTID.agentRowFile) });
-  assert.ok(boxes.name !== null && boxes.file !== null, "the Chats row lost its name or file line");
-  assert.ok(boxes.file.client < boxes.file.scroll,
-    `the file stays full at ${boxes.file.client}px beside a name given ${boxes.name.client}px`);
-  const kept = (one: { readonly client: number; readonly scroll: number }) =>
-    one.scroll === 0 ? 1 : Math.min(1, one.client / one.scroll);
-  assert.ok(kept(boxes.name) >= kept(boxes.file) - 0.05,
-    `the name keeps ${kept(boxes.name).toFixed(2)} of its width while the file keeps ${kept(boxes.file).toFixed(2)}: `
-      + JSON.stringify(boxes));
+  assert.ok(boxes.name !== null && boxes.file !== null, `the Chats row for ${id} lost its name or file line`);
+  return { name: boxes.name!, file: boxes.file! };
+};
+
+/** THE NAME IS THE ROW'S WORD: when the line cannot hold a long name and a
+ *  short file together, the file gives up all of its width first, and only a
+ *  name still too wide is cut. */
+Then("the Chats row {string} gives its width to its name before its file", async function (this: OlaiWorld, id: string) {
+  const { name, file } = await rowBoxes(this, id);
+  assert.ok(name.client < name.scroll,
+    `the long name of ${id} is not cut at ${name.client}px of ${name.scroll}px`);
+  assert.ok(Math.round(file.width) === 0 && file.client === 0,
+    `the file of ${id} keeps ${file.width}px while the name is cut to ${name.client}px of ${name.scroll}px`);
+});
+
+/** ...and beside a short name it takes only what the name leaves, cut there. */
+Then("the Chats row {string} keeps its name whole beside its file cut to fit", async function (this: OlaiWorld, id: string) {
+  const { name, file } = await rowBoxes(this, id);
+  assert.ok(name.client >= name.scroll,
+    `the short name of ${id} is cut at ${name.client}px of ${name.scroll}px`);
+  assert.ok(file.width > 0 && file.client < file.scroll,
+    `the long file of ${id} is ${file.width}px wide over ${file.client}px of ${file.scroll}px beside the whole name`);
+});
+
+Then("the Chats row {string} shows no age", async function (this: OlaiWorld, id: string) {
+  const row = await seatedChat(this, this.nodeId(id));
+  assert.equal(await row.locator(selector(TESTID.agentAgo)).count(), 0,
+    `the Chats row for ${id} draws an age`);
+  const words = (await row.innerText()).replace(/\s+/g, " ");
+  assert.ok(!/\bago\b|just now/.test(words),
+    `the Chats row for ${id} reads an age in "${words}"`);
 });
 
 /** A file name that only repeats the chat's name is not drawn beside it. */

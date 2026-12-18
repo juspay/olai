@@ -90,6 +90,9 @@ function RowState(props: { readonly row: Row; readonly ago: () => number; readon
     <Match when={sentMarks()?.sent(props.row.id)}>
       <span class="shrink-0 text-caption font-medium text-ink" data-testid={TESTID.agentSent}>Sent</span>
     </Match>
+    <Match when={props.row.standing === "waking"}>
+      <span class="shrink-0 text-caption text-muted">{LOOK.waking.label}</span>
+    </Match>
     <Match when={props.row.standing === "working" && props.row.since}>{(since) =>
       <span class="shrink-0 tabular-nums text-caption text-muted" data-testid={TESTID.agentWorkingFor}>{outFor(since(), props.ticking())}</span>}</Match>
     <Match when={props.row.standing === "needs-you"}>
@@ -148,14 +151,13 @@ function ChatRow(props: {
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="flex min-w-0 items-center gap-1.5">
           {/* THE NAME IS THE ROW'S WORD, and the file and time are the lesser
-              facts beside it. Both the name and the file share the line's
-              shortage in proportion to their words — the file, not the name,
-              is the one that keeps a full width when the line gets narrow.
-              Giving the name `flex-1` would not do that: a zero basis leaves
-              the file full and only grows the name into what remains. */}
+              facts beside it. The file takes only the width the name leaves
+              and gives all of it up before the name is cut: its shrink factor
+              is far above the name's, so an overflowing line cuts the file to
+              nothing first. The time stays whole. */}
           <ChatName row={props.row} class={["min-w-0 shrink truncate", { "font-semibold": props.row.unread }]} />
           <Show when={fileOf()}>{(file) =>
-            <span class="min-w-0 max-w-[45%] shrink truncate text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
+            <span class="min-w-0 shrink-[10000] truncate text-caption text-muted" data-testid={TESTID.agentRowFile}>{file()}</span>}</Show>
           <Show when={props.row.unread}><span class="sr-only"> Unread</span></Show>
           <span class="ml-auto flex shrink-0"><RowState row={props.row} ago={props.ago} ticking={props.ticking} /></span>
         </span>
