@@ -16,9 +16,10 @@
  * While the question waits the box is drawn whatever option it is on: an
  * option without a preview is still the one it names, and the box says it has
  * none, so the form keeps its shape (`AskControl.tsx` says why that matters).
- * The answer is `null` only for a field that has no box at all: one that is not
- * a `choice` or `choices`, or none of whose options has a preview, which draws
- * as it always did.
+ * The answer is that option's value, and `null` only for a field that has no
+ * box at all: one that is not a `choice` or `choices`, or none of whose options
+ * has a preview, which draws as it always did. What the box draws for the
+ * option (its name, its text or "No preview") is the choice's own.
  *
  * A settled row (answered, dismissed, withdrawn) is a record with nothing in it
  * to press, so it shows only what was picked: focus on a disabled chip says
@@ -27,20 +28,12 @@
 
 import type { AskChoice, AskField } from "@kolu/acp/wire"
 
-/** The option the box is on: whose (`value`, what a test names it by), what it
- *  is called, and its preview as the agent wrote it, or `null` for none. */
-export interface AskPreview {
-  readonly value: string
-  readonly label: string
-  readonly text: string | null
-}
-
 export const askPreview = (
   field: AskField,
   values: ReadonlyArray<string>,
   focused: string | null,
   waiting: boolean,
-): AskPreview | null => {
+): string | null => {
   if (field.kind !== "choice" && field.kind !== "choices") return null
   const first = field.choices.find((choice) => choice.preview !== null)
   if (first === undefined) return null
@@ -50,5 +43,5 @@ export const askPreview = (
     ? choiceOf(focused) ?? choiceOf(values.at(-1)) ?? first
     : choiceOf(values.at(-1))
   if (shown === undefined || (!waiting && shown.preview === null)) return null
-  return { value: shown.value, label: shown.label, text: shown.preview }
+  return shown.value
 }

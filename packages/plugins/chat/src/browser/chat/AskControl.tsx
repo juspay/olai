@@ -80,7 +80,7 @@ export function AskControl(props: {
   const layers = createMemo(() =>
     props.waiting
       ? props.field.choices
-      : props.field.choices.filter((choice) => choice.value === preview()?.value)
+      : props.field.choices.filter((choice) => choice.value === preview())
   )
 
   /** A chip pressed: the only one for a single choice, one more or one fewer
@@ -120,17 +120,17 @@ export function AskControl(props: {
               <div
                 class="mt-1.5 grid rounded-control border border-rule"
                 data-testid={TESTID.chatAskPreview}
-                data-value={shown().value}
+                data-value={shown()}
               >
                 <For each={layers()} keyed={(choice) => choice.value}>
                   {(choice) => {
-                    const on = () => choice().value === shown().value
+                    const on = () => choice().value === shown()
                     return (
                       // ONE CELL, EVERY LAYER IN IT: the hidden ones still take
                       // their room, which is the box's size; `invisible` takes
                       // them from sight, from the tab order and from a screen
                       // reader. The shown one is a region named for its option,
-                      // and its heading says the same to a reader who sees it.
+                      // and its first line says the same to a reader who sees it.
                       // The text is a `<pre>` with `pre-wrap`: the agent's
                       // spaces and line breaks are the picture, and a long line
                       // wraps rather than widening a narrow pane.
