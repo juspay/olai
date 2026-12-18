@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 2,966 entries in 373 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 3,027 entries in 374 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 2,966 entries as about 3,100 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 3,027 entries as about 3,200 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -124,11 +124,11 @@ One row per group of feature files.
 | Google | 41 | Connecting an account, Google's questions on the Google line, the calendar, mail, Drive and Docs tools an agent calls, labels, drafts, free times, the service switches, and the alert on new mail. |
 | Git | 40 | The Commit readout, choosing files, committing automatically and pausing that, push policy, and the git plugin going away and coming back. |
 | Choosing an agent, and signing in | 197 | Where an agent is offered with none, one or several installed, the sign-in card, how each agent talks, downloading an agent, and a shutdown in the middle of a turn. |
-| A conversation | 225 | Sending, streaming, tool rows and diffs, a missing markdown renderer, refused writes, the newest rows drawn, the chat in the pane beside the page, and a restart with chats still live. |
+| A conversation | 231 | Sending, streaming, tool rows and diffs, a missing markdown renderer, refused writes, the newest rows drawn, the chat in the pane beside the page, and a restart with chats still live. |
 | Drafts, completions and context | 83 | Completion in the composer, node chips, rows, files and transcript lines dropped in, and context across a remount. |
 | Attachments | 24 | The picker and the drop, the 50 MiB cap, two files of one name, and an upload across a dropped connection. |
 | Questions and attention | 30 | A question with choices or free text, drafts kept per node, unread conversations and the **Asleep** line's count of them, and what rings and what does not. |
-| Node agents | 316 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
+| Node agents | 317 | A conversation bound to a node: folds, the node's page, its earlier chats beside it, the sidebar's **Chats** list, saying something to a chat from the palette, fresh sessions, capacity, sleep and sending after one, reconnection and filing. |
 | Tool servers | 15 | Which servers a conversation names, one that fails to start, a chat that may read only the directory and the lists' read tools, and an agent outside olai reaching it over `/mcp`. |
 | The agent's browser | 16 | The agent attaching to the Chromium olai launched, the address bar, and what a tool call does to the page. |
 | Terminals and CI runs | 35 | A property that opens a live terminal, its target changing, kolu switched off with a screen open, and a lane's run. |
