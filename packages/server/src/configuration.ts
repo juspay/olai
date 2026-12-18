@@ -19,13 +19,12 @@ export const followConfiguration = (host: Parameters<typeof patchBundleRow>[0], 
   const progress = yield* SubscriptionRef.make(0)
   const processed = new WeakMap<ConfigurationSource, number>()
   let observed: ConfigurationSource | undefined
-  const settingsClaim = () => {
-    const kinds = offered(host, FileKinds)?.current()
-    const file = offered(host, ConfigurationSource)?.current().file ?? CONFIGURATION_FILE
-    return kinds === undefined ? undefined : [...kinds.values()].find(claim => claim.exts.some(ext => file.endsWith(ext)))
-  }
-  const readerOwners = () => [...sessionOwners(), settingsClaim()?.kind]
-  const readable = () => offered(host, FileKinds) === undefined || settingsClaim() !== undefined
+  /** The row that reads the settings file: the kind its path falls under, as
+   *  the registry itself answers. */
+  const settingsKind = (): string | undefined =>
+    offered(host, FileKinds)?.kindOf(offered(host, ConfigurationSource)?.current().file ?? CONFIGURATION_FILE) ?? undefined
+  const readerOwners = () => [...sessionOwners(), settingsKind()]
+  const readable = () => offered(host, FileKinds) === undefined || settingsKind() !== undefined
   const persistent = (id: string) => offered(host, ConfigurationSource) !== undefined && readable() && !readerOwners().includes(id)
   const modules = yield* offered(host, BundleModules)!.read
   const declarations = new Map(modules.map(one => [one.name, (one.exports as { default: Plugin }).default.config]))

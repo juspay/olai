@@ -114,6 +114,54 @@ Feature: File kinds follow their claiming rows
     And the unclaimed file "notes.org" is absent and refused by the outline tool
     And there should be no page errors
 
+  # juspay/olai#720: a file named `UPPER.MD` was not listed and its address
+  # said "Page not found". Capitals in a suffix decide nothing, for any kind,
+  # so this walks the whole of what a document is for — listed, opened at its
+  # own address, edited, linked to — with the suffix in capitals throughout.
+  # The page is the half a lookup-only fix misses: the file is listed, and its
+  # page still does not load unless the markdown row agrees the file is its
+  # own. The save has to land in the file that was opened rather than mint a
+  # lower-case twin beside it.
+  Scenario: A document whose suffix is in capitals is listed, opened, edited and linked to
+    Given I rewrite "notes/UPPER.MD" as:
+      """
+      # Upper
+
+      The **loud** one.
+      """
+    And I rewrite "notes/pointer.md" as:
+      """
+      # Pointer
+
+      See [the loud one](UPPER).
+      """
+    When I open the address "/notes/UPPER.MD"
+    Then the document open is "notes/UPPER.MD"
+    And the document renders bold text "loud"
+    And the document link "notes/UPPER.MD" reads "UPPER"
+    Given I mark the page
+    When I start editing the document
+    Then the document editor holds text containing "loud"
+    When I retype the document as:
+      """
+      # Upper
+
+      The **quiet** one, after all.
+      """
+    And I save the document
+    Then the document renders bold text "quiet"
+    And the document editor is gone
+    And the file "notes/UPPER.MD" still carries the line "The **quiet** one, after all."
+    And the served folder "notes" holds exactly the files "UPPER.MD, palette.md, pointer.md"
+    When I click the document "notes/pointer.md"
+    Then the document open is "notes/pointer.md"
+    And the document link "the loud one" is not marked dead
+    When I click the document link "the loud one"
+    Then the document open is "notes/UPPER.MD"
+    And the address is "/notes/UPPER.MD"
+    And the page has not reloaded
+    And there should be no page errors
+
   Scenario: Two convention files with the same stem are ambiguous
     Given I rewrite "_olai/Trash.olai" as:
       """

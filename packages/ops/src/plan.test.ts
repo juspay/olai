@@ -3412,6 +3412,15 @@ describe("create", () => {
     }
   })
 
+  // The suffix is the table's to judge, and the table does not read capitals:
+  // a name the set will hold as an outline is a name this op may mint, and it
+  // is minted as it was asked for.
+  test("an outline's suffix may be written in any capitals", () => {
+    const result = planned(house(), { op: "create", file: "notes/Shed.OLAI" })
+    expect(fileOf(result, "notes/Shed.OLAI")).toEqual([])
+    expect(result).toMatchObject({ file: "notes/Shed.OLAI", summary: "create: notes/Shed.OLAI" })
+  })
+
   test("a non-`.olai` name is refused", () => {
     expect(refused(house(), { op: "create", file: "notes.md" })._tag).toBe("UsageFailure")
     expect(refused(house(), { op: "create", file: "notes" })._tag).toBe("NotFoundFailure")

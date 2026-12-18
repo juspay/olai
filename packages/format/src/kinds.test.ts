@@ -20,8 +20,8 @@ const SVG_EXT = TEST_CLAIMS.byKind.get("image")!.inert![0]!
 // whatever happened to read the directory: the same answer decides which files
 // are outlines, which are the documents `doc` may point at, and which are
 // neither. A file that is neither is not part of the set at all — so `null` is
-// an answer, not a failure. The suffix is matched exactly as the registry
-// writes it, so a near miss is a miss.
+// an answer, not a failure. A suffix is matched whole, so a near miss is a
+// miss; only its capitals are set aside (the case below this one).
 test("a served file is one of the registry's kinds, or none of the set's business", () => {
   expect(fileKind(TEST_CLAIMS, "plan.olai")).toBe("outline-olai")
   expect(fileKind(TEST_CLAIMS, "sub/dir/plan.olai")).toBe("outline-olai")
@@ -34,9 +34,6 @@ test("a served file is one of the registry's kinds, or none of the set's busines
   expect(fileKind(TEST_CLAIMS, "art/handle.png")).toBe("image")
   expect(fileKind(TEST_CLAIMS, "art/shot.jpeg")).toBe("image")
   expect(fileKind(TEST_CLAIMS, "art/diagram.svg")).toBe("image")
-  // ...and the exact match is exact for the new kinds too: a camera's
-  // `IMG_1234.JPG` is a file no kind claims, exactly as `a.OLAI` is. One rule
-  // for the whole registry rather than a case-folded corner of it.
   for (
     const path of [
       "README",
@@ -44,13 +41,49 @@ test("a served file is one of the registry's kinds, or none of the set's busines
       "notes.md.txt",
       "outline-olai",
       ".md.bak",
-      "a.OLAI",
-      "IMG_1234.JPG",
-      "sheet.CSV",
     ]
   ) {
     expect({ path, kind: fileKind(TEST_CLAIMS, path) }).toEqual({ path, kind: null })
   }
+})
+
+// CAPITALS IN A SUFFIX DECIDE NOTHING, FOR ANY KIND (juspay/olai#720). A
+// `UPPER.MD` was a file the sidebar did not list and an address that said
+// "Page not found", and the same was true of a camera's `IMG_1234.JPG` and of
+// `a.OLAI`: how a suffix is cased is an accident of what wrote the file. It is
+// one rule for the whole registry rather than a folded corner of it — which is
+// why every kind is asked here, and not the document alone.
+test("a suffix names its kind whatever capitals it is written in", () => {
+  for (
+    const [path, kind] of [
+      ["UPPER.MD", "markdown"],
+      ["notes/Upper.Md", "markdown"],
+      ["notes/deep/upper.mD", "markdown"],
+      ["a.OLAI", "outline-olai"],
+      ["IMG_1234.JPG", "image"],
+      ["art/Diagram.Svg", "image"],
+      ["sheet.CSV", "csv"],
+      ["page.HTML", "hypertext"],
+      ["reports/Q3.Pdf", "pdf"],
+    ] as const
+  ) {
+    expect({ path, kind: fileKind(TEST_CLAIMS, path) }).toEqual({ path, kind })
+  }
+  // WHAT A PERSON READS loses the suffix as the file writes it, so the sidebar
+  // says `UPPER` — and a kind that keeps its suffix keeps it as written.
+  expect(nameOf(TEST_CLAIMS, "notes/UPPER.MD")).toBe("UPPER")
+  expect(stemOf(TEST_CLAIMS, "notes/UPPER.MD")).toBe("UPPER")
+  expect(bareOf(TEST_CLAIMS, "notes/UPPER.MD")).toBe("notes/UPPER")
+  expect(nameOf(TEST_CLAIMS, "art/IMG_1234.JPG")).toBe("IMG_1234.JPG")
+  expect(stemOf(TEST_CLAIMS, "art/IMG_1234.JPG")).toBe("IMG_1234")
+  // A suffix buried before another is still not the file's suffix.
+  expect(fileKind(TEST_CLAIMS, "a.MD.bak")).toBeNull()
+  expect(fileKind(TEST_CLAIMS, "notes.MD.TXT")).toBeNull()
+  // A SCOPE IS A FOLDER, and a folder is matched as written: capitals in the
+  // suffix do not move a file into it, and capitals in the folder move it out.
+  expect(fileKind(TEST_CLAIMS, "plugins/one/server.TS")).toBe("vault-plugins")
+  expect(fileKind(TEST_CLAIMS, "src/index.TS")).toBeNull()
+  expect(fileKind(TEST_CLAIMS, "Plugins/one/server.ts")).toBeNull()
 })
 
 // The cutover, in the format's own words. Outlines were `.jsonl` files until
@@ -283,7 +316,13 @@ test("a path's claim is found by lookup exactly as the walk found it", () => {
 test("a lookup through an asking notes the keys it read and nothing else", () => {
   const one = asking(TEST_CLAIMS)
   expect(fileKind(one.claims, "notes/a.md")).toBe("markdown")
-  expect([...one.asked].sort()).toEqual([`ext:${DOCUMENT_EXT}`, "kind:markdown"])
+  expect([...one.asked].sort()).toEqual([`folded:${DOCUMENT_EXT}`, "kind:markdown"])
+
+  // The key is the suffix as the TABLE holds it, whatever the path wrote: one
+  // answer for `a.md` and `A.MD`, so one wake for both.
+  const capitals = asking(TEST_CLAIMS)
+  expect(fileKind(capitals.claims, "notes/A.MD")).toBe("markdown")
+  expect([...capitals.asked].sort()).toEqual([`folded:${DOCUMENT_EXT}`, "kind:markdown"])
 
   const folded = asking(TEST_CLAIMS)
   expect(hasSuffix(folded.claims, "Figures.CSV")).toBe(true)
@@ -303,10 +342,10 @@ test("an asking is over its table: one answer per key, and the table itself back
   expect(tableOf(view.claims)).toBe(TEST_CLAIMS)
   expect(tableOf(TEST_CLAIMS)).toBe(TEST_CLAIMS)
   expect(answerOf(TEST_CLAIMS, "kind:markdown")).toBe(TEST_CLAIMS.byKind.get("markdown"))
-  expect(answerOf(TEST_CLAIMS, `ext:${DOCUMENT_EXT}`)).toBe("markdown")
+  expect(answerOf(TEST_CLAIMS, `folded:${DOCUMENT_EXT}`)).toBe("markdown")
   expect(answerOf(TEST_CLAIMS, "prose")).toBe(TEST_CLAIMS.prose)
   expect(answerOf(TEST_CLAIMS, "all")).toBe(TEST_CLAIMS)
-  noteAsked(view.claims, ["pictures"])
-  noteAsked(TEST_CLAIMS, ["pictures"])
-  expect([...view.asked]).toEqual(["pictures"])
+  noteAsked(view.claims, ["prose"])
+  noteAsked(TEST_CLAIMS, ["prose"])
+  expect([...view.asked]).toEqual(["prose"])
 })

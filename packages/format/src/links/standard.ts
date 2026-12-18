@@ -15,7 +15,10 @@
  *   1. the path as written, beside the file that wrote it — the rule a path
  *      has always had here, and it wins whenever it names a served file;
  *   2. when it names none and has no suffix, the same path with a Markdown
- *      document's suffix — that path, in that folder, and no other;
+ *      document's suffix — that path, in that folder, and no other. The suffix
+ *      as the table writes it is tried first, in table order; then the
+ *      document there under that suffix in any capitals, so `[x](UPPER)`
+ *      finds `UPPER.MD`;
  *   3. when that names none either, the path looked up as a wikilink's name is
  *      (`./wikilink.ts`'s `wikilinkPath`): from the top of the directory,
  *      beside the writer, as the end of a path, or a bare name in any folder.
@@ -29,10 +32,11 @@
 import type { Cut } from "@olai/prose/cut.ts"
 
 import { type Address, addressOf } from "../address.ts"
-import type { Claims } from "../kinds.ts"
+import { bareOf, type Claims } from "../kinds.ts"
+import { basenameOf } from "../paths.ts"
 import { isPicture } from "../serving.ts"
 import { landsOn } from "./fragment.ts"
-import { hasSuffix, type Names } from "./names.ts"
+import { fold, hasSuffix, type Names } from "./names.ts"
 import { decodeHref, pathedOf } from "./paths.ts"
 import { wikilinkPath } from "./wikilink.ts"
 
@@ -95,6 +99,7 @@ const standardPath = (names: Names, claims: Claims, from: string, link: Cut, pla
   if (names.served.has(place.path)) return place.path
   if (!hasSuffix(claims, place.path)) {
     const document = claims.prose.map((ext) => place.path + ext).find((path) => names.served.has(path))
+      ?? names.documents.get(fold(basenameOf(place.path)))?.find((path) => bareOf(claims, path) === place.path)
     if (document !== undefined) return document
   }
   const written = decodeHref(link.path)

@@ -27,9 +27,27 @@ test("a multi-suffix loser installs nothing and cannot withdraw the winner", () 
     ".one", ".two", ".three", ".four", ".taken", ".six", ".seven", ".eight", ".nine",
   ]))))
   expect(Exit.isFailure(failed)).toBe(true)
-  expect([...table.current().byExt]).toEqual([[".taken", "first"]])
+  expect([...table.current().folded]).toEqual([[".taken", "first"]])
   expect(Exit.isFailure(yield* Effect.exit(Effect.scoped(table.provision("first").register(claim([".other"])))))).toBe(true)
-  expect([...table.current().byExt]).toEqual([[".taken", "first"]])
+  expect([...table.current().folded]).toEqual([[".taken", "first"]])
+}))))
+
+// A ROW ASKS THE REGISTRY WHOSE FILE A PATH IS rather than matching a suffix
+// itself, and the registry answers as the table does: capitals in a suffix
+// aside, and nothing for a path no row claims. A suffix another row already
+// holds in other capitals is the same suffix, and is refused.
+test("the registry says whose file a path is, capitals in its suffix aside", () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+  const table = openViews().fileKinds
+  const first = table.provision("first")
+  yield* first.register(claim([".taken"]))
+  expect(first.kindOf("notes/a.taken")).toBe("first")
+  expect(first.kindOf("notes/A.TAKEN")).toBe("first")
+  expect(table.provision("second").kindOf("notes/A.Taken")).toBe("first")
+  expect(first.kindOf("notes/a.other")).toBeNull()
+  expect(first.kindOf("taken")).toBeNull()
+  const failed = yield* Effect.exit(Effect.scoped(table.provision("second").register(claim([".TAKEN"]))))
+  expect(Exit.isFailure(failed)).toBe(true)
+  expect([...table.current().folded]).toEqual([[".taken", "first"]])
 }))))
 
 test("a later claim does not invalidate an earlier owner's cleanup token", () => Effect.runPromise(Effect.gen(function*() {

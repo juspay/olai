@@ -1,6 +1,6 @@
 /** One vault setup's table. The provision receives the caller's row binding
  * from Cordis; callers cannot supply or replace their owner identity. */
-import { claims, type Claims } from "@olai/format"
+import { claims, fileKind, type Claims } from "@olai/format"
 import type { FileKinds, FileClaim } from "@olai/plugin-api/services"
 import { Effect, Queue, Stream } from "effect"
 export const openFileKinds = () => {
@@ -19,6 +19,7 @@ export const openFileKinds = () => {
   ), { bufferSize: 1, strategy: "sliding" })
   const provision = (owner: string): FileKinds => ({
     current: () => current.byKind,
+    kindOf: path => fileKind(current, path),
     changes,
     register: (claim: FileClaim) => Effect.asVoid(Effect.acquireRelease(
       Effect.sync(() => {

@@ -82,7 +82,7 @@ A `.html` file is a web page, and olai draws it on a page at `/<path>`.[^frame][
 
     An agent writes one as it writes any other row: `outlines_add` with the address as the title, or `outlines_title` to rename it.
 
-[^registry]: The list of file kinds is called `vault.file-kinds` and belongs to the vault plugin. It matches suffixes exactly as they are registered, so `IMG_1234.JPG` and `a.OLAI` are claimed by nothing. A plugin may claim more suffixes, as hledger does for its ledger files ([plugins/hledger.md](plugins/hledger.md)). A picture is the one kind with a list of suffixes, because `.png` and `.webp` are two encodings of the same thing.
+[^registry]: The list of file kinds is called `vault.file-kinds` and belongs to the vault plugin. Capitals in a suffix make no difference, so `UPPER.MD` is a document, `IMG_1234.JPG` a picture and `a.OLAI` an outline. Two plugins cannot claim suffixes that differ only in capitals. A plugin may claim more suffixes, as hledger does for its ledger files ([plugins/hledger.md](plugins/hledger.md)). A picture is the one kind with a list of suffixes, because `.png` and `.webp` are two encodings of the same thing.
 
 [^shown]: The four kinds olai only shows have no editor and no tool that creates one. `markdown_create`, `markdown_write`, `markdown_edit`, `markdown_index` and `markdown_read` take a `.md` file and refuse the rest. olai does not hold the contents of these files: it holds the path, and reads the contents when a reader opens the file.
 

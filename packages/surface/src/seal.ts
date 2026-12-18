@@ -472,7 +472,9 @@ const MEASURE = `(function () {
  * Links `localLink` (shipped the same way) gives to the page or the browser — an
  * in-page `#fragment`, a download, another target — are left alone, as is
  * anything off this document's origin. A media path is mapped back to the vault
- * path it serves, but only for the `extensions` the vault has pages for. The
+ * path it serves, but only for the `extensions` the vault has pages for: the
+ * table's own suffixes, in lower case, and the path is put in lower case to be
+ * asked — capitals in a suffix decide nothing (`@olai/format`'s `kinds.ts`). The
  * message is `{ type: "olai:link", … }` with the link's box; the parent
  * (`Hypertext.tsx`) validates it and hands the intent to navigation's `follow`.
  */
@@ -488,7 +490,8 @@ const FOLLOW = (extensions: ReadonlyArray<string>) => `(function () {
     if (at.protocol !== location.protocol || at.host !== location.host) return
     var path = at.pathname
     if (path.startsWith(${JSON.stringify(MEDIA_PREFIX)})) {
-      if (!pages.some(function (extension) { return path.endsWith(extension) })) return
+      var lower = path.toLowerCase()
+      if (!pages.some(function (extension) { return lower.endsWith(extension) })) return
       path = "/" + path.slice(${MEDIA_PREFIX.length})
     }
     return { link: link, href: path + at.search + at.hash }
