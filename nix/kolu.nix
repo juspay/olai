@@ -174,6 +174,24 @@
 #     them into olai's own turn. No new option, verb or exported signature.
 #     https://github.com/juspay/kolu/pull/2495
 #
+#   * PR #2497 — the Claude adapter is claude-agent-acp 0.117.1 (from 0.81.2).
+#     It asks Claude Code for the context window when a session starts, so the
+#     limit chat draws is right from the first reply. A steer is taken in at
+#     the turn's next step instead of cutting the turn off, a steer into a
+#     session that has held a queued message is answered (the harness's latch
+#     is gone), a cancel also ends the prompts queued behind the turn, and a
+#     typed `/clear` is refused. It compacts a conversation left idle on a
+#     one-hour cache, which olai leaves as the adapter ships it.
+#     `compactingAt` sends its settings in the `--settings` flag. A person's
+#     own Claude Code must be 2.1.328 or newer.
+#     https://github.com/juspay/kolu/pull/2497
+#
+#   * PR #2499 — a tab's missed liveness check drops nothing by itself: the
+#     link tries a second connection and replaces the first only when the
+#     second is answered while the first stays silent. `packages/tests`'
+#     `support/wire_hold.ts` models a silent socket that way.
+#     https://github.com/juspay/kolu/pull/2499
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.

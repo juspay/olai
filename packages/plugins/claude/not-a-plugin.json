@@ -2,5 +2,9 @@
   "//kolu": "the adapter knob is `KOLU_ACP_AGENT` — `@kolu/acp` declares the variable's name (AGENT_ENV) because kolu owns the protocol's words, and this row's `environment` entry has to spell what a person would set. It is not a reach for the kolu tenant.",
   "kolu": {
     "src/server.ts": 1
+  },
+  "//settings": "`settings` is Claude Code's own name for the object a session open carries (`claudeCode.options.settings`): this row reads the told window off it. It is not the settings row.",
+  "settings": {
+    "src/server.ts": 2
   }
 }
