@@ -17,13 +17,21 @@
  * reports the values it would become, so the same component draws a live field,
  * a field being filled in, and the disabled record of one that was answered
  * three turns ago.
+ *
+ * AN OPTION'S PREVIEW is drawn under the chips, when the agent sent one: a
+ * mockup or a snippet showing what picking it means, which is only worth
+ * anything drawn exactly as written, so it is quoted in fixed-width type and
+ * never rendered. Which option's is shown is `askPreview.ts`'s rule; the one
+ * input it takes that is nobody else's — which chip has keyboard focus — is
+ * this control's own state, and dies with it.
  */
 
 import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { type AskField, YES_NO } from "@kolu/acp/wire"
-import { For, Match, Show, Switch } from "solid-js"
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js"
 
 import { TESTID } from "../../testids.ts"
+import { askPreview } from "./askPreview.ts"
 
 /** Yes and no, as the two choices they are. The VALUES are the protocol
  *  vocabulary's (`@kolu/acp`, through the surface's re-export), not ours: the
@@ -38,10 +46,23 @@ export function AskControl(props: {
   readonly field: AskField
   /** What is picked or typed right now. */
   readonly values: ReadonlyArray<string>
+  /** Whether the question is still waiting for an answer: a settled row's
+   *  preview is the answer's, whatever has focus. */
+  readonly waiting: boolean
   readonly disabled: boolean
   readonly onChange: (values: ReadonlyArray<string>) => void
 }) {
   const picked = (value: string) => props.values.includes(value)
+
+  /** The chip with keyboard focus, by value — looking at an option before
+   *  picking it is what shows its preview. Cleared only when focus leaves the
+   *  chips AND the preview box together (`onFocusOut` on their wrapper), so
+   *  tabbing into the box to scroll it keeps showing the option it was
+   *  showing rather than swapping it under the reader. */
+  const [focused, setFocused] = createSignal<string | null>(null)
+  const preview = createMemo(() =>
+    askPreview(props.field, props.values, focused(), props.waiting)
+  )
 
   /** A chip pressed: the only one for a single choice, one more or one fewer
    *  for a multi-select. Pressing the picked one again clears it — a question
@@ -62,13 +83,48 @@ export function AskControl(props: {
   return (
     <Switch>
       <Match when={props.field.kind === "choice" || props.field.kind === "choices"}>
-        <Chips
-          choices={props.field.choices}
-          many={props.field.kind === "choices"}
-          picked={picked}
-          disabled={props.disabled}
-          onPick={toggle}
-        />
+        <div
+          onFocusOut={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(null)
+          }}
+        >
+          <Chips
+            choices={props.field.choices}
+            many={props.field.kind === "choices"}
+            picked={picked}
+            disabled={props.disabled}
+            onPick={toggle}
+            onFocus={setFocused}
+          />
+          <Show when={preview()}>
+            {(shown) => (
+              // A REGION NAMED FOR ITS OPTION, so a screen reader that lands
+              // in it hears whose preview it is; the heading says the same to
+              // a reader who sees it. The text is a `<pre>` with `pre-wrap`:
+              // the agent's spaces and line breaks are the picture, and a
+              // long line wraps rather than widening a narrow pane.
+              <section
+                class="mt-1.5 rounded-control border border-rule"
+                aria-label={`Preview of ${shown().label}`}
+                data-testid={TESTID.chatAskPreview}
+                data-value={shown().value}
+              >
+                <p
+                  class="m-0 border-b border-rule px-2 py-1 text-label text-muted"
+                  data-testid={TESTID.chatAskPreviewLabel}
+                >
+                  {shown().label}
+                </p>
+                <pre
+                  class="m-0 max-h-60 overflow-auto whitespace-pre-wrap break-words px-2 py-1.5 font-mono text-caption text-ink"
+                  data-testid={TESTID.chatAskPreviewText}
+                >
+                  {shown().text}
+                </pre>
+              </section>
+            )}
+          </Show>
+        </div>
       </Match>
 
       <Match when={props.field.kind === "boolean"}>
@@ -114,6 +170,8 @@ function Chips(props: {
   readonly picked: (value: string) => boolean
   readonly disabled: boolean
   readonly onPick: (value: string, many: boolean) => void
+  /** A chip took keyboard focus. Optional: yes/no chips have no previews. */
+  readonly onFocus?: (value: string) => void
 }) {
   return (
     <div class="flex flex-wrap gap-1.5">
@@ -130,6 +188,7 @@ function Chips(props: {
             aria-pressed={props.picked(choice().value) ? "true" : "false"}
             disabled={props.disabled}
             onClick={() => props.onPick(choice().value, props.many)}
+            onFocus={() => props.onFocus?.(choice().value)}
           >
             <span class="block">{choice().label}</span>
             {/* The option's own second line, when the agent wrote one. Dim and

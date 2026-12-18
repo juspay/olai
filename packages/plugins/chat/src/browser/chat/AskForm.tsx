@@ -189,12 +189,14 @@ export function AskForm(props: {
                 <AskControl
                   field={field()}
                   values={values(field().key)}
+                  waiting={waiting()}
                   disabled={!waiting() || sending()}
                   onChange={(next) => setDraft(props.entry.id, field().key, next)}
                 />
               </div>
 
-              {/* Its own box, under the options it is an alternative to.
+              {/* Its own box, under the options it is an alternative to (and
+                  under the preview of one of them, which `AskControl` draws).
                   The agent reads a typed answer as taking PRECEDENCE over
                   whichever chip is pressed, so the two live together and
                   neither is hidden behind the other. */}
@@ -204,6 +206,7 @@ export function AskForm(props: {
                     <AskControl
                       field={other()}
                       values={values(other().key)}
+                      waiting={waiting()}
                       disabled={!waiting() || sending()}
                       onChange={(next) => setDraft(props.entry.id, other().key, next)}
                     />

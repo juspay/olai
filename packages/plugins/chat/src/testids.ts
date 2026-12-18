@@ -555,6 +555,14 @@ export const TESTID = {
   /** One tappable option; `data-value` is what travels back, `aria-pressed`
    *  whether it is picked. */
   chatAskChoice: "chat-ask-choice",
+  /** An option's preview, under the options of its field: `data-value` is
+   *  WHOSE preview it is. At most one per field, absent when the option the
+   *  form is on has none. Not `chatPreview*`, which is the shelf showing a
+   *  subagent's work. */
+  chatAskPreview: "chat-ask-preview",
+  /** ... the option's name over it, and the text as the agent wrote it. */
+  chatAskPreviewLabel: "chat-ask-preview-label",
+  chatAskPreviewText: "chat-ask-preview-text",
   /** A box to type in: a `text`/`number` field, or the "other" companion of a
    *  question that offers one. */
   chatAskText: "chat-ask-text",
