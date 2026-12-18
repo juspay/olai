@@ -4,7 +4,7 @@
  * reads it).
  */
 import type { Address } from "../address.ts"
-import { type Claims, fileKind, stemOf, tableOf } from "../kinds.ts"
+import { type Claims, fileKind, stemOf, suffixAt, tableOf } from "../kinds.ts"
 import { basenameOf, byPath } from "../paths.ts"
 
 /**
@@ -98,14 +98,8 @@ export const isProse = (claims: Claims, path: string): boolean => {
 }
 
 /** Whether a name ends in a suffix some claim serves, capitals aside — and a
- *  suffix that IS the whole name does not count. Asked by lookup: each suffix
- *  of the folded name's last segment that starts at a dot after its first
- *  character, in `folded`. */
-export const hasSuffix = (claims: Claims, name: string): boolean => {
-  const lower = name.toLowerCase()
-  for (let dot = lower.indexOf(".", lower.lastIndexOf("/") + 1); dot !== -1; dot = lower.indexOf(".", dot + 1)) {
-    if (dot > 0 && claims.folded.has(lower.slice(dot))) return true
-  }
-  return false
-}
+ *  suffix that IS the whole name does not count. The table's own answer
+ *  (`../kinds.ts`'s `suffixAt`): the suffix starts after the name's first
+ *  character. */
+export const hasSuffix = (claims: Claims, name: string): boolean => suffixAt(claims, name) > 0
 

@@ -28,7 +28,7 @@
  *    whose capitals match exactly is preferred over one that does not.
  */
 import { type Address, addressOf } from "../address.ts"
-import { type Claims, fileKind, holdsBody, stemOf } from "../kinds.ts"
+import { type Claims, fileKind, holdsBody, stemOf, suffixClaim } from "../kinds.ts"
 import { basenameOf, byPath } from "../paths.ts"
 import { landsOn } from "./fragment.ts"
 import { type WikilinkName, wikilinkWritten } from "@olai/prose/wikilink.ts"
@@ -301,12 +301,10 @@ export const wikilinkFallback = (claims: Claims, target: string): string | null 
  * Whether a target names a PICTURE by its suffix — any suffix of a kind that
  * draws inline, `.svg` among them, capitals aside. An embed of one is drawn as
  * the picture, or as words saying why it cannot be; an embed of anything else
- * draws as a link.
+ * draws as a link. Asked of the suffix alone (`../kinds.ts`'s `suffixClaim`):
+ * a target is a name, and which folder its file is in is found afterwards.
  */
-export const wikilinkPicture = (claims: Claims, target: string): boolean => {
-  const lower = target.toLowerCase()
-  return claims.pictures.some((ext) => lower.endsWith(ext.toLowerCase()))
-}
+export const wikilinkPicture = (claims: Claims, target: string): boolean => suffixClaim(claims, target)?.picture === true
 
 /**
  * Whether a target names a NOTE by its suffix — none, which only a document
