@@ -145,6 +145,8 @@ import {
   CHAT_ASK_OUTCOME,
   CHAT_ASK_PREVIEW,
   CHAT_ASK_PREVIEW_LABEL,
+  CHAT_ASK_PREVIEW_NONE,
+  CHAT_ASK_PREVIEW_OPTION,
   CHAT_ASK_PREVIEW_TEXT,
   CHAT_ASK_SUBMIT,
   CHAT_ASK_TEXT,
@@ -1684,18 +1686,48 @@ Then(
 // character for character: the scripted agent's previews (`ask previews`)
 // have leading spaces and aligned columns, so a box that trimmed, collapsed or
 // rendered them would read differently here.
+//
+// While the question waits the box lays out every option's layer in one cell
+// and shows one, so these read the layer in sight and hold that it is the only
+// one a person or a screen reader can reach.
+
+/** The box, once it is on `value`, and that option's layer, held to be the
+ *  one in sight and the only one. */
+const previewOn = async (world: OlaiWorld, value: string) => {
+  const box = question(world).locator(CHAT_ASK_PREVIEW);
+  await world.waitUntil(
+    async () =>
+      (await box.count()) === 1 && (await box.getAttribute("data-value")) === value,
+    `the question's preview box to be on "${value}"`,
+    POLL_TIMEOUT,
+  );
+  const layer = box.locator(`${CHAT_ASK_PREVIEW_OPTION}${attr("data-value", value)}`);
+  const sight = await box.locator(CHAT_ASK_PREVIEW_OPTION).evaluateAll((layers) =>
+    layers.map((each) => ({
+      value: each.getAttribute("data-value"),
+      seen: getComputedStyle(each).visibility === "visible",
+    })).filter((each) => each.seen).map((each) => each.value)
+  );
+  assert.deepStrictEqual(sight, [value], `the preview box is on "${value}" but shows ${JSON.stringify(sight)}`);
+  assert.strictEqual(
+    (await layer.locator(CHAT_ASK_PREVIEW_LABEL).textContent())?.trim(),
+    value,
+    "the preview does not say whose it is",
+  );
+  assert.strictEqual(
+    await layer.getAttribute("aria-label"),
+    `Preview of ${value}`,
+    "the preview is not named for its option, so a screen reader landing in " +
+      "it cannot say whose it is",
+  );
+  return { box, layer };
+};
 
 Then(
   "the question shows the preview of {string}, reading:",
   async function (this: OlaiWorld, value: string, text: string) {
-    const box = question(this).locator(CHAT_ASK_PREVIEW);
-    await this.waitUntil(
-      async () =>
-        (await box.count()) === 1 && (await box.getAttribute("data-value")) === value,
-      `the question to show the preview of "${value}"`,
-      POLL_TIMEOUT,
-    );
-    const shown = box.locator(CHAT_ASK_PREVIEW_TEXT);
+    const { box, layer } = await previewOn(this, value);
+    const shown = layer.locator(CHAT_ASK_PREVIEW_TEXT);
     assert.strictEqual(
       await shown.textContent(),
       text,
@@ -1706,17 +1738,6 @@ Then(
       await shown.evaluate((element) => getComputedStyle(element).whiteSpace),
       "pre-wrap",
       "the preview's text is not kept as written, so its spaces and line breaks collapse",
-    );
-    assert.strictEqual(
-      (await box.locator(CHAT_ASK_PREVIEW_LABEL).textContent())?.trim(),
-      value,
-      "the preview does not say whose it is",
-    );
-    assert.strictEqual(
-      await box.getAttribute("aria-label"),
-      `Preview of ${value}`,
-      "the preview is not named for its option, so a screen reader landing in " +
-        "it cannot say whose it is",
     );
     // UNDER THE OPTIONS AND ABOVE THE "OTHER" BOX, which is where it reads as
     // about the options rather than about what is typed.
@@ -1745,6 +1766,69 @@ Then("the question shows no preview", async function (this: OlaiWorld) {
     async () => (await question(this).locator(CHAT_ASK_PREVIEW).count()) === 0,
     "the question to show no preview",
     POLL_TIMEOUT,
+  );
+});
+
+Then(
+  "the question's preview box says {string} has no preview",
+  async function (this: OlaiWorld, value: string) {
+    const { layer } = await previewOn(this, value);
+    assert.strictEqual(
+      (await layer.locator(CHAT_ASK_PREVIEW_NONE).textContent())?.trim(),
+      "No preview",
+      `the preview box is on "${value}" and does not say it has none`,
+    );
+  },
+);
+
+/** THE BOX'S SIZE, noted per scenario: the form keeps its shape while it is
+ *  being answered, so whichever option is looked at or picked, the box must
+ *  read the same. */
+const notedPreviewBox = new WeakMap<OlaiWorld, { width: number; height: number }>();
+
+When("I note the size of the question's preview box", async function (this: OlaiWorld) {
+  const { width, height } = await this.box(question(this).locator(CHAT_ASK_PREVIEW), "the question's preview box");
+  notedPreviewBox.set(this, { width, height });
+});
+
+Then("the question's preview box is the size I noted", async function (this: OlaiWorld) {
+  const noted = notedPreviewBox.get(this);
+  assert.ok(noted, "no size of the preview box was noted");
+  const { width, height } = await this.box(question(this).locator(CHAT_ASK_PREVIEW), "the question's preview box");
+  assert.deepStrictEqual({ width, height }, noted, "the preview box changed size while the question waits");
+});
+
+/** A PREVIEW LONGER THAN THE CAP: the text scrolls inside its own box, which
+ *  stays at the cap, and the form under it is still there to press. */
+Then(
+  "the question's preview of {string} scrolls inside its cap, with Answer still on screen",
+  async function (this: OlaiWorld, value: string) {
+    const { layer } = await previewOn(this, value);
+    const text = await layer.locator(CHAT_ASK_PREVIEW_TEXT).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        overflowY: style.overflowY,
+        cap: parseFloat(style.maxHeight),
+        shown: element.clientHeight,
+        whole: element.scrollHeight,
+      };
+    });
+    assert.strictEqual(text.overflowY, "auto", "the long preview does not scroll inside its box");
+    assert.ok(text.whole > text.shown, `the long preview is not longer than its box (${JSON.stringify(text)})`);
+    assert.ok(text.shown <= text.cap, `the long preview's box is past its cap (${JSON.stringify(text)})`);
+    assert.strictEqual(
+      await this.topmostTestidOver(question(this).locator(CHAT_ASK_SUBMIT), "the question's Answer button"),
+      PLUGIN_TESTID.chatAskSubmit,
+      "a long preview pushed Answer out of reach",
+    );
+  },
+);
+
+Then("the question's other box has focus", async function (this: OlaiWorld) {
+  assert.match(
+    await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset["field"] ?? ""),
+    /_custom$/,
+    "the press into the question's other box did not put the caret there",
   );
 });
 

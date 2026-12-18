@@ -21,9 +21,19 @@
  * AN OPTION'S PREVIEW is drawn under the chips, when the agent sent one: a
  * mockup or a snippet showing what picking it means, which is only worth
  * anything drawn exactly as written, so it is quoted in fixed-width type and
- * never rendered. Which option's is shown is `askPreview.ts`'s rule; the one
- * input it takes that is nobody else's — which chip has keyboard focus — is
- * this control's own state, and dies with it.
+ * never rendered. Which option the box is on is `askPreview.ts`'s rule; the
+ * one input it takes that is nobody else's — which chip has focus — is this
+ * control's own state, and dies with it.
+ *
+ * THE FORM KEEPS ITS SHAPE WHILE IT IS BEING ANSWERED. Which option a person
+ * is looking at changes many times a minute, and a focus event fires at the
+ * START of a press: a box whose height followed the option in view moved what
+ * was under the pointer between pointer-down and pointer-up, and the press
+ * did nothing. So while the question waits, every option's preview is laid
+ * out in one grid cell and only the one the box is on is visible: the box is
+ * as tall as the tallest of them (each capped, each with its own scroll), and
+ * an option without one says so in the same box. Its shape changes when the
+ * question arrives and when it is answered, and at no other time.
  */
 
 import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
@@ -54,21 +64,20 @@ export function AskControl(props: {
 }) {
   const picked = (value: string) => props.values.includes(value)
 
-  /** The chip with KEYBOARD focus, by value — looking at an option before
-   *  picking it is what shows its preview. Cleared when focus leaves the chips
-   *  AND the preview box together (`onFocusOut` on their wrapper), so tabbing
-   *  into the box to scroll it keeps showing the option it was showing.
-   *
-   *  Keyboard focus only (`:focus-visible`, as `olai-plugin-link-preview`
-   *  reads it), and for a reason a pointer finds: a press focuses its chip on
-   *  `mousedown`, and a preview that changed height there moved the chip out
-   *  from under the pointer before `mouseup` — in a transcript held to its
-   *  newest line the chips move, not just what is under them — so the press
-   *  picked nothing. A pointer's pick changes the preview on `click`, after
-   *  the press is over. */
+  /** The chip with focus, by value — looking at an option before picking it
+   *  is what puts the box on it. Cleared when focus leaves the chips AND the
+   *  preview box together (`onFocusOut` on their wrapper), so tabbing into the
+   *  box to scroll it keeps it on the option it was on. */
   const [focused, setFocused] = createSignal<string | null>(null)
   const preview = createMemo(() =>
     askPreview(props.field, props.values, focused(), props.waiting)
+  )
+  /** What the box lays out: every option while the question waits, which is
+   *  what holds its size; once it has settled, only the answer's. */
+  const layers = createMemo(() =>
+    props.waiting
+      ? props.field.choices
+      : props.field.choices.filter((choice) => choice.value === preview()?.value)
   )
 
   /** A chip pressed: the only one for a single choice, one more or one fewer
@@ -105,30 +114,61 @@ export function AskControl(props: {
           />
           <Show when={preview()}>
             {(shown) => (
-              // A REGION NAMED FOR ITS OPTION, so a screen reader that lands
-              // in it hears whose preview it is; the heading says the same to
-              // a reader who sees it. The text is a `<pre>` with `pre-wrap`:
-              // the agent's spaces and line breaks are the picture, and a
-              // long line wraps rather than widening a narrow pane.
-              <section
-                class="mt-1.5 rounded-control border border-rule"
-                aria-label={`Preview of ${shown().label}`}
+              <div
+                class="mt-1.5 grid rounded-control border border-rule"
                 data-testid={TESTID.chatAskPreview}
                 data-value={shown().value}
               >
-                <p
-                  class="m-0 border-b border-rule px-2 py-1 text-label text-muted"
-                  data-testid={TESTID.chatAskPreviewLabel}
-                >
-                  {shown().label}
-                </p>
-                <pre
-                  class="m-0 max-h-60 overflow-auto whitespace-pre-wrap break-words px-2 py-1.5 font-mono text-caption text-ink"
-                  data-testid={TESTID.chatAskPreviewText}
-                >
-                  {shown().text}
-                </pre>
-              </section>
+                <For each={layers()} keyed={(choice) => choice.value}>
+                  {(choice) => {
+                    const on = () => choice().value === shown().value
+                    return (
+                      // ONE CELL, EVERY LAYER IN IT: the hidden ones still take
+                      // their room, which is the box's size; `invisible` takes
+                      // them from sight, from the tab order and from a screen
+                      // reader. The shown one is a region named for its option,
+                      // and its heading says the same to a reader who sees it.
+                      // The text is a `<pre>` with `pre-wrap`: the agent's
+                      // spaces and line breaks are the picture, and a long line
+                      // wraps rather than widening a narrow pane.
+                      <section
+                        class={["col-start-1 row-start-1 min-w-0", { invisible: !on() }]}
+                        aria-label={`Preview of ${choice().label}`}
+                        data-testid={TESTID.chatAskPreviewOption}
+                        data-value={choice().value}
+                        data-shown={String(on())}
+                      >
+                        <p
+                          class="m-0 border-b border-rule px-2 py-1 text-label text-muted"
+                          data-testid={TESTID.chatAskPreviewLabel}
+                        >
+                          {choice().label}
+                        </p>
+                        <Show
+                          when={choice().preview}
+                          fallback={
+                            <p
+                              class="m-0 px-2 py-1.5 text-caption text-muted"
+                              data-testid={TESTID.chatAskPreviewNone}
+                            >
+                              No preview
+                            </p>
+                          }
+                        >
+                          {(text) => (
+                            <pre
+                              class="m-0 max-h-60 overflow-auto whitespace-pre-wrap break-words px-2 py-1.5 font-mono text-caption text-ink"
+                              data-testid={TESTID.chatAskPreviewText}
+                            >
+                              {text()}
+                            </pre>
+                          )}
+                        </Show>
+                      </section>
+                    )
+                  }}
+                </For>
+              </div>
             )}
           </Show>
         </div>
@@ -177,9 +217,8 @@ function Chips(props: {
   readonly picked: (value: string) => boolean
   readonly disabled: boolean
   readonly onPick: (value: string, many: boolean) => void
-  /** Which chip has keyboard focus, or `null` for none, told when focus
-   *  arrives and again on a press. Optional: yes/no chips have no previews. */
-  readonly onLook?: (value: string | null) => void
+  /** A chip took focus. Optional: yes/no chips have no previews. */
+  readonly onLook?: (value: string) => void
 }) {
   return (
     <div class="flex flex-wrap gap-1.5">
@@ -195,15 +234,8 @@ function Chips(props: {
             data-value={choice().value}
             aria-pressed={props.picked(choice().value) ? "true" : "false"}
             disabled={props.disabled}
-            onClick={(event) => {
-              props.onPick(choice().value, props.many)
-              // A pointer's press clears what the keyboard was looking at, so
-              // the preview follows the pick; `Enter` or `Space` keeps it.
-              props.onLook?.(event.currentTarget.matches(":focus-visible") ? choice().value : null)
-            }}
-            onFocus={(event) => {
-              if (event.currentTarget.matches(":focus-visible")) props.onLook?.(choice().value)
-            }}
+            onClick={() => props.onPick(choice().value, props.many)}
+            onFocus={() => props.onLook?.(choice().value)}
           >
             <span class="block">{choice().label}</span>
             {/* The option's own second line, when the agent wrote one. Dim and

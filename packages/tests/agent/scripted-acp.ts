@@ -130,6 +130,8 @@ import { nativeActivity } from "./native-activity.ts"
  *   ask previews ask one whose options carry PREVIEWS, the way the adapter
  *                forwards AskUserQuestion's `preview`: two options with a
  *                multi-line one each, and one without
+ *   ask longpreview  the same shape with one preview far longer than the box
+ *                that shows it, and one option without
  *   askstrict    ask one with a REQUIRED, typed field, the way an MCP server does
  *   plan         ask to leave plan mode, the way the adapter does
  *   permit       ask permission for an ops tool, which needs no person
@@ -424,6 +426,8 @@ const BIRCH_PREVIEW = [
   "  |  open shelves   |",
   "  +-----------------+",
 ].join("\n")
+/** ... and `ask longpreview`'s: sixty numbered lines, far past any box. */
+const LONG_PREVIEW = Array.from({ length: 60 }, (_, at) => `  shelf ${at + 1}`).join("\n")
 
 const waiting = new Set<unknown>()
 
@@ -2873,6 +2877,37 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
                   isCustomAnswer: true,
                 },
               },
+            },
+          },
+        },
+      })
+      if (endedCancelled(id)) return
+      say(`you answered: ${JSON.stringify(answer)}`)
+      respond(id, { stopReason: "end_turn" })
+      return
+    }
+    // `ask longpreview`: the same shape, with one preview far longer than the
+    // box that shows it, so a scenario can hold the box to its cap.
+    if (argument === "longpreview") {
+      const answer = await request("elicitation/create", {
+        mode: "form",
+        sessionId,
+        toolCallId: `call-${++nextMcpId}`,
+        message: "Which shelving should I order?",
+        requestedSchema: {
+          type: "object",
+          properties: {
+            question_0: {
+              type: "string",
+              title: "Shelving",
+              oneOf: [
+                {
+                  const: "tall",
+                  title: "tall",
+                  _meta: { "_claude/askUserQuestionOption": { preview: LONG_PREVIEW } },
+                },
+                { const: "none", title: "none" },
+              ],
             },
           },
         },

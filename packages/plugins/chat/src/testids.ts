@@ -555,14 +555,19 @@ export const TESTID = {
   /** One tappable option; `data-value` is what travels back, `aria-pressed`
    *  whether it is picked. */
   chatAskChoice: "chat-ask-choice",
-  /** An option's preview, under the options of its field: `data-value` is
-   *  WHOSE preview it is. At most one per field, absent when the option the
-   *  form is on has none. Not `chatPreview*`, which is the shelf showing a
-   *  subagent's work. */
+  /** The preview box under a field's options: `data-value` is the option it
+   *  is on. At most one per field, drawn only for a field with any preview,
+   *  and once the question has settled only for an answer that has one. Not
+   *  `chatPreview*`, which is the shelf showing a subagent's work. */
   chatAskPreview: "chat-ask-preview",
-  /** ... the option's name over it, and the text as the agent wrote it. */
+  /** One option's layer of it, `data-value` its option and `data-shown`
+   *  whether it is the one in sight; the others hold the box's size. */
+  chatAskPreviewOption: "chat-ask-preview-option",
+  /** ... the option's name over it, and the text as the agent wrote it, or
+   *  the line saying it has none. */
   chatAskPreviewLabel: "chat-ask-preview-label",
   chatAskPreviewText: "chat-ask-preview-text",
+  chatAskPreviewNone: "chat-ask-preview-none",
   /** A box to type in: a `text`/`number` field, or the "other" companion of a
    *  question that offers one. */
   chatAskText: "chat-ask-text",

@@ -1,9 +1,9 @@
 /**
- * Which option's preview a question's field shows.
+ * Which option a question's preview box is on.
  *
  * The rule is pure, so every branch is held here rather than in a browser: the
  * browser scenarios (`the_agent.feature`) hold that the box is drawn where
- * this says and reads what the agent wrote.
+ * this says, reads what the agent wrote, and keeps its size.
  */
 
 import { describe, expect, test } from "bun:test"
@@ -37,6 +37,9 @@ const PINE = choice("pine", null)
 const single = field("choice", [PINE, OAK, BIRCH])
 const many = field("choices", [PINE, OAK, BIRCH])
 
+/** The box is on `pine`, which has no preview, and says so. */
+const NONE = { value: "pine", label: "PINE", text: null }
+
 describe("while the question waits", () => {
   test("nothing touched: the first option that has a preview, named by its label", () => {
     expect(askPreview(single, [], null, true)).toEqual({
@@ -50,16 +53,16 @@ describe("while the question waits", () => {
     expect(askPreview(single, ["birch"], null, true)?.value).toBe("birch")
   })
 
-  test("picked an option without one: no preview, not the first that has one", () => {
-    expect(askPreview(single, ["pine"], null, true)).toBeNull()
+  test("picked an option without one: the box is on it and says it has none", () => {
+    expect(askPreview(single, ["pine"], null, true)).toEqual(NONE)
   })
 
   test("focus wins over what is picked", () => {
     expect(askPreview(single, ["oak"], "birch", true)?.value).toBe("birch")
   })
 
-  test("focus on an option without one: no preview, whatever is picked", () => {
-    expect(askPreview(single, ["oak"], "pine", true)).toBeNull()
+  test("focus on an option without one: the box is on it, whatever is picked", () => {
+    expect(askPreview(single, ["oak"], "pine", true)).toEqual(NONE)
   })
 
   test("focus on a value that is not an option falls through to the pick", () => {
@@ -71,8 +74,8 @@ describe("while the question waits", () => {
     expect(askPreview(many, ["oak", "birch"], null, true)?.value).toBe("birch")
   })
 
-  test("a multi-select whose newest pick has none shows nothing", () => {
-    expect(askPreview(many, ["oak", "pine"], null, true)).toBeNull()
+  test("a multi-select whose newest pick has none says so", () => {
+    expect(askPreview(many, ["oak", "pine"], null, true)).toEqual(NONE)
   })
 })
 
@@ -82,7 +85,7 @@ describe("once the question has settled", () => {
     expect(askPreview(many, ["birch", "oak"], null, false)?.value).toBe("oak")
   })
 
-  test("nothing picked: no preview, not the first that has one", () => {
+  test("nothing picked: no box, not the first that has one", () => {
     expect(askPreview(single, [], null, false)).toBeNull()
   })
 
@@ -91,7 +94,7 @@ describe("once the question has settled", () => {
     expect(askPreview(single, [], "birch", false)).toBeNull()
   })
 
-  test("a picked option without one shows nothing", () => {
+  test("a picked option without one shows no box", () => {
     expect(askPreview(single, ["pine"], null, false)).toBeNull()
   })
 })
