@@ -140,6 +140,42 @@ When(
 );
 
 When(
+  "I press the title of {string} and release over the title of {string}",
+  async function (this: OlaiWorld, down: string, up: string) {
+    // A press that starts in one row and ends in its sibling lands its click
+    // on their common parent. The tree must still know which row the press
+    // started in, and that row's own focus must not wait on a click it never
+    // gets.
+    const from = this.nodeTitle(down);
+    const to = this.nodeTitle(up);
+    await from.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await to.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.intoReach(from);
+    await from.hover();
+    await this.page.mouse.down();
+    await to.hover();
+    await this.page.mouse.up();
+    await this.waitForFrame();
+  },
+);
+
+When(
+  "I press the note mark of {string} and release over the title of {string}",
+  async function (this: OlaiWorld, down: string, up: string) {
+    const mark = this.within(down, NOTE_MARK);
+    const to = this.nodeTitle(up);
+    await mark.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await to.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.intoReach(mark);
+    await mark.hover();
+    await this.page.mouse.down();
+    await to.hover();
+    await this.page.mouse.up();
+    await this.waitForFrame();
+  },
+);
+
+When(
   "I click the title of {string} near its start",
   async function (this: OlaiWorld, id: string) {
     const title = this.nodeTitle(id);

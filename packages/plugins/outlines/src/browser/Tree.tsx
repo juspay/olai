@@ -501,14 +501,37 @@ function BranchAt(props: {
    *  down - and a press selects when its click arrives, after the control
    *  has answered. */
   let pointerDown = false
+  let pendingFocus = false
   let pointerUpTimer: number | undefined
-  const releasePointer = (): void => {
-    if (pointerUpTimer !== undefined) window.clearTimeout(pointerUpTimer)
-    pointerUpTimer = window.setTimeout(() => {
-      pointerDown = false
+  const stopPointer = (): void => {
+    window.removeEventListener("pointerup", releasePointer, true)
+    window.removeEventListener("pointercancel", releasePointer, true)
+  }
+  const clearPointerTimer = (): void => {
+    if (pointerUpTimer !== undefined) {
+      window.clearTimeout(pointerUpTimer)
       pointerUpTimer = undefined
+    }
+  }
+  const releasePointer = (): void => {
+    stopPointer()
+    clearPointerTimer()
+    // A click is dispatched after pointerup in the same gesture. Waiting for
+    // the zero-delay timer lets that click choose the row; only a press with
+    // no click on this row applies the focus that arrived during it.
+    pointerUpTimer = window.setTimeout(() => {
+      pointerUpTimer = undefined
+      pointerDown = false
+      if (pendingFocus) {
+        pendingFocus = false
+        selectNode(foldIdOf(props.row))
+      }
     }, 0)
   }
+  onCleanup(() => {
+    stopPointer()
+    clearPointerTimer()
+  })
 
   /** Is this row PICKED, and is it in the air? Two facts about the same row and
    *  neither is the caret's: a pick is a set of places
@@ -602,23 +625,23 @@ function BranchAt(props: {
       // found rather than computed: a mirror of the node wears it too, and
       // either will do.
       data-focused={focused() ? "true" : undefined}
-      onPointerDown={() => {
+      onPointerDown={event => {
+        // A nested row's press bubbles through its ancestors. Only the row
+        // the press began in owns it; otherwise a click on a shared parent
+        // would select that parent.
+        if (event.target.closest(`[data-testid="${TESTID.node}"]`) !== event.currentTarget) return
         pointerDown = true
-        if (pointerUpTimer !== undefined) {
-          window.clearTimeout(pointerUpTimer)
-          pointerUpTimer = undefined
-        }
+        pendingFocus = false
+        clearPointerTimer()
+        window.addEventListener("pointerup", releasePointer, true)
+        window.addEventListener("pointercancel", releasePointer, true)
       }}
-      onPointerUp={releasePointer}
-      onPointerCancel={releasePointer}
-      onPointerLeave={releasePointer}
       onClick={event => {
         if (!pointerDown) return
         pointerDown = false
-        if (pointerUpTimer !== undefined) {
-          window.clearTimeout(pointerUpTimer)
-          pointerUpTimer = undefined
-        }
+        pendingFocus = false
+        stopPointer()
+        clearPointerTimer()
         if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
         if (
           event.target.closest(`[data-testid="${TESTID.newRow}"]`) !== null ||
@@ -629,7 +652,6 @@ function BranchAt(props: {
         selectNode(foldIdOf(props.row))
       }}
       onFocusIn={event => {
-        if (pointerDown) return
         // A nested row's focus bubbles through its ancestors. Only the row
         // containing the actual control claims it; a portal keeps that claim
         // while the reader moves into the palette or row menu.
@@ -645,7 +667,8 @@ function BranchAt(props: {
         // it must not change the row whose conversation the margin holds.
         if (event.target.closest(`[data-testid="${TESTID.zoom}"]`) !== null) return
         if (!event.target.closest("[data-outline-fold]") && event.target.closest(`[data-testid="${TESTID.node}"]`) === event.currentTarget) {
-          selectNode(foldIdOf(props.row))
+          if (pointerDown) pendingFocus = true
+          else selectNode(foldIdOf(props.row))
         }
       }}
       // The ids this row is waiting on, in the promised order — absent when

@@ -206,7 +206,7 @@ export const components = {
       // a press answered before goTo can name the agenda prints as the home
       // address.
       const ready = createMemo(() =>
-        !!journalReady() && (!nowServed() || route.routes.href(agendaRoute) === "/now/agenda"),
+        !!journalReady() && (!nowServed() || route.routes.href(agendaRoute) === nowPartHref("agenda")),
         { name: "journalRemindersReady" })
       // The services this activation was handed, as values: the hold above
       // publishes them to the faces, and is not read back here, where its

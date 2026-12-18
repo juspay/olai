@@ -40,7 +40,7 @@
     "src/router.tsx": 18
   },
   "capture": {
-    "src/palette/Palette.tsx": 10,
+    "src/palette/Palette.tsx": 11,
     "src/palette/items.ts": 1
   }
 }

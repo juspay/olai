@@ -1337,7 +1337,15 @@ export function Palette(props: {
                             onSelect={() => runItem(entry().item!)}
                           />
                         </li>
-                      }>{(text) => <li role="presentation"><SectionHeading text={text()} /></li>}</Show>
+                      }>{(text) => (
+                        // The Capture section holds only capture rows, which
+                        // stay mounted and unoffered while search settles. The
+                        // heading stays mounted beside them and is hidden by
+                        // the same condition, so no heading stands alone.
+                        <li role="presentation" hidden={text() === "Capture" && !nodes.settled()}>
+                          <SectionHeading text={text()} />
+                        </li>
+                      )}</Show>
                     )}
                   </For>
                 </ul>

@@ -86,6 +86,16 @@ Then("the palette sections are {string}", async function (this: OlaiWorld, secti
   await settlesTo(this, () => texts(this, SECTION), list(sections), "the palette's section headings");
 });
 
+Then("the palette shows no {string} section", async function (this: OlaiWorld, name: string) {
+  await this.waitUntil(
+    async () => await this.wholeWindow().locator(SECTION).evaluateAll(
+      (all, word) => all.filter((one) => (one.textContent ?? "").replace(/\s+/g, " ").trim() === word && one.getClientRects().length > 0).length,
+      name,
+    ) === 0,
+    `the palette to show no ${JSON.stringify(name)} section`,
+  );
+});
+
 Then("the palette hint says {string}", async function (this: OlaiWorld, hint: string) {
   await settlesTo(this, () => texts(this, HINT), [hint], "the level's hint");
 });

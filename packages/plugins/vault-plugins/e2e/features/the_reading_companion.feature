@@ -141,6 +141,16 @@ Feature: The reading companion
     And there should be no page errors
 
   @scratch:reader
+  Scenario: A reader's foot is drawn on a wide row page whose row has a chat
+    Given I open the outline "vocabulary.olai"
+    When I approve the plugin "reader"
+    And I open the "claude" agent on node "vocabulary"
+    And the node agent's fold is ready
+    When I open the node "vocabulary"
+    Then the review offers the word "maison"
+    And there should be no page errors
+
+  @scratch:reader
   Scenario: Its own page is drawn at its address, and again after a reload
     Given I open the address "/plugins/reader/app/review"
     When I approve the plugin "reader"

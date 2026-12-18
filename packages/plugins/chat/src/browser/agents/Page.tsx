@@ -1,4 +1,5 @@
 import { itemOf, memoryOf, nodeChatTitle, UsageFailure } from "@olai/format"
+import { usePageWide } from "@olai/ui-primitives/wide.ts"
 import { Result } from "effect"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, onCleanup, runWithOwner, Show } from "solid-js"
 import { usePane } from "olai-plugin-navigation/pane"
@@ -226,16 +227,23 @@ function PageAgentLine(props: { readonly node: string; readonly own?: boolean; r
 export function PageFoot(props: { readonly node: string; readonly bar?: boolean; readonly folded?: boolean }) {
   const beside = useBeside(() => props.node)
   const margin = useMargin(() => props.node)
-  return <Show when={beside() === null}>
-    <Show
-      when={!margin()}
-      fallback={
-        <div class="my-6 flex items-center gap-2 text-label text-muted" data-testid={TESTID.chatMarginLine} data-agent={props.node}>
-          Shown in the margin
-        </div>
-      }
-    >
-      <PageConversation node={props.node} bar={props.bar} folded={props.folded} />
+  const agents = useAgents()
+  const wide = usePageWide()
+  // On a wide page a row's chat belongs to the margin or a pane beside it:
+  // its foot face draws nothing there, leaving the outline page's foot slot
+  // and every other plugin's face drawn at every width.
+  return <Show when={!(wide() && agents.chatOf({ kind: "node", id: props.node }) !== undefined)}>
+    <Show when={beside() === null}>
+      <Show
+        when={!margin()}
+        fallback={
+          <div class="my-6 flex items-center gap-2 text-label text-muted" data-testid={TESTID.chatMarginLine} data-agent={props.node}>
+            Shown in the margin
+          </div>
+        }
+      >
+        <PageConversation node={props.node} bar={props.bar} folded={props.folded} />
+      </Show>
     </Show>
   </Show>
 }

@@ -203,7 +203,9 @@ Feature: A line captured from a terminal or the palette lands in the Inbox
     And I type "buy the walnut stain" into the palette
     And the tab's search question is in flight
     Then the palette does not offer "Capture to the Inbox: buy the walnut stain"
+    And the palette shows no "Capture" section
     When the held search answers reach the page
     Then the palette rows are "prefix-+"
     And the palette offers "Capture to the Inbox: buy the walnut stain"
+    And the palette sections are "Capture"
     And there should be no page errors
