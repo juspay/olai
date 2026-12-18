@@ -192,6 +192,23 @@
 #     `support/wire_hold.ts` models a silent socket that way.
 #     https://github.com/juspay/kolu/pull/2499
 #
+#   * PR #2501 — `@kolu/acp-claude`'s `compactingAt` also takes
+#     `"model-limit"`, its `compacts` is one function of the model's window,
+#     and `REPORTING_COMPACTION` and the picker's `windowIn` are gone: Claude
+#     Code reports the running model's window on `usage_update`. olai calls
+#     `compactingAt` with a number and reads its own point off the window it
+#     told (`packages/plugins/claude/src/server.ts`), so nothing here moved.
+#     https://github.com/juspay/kolu/pull/2501
+#
+#   * PR #2502 — each choice of a question (`AskChoice` in `@kolu/acp/wire`)
+#     carries `preview`, the text the Claude adapter puts under an option's
+#     `_meta["_claude/askUserQuestionOption"]`, or `null`; a saved choice
+#     without the key decodes to `null`. kolu's adapter build also sends the
+#     "Other" box's question marker to every client. Chat's question form
+#     draws the preview under the options (`AskControl.tsx`, which option by
+#     `askPreview.ts`).
+#     https://github.com/juspay/kolu/pull/2502
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.
