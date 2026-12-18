@@ -1385,6 +1385,7 @@ Then(
 export const closeTheAgentFold = async (world: OlaiWorld): Promise<void> => {
   assert.ok(world.activeAgent);
   await returnToOutline(world, world.activeAgent);
+  await world.waitForFrame();
   if (await world.frontLane().locator(selector(PLUGIN_TESTID.chatMargin)).count() > 0) {
     // On a wide page the conversation follows the row in front and has no
     // fold; moving to a row with no chat leaves it out of the margin.
@@ -1401,7 +1402,7 @@ export const closeTheAgentFold = async (world: OlaiWorld): Promise<void> => {
   }
   const standing = world.frontLane().locator(`${selector(PLUGIN_TESTID.agentStanding)}${attr("data-agent", world.nodeId(world.activeAgent))}`);
   await standing.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  if (await standing.getAttribute("aria-expanded") === "true") await standing.click();
+  if (await standing.getAttribute("aria-expanded") === "true") await world.press(standing);
   await world.chat(CHAT_PANEL).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 };
 When("I close the agent fold", async function (this: OlaiWorld) {
