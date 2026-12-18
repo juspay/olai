@@ -54,11 +54,18 @@ export function AskControl(props: {
 }) {
   const picked = (value: string) => props.values.includes(value)
 
-  /** The chip with keyboard focus, by value — looking at an option before
-   *  picking it is what shows its preview. Cleared only when focus leaves the
-   *  chips AND the preview box together (`onFocusOut` on their wrapper), so
-   *  tabbing into the box to scroll it keeps showing the option it was
-   *  showing rather than swapping it under the reader. */
+  /** The chip with KEYBOARD focus, by value — looking at an option before
+   *  picking it is what shows its preview. Cleared when focus leaves the chips
+   *  AND the preview box together (`onFocusOut` on their wrapper), so tabbing
+   *  into the box to scroll it keeps showing the option it was showing.
+   *
+   *  Keyboard focus only (`:focus-visible`, as `olai-plugin-link-preview`
+   *  reads it), and for a reason a pointer finds: a press focuses its chip on
+   *  `mousedown`, and a preview that changed height there moved the chip out
+   *  from under the pointer before `mouseup` — in a transcript held to its
+   *  newest line the chips move, not just what is under them — so the press
+   *  picked nothing. A pointer's pick changes the preview on `click`, after
+   *  the press is over. */
   const [focused, setFocused] = createSignal<string | null>(null)
   const preview = createMemo(() =>
     askPreview(props.field, props.values, focused(), props.waiting)
@@ -94,7 +101,7 @@ export function AskControl(props: {
             picked={picked}
             disabled={props.disabled}
             onPick={toggle}
-            onFocus={setFocused}
+            onLook={setFocused}
           />
           <Show when={preview()}>
             {(shown) => (
@@ -170,8 +177,9 @@ function Chips(props: {
   readonly picked: (value: string) => boolean
   readonly disabled: boolean
   readonly onPick: (value: string, many: boolean) => void
-  /** A chip took keyboard focus. Optional: yes/no chips have no previews. */
-  readonly onFocus?: (value: string) => void
+  /** Which chip has keyboard focus, or `null` for none, told when focus
+   *  arrives and again on a press. Optional: yes/no chips have no previews. */
+  readonly onLook?: (value: string | null) => void
 }) {
   return (
     <div class="flex flex-wrap gap-1.5">
@@ -187,8 +195,15 @@ function Chips(props: {
             data-value={choice().value}
             aria-pressed={props.picked(choice().value) ? "true" : "false"}
             disabled={props.disabled}
-            onClick={() => props.onPick(choice().value, props.many)}
-            onFocus={() => props.onFocus?.(choice().value)}
+            onClick={(event) => {
+              props.onPick(choice().value, props.many)
+              // A pointer's press clears what the keyboard was looking at, so
+              // the preview follows the pick; `Enter` or `Space` keeps it.
+              props.onLook?.(event.currentTarget.matches(":focus-visible") ? choice().value : null)
+            }}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible")) props.onLook?.(choice().value)
+            }}
           >
             <span class="block">{choice().label}</span>
             {/* The option's own second line, when the agent wrote one. Dim and
