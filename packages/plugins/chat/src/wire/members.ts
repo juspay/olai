@@ -67,7 +67,6 @@ import {
   Spawned,
   TerminalView,
   ToolStatus,
-  Usage,
   Watching,
 } from "@kolu/acp/wire"
 import { isStillRunning } from "@kolu/acp-harness"
@@ -75,10 +74,10 @@ import { BusyCause, Found, OpFailure } from "@olai/format"
 import { Schema } from "effect"
 
 /**
- * The ask vocabulary — and {@link FileDiff}, {@link Usage} and
- * {@link AuthStatus} — are IMPORTED and not re-exported.
+ * The ask vocabulary — and {@link FileDiff} and {@link AuthStatus} — are
+ * IMPORTED and not re-exported.
  *
- * They belong to `@kolu/acp` now: they are ACP's elicitation, diff, usage and
+ * They belong to `@kolu/acp` now: they are ACP's elicitation, diff and
  * identity shapes in olai's spelling, and the package that speaks the protocol
  * owns its words. They travel on the rows below, so this file names them — but
  * a reader that wants one goes to the package that owns it, which is the rule
@@ -1148,30 +1147,17 @@ export const Talking = Schema.Union([
      * gesture beside it. False and there is one way to send, which is the way
      * that always worked.
      *
-     * ONE BIT OVER THREE FACTS, decided on the server so that no client
+     * ONE BIT OVER TWO FACTS, decided on the server so that no client
      * re-derives it:
      *
      *   - **the agent said so**, at the handshake, and false until it has —
      *     a panel that has not been told cannot offer an interruption on an
      *     agent's behalf. False for pi and omp, which have no such method at
      *     all; true for the Claude adapter, Codex and opencode, which say so.
-     *   - **and this CONVERSATION has not yet held a message behind a running
-     *     turn.** That half is a guard around somebody else's defect rather
-     *     than a property of anything here: the pinned Claude Code adapter
-     *     leaves a turn's `session/prompt` unanswered forever if it steers
-     *     one in a session that has ever queued, so the panel would sit on
-     *     *working…* until somebody pressed cancel (`queuedHere` in
-     *     `olai-plugin-chat`'s `chat.ts` is where that is argued out). Ruled in by the human
-     *     against a known cost — after one message typed during a turn, this
-     *     conversation has no interruption left — and it lifts when the pinned
-     *     adapter does, since `+ new` and opening a stored conversation both
-     *     start a session the defect has not touched.
      *   - **and the turn in flight is not OLAI'S OWN.** While an update, a wake
      *     or a sleep is the turn at the agent, a person's words wait for a turn
      *     of their own and no interruption is offered, whatever the agent
      *     advertised (`olai-plugin-chat`'s `chat.ts`, `bound` and `olaisTurn`).
-     *     A message that waited there does not spend the fact above, because it
-     *     never reached the agent while a turn ran.
      *
      * ON THE AGENT because the first half is a fact about one, and because
      * this is the member a composer already asks who it is talking to. Beside
@@ -1503,7 +1489,11 @@ export const ChatState = Schema.Struct({
   /** Model choices advertised by this session. Empty when unsupported. */
   models: Schema.Array(Schema.Struct({ value: Schema.String, name: Schema.String })),
   /**
-   * How full this conversation's context is — see {@link Usage}.
+   * How full this conversation's context is.
+   *
+   * `used` is tokens in the context; `limit` is where the conversation stops
+   * growing: the compaction point olai told the agent, or, for an agent olai
+   * told nothing, the window the agent states.
    *
    * Beside the model rather than under it, and for the model's own reason: the
    * header names what a turn RUNS ON because its cost and character depend on
@@ -1516,7 +1506,7 @@ export const ChatState = Schema.Struct({
    * session, and the header simply says nothing about room. It goes with the
    * conversation, like the model and the missing servers.
    */
-  usage: Schema.NullOr(Usage),
+  usage: Schema.NullOr(Schema.Struct({ used: Schema.Int, limit: Schema.Int })),
   commands: Schema.Array(Command),
   /**
    * A SIGN-IN THE PANEL IS OFFERING OR RUNNING, or `null` — see {@link SignIn},

@@ -16,11 +16,11 @@ When you open or resume a conversation, olai asks the adapter to run without per
 
 ## Sending a message while it works
 
-A message you send while the agent is working waits until it finishes, then runs, in the order you sent it.[^queue] The box you type in also has **Interrupt**, which puts your message into the running reply.[^steer]
+A message you send while the agent is working waits until it finishes, then runs, in the order you sent it.[^queue][^clear] The box you type in also has **Interrupt**, which puts your message into the running reply.[^steer]
 
 ## What you see while it answers
 
-Shell output appears under the line for that command, ending with the exit code.[^terminal] A command left running in the background is tracked in the strip above the conversation.[^background] The line above the box you type in names the model running and the account signed in,[^models][^identity] and a model switch can be refused.[^refused] Memory between conversations is off.[^memory] By default olai leaves compaction alone.[^compact] **Earlier chats** lists saved conversations.[^earlier]
+Shell output appears under the line for that command, ending with the exit code.[^terminal] A command left running in the background is tracked in the strip above the conversation.[^background] The line above the box you type in names the model running and the account signed in,[^models][^identity] and a model switch can be refused.[^refused] Memory between conversations is off.[^memory] olai tells Claude Code where to compact.[^compact][^compact-settings] **Earlier chats** lists saved conversations.[^earlier]
 
 ## When Claude Code does not appear
 
@@ -36,19 +36,21 @@ No other agent is affected.[^missing]
 
     | What olai ships | Version |
     | --- | --- |
-    | `@agentclientprotocol/claude-agent-acp` | 0.81.2 |
+    | `@agentclientprotocol/claude-agent-acp` | 0.117.1 |
 
     A download needs a network connection the first time, and on some machines a Nix that trusts agent-distro's cache; [agent downloads](agent-distro.md) says what.
 
 [^distro]: The Claude Code olai starts is the one agent-distro ships. agent-distro launches coding agents with the setup a repository's `plugin.json` describes: skills, MCP servers, packages and environment. A conversation runs in the directory olai serves. If that directory is in a git repository, the nearest such file up to its root applies; outside one, none does. `AI_PROFILE` in olai's environment applies either way.
 
-    Claude Code's attribution lines on commits and pull requests are off by default. If your own Claude Code settings turn attribution on, it stays on, also while chat's `compact-at` is a size.
+    Claude Code's attribution lines on commits and pull requests are off by default. If your own Claude Code settings turn attribution on, it stays on, also while olai says where to compact.
 
 [^swap]: `KOLU_ACP_AGENT` holds the command line olai runs as the adapter, and the wrapper sets it to the build olai ships unless you set it first. Set it to a command line of your own to run a different adapter, or another agent that speaks the same protocol: olai then talks to that agent exactly as it talks to Claude Code. A different build of Claude Code itself is `OLAI_CLAUDE`'s.
 
     With your own `KOLU_ACP_AGENT`, olai still downloads Claude Code and hands it to that adapter, unless `OLAI_CLAUDE` names a copy of yours.
 
-[^own]: `OLAI_CLAUDE` holds the Claude Code the adapter runs. Unset, olai downloads agent-distro's copy the first time you chat, and keeps it up to date. A path must be absolute and name an executable file; it runs that copy. A copy of your own that is not agent-distro's gets none of agent-distro's setup, including its attribution default. An empty value switches Claude Code off, which the **Plugins** panel says.
+[^own]: `OLAI_CLAUDE` holds the Claude Code the adapter runs. Unset, olai downloads agent-distro's copy the first time you chat, and keeps it up to date. A path must be absolute and name an executable file; it runs that copy. A copy of your own that is not agent-distro's gets none of agent-distro's setup, including its attribution default.
+
+    A copy of your own must be Claude Code 2.1.328 or newer; an older one fails when a conversation starts. An empty value switches Claude Code off, which the **Plugins** panel says.
 
 [^off]: A plugin switched off stops looking for Claude Code and takes away everything it draws. Switch it off either by putting `on: no` on the `claude` node in `_olai/Settings.olai`, or with its switch on the **Plugins** panel, the list of olai's parts ([choosing what runs](../settings.md)).
 
@@ -62,11 +64,13 @@ No other agent is affected.[^missing]
 
 [^lanes]: A call made by a subagent carries the `Agent` or `Task` call that started it. So when an agent sends out several subagents at once, each subagent's work is drawn in a column of its own, and a question from a subagent is asked in that subagent's name.
 
-[^queue]: The adapter advertises a queue when olai connects to it, so your message waits until the running reply is finished and is then answered. The adapter also says whether it accepts a message sent into a reply already running, and olai shows **Interrupt** only when it does.
+[^queue]: The adapter advertises a queue when olai connects, so your message waits until the running reply is finished and is then answered. It also says whether it accepts a message sent into a reply already running, and olai shows **Interrupt** only when it does. **Cancel** also cancels the messages waiting behind the reply; they stay in the chat, unanswered, for you to send again.
 
     That advertised queue is what draws **Messages wait their turn** under the box while a reply runs, and what the palette's **Say to a chat** box says before you send ([giving an agent work](../giving-an-agent-work.md)).
 
-[^steer]: An interrupting message cuts off the text being written and lands between the steps of the reply, so work in progress that cannot survive that is lost. Interrupting a `/compact` ends it with *Compacting failed: API Error: Request was aborted*.
+[^clear]: Typing `/clear` is refused, because it would start a conversation the session cannot follow. Start a new conversation instead.
+
+[^steer]: An interrupting message is taken in at the reply's next step. A command that is running finishes first, and its result and your words reach the model together. If a message of yours is still waiting, the interruption is taken in with it.
 
     olai asks the adapter for `idleBehavior: "promptRequired"`, so an interrupting message that arrives after the reply is already over is handed back and sent as an ordinary message instead. If nothing answers it for 30 seconds, olai gives you your words back, in a row that keeps them.
 
@@ -90,9 +94,11 @@ No other agent is affected.[^missing]
 
 [^memory]: Claude Code's automatic memory is switched off. Every time olai starts the adapter it sets `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, which overrides `autoMemoryEnabled` in the adapter's `settings.json` and anything you set yourself, so the rows under the node the chat hangs from are the conversation's only memory. A `CLAUDE.md` file is instructions you wrote rather than memory, and it still loads.
 
-[^compact]: By default olai sends Claude Code no compaction setting. When you choose a size in [chat](chat.md)'s `compact-at`, olai opens and resumes every conversation with settings that tell Claude Code to compact once it holds about that size. A model whose own window is smaller compacts sooner: at `200k`, a model with a 200k window compacts at about 167k.
+[^compact]: olai opens and resumes every conversation with settings that say where to compact. At `model-limit`, the default, Claude Code compacts near the model's own window: about 967k on a 1M model, about 167k on a 200k one. A size compacts near that size, sooner on a smaller model. With `auto-compact` at `no`, olai sends none of this and Claude Code's own settings decide.
 
-    They say only when to compact, so your own attribution setting wins. They replace any `--settings` your own `KOLU_ACP_AGENT` passes, and the models `CLAUDE_MODEL_CONFIG` names. A compaction shows as a **Compact conversation** tool call. With `auto-compact` at `no`, olai sends none of this.
+    Whatever these settings say, a conversation over 200k left idle for about 54 minutes may be compacted by the adapter before it reaches that point. olai does not switch that off; Claude Code's `idleCompaction` setting at `false` does.
+
+[^compact-settings]: These settings say only when to compact, so your own attribution setting wins. They replace any `--settings` your own `KOLU_ACP_AGENT` passes, and the models `CLAUDE_MODEL_CONFIG` names. A compaction shows as a **Compact conversation** tool call.
 
 [^earlier]: The list of saved conversations says how many messages each one holds, and when a `/clear` ended one, it names the conversation that took its place. The **Earlier chats** list shows both.
 

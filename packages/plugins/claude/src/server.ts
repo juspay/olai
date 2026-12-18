@@ -42,7 +42,7 @@
  */
 
 import { type Adapter, adapterFrom, AGENT_ENV, type NotHere } from "@kolu/acp/engine"
-import { Agents, definePlugin, type Registering } from "@olai/plugin-api/services"
+import { Agents, definePlugin, MODEL_LIMIT, type Registering } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
 import { CLAUDE, COMPACTION_OVERRIDES, compactingAt, NAME, REMOTE_SIGNALS } from "@kolu/acp-claude"
@@ -58,6 +58,18 @@ export const CLAUDE_ENV = "OLAI_CLAUDE"
 
 /** agent-distro's name for this harness. */
 const HARNESS = "claude"
+
+/** A window no model has. Claude Code caps a window it is told at the model's
+ *  own (measured on 2.1.347: told 1,000,033,000 it reports 1,000,000 for a 1M
+ *  model and 200,000 for a 200k one), so this asks for the model's whole
+ *  window without olai holding a copy of any model's size. */
+const WHOLE_WINDOW = 1_000_000_000
+
+/** The corner of a session open `@kolu/acp-claude`'s `compactingAt` writes:
+ *  the window Claude Code is told. */
+interface Told {
+  readonly options: { readonly settings: { readonly autoCompactWindow: number } }
+}
 
 /**
  * THE ADAPTER'S OWN-MEMORY SWITCH, set unconditionally on its spawn — the
@@ -150,19 +162,25 @@ export const ENGINE: Registering = {
   prompt: { kind: "first-turn" },
   // WHERE TO COMPACT, said on the session open rather than in the
   // environment: `@kolu/acp-claude`'s `compactingAt` puts auto-compaction on
-  // at `tokens` into `claudeCode.options.settings`, which rides `session/new`
-  // and `session/load` alike, so a resumed conversation is told too. The
-  // number is chat's (its `compact-at` setting); this row says only how.
-  // Chat's `model-limit` sends no number and opens with `leg` above, `CLAUDE`,
-  // whose open carries no settings: the person's own Claude Code settings
-  // decide.
+  // at a window into `claudeCode.options.settings`, which rides `session/new`
+  // and `session/load` alike, so a resumed conversation is told too. Every
+  // choice is told — a size as itself, and `model-limit` as `WHOLE_WINDOW`,
+  // both through `compactingAt` — and the same answer carries where that makes
+  // Claude Code compact (`point`), read off the window actually told. The
+  // choice is chat's (its `compact-at` setting); this row says only how.
+  //
+  // IDLE COMPACTION IS NOT THIS ROW'S: the adapter sends `/compact` to a
+  // conversation over 200k left idle on a one-hour cache, and nothing here
+  // names `idleCompaction`, so that stays as the adapter ships it and a
+  // person's own Claude Code setting for it still applies. `point` is where a
+  // conversation compacts for being full.
   //
   // ONLY THE COMPACTION SETTINGS, as kolu sends. Session settings replace the
   // `--settings` a launcher passed the CLI, and agent-distro's launcher, which
   // is the `claude` olai downloads, adds its own defaults to them, so nothing
   // of the launcher's is said here. A custom `KOLU_ACP_AGENT` whose launcher
-  // does not add them loses its own `--settings` while a number is set, and
-  // `../docs.md` says so.
+  // does not add them loses its own `--settings` while olai tells where to
+  // compact, and `../docs.md` says so.
   //
   // `compaction` IS NOT ADVERTISED, so the adapter reports a compaction the
   // way it does today, as the "Compact conversation" tool row the panel
@@ -171,15 +189,20 @@ export const ENGINE: Registering = {
   //
   // ... AND THE VARIABLES THAT WOULD OVERRIDE WHAT DECIDES are stripped from
   // that spawn beside `REMOTE_SIGNALS`, for `REMOTE_SIGNALS`' reason: one set
-  // on a host is not the person's choice in this panel. On `model-limit` too,
-  // as kolu does: the person's Claude Code settings decide, not a host's
-  // export.
+  // on a host is not the person's choice in this panel. For every choice: what
+  // this chat says decides, not a host's export.
   //
-  // A STATIC VALUE over module constants with a pure function in it, and
+  // A STATIC VALUE over module constants with pure functions in it, and
   // nothing of this activation's, which is what lets chat hold it
   // (`@olai/plugin-api`'s `Registering.compacting`).
   compacting: {
-    at: (tokens) => ({ ...compactingAt(tokens).leg, compaction: false }),
+    at: (choice) => {
+      const tokens = choice === MODEL_LIMIT ? WHOLE_WINDOW : choice
+      const leg = { ...compactingAt(tokens).leg, compaction: false }
+      const told = leg.rawMessages?.openMeta["claudeCode"] as Told
+      const reserve = told.options.settings.autoCompactWindow - tokens
+      return { leg, point: (window) => Math.min(tokens, window - reserve) }
+    },
     unset: COMPACTION_OVERRIDES,
   },
 }

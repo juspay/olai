@@ -40,8 +40,9 @@ When("I release incoming updates to the original browser tab", function (this: O
   heldWire(this).release();
 });
 
-// A SILENT SOCKET: everything waits, the keep-alive included, which is the
-// half-open link the tab's watchdog exists for.
+// A SILENT SOCKET: everything on the sockets open now waits, the keep-alive
+// included. A socket the tab opens afterwards answers, which is the half-open
+// link the tab's second-connection test exists for.
 When("this tab's socket stops answering", function (this: OlaiWorld) {
   heldWire(this).hold("everything");
 });
@@ -101,11 +102,11 @@ When("the tab has sent the request kept from the server", async function (this: 
   await hold.until(() => !hold.keeping, "the tab sent the request kept from the server", POLL_TIMEOUT);
 });
 
-When("the tab opens a new socket", async function (this: OlaiWorld) {
+When("the tab replaces its silent socket", async function (this: OlaiWorld) {
   const hold = heldWire(this);
   const since = dueFrom.get(this);
   assert.ok(since, "no connection check has come due in this scenario");
-  await hold.until(() => hold.openedSince(since), "the tab opened a new socket", POLL_TIMEOUT);
+  await hold.until(() => hold.replacedSince(since), "the tab replaced its socket", POLL_TIMEOUT);
 });
 
 When("I open another browser tab", async function (this: OlaiWorld) {

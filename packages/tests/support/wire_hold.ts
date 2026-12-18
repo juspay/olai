@@ -13,13 +13,14 @@
  *     `Request` whose tag ends in `system/live`, sent every
  *     {@link DEFAULT_HEARTBEAT_INTERVAL_MS} and given up on after
  *     {@link DEFAULT_HEARTBEAT_TIMEOUT_MS}, `@kolu/surface/heartbeat`). Held,
- *     the check fails, the tab drops the socket and dials again, and every call
- *     in flight is cut — which is a reconnect, not a late update. A scenario
- *     whose hold outlasted one check was asserting on a reconnect it never
- *     asked for, and a slow machine is exactly where a hold outlasts one.
+ *     the check goes unanswered and the tab starts its second-connection test
+ *     — which is a tab doubting its connection, not a late update.
  *   - "this tab's SOCKET has gone silent" — the half-open link a laptop sleep
- *     leaves behind. Everything is held, the keep-alive included, and the
- *     tab's watchdog is what the scenario is about.
+ *     leaves behind. Everything on the sockets open at that moment is held,
+ *     the keep-alive included. A socket the tab opens afterwards answers: the
+ *     tab's check tries a second connection, and replaces the first only when
+ *     the second is answered while the first stays silent (`@kolu/surface`'s
+ *     `trySecondConnection`).
  *   - "the answer to ONE QUESTION is late" — the answers to the requests a
  *     caller's predicate accepts (tag and payload) wait, by request id, and
  *     every other frame arrives when it does. The caller supplies the
@@ -95,6 +96,9 @@ interface Socket {
   /** Requests on this socket whose answers wait for the release. */
   readonly asked: Set<string>;
   closed: boolean;
+  /** Where in this hold's order of opens and closes it opened, and closed. */
+  readonly openedAt: number;
+  closedAt?: number;
 }
 
 /** One liveness check this tab sent, in order, and whether its answer has
@@ -109,10 +113,18 @@ interface Check {
 export interface Mark {
   readonly sockets: number;
   readonly checks: number;
+  /** How many opens and closes had been seen. */
+  readonly order: number;
 }
 
 export class WireHold {
   #holding: Holding = "nothing";
+  /** The sockets a hold of EVERYTHING fell on: the ones open when it began. A
+   *  socket the tab opens afterwards answers, which is what tells a tab its
+   *  silent socket is dead rather than the server slow. */
+  readonly #silent = new Set<Socket>();
+  /** Counts opens and closes, so a close can be placed before or after an open. */
+  #order = 0;
   /** The question whose answers wait, until the release. */
   #asks: Asks | undefined;
   /** The next request kept from the server; spent once it is. */
@@ -137,6 +149,8 @@ export class WireHold {
   /** Begin holding, now. */
   hold(what: Exclude<Holding, "nothing">): void {
     this.#holding = what;
+    this.#silent.clear();
+    if (what === "everything") for (const socket of this.#sockets) if (!socket.closed) this.#silent.add(socket);
   }
 
   /** Hold the answers to every request the tab sends from now on that `asks`
@@ -156,6 +170,7 @@ export class WireHold {
    *  have read it has a newer socket, and the server answers that one. */
   release(): void {
     this.#holding = "nothing";
+    this.#silent.clear();
     this.#asks = undefined;
     for (const socket of this.#sockets) socket.asked.clear();
     for (const { socket, line } of this.#queue.splice(0)) {
@@ -165,7 +180,7 @@ export class WireHold {
 
   /** A socket opened. The returned handle is what its traffic is told to. */
   opened(end: PageEnd): Socket {
-    const socket: Socket = { end, liveness: new Set(), asked: new Set(), closed: false };
+    const socket: Socket = { end, liveness: new Set(), asked: new Set(), closed: false, openedAt: this.#order++ };
     this.#sockets.push(socket);
     this.#changed();
     return socket;
@@ -173,6 +188,7 @@ export class WireHold {
 
   closed(socket: Socket): void {
     socket.closed = true;
+    socket.closedAt = this.#order++;
     this.#changed();
   }
 
@@ -218,7 +234,7 @@ export class WireHold {
         if (frame._tag === "Exit") socket.liveness.delete(String(frame.requestId));
       }
       const asked = (frame._tag === "Chunk" || frame._tag === "Exit") && socket.asked.has(String(frame.requestId));
-      const waits = asked || this.#holding === "everything" || (this.#holding === "updates" && !live);
+      const waits = asked || this.#silent.has(socket) || (this.#holding === "updates" && !live);
       if (waits) this.#queue.push({ socket, line });
       else socket.end.send(`${line}\n`);
       if (live) this.#changed();
@@ -227,7 +243,7 @@ export class WireHold {
 
   /** Where things stand: a moment to wait from. */
   mark(): Mark {
-    return { sockets: this.#sockets.length, checks: this.#checks.length };
+    return { sockets: this.#sockets.length, checks: this.#checks.length, order: this.#order };
   }
 
   /** Whether the tab sent a liveness check after `since`, and its answer has
@@ -236,6 +252,15 @@ export class WireHold {
     return this.#checks.slice(since.checks).some((one) => one.answered);
   }
 
+
+  /** Whether a socket that was open at `since` has closed after it, and the
+   *  tab has opened another after that close: the socket was replaced. A
+   *  second connection opened beside the first replaces nothing. */
+  replacedSince(since: Mark): boolean {
+    return this.#sockets.slice(0, since.sockets).some((old) =>
+      old.closedAt !== undefined && old.closedAt >= since.order &&
+      this.#sockets.some((next) => next.openedAt > old.closedAt!));
+  }
 
   /** Whether the tab opened a socket after `since`. */
   openedSince(since: Mark): boolean {

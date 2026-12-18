@@ -194,8 +194,8 @@ Feature: Talking to a node agent
     # nothing on screen to say an agent had been started.
     #
     # The spawn's own frame is what says it, and it arrives at the spawn: the
-    # adapter stamps `subagent: true` on it, with the kind of agent in the
-    # call's arguments. Asserted BEFORE the release, which is the only moment
+    # adapter stamps the tool's name (`Agent`) on it, with the kind of agent in
+    # the call's arguments. Asserted BEFORE the release, which is the only moment
     # this claim is falsifiable — after it the lane fills and the old panel
     # would look right too.
     When I ask the agent "subagent slow"
@@ -856,10 +856,10 @@ Feature: Talking to a node agent
     Then the agent is idle
     # 12,900 after one turn, and NOT the 12,000 of that turn's first frame: the
     # panel holds the newest report rather than the first.
-    And the panel header says the context is "13k/200k"
+    And the panel header says the context is "13k/167k"
     When I ask the agent "hello again"
     Then the agent is idle
-    And the panel header says the context is "26k/200k"
+    And the panel header says the context is "26k/167k"
 
   @scratch:chat
   Scenario: The context readout says what it counts, hovered or not
@@ -874,7 +874,7 @@ Feature: Talking to a node agent
     And the node agent's fold is ready
     And I ask the agent "hello"
     Then the agent is idle
-    And the panel header says the context is "13k/200k"
+    And the panel header says the context is "13k/167k"
     # The chip's own words are still the fraction and nothing more...
     And the context readout is called "Context used" beside the number
     And the context readout carries no native tooltip
@@ -885,29 +885,30 @@ Feature: Talking to a node agent
   Scenario: The context window itself can move, and the header follows that too
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    # Both halves of the fraction are the agent's to revise. The real adapter
-    # seeds the window from what it last learned for the model and corrects it
-    # authoritatively at the end of a turn, so the first turn after a `/model`
-    # can report the previous model's window and then the true one. A percentage
-    # would have hidden this entirely — 6% of 200k and 6% of 1M are the same
-    # number and quite different amounts of work left.
+    # The second number moves when the agent revises the window it states: at
+    # `model-limit` the limit is that window less the 33k reserve. The real
+    # adapter seeds the window from what it last learned for the model and
+    # corrects it authoritatively at the end of a turn, so the first turn after
+    # a `/model` can report the previous model's window and then the true one.
+    # A percentage would have hidden this entirely — 26k of 167k and 26k of
+    # 967k are not the same amount of work left.
     When I ask the agent "hello"
-    Then the panel header says the context is "13k/200k"
+    Then the panel header says the context is "13k/167k"
     # HELD between the turn's two usage frames, so the mid-stream state is
     # looked at rather than inferred from where the turn ended. Inferring it
     # would pin nothing about the ORDER: an agent that moved the window before
     # both frames ends in the same place.
     When I ask the agent "window 1000000 hold"
     Then the agent is working
-    # Mid-turn: the window the conversation began on, and this turn's first
+    # Mid-turn: the limit the conversation began on, and this turn's first
     # count of what it has spent.
-    And the panel header says the context is "25k/200k"
+    And the panel header says the context is "25k/167k"
     When the agent is released
     Then the agent is idle
     # ... and the correction lands on the turn's last frame, which is where the
     # adapter puts it. A panel that kept the turn's FIRST report would still be
     # showing the line above.
-    And the panel header says the context is "26k/1M"
+    And the panel header says the context is "26k/967k"
 
   @scratch:chat
   Scenario: A new conversation is not asked how full the last one was
@@ -917,7 +918,7 @@ Feature: Talking to a node agent
     # session change would be the panel answering "should I compact?" about a
     # conversation that no longer exists.
     When I ask the agent "hello"
-    Then the panel header says the context is "13k/200k"
+    Then the panel header says the context is "13k/167k"
     When I start a fresh session
     Then the agent is idle
     And the panel header says nothing about the context
@@ -1192,7 +1193,7 @@ Feature: Talking to a node agent
     # notice. That moment is almost never the moment the agent stops.
     #
     # It is a SECOND gesture rather than what enter does, because it costs
-    # something: pre-empting a turn tears down what it was doing. So the panel
+    # something: words put into a turn change what that turn does. So the panel
     # asks for it to be meant — a button of its own, and Alt+Enter for a hand
     # already on the keyboard.
     When I ask the agent "hold"
@@ -1212,50 +1213,29 @@ Feature: Talking to a node agent
     Then the agent is idle
 
   @scratch:chat
-  Scenario: Once this conversation has queued, the interruption is withdrawn
+  Scenario: A message waiting behind the turn leaves the interruption on offer
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    # A GUARD AROUND SOMEBODY ELSE'S DEFECT, and the one thing in this feature
-    # that is not a rule of olai's own. The pinned adapter leaves a turn's
-    # `session/prompt` unanswered forever if a steer is injected into any turn
-    # of a session that has ever held a QUEUED one — the steered words run and
-    # stream, and only a cancel ends the turn. Reproduced on the wire with no
-    # olai in it; before this feature it was unreachable, because nothing ever
-    # sent a mid-turn prompt on this leg. Which pins that has been measured
-    # against, and the second trigger this latch does NOT cover, are in
-    # `@kolu/acp-claude`'s `adapter/patches/README.md` — named here rather than restated, because a
-    # version number in a scenario is one more copy to re-check per bump.
-    #
-    # So the panel stops offering what it cannot make end. The cost is real and
-    # is the ruling: after one message typed during a turn, this conversation
-    # has no interruption for the rest of its life. The scripted agent has no
-    # such defect — what is pinned here is the GUARD, which is olai's.
+    # THE PINNED ADAPTER ANSWERS A STEER INTO A SESSION THAT HAS HELD A QUEUED
+    # MESSAGE. Older adapters left such a turn unanswered for ever, and olai
+    # withdrew the control for the rest of the conversation once a message had
+    # waited. `@kolu/acp-claude`'s `adapter/patches/README.md` has the
+    # measurements that retired that guard.
     When I ask the agent "hold"
     Then the agent is working
     And the composer offers an interruption
     When I ask the agent "hello"
     Then the chat shows my message "hello" as waiting
-    # THE CLAIM: the control is gone the moment a message takes its place in
-    # the agent's queue, not when the turn ends.
-    And the composer offers no interruption
-    When the agent is released
-    Then the agent is idle
-    # ... and it stays gone, because what poisoned it was the SESSION.
-    When I ask the agent "hold"
-    Then the agent is working
-    And the composer offers no interruption
-    # ... and the keyboard door is shut with it: Alt+Enter is an ordinary send
-    # here, so the node does NOT move while the first turn is still running.
+    # THE CLAIM: still on offer, with a message waiting behind the turn.
+    And the composer offers an interruption
+    # ... and it is taken as an interruption, not as a second message waiting
+    # its turn. WHEN the agent takes the words in is the agent's own.
     When I interrupt the agent with "done order" by keyboard
-    Then the chat shows my message "done order" as waiting
-    And node "order" is not done
+    Then my message "done order" is no longer waiting
     When the agent is released
     Then node "order" is done
     And the agent is idle
-    # A NEW CONVERSATION is a new session, and the defect is per session — so
-    # the gesture comes back rather than being lost for the life of the panel.
-    When I start a fresh session
-    Then the chat is empty
+    # ... and the control is there again in the next turn of this conversation.
     When I ask the agent "hold"
     Then the agent is working
     And the composer offers an interruption
@@ -1367,14 +1347,14 @@ Feature: Talking to a node agent
     And the agent is idle
 
   @scratch:chat
-  Scenario: Cancel stops the turn, and the message waiting behind it still runs
+  Scenario: Cancel stops the turn, and the message waiting behind it goes with it
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    # #194's ruling, kept word for word: cancel means stop the agent and nothing
-    # else. What changed under it is that there is something behind the turn
-    # again — and it is the AGENT'S queue, not this panel's, so a cancel has no
-    # array to empty and nobody's words to throw away. That was the whole sin of
-    # the queue that got deleted, and it is not reachable from here.
+    # THE QUEUE IS THE AGENT'S, AND SO IS WHAT A CANCEL DOES TO IT. The pinned
+    # adapter answers `cancelled` for the running turn and for every message
+    # waiting behind it, and runs none of them: the words stay in the chat,
+    # unanswered, for the person to send again. Older adapters ran a waiting
+    # message after the cancel.
     # `slow` rather than `hold` because this turn has to STOP when it is told
     # to, which is the thing being cancelled; `hold` waits for a scenario to
     # release it and would outlive the press.
@@ -1383,18 +1363,37 @@ Feature: Talking to a node agent
     When I ask the agent "done order"
     Then the chat shows my message "done order" as waiting
     When I cancel the turn
-    # The turn stops and says so, once — one press, one notice, however many
-    # messages were behind it. The agent answers `cancelled` for every turn it
-    # had in flight, this one's queue included, and in whatever order it likes:
-    # a person who pressed one button is told one thing.
+    # One press, one notice, however many messages were behind the turn.
     Then the chat says the turn was cancelled
     And the chat says it once
-    # THE CLAIM: the words survived. They were never here to be dropped, and the
-    # agent runs them next, in order.
-    And node "order" is done
+    And the agent is idle
+    # THE CLAIM: the waiting message was cancelled with the turn. It is no
+    # longer marked waiting, its words were not run, and nothing is marked
+    # undelivered: the agent had it and dropped it.
     And my message "done order" is no longer waiting
-    # ... and nothing is marked undelivered: nothing failed to be delivered.
+    And node "order" is not done
     And no message is marked undelivered
+    # ... and the next message is answered as usual.
+    When I ask the agent "done order"
+    Then node "order" is done
+    And the agent is idle
+
+  @scratch:chat
+  Scenario: A typed /clear is refused, and the conversation goes on
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    # The pinned adapter refuses Claude Code's own `/clear`: it would start a
+    # conversation this session cannot follow. The words stay on their row,
+    # marked, and the conversation is the one it was.
+    When I ask the agent "hello"
+    Then the agent is idle
+    When I ask the agent "/clear"
+    Then the chat shows my message "/clear" as "refused"
+    And the strip under my message "/clear" reads "Not sent"
+    And the agent is idle
+    When I ask the agent "done order"
+    Then node "order" is done
+    And the agent is idle
 
   @scratch:chat
   Scenario: A message the agent REFUSED stays on screen, and can be sent again
@@ -2412,10 +2411,10 @@ Feature: Talking to a node agent
 
   @scratch:chat
   Scenario: A model the account is not entitled to says so, in the agent's words
-    # The pinned Claude adapter (0.81.2) answers every refused switch with
-    # -32603 "Internal error" and keeps the CLI's sentence in `data.details`.
-    # The person reads the sentence — never the code word — and nothing else
-    # moves.
+    # The pinned Claude adapter answers every refused switch with
+    # -32603 "Internal error" and keeps the CLI's sentence in `data.details`
+    # (captured at 0.81.2, not re-measured at 0.117.1). The person reads the
+    # sentence — never the code word — and nothing else moves.
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     Given the signed-in account may not use the model "fable"

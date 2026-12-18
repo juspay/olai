@@ -10,7 +10,9 @@ Feature: A blink is not an outage, and a silent socket is brought back
 
   The other half is the reverse: a socket that stays OPEN and stops answering is
   the state nothing in the transport can see. The watchdog probes it on its own
-  clock and forces it to reconnect, which is why the page comes back at all.
+  clock. When the probe goes unanswered the tab tries a second connection, and
+  one that is answered while the first stays silent replaces it, which is why
+  the page comes back at all.
 
   Scenario: A sub-second blink never freezes the page
     Given the wire can blink

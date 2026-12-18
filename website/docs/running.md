@@ -239,7 +239,7 @@ A `wire dropped` line in the server's log has one of these as its `cause`:
 | --- | --- |
 | `peer-closed` | the server or the network closed the connection; `code` and `means` say how |
 | `frame-over-cap` | the server sent the tab a message over 16 MiB, more than a tab accepts; the server also logs `sent a frame larger than a tab accepts` |
-| `half-open` | the connection stayed open but nothing came back, so the tab gave up on it after about 25 seconds |
+| `half-open` | the connection stayed open but nothing came back for about 25 seconds, and a second connection was answered, so the tab replaced it |
 | `roster-refresh` | olai reconnected because the plugin that signs a connection in was switched on or off or its settings were changed, or because a plugin that serves part of the connection was restarted, for example by a change to its settings |
 | `redial` | olai connected again with a new set of plugins |
 | `unload` | the tab was closing |

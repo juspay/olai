@@ -38,6 +38,7 @@ Feature: Who is looking is a plugin
     # and Ada again when it is switched back); this is the bar, where a person
     # is looking while they press it.
     Given I am the Tailscale user "ada@example.com"
+    And the wire can blink
     When I open the app
     Then the header shows the identity "ada@example.com"
     When I open the plugins panel
@@ -52,10 +53,8 @@ Feature: Who is looking is a plugin
     And there should be no page errors
     When I close the plugins panel
     And I mark the page
-    And the browser goes offline
-    Then the connection is "reconnecting"
-    When I am the Tailscale user "lin@example.com"
-    And the browser comes back online
+    And I am the Tailscale user "lin@example.com"
+    And the wire blinks
     Then the connection is "live"
     And the header shows the identity "lin@example.com"
     And the page has not reloaded
