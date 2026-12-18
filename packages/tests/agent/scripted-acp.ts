@@ -127,6 +127,9 @@ import { nativeActivity } from "./native-activity.ts"
  *   ask two      ask TWO at once, both on the wire together — the shape that
  *                leaves a conversation with two questions waiting, which is
  *                what the chat row's count is counting
+ *   ask previews ask one whose options carry PREVIEWS, the way the adapter
+ *                forwards AskUserQuestion's `preview`: two options with a
+ *                multi-line one each, and one without
  *   askstrict    ask one with a REQUIRED, typed field, the way an MCP server does
  *   plan         ask to leave plan mode, the way the adapter does
  *   permit       ask permission for an ops tool, which needs no person
@@ -404,6 +407,23 @@ const notify = (method: string, params: unknown): void => {
  *  that read the title look right in this suite and be wrong in front of a
  *  person — see `spawn` below. */
 const SPAWN_TITLE = "Task"
+
+/** The two previews `ask previews` sends, as the agent would write them: an
+ *  ASCII mockup with leading spaces and columns that line up, and a second
+ *  one that is plainly a different picture. `packages/plugins/chat`'s
+ *  `the_agent.feature` reads them back character for character. */
+const OAK_PREVIEW = [
+  "  +--------+--------+",
+  "  | drawer | drawer |",
+  "  +--------+--------+",
+  "  |  door  |  door  |",
+  "  +--------+--------+",
+].join("\n")
+const BIRCH_PREVIEW = [
+  "  +-----------------+",
+  "  |  open shelves   |",
+  "  +-----------------+",
+].join("\n")
 
 const waiting = new Set<unknown>()
 
@@ -2805,6 +2825,60 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       ])
       if (endedCancelled(id)) return
       say(`you answered: ${JSON.stringify(both)}`)
+      respond(id, { stopReason: "end_turn" })
+      return
+    }
+    // `ask previews` is claude-agent-acp 0.117.1's own shape for an option
+    // that came with a `preview`: the text under `_meta`'s
+    // `_claude/askUserQuestionOption`, beside a plain `const`/`title`, and no
+    // `_meta` at all on an option without one. The "Other" box is that
+    // version's too, marked the way kolu's adapter build marks it for every
+    // client. `oak`'s preview has leading spaces and aligned columns, so a
+    // panel that trims or collapses whitespace draws a different picture.
+    if (argument === "previews") {
+      const answer = await request("elicitation/create", {
+        mode: "form",
+        sessionId,
+        toolCallId: `call-${++nextMcpId}`,
+        message: "Which cabinets should I order?",
+        requestedSchema: {
+          type: "object",
+          properties: {
+            question_0: {
+              type: "string",
+              title: "Cabinets",
+              oneOf: [
+                {
+                  const: "oak",
+                  title: "oak",
+                  description: "the ones in the drawing",
+                  _meta: { "_claude/askUserQuestionOption": { preview: OAK_PREVIEW } },
+                },
+                {
+                  const: "birch",
+                  title: "birch",
+                  _meta: { "_claude/askUserQuestionOption": { preview: BIRCH_PREVIEW } },
+                },
+                { const: "pine", title: "pine" },
+              ],
+            },
+            question_0_custom: {
+              type: "string",
+              title: "Other",
+              description:
+                "Type your own answer, or add a note to the option you chose above (optional).",
+              _meta: {
+                _askUserQuestionCustomAnswer: {
+                  questionId: "question_0",
+                  isCustomAnswer: true,
+                },
+              },
+            },
+          },
+        },
+      })
+      if (endedCancelled(id)) return
+      say(`you answered: ${JSON.stringify(answer)}`)
       respond(id, { stopReason: "end_turn" })
       return
     }
