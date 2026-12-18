@@ -141,7 +141,11 @@ import {
   CHAT_TOOL_REPLY,
   CHAT_ASK_CHOICE,
   CHAT_ASK_DISMISS,
+  CHAT_ASK_FIELD,
   CHAT_ASK_OUTCOME,
+  CHAT_ASK_PREVIEW,
+  CHAT_ASK_PREVIEW_LABEL,
+  CHAT_ASK_PREVIEW_TEXT,
   CHAT_ASK_SUBMIT,
   CHAT_ASK_TEXT,
   CHAT_COMPLETION_ROW,
@@ -1670,6 +1674,111 @@ Then(
       "true",
       `the chosen option "${value}"`,
       HYDRATION_TIMEOUT,
+    );
+  },
+);
+
+// ── an option's preview ────────────────────────────────────────────────
+//
+// The box is drawn under its field's options and its text is the agent's,
+// character for character: the scripted agent's previews (`ask previews`)
+// have leading spaces and aligned columns, so a box that trimmed, collapsed or
+// rendered them would read differently here.
+
+Then(
+  "the question shows the preview of {string}, reading:",
+  async function (this: OlaiWorld, value: string, text: string) {
+    const box = question(this).locator(CHAT_ASK_PREVIEW);
+    await this.waitUntil(
+      async () =>
+        (await box.count()) === 1 && (await box.getAttribute("data-value")) === value,
+      `the question to show the preview of "${value}"`,
+      POLL_TIMEOUT,
+    );
+    const shown = box.locator(CHAT_ASK_PREVIEW_TEXT);
+    assert.strictEqual(
+      await shown.textContent(),
+      text,
+      "the preview is not the text the agent wrote: its spaces and line breaks " +
+        "are the picture, so anything trimmed or collapsed draws a different one",
+    );
+    assert.strictEqual(
+      await shown.evaluate((element) => getComputedStyle(element).whiteSpace),
+      "pre-wrap",
+      "the preview's text is not kept as written, so its spaces and line breaks collapse",
+    );
+    assert.strictEqual(
+      (await box.locator(CHAT_ASK_PREVIEW_LABEL).textContent())?.trim(),
+      value,
+      "the preview does not say whose it is",
+    );
+    assert.strictEqual(
+      await box.getAttribute("aria-label"),
+      `Preview of ${value}`,
+      "the preview is not named for its option, so a screen reader landing in " +
+        "it cannot say whose it is",
+    );
+    // UNDER THE OPTIONS AND ABOVE THE "OTHER" BOX, which is where it reads as
+    // about the options rather than about what is typed.
+    const order = await box.evaluate(
+      (preview, selectors) => {
+        const field = preview.closest(selectors.field);
+        const chip = [...(field?.querySelectorAll(selectors.chip) ?? [])].at(-1);
+        const other = field?.querySelector(selectors.other) ?? null;
+        const after = (a: Element | null | undefined, b: Element | null) =>
+          a != null && b != null &&
+          (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        return { afterChips: after(chip, preview), beforeOther: other === null || after(preview, other) };
+      },
+      { field: CHAT_ASK_FIELD, chip: CHAT_ASK_CHOICE, other: CHAT_ASK_TEXT },
+    );
+    assert.deepStrictEqual(
+      order,
+      { afterChips: true, beforeOther: true },
+      "the preview is not between its options and the question's other box",
+    );
+  },
+);
+
+Then("the question shows no preview", async function (this: OlaiWorld) {
+  await this.waitUntil(
+    async () => (await question(this).locator(CHAT_ASK_PREVIEW).count()) === 0,
+    "the question to show no preview",
+    POLL_TIMEOUT,
+  );
+});
+
+/** The KEYBOARD, not a click: focus lands on `from`, and Tab moves it on. A
+ *  click would pick the option too, and looking before picking is the point. */
+When(
+  "I tab from {string} to {string} in the question",
+  async function (this: OlaiWorld, from: string, to: string) {
+    await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", from)}`).focus();
+    await this.page.keyboard.press("Tab");
+    assert.strictEqual(
+      await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset["value"] ?? null),
+      to,
+      `Tab from "${from}" did not land on "${to}"`,
+    );
+    assert.strictEqual(
+      await question(this)
+        .locator(`${CHAT_ASK_CHOICE}${attr("data-value", to)}`)
+        .getAttribute("aria-pressed"),
+      "false",
+      `moving focus to "${to}" picked it`,
+    );
+  },
+);
+
+When(
+  "I tab from {string} into the question's other box",
+  async function (this: OlaiWorld, from: string) {
+    await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", from)}`).focus();
+    await this.page.keyboard.press("Tab");
+    assert.match(
+      await this.page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset["field"] ?? ""),
+      /_custom$/,
+      `Tab from "${from}" did not land in the question's other box`,
     );
   },
 );

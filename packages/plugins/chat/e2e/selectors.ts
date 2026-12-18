@@ -309,6 +309,7 @@ export const CHAT_OUTLINE_DIFF = selector(TESTID.chatOutlineDiff);
 export const CHAT_OUTLINE_CHANGE = selector(TESTID.chatOutlineChange);
 export const CHAT_REFUSAL = selector(TESTID.chatRefusal);
 export const CHAT_USAGE = selector(TESTID.chatUsage);
+export const CHAT_ASK_FIELD = selector(TESTID.chatAskField);
 export const CHAT_ASK_CHOICE = selector(TESTID.chatAskChoice);
 export const CHAT_ASK_PREVIEW = selector(TESTID.chatAskPreview);
 export const CHAT_ASK_PREVIEW_LABEL = selector(TESTID.chatAskPreviewLabel);

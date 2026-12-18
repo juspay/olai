@@ -1712,6 +1712,8 @@ Feature: Talking to a node agent
     When I ask the agent "ask"
     Then the chat shows a question
     And the question offers "oak"
+    # Options the agent sent no preview for draw as they always did: no box.
+    And the question shows no preview
     # The turn is STOPPED on a person and nothing times out, so every place a
     # reader might be looking has to say so.
     And the composer says the agent is waiting on me
@@ -1723,6 +1725,97 @@ Feature: Talking to a node agent
     # The form stays where it was asked, disabled, with what was chosen on it.
     And the question has been answered
     And the question can no longer be answered
+
+  @scratch:chat
+  Scenario: An option's preview is shown under the question, as the agent wrote it
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    # Claude can send a preview with an option: a mockup of what picking it
+    # means. Before anything is picked, the first option that has one is
+    # shown, named, with its spaces and line breaks as written.
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+
+  @scratch:chat
+  Scenario: Picking an option shows its preview, and one without a preview shows none
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I choose "birch"
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    # `pine` has none, and another option's preview beside it would read as
+    # pine's, so the box goes.
+    When I choose "pine"
+    Then the question shows no preview
+
+  @scratch:chat
+  Scenario: Moving keyboard focus to an option shows its preview without picking it
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I tab from "oak" to "birch" in the question
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    When I tab from "birch" to "pine" in the question
+    Then the question shows no preview
+    # Focus leaving the options gives the box back to the first option that
+    # has a preview, since nothing is picked.
+    When I tab from "pine" into the question's other box
+    Then the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+
+  @scratch:chat
+  Scenario: An answered question keeps the chosen option's preview, after a reload too
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I choose "birch"
+    And I answer the question
+    Then the question has been answered
+    And the agent's answer mentions "\"question_0\":\"birch\""
+    And the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    # The preview rides the saved row, so a fresh page draws it from the
+    # transcript alone.
+    When I reload the page
+    And the node agent's fold is ready
+    Then the question has been answered
+    And the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
 
   @scratch:chat
   Scenario: The free-text box beside a question is what travels
