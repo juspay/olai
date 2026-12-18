@@ -67,7 +67,10 @@ export function AskControl(props: {
   /** The chip with focus, by value — looking at an option before picking it
    *  is what puts the box on it. Cleared when focus leaves the chips AND the
    *  preview box together (`onFocusOut` on their wrapper), so tabbing into the
-   *  box to scroll it keeps it on the option it was on. */
+   *  box to scroll it keeps it on the option it was on, and so does a press
+   *  on its text: the layer in sight takes focus on a press (`tabindex="-1"`,
+   *  no Tab stop), so focus moves INTO the box rather than to nowhere, which
+   *  would have read as "focus left" and swapped the text being selected. */
   const [focused, setFocused] = createSignal<string | null>(null)
   const preview = createMemo(() =>
     askPreview(props.field, props.values, focused(), props.waiting)
@@ -137,6 +140,7 @@ export function AskControl(props: {
                         data-testid={TESTID.chatAskPreviewOption}
                         data-value={choice().value}
                         data-shown={String(on())}
+                        tabindex={on() ? -1 : undefined}
                       >
                         <p
                           class="m-0 border-b border-rule px-2 py-1 text-label text-muted"

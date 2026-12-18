@@ -1843,11 +1843,18 @@ Then("the question's other box has focus", async function (this: OlaiWorld) {
  * and a plain `click()` cannot see that: it goes down and up at once. So this
  * fails if the target moved at all, saying by how much, before the release.
  */
-const pressInTwoHalves = async (world: OlaiWorld, target: Locator, what: string): Promise<void> => {
+const pressInTwoHalves = async (
+  world: OlaiWorld,
+  target: Locator,
+  what: string,
+  /** A claim about the page while the pointer is still down. */
+  between?: () => Promise<void>,
+): Promise<void> => {
   const before = await world.box(target, what);
   await world.page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
   await world.page.mouse.down();
   await world.waitForFrame();
+  await between?.();
   const after = await world.box(target, what);
   const moved = { x: after.x - before.x, y: after.y - before.y };
   await world.page.mouse.up();
@@ -1868,6 +1875,24 @@ When("I press the option {string} in two halves", async function (this: OlaiWorl
     this,
     question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", value)}`),
     `the option "${value}"`,
+  );
+});
+
+/** A PRESS ON A PREVIEW'S TEXT, to select or copy it: what is under the
+ *  pointer at pointer-down must still be that option's preview while the
+ *  pointer is down, not whichever one the box falls back to. */
+When("I press inside the preview of {string} in two halves", async function (this: OlaiWorld, value: string) {
+  const box = question(this).locator(CHAT_ASK_PREVIEW);
+  await pressInTwoHalves(
+    this,
+    box.locator(`${CHAT_ASK_PREVIEW_OPTION}${attr("data-value", value)} ${CHAT_ASK_PREVIEW_TEXT}`),
+    `the preview text of "${value}"`,
+    async () =>
+      assert.strictEqual(
+        await box.getAttribute("data-value"),
+        value,
+        `a press on "${value}"'s preview swapped the box to another option's under the pointer`,
+      ),
   );
 });
 

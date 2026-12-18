@@ -1866,6 +1866,24 @@ Feature: Talking to a node agent
     And I press the option "oak" in two halves
     Then the question shows "oak" as what I chose
 
+  # A press on the preview's own text, to select or copy it, moves focus off
+  # the option. It moves it INTO the box, so the box stays on the option whose
+  # text is under the pointer.
+  @scratch:chat
+  Scenario: Pressing inside a preview keeps the box on that option
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I tab from "oak" to "birch" in the question
+    And I press inside the preview of "birch" in two halves
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+
   @scratch:chat
   Scenario: The other box stays put under a press, in a conversation too short to scroll
     When the window is 1440 by 2000
