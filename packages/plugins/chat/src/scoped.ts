@@ -440,13 +440,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         // release with no node must not extend every unrelated conversation's
         // budget. Re-arm them so their timers are not lost; touch only the one
         // the reader actually held.
-        if (node === undefined) {
-          letGo(slot)
-          continue
+        if (node !== undefined) {
+          if (slot.node !== node) continue
+          slot.touched = currentMillis()
         }
-        if (slot.node !== node) continue
-        slot.touched = currentMillis()
-        letGo(slot)
+        const closing = letGo(slot)
+        if (closing !== null) fork(closing)
       }
       // The record carries the new budget too, for the SIGKILL that lands
       // between the release and the next state frame.
@@ -711,49 +710,58 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
     }
 
     /**
-     * A SEAT NOTHING IS IN: its panel is talking to nobody and is in no
-     * conversation — not one open, not one refused — and says so (`idle`),
-     * nothing holds it and nobody reads it.
+     * A PANEL IN NO CONVERSATION: talking to nobody, in no conversation — not
+     * one open, not one refused — and saying so (`idle`).
      *
-     * The state an open leaves behind when its caller gave up on it before an
-     * agent was bound (`./chat.ts`'s `givenUp`): the agent being started was
-     * stopped with the caller, and nothing will ever report on that open
-     * again. The idle timer does not reap such a seat — it is quiet, so a
-     * reader-less one would go after the whole budget, holding a credential
-     * and a place in the pool for nothing — and a delivery that finds it opens
-     * nothing in it (`ensureNode` opens only a fresh seat), so its body would
-     * be held until a person came along.
+     * What a freshly acquired seat holds, and what an open leaves behind when
+     * its caller gave up on it before an agent was bound (`./chat.ts`'s
+     * `givenUp`): the agent being started was stopped with the caller, and
+     * nothing will ever report on that open again. Two questions are asked of
+     * it: whether a delivery has to open the seat it found
+     * ({@link ensureNode}), and whether the seat is worth keeping at all
+     * ({@link vacant}).
+     */
+    const inNoConversation = (state: NodeSlot["state"]): boolean =>
+      agentIn(state) === null
+      && state.session === null
+      && state.unopened === null
+      && state.status === "idle"
+
+    /**
+     * A SEAT NOTHING IS IN: its panel is in no conversation, nothing holds it
+     * and nobody reads it. Left to the idle timer it would hold a credential
+     * and a place in the pool for the whole idle budget, for nothing.
      */
     const vacant = (slot: NodeSlot): boolean =>
       !slot.closing
       && slot.uses === 0
       && !read(slot)
-      && agentIn(slot.state) === null
-      && slot.state.session === null
-      && slot.state.unopened === null
-      && slot.state.status === "idle"
+      && inNoConversation(slot.state)
 
     /**
      * A HOLDER OR A READER HAS LET GO OF THIS SEAT — the release of a node
      * operation ({@link working}) and of a reading ({@link released}) — and
      * a seat left {@link vacant} by it goes, rather than waiting out its idle
-     * budget. Any other seat is re-armed as it was.
+     * budget. Any other seat is re-armed as it was, and `null` says so.
+     *
+     * What comes back is the close, for the caller to run: a node operation
+     * waits for it, so what it made for nothing is gone when it returns, and a
+     * reading's release, which is synchronous, forks it through the
+     * scheduler's seam as `reread`'s closes are.
      *
      * THE CLOSE IS DECIDED AGAIN UNDER THE GATE, which is where a seat is
      * claimed (`acquire`): a reader that arrived between this release and the
-     * close has taken the seat by then, and it is not closed under it. Forked
-     * through the scheduler's seam, as `reread`'s closes are, because a
-     * reading's release is synchronous; the next thing to ask for this node
-     * acquires a fresh seat and opens it.
+     * close has taken the seat by then, and it is not closed under it. The next
+     * thing to ask for this node acquires a fresh seat and opens it.
      */
-    const letGo = (slot: NodeSlot): void => {
+    const letGo = (slot: NodeSlot): Effect.Effect<void> | null => {
       if (!vacant(slot)) {
         armIdle(slot)
-        return
+        return null
       }
-      fork(gate.withPermit(Effect.suspend(() =>
+      return gate.withPermit(Effect.suspend(() =>
         vacant(slot) ? close(slot, "scope released") : Effect.sync(() => armIdle(slot))
-      )))
+      ))
     }
 
     const room = (): Effect.Effect<void, OpFailure> => {
@@ -983,9 +991,9 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         () => Effect.acquireUseRelease(
           acquire(node, history),
           use,
-          (held) => Effect.sync(() => {
+          (held) => Effect.suspend(() => {
             held.slot.uses -= 1
-            letGo(held.slot)
+            return letGo(held.slot) ?? Effect.void
           }),
         ),
         () =>
@@ -1061,7 +1069,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       open: (panel: Panel) => Effect.Effect<void, OpFailure>,
       foreground: boolean,
     ): Effect.Effect<NodeSlot, OpFailure> =>
-      working(node, undefined, ({ slot, fresh }) =>
+      working(node, undefined, ({ slot }) =>
         Effect.gen(function*() {
           if (foreground) activate(slot)
           // UNDER THE SLOT'S OWN `opening` PERMIT, as every reader's open is. A
@@ -1070,7 +1078,15 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           // the first (`session/close`) — and a message sent in that gap is
           // refused with "the agent has no session open". Holding the permit
           // makes that reader wait, then find the conversation already open.
-          if (fresh) yield* slot.opening.withPermit(open(slot.panel))
+          //
+          // ... AND WHAT IS ASKED UNDER IT IS WHETHER THE SEAT IS IN ANY
+          // CONVERSATION, not whether it was just made. A seat this delivery
+          // found mid-open, whose open was then given up on, is in none: opened
+          // here, the body waiting on it is delivered rather than held in a
+          // seat nothing will ever open.
+          yield* slot.opening.withPermit(Effect.suspend(() =>
+            inNoConversation(slot.state) ? open(slot.panel) : Effect.void
+          ))
           yield* flush(slot)
           return slot
         }))
@@ -1489,19 +1505,15 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         if (to.current === true) {
           const node = nodeFor(to.agent, to.session)
           if (node === null) return null
-          const answer = yield* working(node.id, undefined, ({ slot, fresh }) => slot.opening.withPermit(Effect.gen(function*() {
+          // A SEAT MADE ONLY TO SAY NO is in no conversation and nobody reads
+          // it, so the operation's own release closes it ({@link letGo}),
+          // ticket and process with it, and this reading holds nothing.
+          return yield* working(node.id, undefined, ({ slot, fresh }) => slot.opening.withPermit(Effect.gen(function*() {
             const binding = settledBinding(slot, nodeAt(node.id))
-            if (binding !== readingKey(to) || slot.lagging.has(binding)) return { panel: null, unused: fresh ? slot : null }
+            if (binding !== readingKey(to) || slot.lagging.has(binding)) return null
             readerNodes.set(observer, node.id)
-            return { panel: yield* into(slot, fresh), unused: null }
+            return yield* into(slot, fresh)
           })))
-          // A SEAT MADE ONLY TO SAY NO GOES AGAIN: the binding moved while it
-          // was being acquired, so nothing asked for it. Unless somebody has
-          // taken it since, it is closed as `reread` closes one, ticket and
-          // process with it, and this reading holds nothing.
-          const unused = answer.unused
-          if (unused !== null) yield* Effect.suspend(() => unused.uses === 0 ? close(unused, "scope released") : Effect.void)
-          return answer.panel
         }
         const place = yield* locate(to)
         if (place === null) {
