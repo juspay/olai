@@ -241,6 +241,16 @@ export const openFoldItself = async (world: OlaiWorld, node: string) => {
       throw new Error(`no agent fold under ${node}'s row — this scenario is about the fold, and the conversation's page is not one`);
     });
 };
+/** THE FOLD ARRIVING ON ITS OWN, and this step only waits for it. The other
+ *  fold steps ensure it by PRESSING the row's standing control, which is a
+ *  toggle — so a scenario that has already asked the app to open the fold
+ *  (`the start pill`, `Enter`) cannot use one of them: the app's open and the
+ *  step's press can cross, and the press then shuts what just arrived. This
+ *  clicks nothing and gives the start the suite's thirty-second limit. */
+Given("the fold on node agent {string} appears", async function(this: OlaiWorld, node: string) {
+  await fold(this, node).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+});
+
 Given("I open the {string} agent on node {string}", async function(this: OlaiWorld, engine: string, node: string) {
   this.activeAgent = node;
   const bound = standing(this, node);

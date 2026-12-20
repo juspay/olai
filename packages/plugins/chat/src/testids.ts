@@ -124,9 +124,14 @@ export const TESTID = {
   /** One strip's place in that panel, `data-strip` as on its chip, `hidden`
    *  unless the panel is showing it. */
   chatBarStrip: "chat-bar-strip",
-  /** How the chat stands, at the right of the head. Read-only here: the page
-   *  IS the conversation, so there is nothing for a press to unfold. */
+  /** How the chat stands, at the right of the head. Read-only where the agent
+   *  line is the page's status bar; elsewhere a button that hangs that line
+   *  under the head ({@link chatPageLinePanel}), with `aria-expanded`. */
   chatPageStanding: "chat-page-standing",
+  /** The agent line, hung under a chat page's pinned name line by a press on
+   *  the mark beside the name — where the line is not the page's status bar
+   *  (`./browser/agents/ChatPage.tsx`'s `LineDoor`). */
+  chatPageLinePanel: "chat-page-line-panel",
   /** THE CHAT'S NAME IN ITS PAGE'S HEAD, which is the door to what the chat is
    *  about: the item into the pane on the left, this chat into the one on its
    *  right — on a phone, the item as the next tab. Where a pane already has the
@@ -171,6 +176,8 @@ export const TESTID = {
   agentRow: "agent-row",
   /** How many questions that chat is waiting on you to answer, on its row. */
   agentWaiting: "agent-waiting",
+  /** How long ago a chat's row last heard from it, at the row's right. */
+  agentAgo: "agent-ago",
   /** How long a working chat has been working, on its row. */
   agentWorkingFor: "agent-working-for",
   /** *2 need you* beside the heading — a press goes to the next chat that
@@ -377,6 +384,13 @@ export const TESTID = {
    *  header's `chatWorking` says the same fact in the chrome, and this says it
    *  where a person who has just pressed enter is looking. */
   chatBusy: "chat-busy",
+  /** A page's one status line above its box below `md`: the busy strip and
+   *  the composer's own notes together (`./browser/chat/Busy.tsx`'s
+   *  `FootLine`). */
+  chatFootLine: "chat-foot-line",
+  /** The way back to a conversation's newest words, drawn over its foot while
+   *  the reader is away from them; `data-arrived` once anything has come. */
+  chatLatest: "chat-latest",
   /** The header's SESSIONS pill: this node agent's own conversations, and the
    *  fresh one that ends the current one. Drawn only where the panel's
    *  conversation belongs to a node agent — the `chats` list that stood here
@@ -513,6 +527,21 @@ export const TESTID = {
    *  the FOLD (gone, then there after the press) without asserting a single
    *  word the plugin wrote. Always present on a row that does not fold. */
   chatRangBody: "chat-rang-body",
+  /** ONE RANGE OF A KEEPING PLUGIN'S MESSAGES, folded to a line: the newest
+   *  update's first line and how many it stands for. `data-earlier` is that count,
+   *  `data-open` whether the rows are showing, and `data-running` whether the
+   *  newest turn is still working. Its own id rather than `chatRang`'s: what a
+   *  scenario asserts about a folded run is not a fact about one message. */
+  chatRange: "chat-range",
+  /** THE NOW PAGE'S CHAT CARD — chat's half of the seat the Now page keeps for
+   *  it, `data-agent` the item key whose conversation it draws. */
+  chatNowCard: "chat-now-card",
+  /** The words at a range's right saying how many earlier updates it folds
+   *  away — `and 3 earlier`. Absent when it stands for the newest alone. */
+  chatRangeEarlier: "chat-range-earlier",
+  /** The words on a range whose row waits on the person: `Waiting on you`,
+   *  and why the range is drawn open. */
+  chatRangeAsking: "chat-range-asking",
   /** One row. `data-kind` is which of the six it is, and `data-entry-id` is
    *  its transcript key — which is what a lane names when it says which agent
    *  a call was made inside (`chatLane`), so it is a handle scenarios reach
@@ -526,6 +555,19 @@ export const TESTID = {
   /** One tappable option; `data-value` is what travels back, `aria-pressed`
    *  whether it is picked. */
   chatAskChoice: "chat-ask-choice",
+  /** The preview box under a field's options: `data-value` is the option it
+   *  is on. At most one per field, drawn only for a field with any preview,
+   *  and once the question has settled only for an answer that has one. Not
+   *  `chatPreview*`, which is the shelf showing a subagent's work. */
+  chatAskPreview: "chat-ask-preview",
+  /** One option's layer of it, `data-value` its option and `data-shown`
+   *  whether it is the one in sight; the others hold the box's size. */
+  chatAskPreviewOption: "chat-ask-preview-option",
+  /** ... the option's name over it, and the text as the agent wrote it, or
+   *  the line saying it has none. */
+  chatAskPreviewLabel: "chat-ask-preview-label",
+  chatAskPreviewText: "chat-ask-preview-text",
+  chatAskPreviewNone: "chat-ask-preview-none",
   /** A box to type in: a `text`/`number` field, or the "other" companion of a
    *  question that offers one. */
   chatAskText: "chat-ask-text",
@@ -692,6 +734,16 @@ export const TESTID = {
    *  (`Strips.tsx` argues it). Exactly one of these per conversation, and
    *  absent when there is nothing to put on it. */
   chatStanding: "chat-standing",
+  /** THE ONE LINE A RESTRICTED CHAT WEARS, on the standing line: this
+   *  conversation reads and changes nothing, and the plugin whose tools it
+   *  keeps is in `data-keeps`. Absent on every ordinary chat. */
+  /** The agent's part of the Now page's line (`./browser/agents/NowSeat.tsx`),
+   *  the press that brings its model list, and the way into its chat at the
+   *  end of that line. */
+  chatNowSeat: "chat-now-seat",
+  chatNowModel: "chat-now-model",
+  chatNowOpen: "chat-now-open",
+  chatReadOnly: "chat-read-only",
   /** THE SLEEP ITEM ON THAT LINE: `Sleep`, the switch, when this chat last slept
    *  and when it will next. Chat’s own, per node, and already a vault property —
    *  not a plugin face, which is why it is an item beside them rather than one of
@@ -883,8 +935,16 @@ export const TESTID = {
    *  attribute the ids in the agent's own prose are marked with — one selector
    *  for every reference, however it got there (`./browser/chat/refs.ts`). */
   chatNodeRef: "chat-node-ref",
-  /** The file picker beside the input — a phone has no Ctrl+V. */
+  /** The file picker beside the input — a phone has no Ctrl+V. Below `md`,
+   *  where it opens a menu of every door (`aria-haspopup="menu"`), it is that
+   *  menu's "+" ({@link chatPlusMenu}). */
   chatAttachButton: "chat-attach",
+  /** What "+" opens below `md`: one row per door to what is attached or
+   *  inserted. The photo, video and commands rows wear the ids their buttons
+   *  wear from `md` up. */
+  chatPlusMenu: "chat-plus-menu",
+  /** The row of {@link chatPlusMenu} that opens the file picker. */
+  chatAttachFile: "chat-attach-file",
   /** The camera's door beside the `+` — the second entry a phone gets
    *  (`./browser/chat/camera.ts`). Its input carries `capture="environment"`, which is
    *  what makes a phone's browser open the camera itself. Drawn ONLY where

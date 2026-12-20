@@ -1,0 +1,33 @@
+# olai's Now page in the bar: how many lines need you, the page itself drawn in
+# a panel, and olai a right click away. ../default.nix builds this directory
+# with env.luau beside these files (the olai binary, olai's address,
+# xdg-open), and ../module.nix installs it. User page: website/docs/noctalia.md.
+id = "olai/now"
+name = "olai Now"
+version = "1.2.1"
+# 42: content-height panel; 48: service onResume.
+plugin_api = 48
+author = "olai"
+icon = "inbox"
+description = "What olai's Now page says needs you."
+
+# Polls `olai surface now read` and publishes it as shared state `now`:
+# one poll however many bars show the widget.
+[[service]]
+id = "poll"
+entry = "service.luau"
+
+# Left click shows the Now page in the panel below; right click opens olai.
+[[widget]]
+id = "count"
+entry = "widget.luau"
+
+# The Now page drawn natively from the read: Noctalia panels have no web view.
+[[panel]]
+id = "page"
+entry = "panel.luau"
+width = 760
+height = "content"
+max_height = 1100
+placement = "attached"
+open_near_click = true

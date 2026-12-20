@@ -1,7 +1,7 @@
 Feature: Today is one row, and the month folds under it
   The month used to be always open in the sidebar, drawn as a bright card on
   the dark column — the loudest thing on screen, for a question most visits do
-  not ask. Now the journal's doors are two quiet rows: Agenda, and under it
+  not ask. Now the journal's door is one quiet row under **Now**:
   `Today` with the date. The row goes to today's page, which is where today's
   cell in the month goes. The chevron beside it is a separate button that
   unfolds the month in place and folds it away again, and this browser
@@ -14,7 +14,7 @@ Feature: Today is one row, and the month folds under it
   @corpus:journal
   Scenario: The month is folded by default, and Today names the day
     Given I open the outline "work.olai"
-    Then the Today row sits directly under Agenda
+    Then the Today row sits directly under Now
     And the Today row names today
     And the month is folded under the Today row
     And there should be no page errors

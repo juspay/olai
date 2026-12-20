@@ -7,6 +7,7 @@ import { CHAT_OFF, surface, type Conversing } from "../../wire.ts"
 import { holdChatWire } from "../wire.ts"
 import type { Roster } from "./answered.tsx"
 import { createAgentReadings, joinConversation } from "./reading.ts"
+import { createUnsentWords } from "../chat/unsent.ts"
 import type { Row, Standing } from "./roster.ts"
 
 const settle = async () => { for (let i = 0; i < 8; i++) await Bun.sleep(0) }
@@ -15,7 +16,7 @@ test("palette ancestor metadata shares the conversation's UI, not its pending no
   createRoot(dispose => {
     try {
       // No roster query is needed to acquire a draft owner.
-      const reading = createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster)
+      const reading = createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster, createUnsentWords())
       const ancestor = { node: "install", file: "house.olai", agent: "claude", session: "stored" }
       const conversation = reading.ui({ agent: ancestor.agent, session: ancestor.session })
       expect(reading.ui(ancestor)).toBe(conversation)
@@ -27,7 +28,7 @@ test("palette ancestor metadata shares the conversation's UI, not its pending no
 
 
 test("the last reader releases empty UI and a pending send releases after completion", async () => {
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster, createUnsentWords()) }))
   const pair = { agent: "claude", session: "session" }
   const ui = owner.reading.ui(pair)
   const first = createRoot(dispose => {
@@ -54,7 +55,7 @@ test("the last reader releases empty UI and a pending send releases after comple
 })
 
 test("UI leases retain folds, armed context, previews and starting operations", async () => {
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster, createUnsentWords()) }))
   const pair = { agent: "claude", session: "kept" }
   try {
     const ui = owner.reading.ui(pair)
@@ -80,7 +81,7 @@ test("UI leases retain folds, armed context, previews and starting operations", 
 })
 
 test("a same-update UI handover acquires before empty state can be evicted", async () => {
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings({ rows: () => [], chats: () => null } as unknown as Roster, createUnsentWords()) }))
   const pair = { agent: "claude", session: "handover" }
   try {
     const ui = owner.reading.ui(pair)
@@ -127,7 +128,7 @@ test("an awake chat's conversation outlives its page and ends when it sleeps, cl
   ])
   const roster = { rows, at: (key: string) => rows().find(one => one.id === key), chats: () => null } as unknown as Roster
   const sessions = () => [...new Set([...open].map(key => key.split("/")[0]))].toSorted()
-  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster) }))
+  const owner = createRoot(dispose => ({ dispose, reading: createAgentReadings(roster, createUnsentWords()) }))
   try {
     await settle()
     expect(sessions()).toEqual(["one", "two"])

@@ -291,8 +291,10 @@ Feature: Setting a date from the web
 
   Scenario: A past date on a task puts it above now on the line, without a reload
     # The agenda is the consumer, and it is a QUERY over the same dates: a
-    # `todo` given a day that has gone is late by construction, and the page
+    # `todo` given a day that has gone is late by construction, and the part
     # that collects it is one SPA navigation away from the row it was set on.
+    # The **Now** row opens Now with the agenda folded as this browser left
+    # it, so the part is opened where it stands rather than reloaded into.
     # `knobs` is the new one, dated 2019; `order` was already late and is dated
     # 2026 — and the line runs oldest first, so the new one goes above it.
     When I open the node menu of "knobs"
@@ -300,6 +302,7 @@ Feature: Setting a date from the web
     And I pick the date "2019-11-05"
     Then the node "knobs" shows the date "2019-11-05"
     When I follow the agenda link
+    And I unfold the agenda part
     Then the spine's "late" rows are "knobs, order"
     And the date on "knobs" is overdue
     And the page has not reloaded

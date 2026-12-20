@@ -366,9 +366,9 @@ export const FleetTerminal = Schema.Struct({
   label: Schema.String,
   /** The ink that line is drawn in — the per-branch hue. */
   labelColor: Schema.String,
-  /** The status words on line 2, and whether they are an AGENT's words rather
-   *  than a foreground process's title. */
-  subline: Schema.Struct({ text: Schema.String, fromAgent: Schema.Boolean }),
+  /** The status words on line 2, and whether an agent or a program REPORTED
+   *  them rather than their being a foreground process's title. */
+  subline: Schema.Struct({ text: Schema.String, reported: Schema.Boolean }),
   /** The row's pull request, or `null`. `anyforge`'s own schema — see above. */
   pr: Schema.NullOr(PrInfoSchema),
   /** Epoch millis of the last activity padi saw, or `null` for never. The row's

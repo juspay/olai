@@ -27,5 +27,12 @@
   },
   "ws": {
     "src/chromium.ts": 1
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/Page.tsx": 3,
+    "src/live.ts": 4,
+    "src/server.ts": 2,
+    "src/surface.check.ts": 1
   }
 }

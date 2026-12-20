@@ -236,3 +236,31 @@ Feature: A press on a chat goes to that chat's own tab
     And pane 1 is focused
     And the chat page conversation is ready
     And there should be no page errors
+
+  # THE SAME VERB, reached without a pointer. Focus the row's `•••`, press
+  # Enter: the menu opens with the caret on its first entry, and Enter again
+  # runs it. One key per step, and no `Home` in between.
+  Scenario: The Chats menu opens from the keyboard, and Enter at once runs the first entry
+    Given the harness keeps distinct sessions on disk
+    And I open the outline "house.olai"
+    And I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I open the "claude" agent on node "order"
+    And the node agent's fold is ready
+    When I focus pane 0
+    And I open the Chats menu of "order" with the keyboard
+    Then the Chats menu's "Open beside" has the caret
+    When I press "Enter"
+    Then there are 2 panes
+    And pane 1 is showing "/chat/order"
+    And pane 1 is focused
+    And there should be no page errors
+
+  Scenario: The Chats menu opened with the mouse leaves the caret on the panel
+    When I open the outline "house.olai"
+    And I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    When I open the Chats menu of "install"
+    Then no entry of the Chats menu has the caret
+    When I press "Escape"
+    And there should be no page errors

@@ -1,0 +1,6 @@
+[
+  { "widget": "headline", "args": { "text": "See https://olai.example.com for the plan." } },
+  { "widget": "list", "args": { "items": [{ "label": "order the worktop" }] } },
+  { "widget": "list", "args": { "items": [{ "label": "paint the hall" }] } },
+  { "widget": "timeline", "args": { "labels": ["order the worktop", "kitchen"] } }
+]

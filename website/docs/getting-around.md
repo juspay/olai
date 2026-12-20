@@ -8,14 +8,15 @@ The sidebar lists the files olai serves, tabs keep several pages open, and the p
 
 | Section | What it lists |
 | --- | --- |
-| **Agenda**, **Today**, **Inbox** | What is owed, today, captured lines[^inbox] |
+| **Now** | What is waiting on you, and what is owed ([Now](plugins/now.md)) |
+| **Today**, **Inbox** | Today, captured lines[^inbox] |
 | **Chats** | Every chat whose agent is awake, by name, with the rest folded under **Asleep**[^chats] |
 | **Files** | Every file olai serves, outlines and the rest together, by name[^plus][^files] |
 | **olai** | Files olai keeps for itself, in `_olai/`[^olai] |
 | **Plugins** | The plugins this directory has |
 | **Trash** | Rows you put away |
 
-`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings forward the tab showing it.[^places]
+`Cmd` + `\` shows or hides the column. Clicking an entry opens its page in a new tab, or brings its tab forward.[^places]
 
 ## Move between panes
 
@@ -23,7 +24,7 @@ A pane is one page beside another. `Alt` + click a link opens it in the pane to 
 
 ## Keep several pages open
 
-On a desktop, tabs stand in the header and `Cmd` + `Shift` + `O` opens a new one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
+On a desktop, tabs stand in the header; `Cmd` + `Shift` + `O` opens one.[^tabs] Each tab holds one page or a split of panes, and keeps its filter and scroll position.[^tabstate][^tabsback]
 
 ## Use the palette, and capture a line
 
@@ -101,6 +102,8 @@ On a desktop, tabs stand in the header and `Cmd` + `Shift` + `O` opens a new one
 On a zoomed row's page, the palette lists what that row can take: `Mark: To do`, `Mark: Doing`, `Mark: Done`, `Mark: Cancelled`, `Mark: Clear`, `Clear date`, `Duplicate` and `Move to Trash`. Each one names the row it is about on its second line, and on any other page none of them are listed. The four commands that ask you something first stay where the asking happens: **Set date…**, **Set repeat…**, **Link to…** and **Wait for…** all open a panel under a row ([editing.md](editing.md), [organising.md](organising.md)).
 
 The palette asks **Move to Trash**'s question in its own box, with the same sentence and count the row's menu uses. The question takes the caret while it is up, so `Enter` answers it, `Tab` moves between its two ways out, and `Escape` or **Cancel** backs out.
+
+The palette also holds **New outline** and **New document**: choosing one asks for a path in its own box, under the same rules as the sidebar's `+`, and opens the file it makes ([files](plugins/files.md)).
 
 Some rows open a level of their own, marked `›`: choosing one replaces the list with that row's choices and puts its name in front of the box as a crumb. `Backspace` in an empty box goes back a level, clicking the crumb goes back to the list before it, and `Escape` closes the palette, which opens at the top level next time.
 

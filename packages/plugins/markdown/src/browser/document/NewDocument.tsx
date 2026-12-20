@@ -18,7 +18,7 @@ import { useHistory } from "../history.ts"
 import { MAKING_DOCUMENT } from "olai-plugin-files/making"
 import { NewFile } from "../files.tsx"
 import { useRouter } from "olai-plugin-navigation/routing"
-import { mintAndOpen } from "./minted.ts"
+import { makeDocument } from "./minted.ts"
 
 /** The item this door puts in the Files heading's `+` menu. */
 export const documentMaking = () => MAKING_DOCUMENT("markdown")
@@ -30,7 +30,7 @@ export function NewDocument() {
   return (
     <NewFile
       making={documentMaking()}
-      create={(file) => mintAndOpen({ verb: "docNew", file }, undo.record, router)}
+      create={(file) => makeDocument(file, undo, router)}
     />
   )
 }

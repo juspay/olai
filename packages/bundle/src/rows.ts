@@ -144,6 +144,9 @@ export interface BundleRow {
   readonly section: string
   /** The name a person reads on the plugins panel row. Absent draws the id. */
   readonly label?: string
+  /** The word this row had: a settings row or a chat restriction written under
+   *  it is still read as this row's. Read, never written. */
+  readonly formerly?: string
   /** The group may start collapsed when every member is running and quiet. */
   readonly quiet?: boolean
 }
@@ -171,6 +174,21 @@ export const BUNDLE_NAMES: ReadonlyArray<string> = ROWS.map((row) => row.id)
 /** ...as a lookup, built once, so {@link bundleRank} is not a linear scan run
  *  inside a comparator. */
 const RANKS: ReadonlyMap<string, number> = new Map(BUNDLE_NAMES.map((id, at) => [id, at]))
+
+/** ...AND THE WORDS ROWS HAD, as the lookup {@link bundleCurrent} answers with. */
+const FORMER: ReadonlyMap<string, string> = new Map(ROWS.flatMap((row) =>
+  row.formerly === undefined ? [] : [[row.formerly, row.id] as const]))
+
+/**
+ * THE WORD A ROW HAS NOW, for a word it had — any other word comes back as it
+ * is.
+ *
+ * A person's settings row and a chat's restriction written under an old word
+ * are still read as the row's, and nothing rewrites them. This is the one
+ * reading of `formerly`: the readers that meet such a word map it through here
+ * before answering, so the rest of olai only ever sees the current one.
+ */
+export const bundleCurrent = (word: string): string => FORMER.get(word) ?? word
 
 /**
  * WHERE A NAME SITS IN THE BUILD'S LIST — the comparator every list of plugin

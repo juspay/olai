@@ -7,7 +7,10 @@ Feature: The journal is one optional plugin
 
     When I open today
     Then no journal page is drawn
-    When I open the agenda
+    # `/agenda` is the journal's claim and the only agenda address a reader
+    # could still have: with the row away nobody claims it, so it is the front
+    # page's kindness rather than a page of this row's.
+    When I open the old agenda address
     Then no journal page is drawn
 
     When I press the palette shortcut

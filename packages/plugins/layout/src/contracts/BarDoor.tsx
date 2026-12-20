@@ -70,7 +70,7 @@ import { Tip } from "@olai/web/client/Tip.tsx"
 
 import type { Anchor } from "@olai/web/client/anchor.ts"
 import type { ToolWhere } from "olai-plugin-layout/contract"
-import { ENTRY_SHAPE, ROW_GAP } from "olai-plugin-layout/entry"
+import { ENTRY_INK, ENTRY_SHAPE, ROW_GAP } from "olai-plugin-layout/entry"
 import { createPopover, type HeldOpen } from "@olai/web/client/popover.ts"
 import { ICON_BUTTON, STATUS_ROW } from "@olai/web/client/readout.ts"
 
@@ -171,7 +171,7 @@ export function BarDoor(props: {
         }}
         class={[
           closet()
-            ? `${ENTRY_SHAPE} ${ROW_GAP} w-full`
+            ? `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP} w-full`
             : health()
             ? STATUS_ROW
             : `${ICON_BUTTON} !px-0 md:!w-7`,

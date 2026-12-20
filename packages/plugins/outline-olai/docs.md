@@ -9,12 +9,12 @@ olai's own settings live in an outline, `_olai/Settings.olai`, so the settings f
 While the plugin is off:
 
 - outlines leave the sidebar, and `files_create` refuses with `the outline-olai row is off, so no outline can be created`;
-- the Trash, the inbox and the agenda page at `/agenda` are not available;
+- the Trash, the inbox and the agenda on Now are not available;
 - olai stops reading its settings file until the plugin comes back.[^applied]
 
 Turning the plugin on reads your outlines back without reloading the browser.
 
-[^stands]: Everything made of rows, which are the lines of an outline, needs this plugin: outline pages, the inbox, the Trash and the agenda page. The file format itself is [the format reference](../format.md).
+[^stands]: Everything made of rows, which are the lines of an outline, needs this plugin: outline pages, the inbox, the Trash and the agenda. The file format itself is [the format reference](../format.md).
 
 [^ignored]: An `on` property written for this plugin in the settings file is ignored, and olai writes a warning to the log.
 

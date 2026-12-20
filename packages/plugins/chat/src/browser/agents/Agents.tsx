@@ -31,7 +31,7 @@ import { NewChat, NewChatSaid } from "./NewChat.tsx"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { CHIP_QUIET } from "olai-plugin-layout/chip"
-import { ENTRY_SHAPE, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
+import { ENTRY_INK, ENTRY_SHAPE, QUIET_INK, REGION, REGION_HEAD, REGION_LABEL } from "olai-plugin-layout/entry"
 import { useShown, useRouter } from "olai-plugin-navigation/routing"
 import { isCurrentHere } from "./here.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -85,7 +85,7 @@ const press = (event: MouseEvent, row: Row): void => {
 function RowState(props: { readonly row: Row; readonly ago: () => number; readonly ticking: () => number }) {
   const said = () => lastHeard(props.row)
   return <Switch fallback={<Show when={said()}>{(at) =>
-    <span class="shrink-0 tabular-nums text-caption text-muted">{agoOf(at(), props.ago())}</span>}</Show>}>
+    <span class="shrink-0 tabular-nums text-caption text-muted" data-testid={TESTID.agentAgo}>{agoOf(at(), props.ago())}</span>}</Show>}>
     {/* SENT, FOR A MOMENT, after a quick send to this chat from the palette
         (`./say.tsx`) — then its state again, as it changes. */}
     <Match when={sentMarks()?.sent(props.row.id)}>
@@ -115,10 +115,16 @@ function ChatRow(props: {
    *  tab opened from this row must land with the caret on the conversation,
    *  as a plain press does. */
   const href = () => hrefOfWorkspace(pairOf(itemOf(props.row.id)))
-  return <li class="group/chat relative">
+  // WHERE NOTHING HOVERS, THE ROW KEEPS ROOM FOR ITS CONTROLS. Say (and the
+  // `•••` where it is drawn) are on all the time there (`SHOWN_WITHOUT_HOVER`),
+  // and laid over the row's right end they covered how long ago the chat last
+  // spoke; there they stand beside the link instead, in the row's own flow, and
+  // Say is a finger's height (`TARGET`'s `min-h-11`). With a hover nothing
+  // changes: they are laid over the row, and shown on the hover.
+  return <li class="group/chat relative [@media(hover:none)]:flex [@media(hover:none)]:items-center">
     {/* THE WHOLE TITLE under the pointer, because the row truncates it. */}
     <Tip text={agents.named(props.row).name}>
-    <a href={href()} class={`${ENTRY_SHAPE} w-full gap-2 text-left`}
+    <a href={href()} class={`${ENTRY_SHAPE} ${ENTRY_INK} w-full gap-2 text-left [@media(hover:none)]:min-w-0`}
       data-testid={TESTID.agentRow} data-agent={props.row.id} data-engine={props.row.engine}
       data-standing={props.row.standing} aria-current={props.current ? "page" : undefined}
       data-unread={props.row.unread ? "true" : undefined}
@@ -140,7 +146,7 @@ function ChatRow(props: {
         anchor is a control whose activation is also a navigation. Revealed on
         hover or focus, and drawn on a screen with no hover
         (`./ChatRowMenu.tsx`). */}
-    <div class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1">
+    <div class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1 [@media(hover:none)]:static [@media(hover:none)]:shrink-0 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:pl-1">
       {/* **SAY**: the palette's quick send, aimed at this chat — an awake one
           only, since the box offers no other (`./say.tsx`). Revealed as the
           `•••` is, and drawn on a screen with no hover, the phone's drawer
@@ -148,7 +154,7 @@ function ChatRow(props: {
       <Show when={sendable(props.row)}>
         <button type="button"
           class={["inline-flex h-6 items-center rounded-control bg-desk px-2 text-caption text-muted opacity-0 shadow-raised hover:text-ink focus-visible:opacity-100 group-hover/chat:opacity-100",
-            SHOWN_WITHOUT_HOVER]}
+            SHOWN_WITHOUT_HOVER, "[@media(hover:none)]:min-h-11"]}
           data-testid={TESTID.chatSayButton} data-agent={props.row.id}
           aria-label={`Say to ${agents.named(props.row).name}`}
           onClick={(event) => { event.stopPropagation(); event.preventDefault(); openSay(props.row.id) }}>
@@ -207,7 +213,7 @@ export function Chats() {
           summed over all of them (`./chats-order.ts`), in the weight an
           unread row's name has. The ten drawn when open may not be all of
           them, so the line says it either way. None unread, nothing said. */}
-      <button type="button" class={`${ENTRY_SHAPE} w-full gap-2 text-left text-muted`} data-testid={TESTID.agentAsleepFold}
+      <button type="button" class={`${ENTRY_SHAPE} ${QUIET_INK} w-full gap-2 text-left`} data-testid={TESTID.agentAsleepFold}
         data-count={list().asleepCount} data-unread={list().asleepUnread > 0 ? list().asleepUnread : undefined}
         aria-expanded={asleepFolded() ? "false" : "true"}
         onClick={(event) => { event.stopPropagation(); setAsleepFolded(!asleepFolded()) }}>

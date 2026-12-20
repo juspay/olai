@@ -138,7 +138,8 @@ import { kinds } from "./kinds.ts"
 // composed). One word, one answer.
 import { SEATS } from "./policy.ts"
 import { roster as agentsRoster, type RosterReading } from "./server/agents.ts"
-import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setSleeping, startAgentSession } from "./server/binding.ts"
+import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, restricted, retie, setSleeping, startAgentSession } from "./server/binding.ts"
+import { restrictionIn } from "./binding.ts"
 import { scopeThrough } from "./server/doorbell.ts"
 import { inBundleOrder } from "./server/order.ts"
 import { contextFor } from "./server/context.ts"
@@ -207,6 +208,19 @@ const MEMO =
  */
 const SLEEPING_MARK =
   "it is whether olai may tidy this chat on its own, which is a person's choice at the chat's own controls"
+
+/**
+ * ...AND WHY IT MAY NOT TAKE ITS OWN RESTRICTION OFF, which is the fourth.
+ *
+ * A read-only conversation is one a plugin opened to READ something and report
+ * on it (`@olai/plugin-api`'s `Conversations.open`), and the key saying so is
+ * what every door on this session is judged against. A session that could
+ * rewrite it would be a restricted chat deciding it is not one — and because
+ * the key is on the ITEM, it would stay unrestricted for every later start
+ * too.
+ */
+const RESTRICTION =
+  "it is what makes this conversation one whose changes are yours to start, so a session that rewrote it would be lifting its own restriction"
 
 export default definePlugin({
   name,
@@ -595,7 +609,13 @@ export default definePlugin({
 
     /** THE VAULT'S HALF OF THE AGENTS ROSTER, held across revisions: which node
      *  and which note carries a tie, what it is called, how big its memory is. */
-    const nodeAgents = agentsRoster()
+    const nodeAgents = agentsRoster(bundle.current)
+    // A RESTRICTION THIS ACTIVATION WROTE holds from the moment it is written,
+    // not from the revision that brings it back: the chat it restricts starts
+    // in the same breath, and its first seat and first ticket must already be
+    // read-only. The vault's own key is read first; this only covers the gap.
+    const written = new Map<string, string>()
+    const restrictionAt = (node: string): string | null => nodeAgents.readOnlyAt(node) ?? written.get(node) ?? null
     /** THE ROSTER, LEVELLED WITH A REVISION — the records and the documents
      *  both, because half the roster is read off a note's front matter
      *  (`./server/agents.ts`'s `RosterReading`). */
@@ -623,17 +643,14 @@ export default definePlugin({
      * three rows.
      */
     const republishAgents = (): void => {
-      const cell = mine?.cells.agents
-      if (cell === undefined) return
-      cell.set(
-        nodeAgents.rowsWith(
-          chat === null ? [] : chat.overheard(),
-          chat === null ? new Map() : chat.live(),
-          // THE FORECAST RIDES THE ROW, from the one judgement the loop picks
-          // with — `null` while there is no sleeper, which is `sleep: off` here.
-          (node) => sleeper?.forecast(node) ?? null,
-        ),
+      const rows = nodeAgents.rowsWith(
+        chat === null ? [] : chat.overheard(),
+        chat === null ? new Map() : chat.live(),
+        // THE FORECAST RIDES THE ROW, from the one judgement the loop picks
+        // with — `null` while there is no sleeper, which is `sleep: off` here.
+        (node) => sleeper?.forecast(node) ?? null,
       )
+      mine?.cells.agents.set(rows)
     }
 
     const whoOf = (state: ChatState): { agent: string; session: string } | null =>
@@ -751,6 +768,9 @@ export default definePlugin({
         Effect.mapError(ops.prop({ node, key: nodeAgents.key(), value: "" }), asFailure),
       mark: (node, value) =>
         Effect.mapError(ops.prop({ node, key: nodeAgents.sleepKey(), value }), asFailure),
+      readOnlyKey: () => nodeAgents.readOnlyKey(),
+      restrict: (node, value) =>
+        Effect.mapError(ops.prop({ node, key: nodeAgents.readOnlyKey(), value }), asFailure),
       // THE TEXT AS THE GATE HOLDS IT, read afresh per gesture rather than off
       // the roster's revision: a note the person has just saved is a note this
       // write must not compose its edit from an older copy of.
@@ -804,6 +824,11 @@ export default definePlugin({
         // reading (`./seating.ts`'s `rosterIn`) — never by moving the carrier,
         // which is the revision handler's alone.
         chats: (reading) => rosterIn(reading),
+        // ...AND THE ONE DOOR ONLY A MACHINE CALLER REACHES: the key beside the
+        // tie saying this chat reads and changes nothing. Under the same
+        // creation permit as the start it precedes, through this row's own
+        // write gate (`./server/binding.ts`'s `restricted`).
+        restrict: (item, value) => Effect.tap(restricted(binding, item, value), () => Effect.sync(() => { written.set(item, value) })),
       }, input))
 
     /** WHICH PLUGINS RING AT ALL — core's registry, read afresh at every use.
@@ -1098,8 +1123,8 @@ export default definePlugin({
       // something about a panel it knows nothing about — and every mint came
       // back saying the conversation had changed while the words landed
       // nowhere.
-      send: (to, text, preamble) =>
-        withChat(open => open.inConversation(to, undefined, panel => panel.send(text, [], [], false, preamble))),
+      send: (to, text, preamble, rang) =>
+        withChat(open => open.inConversation(to, undefined, panel => panel.send(text, [], [], false, preamble, rang))),
       // THE CHAT OF AN ITEM, read off the vault as it stands now rather
       // than off whichever revision last reached this row — a caller following
       // a revision of its own is answered about that one or a later one. One
@@ -1403,6 +1428,10 @@ export default definePlugin({
         compactAt: compactingPolicy(settings),
         nodeAt: (node) => nodeAgents.nodeAt(node),
         seatableAt: (node) => nodeAgents.seatableAt(node),
+        // WHOSE TOOLS THIS ITEM'S CHAT KEEPS, read per opening: the seat's
+        // credential carries it to the write door, and the seat is handed no
+        // other host's tool server at all (`./scoped.ts`'s `handedProbes`).
+        readOnlyAt: restrictionAt,
         nodes: () => nodeAgents.nodes(),
         nearestAt: (node, candidates) => nodeAgents.nearestAt(node, candidates),
         // EVERY KEY THIS VAULT DECLARES THE BINDING KIND ON, not the one a write
@@ -1419,17 +1448,21 @@ export default definePlugin({
             // package owns — invisible while there was one forbidden key and
             // untrue of half its subjects the moment there were two.
             //
-            // THREE KINDS, THREE CLAUSES: the binding, the sleep memo and the
-            // sleep mark are forbidden for different reasons, and a table (a
-            // MAP on the rule) rather than a set is what lets each carry the
-            // reason it is one
+            // FOUR KINDS, FOUR CLAUSES: the binding, the sleep memo, the
+            // sleep mark and the restriction are forbidden for different
+            // reasons, and a table (a MAP on the rule) rather than a set is
+            // what lets each carry the reason it is one
             // (`@olai/ops`' `door.ts` argues the shape).
             () => [
               ...nodeAgents.keys().map((key) => ({ key, says: SEATS })),
               ...nodeAgents.sleptKeys().map((key) => ({ key, says: MEMO })),
               ...nodeAgents.sleepKeys().map((key) => ({ key, says: SLEEPING_MARK })),
+              ...nodeAgents.readOnlyKeys().map((key) => ({ key, says: RESTRICTION })),
             ],
             "chat-agent",
+            // THE CONVERSATION A CALL UNDER THIS TICKET COMES FROM: the seat's
+            // item, so a tool can say something back to it later.
+            itemOf(node),
             // ...AND WHERE IT MAY WRITE WHILE A PASS IS TIDYING THIS NODE. The
             // pass's turn is the one moment this session's writes are not its
             // own to choose: an injected row can talk an unattended turn with
@@ -1453,6 +1486,22 @@ export default definePlugin({
                 stop: othersOf(nodeAgents.nodes(), node),
               }
               : null,
+            // ...AND WHETHER THIS CONVERSATION CHANGES ANYTHING AT ALL, read
+            // per call off the vault exactly as the fence is. The item's own
+            // key is the one source — so the answer survives this process, and
+            // a fresh start of this chat is restricted because the ITEM is
+            // (`./server/agents.ts`'s `readOnlyAt`).
+            //
+            // ...AND WHO OPENED THE TURN IT IS IN, from the live panel
+            // (`../scoped.ts`'s `personTurnAt`): a restriction is what this
+            // chat may change, and the turn is the one it may change it in.
+            // The thunk is asked on every tool call and against the vault as it
+            // stands, so a turn that ends closes the door on the next call.
+            () => {
+              const said = restrictionAt(node)
+              if (said === null) return null
+              return { rule: restrictionIn(said, bundle.current), person: chat?.personTurnAt(node) === true }
+            },
           ),
         onState: () => {},
         onConversationState: publishState,

@@ -13,7 +13,7 @@ import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 
 import {
-  AGENDA_LINK,
+  NOW_LINK,
   HYDRATION_TIMEOUT,
   OUTLINE_TREE,
   POLL_TIMEOUT,
@@ -67,23 +67,28 @@ Then("the Inbox door is marked unreadable", async function (this: OlaiWorld) {
 
 /**
  * THE POSITION, asked as the order of the three named doors in the column —
- * Agenda, then Inbox, then Trash — rather than as a pixel or a class. Calendar
+ * Now, then Inbox, then Trash — rather than as a pixel or a class. Calendar
  * day-links sit between them and are not these three, so a query that names
  * only the doors cannot pass with Inbox still parked above Trash.
+ *
+ * **Now** is the door it sits beside since the Agenda entry was retired: what
+ * was owed moved onto that row, and the ruling this holds is about WHERE the
+ * Inbox stands among the column's first doors, not about which of them is
+ * above it.
  */
-Then("Inbox sits beside Agenda", async function (this: OlaiWorld) {
+Then("Inbox sits beside Now", async function (this: OlaiWorld) {
   await this.showSidebar();
   await this.wholeWindow().locator(INBOX_LINK)
     .waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
   // The whole column, not only its scrolling body: the Trash stands in the
   // sidebar's pinned foot, below the list.
-  const doors = `${SIDEBAR} ${AGENDA_LINK}, ${SIDEBAR} ${INBOX_LINK}, ${SIDEBAR} ${TRASH_LINK}`;
+  const doors = `${SIDEBAR} ${NOW_LINK}, ${SIDEBAR} ${INBOX_LINK}, ${SIDEBAR} ${TRASH_LINK}`;
   const order = await this.wholeWindow().locator(doors)
     .evaluateAll((all) => all.map((one) => one.getAttribute("data-testid")));
   assert.deepEqual(
     order,
-    ["agenda-link", "inbox-link", "trash-link"],
-    `the directory doors are ${JSON.stringify(order)}, not Agenda then Inbox then Trash`,
+    ["now-link", "inbox-link", "trash-link"],
+    `the directory doors are ${JSON.stringify(order)}, not Now then Inbox then Trash`,
   );
 });
 

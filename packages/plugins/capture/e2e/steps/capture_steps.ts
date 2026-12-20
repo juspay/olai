@@ -56,10 +56,10 @@ const binary = (): string => {
 /**
  * One CLI run against THIS scenario's server, as a person would get it.
  *
- * `--url` is always passed and always this scenario's own address, because
- * there is nothing else: the flag is required and nothing underneath it can
- * supply a server. That is the design, and pointing it at `baseUrl` is what
- * makes this a test of the same server the browser above is reading.
+ * Every call names this scenario's own address with `--url`, and the spawn
+ * carries a dead `$OLAI_SURFACE_URL` besides: a test must never fall through to
+ * the olai installed on the machine running it. Pointing the flag at `baseUrl`
+ * is what makes this a test of the same server the browser above is reading.
  */
 const cli = async (
   world: OlaiWorld,
@@ -67,7 +67,7 @@ const cli = async (
 ): Promise<string> => {
   try {
     const { stdout } = await run(binary(), ["surface", ...argv, "--url", world.baseUrl], {
-      env: { ...process.env },
+      env: { ...process.env, OLAI_SURFACE_URL: "http://127.0.0.1:1" },
       maxBuffer: 32 * 1024 * 1024,
     });
     return stdout;
@@ -143,6 +143,20 @@ When(
       `a capture that landed named no node: ${said}`,
     );
     lastCapture.set(this, { id: reply.id as string, said });
+  },
+);
+
+/** ...AND THE SAME WRITE WITH THE ADDRESS IN THE VARIABLE: no flag, and the
+ *  spawn's own `$OLAI_SURFACE_URL` names this scenario's server. A write a
+ *  person named this way is a write they named. */
+When(
+  "I capture {string} from a terminal with the address from the variable",
+  async function (this: OlaiWorld, title: string) {
+    const { stdout } = await run(binary(), ["surface", "capture", "add", title], {
+      env: { ...process.env, OLAI_SURFACE_URL: this.baseUrl },
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    lastCapture.set(this, { said: stdout });
   },
 );
 
@@ -268,46 +282,6 @@ Then(
       failed.stderr.trim(),
       "",
       "the CLI exited non-zero and wrote NOTHING — the run edge is missing",
-    );
-  },
-);
-
-/**
- * AND IT CANNOT GUESS WHERE TO GO.
- *
- * The whole reason `--url` is required with nothing underneath it. A run that
- * names no server must be a usage error rather than a write into whichever
- * vault happened to be reachable — which is precisely what the reverted design
- * did, silently, and what put a capture meant for the human's vault into a
- * checkout's docs directory.
- *
- * Spawned WITHOUT the `--url` this file otherwise always passes, which is why
- * it does not go through `cli` above.
- */
-Then(
-  "capturing without saying which server is refused before anything is sent",
-  async function (this: OlaiWorld) {
-    // `capture add nowhere` — the ROW, its verb, then the positional title. It
-    // was `capture nowhere` while a verb's name was the whole address (#546);
-    // left as it was, argv reads `nowhere` as a verb the capture row does not
-    // have and exits 2 for THAT, which is the same exit code for a different
-    // reason — the shape of pass that proves nothing.
-    const failure = await run(binary(), ["surface", "capture", "add", "nowhere"], {
-      env: { ...process.env },
-      maxBuffer: 32 * 1024 * 1024,
-    }).then(
-      () => null,
-      (thrown: unknown) => thrown as { code?: number; stderr?: string },
-    );
-    assert.ok(failure !== null, "a capture with no --url was accepted");
-    assert.strictEqual(
-      failure.code,
-      2,
-      "a capture that named no server did not exit 2 — it went somewhere",
-    );
-    assert.ok(
-      (failure.stderr ?? "").includes("url"),
-      `the refusal did not name --url: ${failure.stderr}`,
     );
   },
 );

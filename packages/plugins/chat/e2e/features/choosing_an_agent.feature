@@ -21,7 +21,7 @@ Feature: Choosing a node agent's engine
     When opencode is no longer installed
     And the server stops
     And the server starts again on the same port
-    And I open the app
+    And I open the outline "house.olai"
     Then node agent "kitchen" is folded
     And node "kitchen" still binds remembered conversation "opencode kitchen" in "house.olai"
     When I open the "claude" agent on node "order"
@@ -1231,3 +1231,28 @@ Feature: Choosing a node agent's engine
     When I start a fresh session with "Oh My Pi"
     And I open the fold history
     Then the row for "an Oh My Pi conversation" says it has 21 messages
+
+  @opencode @scratch:chat
+  Scenario: The start pill opens the agent menu from the keyboard, and Enter at once starts the first agent
+    # `without waiting` is the suite's word for a key whose effects it does not
+    # hold: this Enter starts a whole agent, and the ordinary key wait would
+    # hold it under a fifteen-second limit nothing else puts a start under
+    # (`the node agent's fold is ready` gives it thirty). The header then says
+    # WHICH agent ran, which "is unfolded" could not.
+    When I press the agent start pill on "kitchen" with the keyboard
+    Then the agent menu's first entry has the caret
+    When I press "Enter" without waiting
+    Then the agent menu is shut
+    # Passive: the app opens this fold when the start answers, and the ready
+    # step that follows would otherwise press the row's toggle.
+    And the fold on node agent "kitchen" appears
+    And the node agent's fold is ready
+    And the header names the agent "claude"
+    And there should be no page errors
+
+  @opencode @scratch:chat
+  Scenario: The start pill opened with the mouse leaves the caret on the panel
+    When I press the agent start pill on "kitchen"
+    Then no entry of the agent menu has the caret
+    When I press "Escape"
+    Then the agent menu is shut

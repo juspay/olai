@@ -1,61 +1,105 @@
 /**
- * WHERE `olai surface` GOES, given what somebody typed.
+ * WHERE `olai surface` GOES, and whether this command may go there.
  *
- * This used to be a test of a four-rung ladder: a flag, an environment
- * variable, a socket file found by walking up from the working directory, and a
- * per-user path both ends agreed on because neither chose it. That design is
- * gone, and the reason it is gone is the reason these cases are worth having at
- * all — a resolution that can INFER a vault can infer the wrong one, and the
- * failure mode is not an error. It is a capture that lands somewhere else and
- * answers exactly like a capture that did not.
+ * The address is decided over plain values, so every case here runs with
+ * nothing serving: `--url`, then `$OLAI_SURFACE_URL`, then the installed olai's
+ * address for a command that only reads. A command that CHANGES something is
+ * refused unless a person named the olai — a read of the wrong olai shows the
+ * wrong answer, and a write to one changes somebody's directory. The refusal is
+ * the library's `EndpointUsage`, which a caller sees as exit 2.
  *
- * So what is pinned now is the absence of inference, and the one derivation
- * that is left: from the address a person typed to the door this client
+ * `resolveAt` is the whole decision, and it answers a thunk this file never
+ * calls, so no case here dials anything. What is left is the one derivation
+ * that is not a policy: from the address a person typed to the door this client
  * speaks to.
  */
 
+import { EndpointUsage } from "@kolu/surface-cli"
 import { expect, test } from "bun:test"
-import { Effect } from "effect"
-
-import { dialOlai, itemAddress } from "./dial.ts"
-import { mcpUrl } from "./mcpClient.ts"
+import { Effect, Option, Result } from "effect"
 import { MCP_PATH } from "olai-plugin-mcp/testlib"
 
-/** What `dialOlai` says it would dial, for a given `--url`. */
-const resolvedTo = async (url: string): Promise<string> => {
-  const endpoint = await Effect.runPromise(dialOlai({ url }))
-  return endpoint.where
-}
+import { endpointOf, INSTALLED_URL, refusalOf, resolveAt, URL_ENV, itemAddress } from "./dial.ts"
+import { mcpUrl } from "./mcpClient.ts"
 
-test("reports the endpoint as the user spelled it, not as it derived it", async () => {
-  // `where` is what a failed dial NAMES, and the thing a person can act on is
-  // the string they typed — `no surface at https://vault.example` sends them to
-  // check that address, where `no surface at https://vault.example/mcp` invites
-  // them to wonder what `/mcp` is and whether they were meant to type it.
-  expect(await resolvedTo("https://vault.example")).toBe("https://vault.example")
-  expect(await resolvedTo("http://127.0.0.1:7714/")).toBe("http://127.0.0.1:7714/")
+type Flags = Parameters<typeof endpointOf>[0]
+
+/** One resolution, unwrapped: success or failure, never a dial. */
+const settled = (
+  flags: Flags,
+  variable: string | undefined,
+  request: { readonly mutates: boolean },
+) => Effect.runPromise(Effect.result(resolveAt(flags, variable, request)))
+
+const SOME = (url: string): Flags => ({ url: Option.some(url) })
+const NONE: Flags = { url: Option.none() }
+
+test("a flag wins over the variable, and is named", () => {
+  expect(endpointOf(SOME("https://vault.example"), "http://127.0.0.1:2")).toEqual({
+    url: "https://vault.example",
+    where: "https://vault.example",
+    named: true,
+  })
 })
 
-test("reads NOTHING but the flag — no environment, no walk, no remembered vault", async () => {
-  // The whole of the reverted design, asserted as an absence. Every variable
-  // below is one the previous ladder read, and a resolution that consulted any
-  // of them could send a write somewhere the caller did not name.
-  const held = {
-    OLAI_SOCKET: process.env["OLAI_SOCKET"],
-    OLAI_URL: process.env["OLAI_URL"],
-    XDG_RUNTIME_DIR: process.env["XDG_RUNTIME_DIR"],
-  }
-  try {
-    process.env["OLAI_SOCKET"] = "/tmp/somebody-elses.sock"
-    process.env["OLAI_URL"] = "http://elsewhere.invalid"
-    process.env["XDG_RUNTIME_DIR"] = "/tmp/olai-dial-runtime"
-    expect(await resolvedTo("http://127.0.0.1:7714")).toBe("http://127.0.0.1:7714")
-  } finally {
-    for (const [key, value] of Object.entries(held)) {
-      if (value === undefined) delete process.env[key]
-      else process.env[key] = value
-    }
-  }
+test("with no flag the variable names the address, and is named", () => {
+  const at = endpointOf(NONE, "http://127.0.0.1:2")
+  expect(at.url).toBe("http://127.0.0.1:2")
+  expect(at.named).toBe(true)
+  expect(at.where).toContain(`from $${URL_ENV}`)
+})
+
+test("with neither, the installed address is the read's default and is not named", () => {
+  const at = endpointOf(NONE, undefined)
+  expect(at.url).toBe(INSTALLED_URL)
+  expect(at.named).toBe(false)
+  expect(at.where).toContain(INSTALLED_URL)
+  expect(at.where).toContain("--url")
+})
+
+test("an empty variable is as if unset", () => {
+  const at = endpointOf(NONE, "")
+  expect(at.url).toBe(INSTALLED_URL)
+  expect(at.named).toBe(false)
+})
+
+test("an empty flag is a named address, never a fall-through", () => {
+  const at = endpointOf(SOME(""), "http://127.0.0.1:2")
+  expect(at.url).toBe("")
+  expect(at.named).toBe(true)
+})
+
+test("a named address is never refused, whatever the command does", () => {
+  const at = endpointOf(SOME("http://127.0.0.1:2"), undefined)
+  expect(refusalOf(at, { mutates: false })).toBeNull()
+  expect(refusalOf(at, { mutates: true })).toBeNull()
+})
+
+test("the default address is allowed for a read and refused for a change", () => {
+  const at = endpointOf(NONE, undefined)
+  expect(refusalOf(at, { mutates: false })).toBeNull()
+  const why = refusalOf(at, { mutates: true })
+  expect(why).toContain("--url")
+  expect(why).toContain(URL_ENV)
+})
+
+test("resolving a change with no address fails as a usage error, and dials nothing", async () => {
+  const outcome = await settled(NONE, undefined, { mutates: true })
+  expect(Result.isFailure(outcome)).toBe(true)
+  if (!Result.isFailure(outcome)) throw new Error("a change with no address resolved")
+  expect(outcome.failure).toBeInstanceOf(EndpointUsage)
+})
+
+test("resolving a read with no address calls the installed olai", async () => {
+  const outcome = await settled(NONE, undefined, { mutates: false })
+  if (!Result.isSuccess(outcome)) throw new Error("a read with no address was refused")
+  expect(outcome.success.where).toContain(INSTALLED_URL)
+})
+
+test("a variable satisfies a change, and the endpoint says where it came from", async () => {
+  const outcome = await settled(NONE, "http://127.0.0.1:2", { mutates: true })
+  if (!Result.isSuccess(outcome)) throw new Error("a change named by the variable was refused")
+  expect(outcome.success.where).toContain(`from $${URL_ENV}`)
 })
 
 test("finds `/mcp` from a bare origin, a trailing slash, or a mounted path", () => {
@@ -88,7 +132,7 @@ test("refuses a scheme this client cannot speak, naming what --url is for", () =
   // not the same one. A `ws://` in particular is the shape somebody would reach
   // for by analogy with the browser's socket — which is a different face
   // entirely, and one this door is deliberately not.
-  expect(() => mcpUrl("file:///home/srid/vault")).toThrow(/olai web/)
+  expect(() => mcpUrl("file:///home/alice/notes")).toThrow(/olai web/)
   expect(() => mcpUrl("ws://127.0.0.1:7714")).toThrow(/olai web/)
 })
 

@@ -112,6 +112,39 @@ When("I carry the last {string} row over the conversation", async function(this:
   await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
+/** The last answer's row and the grip beside it. The grip is mounted for any
+ *  row with words to carry, whatever the pointer; what differs is whether it
+ *  is drawn. */
+const lastAnswerGrip = async (world: OlaiWorld) => {
+  const entry = world.chat(`${CHAT_ENTRY}${attr("data-kind", "agent")}`).last();
+  await entry.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const grip = entry.locator("..").locator(CHAT_GRIP);
+  assert.equal(await grip.count(), 1, "the answer has no grip mounted beside it");
+  return { entry, grip };
+};
+
+/** WHERE THE POINTER IS A FINGER the answer draws no grip: the row itself is
+ *  the handle (a hold on it carries the words), and the grip is not displayed
+ *  at all — no box, so nothing a finger could land on beside the words. */
+Then("the last answer draws no grip beside it", async function(this: OlaiWorld) {
+  const { entry, grip } = await lastAnswerGrip(this);
+  await entry.tap();
+  assert.equal(await grip.evaluate((element) => getComputedStyle(element).display), "none", "the grip is displayed on a phone");
+  assert.equal(await grip.boundingBox(), null, "the grip has a box on a phone");
+});
+
+/** ...AND WHERE IT IS A MOUSE, the grip is drawn beside the answer, and shows
+ *  under the pointer. */
+Then("the last answer shows its grip under the pointer", async function(this: OlaiWorld) {
+  const { entry, grip } = await lastAnswerGrip(this);
+  await entry.hover();
+  assert.notEqual(await grip.evaluate((element) => getComputedStyle(element).display), "none", "the grip is not displayed on a desktop");
+  const box = await grip.boundingBox();
+  assert.ok(box !== null && box.width > 0 && box.height > 0, "the grip has no box on a desktop");
+  await this.waitUntil(async () => Number(await grip.evaluate((element) => getComputedStyle(element).opacity)) > 0,
+    "the grip to show under the pointer");
+});
+
 When("I press the last transcript grip without travelling", async function(this: OlaiWorld) {
   // THE LAST GRIP, not the last row's: a row with nothing to carry draws none,
   // and the notice olai writes after a conversation's first message can land

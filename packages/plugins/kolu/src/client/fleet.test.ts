@@ -55,7 +55,7 @@ describe("a fleet row", () => {
     // The pip is bound once, here, and travels as the ten facts it produced —
     // never re-derived in a browser, which is what the deleted `DotFace` was.
     expect(row.pip.variant).toBeString()
-    expect(row.subline.fromAgent).toBe(true)
+    expect(row.subline.reported).toBe(true)
     expect(row.recencyAt).toBe(1_700_000_000_000)
   })
 

@@ -35,10 +35,13 @@ Chat with a coding agent, such as Claude Code, beside your notes, and give it wo
 | Page | What it covers |
 | --- | --- |
 | [Talking to an agent](chat.md) | Picking an agent, signing in, the chat page and its agent line, the controls while it works, and how full its context is. |
+| [Using a chat on a phone](chat-on-a-phone.md) | What a chat's page draws on a phone, the box you type in there, and how to leave the page. |
 | [Giving an agent work](giving-an-agent-work.md) | Handing an agent a file, a row or a picture, and reading what it changed. |
 | [Node agents: giving a row or a document its own agent](node-agents.md) | A chat that belongs to one row or one Markdown document: starting it, reading it in a pane, and managing the agent behind it. |
 | [When olai interrupts you, and what it marks unread](attention.md) | How olai tells you an agent is waiting on you, and which messages you have not read. |
 | [Point an agent at a running olai](connecting-agents.md) | Letting an agent that runs outside olai use a running olai: `/mcp`, `olai surface`, and capture from a terminal. |
+| [What `olai surface now read` prints](now-read.md) | Every field of the Now page as JSON: the widgets, the day, the lines, the Agenda's part, and where now goes on the day strip. |
+| [Show the Now page in Noctalia's bar](noctalia.md) | A bar widget for the Noctalia desktop on Linux: a count of what needs you, the Now page in a panel, and installing it with home-manager. |
 
 ### Each agent
 
@@ -106,7 +109,7 @@ Other tools olai connects to.
 | [Your browser, shared with your agents](plugins/browsing.md) | A Chromium browser you and your agents share: the page that shows it, shared sign-ins, who owns it, settings and safety. |
 | [odu: CI runs shown on your rows](plugins/odu.md) | CI runs from odu: a chip on the row naming the run, a grid of its jobs, and messages to a conversation about runs. |
 | [Mirror a conversation into a Xyne Spaces channel](plugins/xyne-spaces.md) | Copies the messages plugins post into a conversation to a Xyne Spaces channel. |
-| [Gmail](plugins/mail.md) | Gmail: connecting an account, reading and filing mail from a conversation, and acting on threads. |
+| [Google](plugins/google.md) | Google: connecting an account once, and what agents can do with it. |
 | [Read a YouTube video in a conversation](plugins/youtube.md) | YouTube: an agent reads a video's details and captions as text, what leaves your machine, YouTube's refusals, and turning it off. |
 | [The journal: a calendar, day pages and an agenda](plugins/journal.md) | The calendar, a page for each day, and the agenda of rows that have a date. |
 
@@ -119,6 +122,7 @@ The parts of the page you see and use.
 | [UI renderer: starting the browser app and its named places](plugins/ui-renderer.md) | Draws the browser app with Solid, and lets plugins add parts to named places on the page. |
 | [Layout](plugins/layout.md) | The page's frame: the sidebar column, the header and its health dot, banners, and the places where file viewers sit. |
 | [Addresses, panes and the command palette](plugins/navigation.md) | Page addresses, Back and Forward, which pane has focus, and the command palette. |
+| [Now: the page olai opens on](plugins/now.md) | The front page: what is waiting on you, gathered from your plugins, and the chat that updates it. |
 | [Tabs](plugins/tabs.md) | Several pages open as tabs in the header, each with its own Back and Forward. |
 | [Sidebar](plugins/sidebar.md) | The column of files on the left, the narrow rail beside it, and the places plugins can add to them. |
 | [Outlines](plugins/outlines.md) | Outline pages: editing a row, and the commands on a row's menu. |

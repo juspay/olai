@@ -3412,6 +3412,15 @@ describe("create", () => {
     }
   })
 
+  // The suffix is the table's to judge, and the table does not read capitals:
+  // a name the set will hold as an outline is a name this op may mint, and it
+  // is minted as it was asked for.
+  test("an outline's suffix may be written in any capitals", () => {
+    const result = planned(house(), { op: "create", file: "notes/Shed.OLAI" })
+    expect(fileOf(result, "notes/Shed.OLAI")).toEqual([])
+    expect(result).toMatchObject({ file: "notes/Shed.OLAI", summary: "create: notes/Shed.OLAI" })
+  })
+
   test("a non-`.olai` name is refused", () => {
     expect(refused(house(), { op: "create", file: "notes.md" })._tag).toBe("UsageFailure")
     expect(refused(house(), { op: "create", file: "notes" })._tag).toBe("NotFoundFailure")
@@ -4164,6 +4173,89 @@ describe("empty", () => {
       ).message
     expect(held({ op: "after", id: "loose", add: ["order"] })).toContain("`after`")
     expect(held({ op: "mirror", target: "order", parent: "loose" })).toContain("`mirror`")
+  })
+
+  test("`force` empties through outside holders, and drops what named them", () => {
+    // The same house with each of the three field ways pointed at the row that
+    // is going — a `see`, an `after` and a placement — so the forced write has
+    // all three shapes to retire and nothing else to touch.
+    const set = after(
+      after(
+        after(house(), { op: "see", id: "install", add: ["order"] }),
+        { op: "after", id: "loose", add: ["order"] },
+      ),
+      { op: "mirror", target: "order", parent: "loose" },
+    )
+    const trashed = after(set, { op: "trash", id: "order" })
+
+    // Unforced — including an explicit `false` — the refusal is unchanged.
+    expect(refused(trashed, { op: "empty", file: "_olai/Trash.olai" }).message)
+      .toContain("pointed INTO it")
+    expect(refused(trashed, { op: "empty", file: "_olai/Trash.olai", force: false }).message)
+      .toContain("pointed INTO it")
+
+    const result = planned(trashed, {
+      op: "empty",
+      file: "_olai/Trash.olai",
+      force: true,
+    })
+    // The pile, and the one file a holder lives in — nothing else is written.
+    expect(result.files.map((entry) => entry.file))
+      .toEqual(["_olai/Trash.olai", "house.olai"])
+    expect(fileOf(result, "_olai/Trash.olai")).toEqual([])
+
+    const houseAfter = fileOf(result, "house.olai")
+    // The rows that stayed are still there, whole: only the fields naming the
+    // deleted record are gone.
+    const install = record(houseAfter, "install")
+    expect(install.title).toBe("install them")
+    expect(install.see).toBeUndefined()
+    expect(record(houseAfter, "loose").after).toBeUndefined()
+    // The placement had no content of its own, so it is gone rather than
+    // emptied of a title.
+    expect(houseAfter.some((node) => "mirror" in node)).toBe(false)
+
+    // What the write leaves is a set the validator accepts: had the pointers
+    // stayed, this is the `unknown-target` the unforced refusal predicted.
+    expect(findingsIn(judged(after(trashed, { op: "empty", file: "_olai/Trash.olai", force: true }))))
+      .toEqual([])
+  })
+
+  test("`force` closes over a chain of placements, and over what named them", () => {
+    // A mirror of a mirror resolves to the row at the end, so the whole chain
+    // has nothing left to show when that row goes — and the `see` naming the
+    // OUTER placement is a pointer to a record the force itself removes.
+    const start = setOf({
+      "house.olai": [
+        `{"id":"kitchen","ord":"a0","title":"Kitchen remodel"}`,
+        `{"id":"order","parent":"kitchen","ord":"a0","title":"order the cabinets"}`,
+        `{"id":"loose","ord":"a1","title":"a node with no children","see":["show2"]}`,
+        `{"id":"show1","parent":"loose","ord":"a0","mirror":"order"}`,
+        `{"id":"show2","parent":"loose","ord":"a1","mirror":"show1"}`,
+      ].join("\n"),
+    })
+    const trashed = after(start, { op: "trash", id: "order" })
+    // The unforced refusal names the placement that points straight at the
+    // pile; the chain beyond it is this write's own to unwind.
+    expect(refused(trashed, { op: "empty", file: "_olai/Trash.olai" }).message)
+      .toContain("`show1`")
+
+    const emptied = after(trashed, { op: "empty", file: "_olai/Trash.olai", force: true })
+    const house = derive(TEST_CLAIMS, recordsOf(emptied)).byId
+    expect(house.has("show1")).toBe(false)
+    expect(house.has("show2")).toBe(false)
+    expect((house.get("loose")?.node as RegularNode).see).toBeUndefined()
+    expect(findingsIn(judged(emptied))).toEqual([])
+  })
+
+  test("`force` with nothing pointing in writes exactly what the plain call does", () => {
+    const result = planned(filled(), {
+      op: "empty",
+      file: "_olai/Trash.olai",
+      force: true,
+    })
+    expect(result.files.map((entry) => entry.file)).toEqual(["_olai/Trash.olai"])
+    expect(result.summary).toBe("empty: _olai/Trash.olai (4 records)")
   })
 
   test("references BETWEEN records in the same archive are not dependents", () => {
@@ -6209,6 +6301,52 @@ describe("typed properties, further", () => {
     // The KEY is the field, so the entry reads exactly as a `see` or an `after`
     // one beside it and names the word to re-point.
     expect(failure.message).toContain("`lane` (`agent`, lanes.olai:1)")
+  })
+
+  test("a forced emptying drops a declared `ref` value that named a deleted row", () => {
+    // The same `agent` pointer as above, and the forced answer to it: the lane
+    // keeps its title and its place, and loses the value that would name
+    // nothing. A record with other properties keeps those.
+    const held = setOf({
+      ...DECLARED,
+      "lanes.olai":
+        `{"id":"lane","ord":"a0","title":"the props lane","custom":{"agent":"grok","pr":"194"}}`,
+    }, ["briefs/pdb.md"])
+    const emptied = after(held, { op: "trash", id: "grok" })
+    const result = planned(emptied, {
+      op: "empty",
+      file: "_olai/Trash.olai",
+      force: true,
+    })
+    expect(record(fileOf(result, "lanes.olai"), "lane").custom).toEqual({ pr: "194" })
+    expect(findingsIn(judged(after(emptied, {
+      op: "empty",
+      file: "_olai/Trash.olai",
+      force: true,
+    })))).toEqual([])
+  })
+
+  test("...and a `ref` declaration whose `under` is in the Trash loses that pointer", () => {
+    // `under` is a node id the references table does not file and the refusal
+    // never names, but the validator does: trashing the roster and then
+    // deleting it would leave `agent` declared under a row nothing declares.
+    // The forced write drops the key, and a `ref` with no `under` reads its
+    // variants from the declaration's own children — of which it now has none,
+    // and no value names one.
+    const held = setOf(DECLARED, ["briefs/pdb.md"])
+    const emptied = after(held, { op: "trash", id: "roster" })
+    const result = planned(emptied, {
+      op: "empty",
+      file: "_olai/Trash.olai",
+      force: true,
+    })
+    expect(record(fileOf(result, "_olai/Properties.olai"), "prop-agent").custom)
+      .toEqual({ type: "ref" })
+    expect(findingsIn(judged(after(emptied, {
+      op: "empty",
+      file: "_olai/Trash.olai",
+      force: true,
+    })))).toEqual([])
   })
 
   test("...and a vault that declares no reference key pays no walk and refuses nothing", () => {

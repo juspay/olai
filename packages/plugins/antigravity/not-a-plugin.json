@@ -2,5 +2,9 @@
   "//mcp": "`agy` names an MCP server's tools `mcp_<server>_<tool>`, and the leg's readers are named for what they read: the MCP row's word is this wire's prefix here, not that row.",
   "mcp": {
     "src/leg.ts": 6
+  },
+  "//google": "The install page's address is on Google's own domain, `antigravity.google`: Google's word here, not that row.",
+  "google": {
+    "src/install.ts": 1
   }
 }

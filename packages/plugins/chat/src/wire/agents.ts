@@ -105,6 +105,33 @@ export const NodeAgentRow = Schema.Struct({
    * same answer, and both are "leave this one alone".
    */
   sleeps: Schema.Boolean,
+  /**
+   * WHOSE TOOLS THIS CHAT KEEPS — the vault's own restriction
+   * (`chat-read-only`), joined onto the row so the page can say in one line
+   * that this conversation changes nothing.
+   *
+   * ABSENT IS THE ORDINARY CHAT, which is nearly every row: an optional key
+   * rather than a nullable one, like `changed` and `unopened` beside it,
+   * because there is nothing for a reader to hold about a conversation that is
+   * not restricted.
+   *
+   * THE PLUGIN'S NAME RATHER THAN A FLAG, because the two facts are one: a
+   * restricted chat is restricted BECAUSE a row opened it for something, and
+   * the row that asked is the one exception
+   * (`@olai/plugin-api`'s `Conversations.open`).
+   */
+  readOnly: Schema.optionalKey(Schema.String),
+  /**
+   * WHETHER THAT CHAT READS ONLY THE LISTS (`@olai/plugin-api`'s
+   * `ReadOnly.reads`), joined beside the plugin it keeps for the same reason:
+   * the line a restricted chat draws is not the same sentence for a chat that
+   * only reads as for one that reads the directory, and a browser cannot ask
+   * the vault's declarations.
+   *
+   * ABSENT IS THE PLAIN RESTRICTION and the ordinary chat alike; it is read
+   * only where {@link NodeAgentRow.readOnly} is present.
+   */
+  readsLists: Schema.optionalKey(Schema.Boolean),
   /** {@link Forecast}, or `null` where there is none to give — `sleep: off` in
    *  this directory's settings, or a sleeper that has not read the set yet. */
   sleep: Schema.NullOr(Forecast),

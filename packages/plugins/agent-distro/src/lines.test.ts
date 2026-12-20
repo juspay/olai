@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { HarnessStatus } from "./harnesses.ts"
 import { lineOf, linesOf, lookSaid } from "./lines.ts"
-import { distroNeedsYou } from "./wire.ts"
+import { DISTRO_NEEDS, distroNeedsYou } from "./wire.ts"
 
 const held = {
   name: "opencode",
@@ -87,29 +87,32 @@ describe("how the last look ended", () => {
 
 describe("whether the row is waiting on a person", () => {
   test("nothing held asks nothing", () => {
-    expect(distroNeedsYou([])).toBe(false)
+    expect(distroNeedsYou([])).toBeNull()
   })
 
   test("an agent that is up to date, or being looked at, asks nothing", () => {
-    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "same" } }, busy: true })]))).toBe(false)
-    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "newer" } } })]))).toBe(false)
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "same" } }, busy: true })]))).toBeNull()
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "newer" } } })]))).toBeNull()
   })
 
-  test("a look that failed or was refused asks", () => {
-    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "failed", why: "offline" } } })]))).toBe(true)
-    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "refused", why: "no" } } })]))).toBe(true)
+  // ...and when it asks, it asks in ITS OWN WORDS: the panel draws whatever
+  // this answers beside the row's name, so the words are this plugin's to
+  // choose and core has none of its own to fall back on.
+  test("a look that failed or was refused asks, in this row's own words", () => {
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "failed", why: "offline" } } })]))).toBe(DISTRO_NEEDS)
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "refused", why: "no" } } })]))).toBe(DISTRO_NEEDS)
   })
 
   test("a held copy nothing replaced asks; one that was replaced does not", () => {
-    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "broken", why: "both" } } })]))).toBe(true)
+    expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "broken", why: "both" } } })]))).toBe(DISTRO_NEEDS)
     expect(distroNeedsYou(linesOf([status({ look: { at: 1, outcome: { kind: "replaced", why: "old", version: "2" } } })])))
-      .toBe(false)
+      .toBeNull()
   })
 
   test("one agent in trouble among several is enough", () => {
     expect(distroNeedsYou(linesOf([
       status({ name: "codex" }),
       status({ name: "opencode", look: { at: 1, outcome: { kind: "failed", why: "offline" } } }),
-    ]))).toBe(true)
+    ]))).toBe(DISTRO_NEEDS)
   })
 })

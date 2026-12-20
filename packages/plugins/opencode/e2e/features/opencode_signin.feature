@@ -12,7 +12,7 @@ Feature: Signing in to opencode from inside olai
   `PATH` at all.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
 

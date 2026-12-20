@@ -2,19 +2,32 @@
  * supplies only a composed generation and opaque static write reservations. */
 import type { RootedSurfaceClients } from "@kolu/surface/client"
 import type { CommitRequest, CommitResult, PushResult } from "@olai/format"
-import { liveOps, type Directory, type Ops } from "@olai/ops"
+import { type CalledFrom, liveOps, type Directory, type Ops } from "@olai/ops"
 import type { TransportSurface } from "@olai/plugin-api/transport"
 import { clientsFor, type Row } from "./bundle.ts"
 import type { Reading } from "./live-client.ts"
 import type { Vintage } from "@olai/store"
 import { Effect } from "effect"
 import { ticketing, type Tickets } from "./tickets.ts"
+import type { AttentionEntry, Restricted } from "@olai/plugin-api/services"
 
 export interface AgentBinding {
   readonly client: () => RootedSurfaceClients
   readonly root: string
   readonly vintage: Effect.Effect<Vintage | undefined>
   readonly doorAt: () => RootedSurfaceClients
+  /** Which conversation this request comes from (`./tickets.ts`'s `callerAt`). */
+  readonly callerAt: () => CalledFrom | null
+  /** WHAT THIS REQUEST'S CALLER MAY NOT CHANGE — `./tickets.ts`'s
+   *  `readOnlyAt`, read on the request's own stack for `doorAt`'s reason. */
+  readonly readOnly: () => Restricted | null
+  /** Whether a list on Now names `owner`'s `tool` among its read tools: core's
+   *  `Attention` table, read afresh on each call. */
+  readonly listed: (owner: string, tool: string) => boolean
+  /** Whether a list on Now names `owner`'s `tool` among the tools a person's
+   *  own turn may also call: the same table, the `acts` half, read afresh on
+   *  each call. */
+  readonly acted: (owner: string, tool: string) => boolean
   readonly record: (request: CommitRequest) => Effect.Effect<CommitResult>
   readonly push: Effect.Effect<PushResult>
 }
@@ -24,6 +37,8 @@ export const bindAgent = (options: {
   readonly ticket: () => string | null
   readonly directory: () => Directory | undefined
   readonly ops: () => Ops | undefined
+  /** The lists on Now as core's `Attention` table holds them now. */
+  readonly lists: () => ReadonlyArray<AttentionEntry>
 }): AgentBinding & { readonly tickets: Tickets } => {
   const { shared } = options
   const ops = liveOps(options.ops)
@@ -64,6 +79,10 @@ export const bindAgent = (options: {
       return directory ? Effect.map(directory.store.read("verified"), aged => aged.vintage) : Effect.succeed(undefined)
     }),
     doorAt: () => tickets.doorAt(panel()),
+    callerAt: () => tickets.callerAt(),
+    readOnly: tickets.readOnlyAt,
+    listed: (owner, tool) => options.lists().some((entry) => entry.plugin === owner && entry.tools?.includes(tool) === true),
+    acted: (owner, tool) => options.lists().some((entry) => entry.plugin === owner && entry.acts?.includes(tool) === true),
     record: request => ops.commit(request, "mcp"),
     push: ops.push,
   }

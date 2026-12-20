@@ -43,7 +43,7 @@ const row = (over: Partial<FleetTerminal> = {}): FleetTerminal => ({
   agentState: "thinking",
   label: "the terminal door",
   labelColor: "var(--color-fg-3)",
-  subline: { text: "the terminal door", fromAgent: true },
+  subline: { text: "the terminal door", reported: true },
   pr: null,
   recencyAt: null,
   repo: "olai",

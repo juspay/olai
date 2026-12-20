@@ -1,6 +1,6 @@
 /** Node-process policy. Machine resources continue to arrive through Env. */
 import { Duration, Effect, Schema, SchemaTransformation } from "effect"
-import { type CompactAt, MODEL_LIMIT } from "./chat.ts"
+import { type CompactAt, MODEL_LIMIT } from "@olai/plugin-api/services"
 import { DEFAULT_IDLE } from "./scoped.ts"
 
 /**
@@ -54,8 +54,8 @@ const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000,
  * A span as the milliseconds it means — `undefined` for a value that is not
  * one.
  *
- * WHOLE NUMBERS, ONE UNIT, AND THE NODE TIMER'S OWN CEILING, which is mail's
- * poll rule word for word (`olai-plugin-mail`'s `pollMillis`): a duration the
+ * WHOLE NUMBERS, ONE UNIT, AND THE NODE TIMER'S OWN CEILING, which is the
+ * Google plugin's poll rule word for word (`olai-plugin-google`'s `pollMillis`): a duration the
  * timer cannot be handed is not a duration this server can wait, and a second
  * spelling of the grammar here would be a second thing to keep in step with
  * what a person reads in the panel.
@@ -107,9 +107,10 @@ export const Config = Schema.Struct({
     Schema.annotate({ description: "How long an idle chat keeps its agent running, in milliseconds" }),
   ),
   sleep: Schema.Literals(["on", "off"]).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed("on")),
+    Schema.withDecodingDefaultKey(Effect.succeed("off")),
     Schema.annotate({
-      description: "Whether olai may tidy a chat's memory on its own clock at all — each chat still has to ask",
+      description:
+        "Whether olai may tidy a chat's memory on its own clock at all — off unless you turn it on, and each chat still has to ask",
     }),
   ),
   "sleep-after": span("sleep-after"),
@@ -153,15 +154,17 @@ export const Config = Schema.Struct({
   // the union, not one `Literals` nested in it, so the panel reads the words
   // as the list and the string arm as the typed value beside it.
   //
-  // `model-limit`, THE DEFAULT, SENDS NO NUMBER: the person's own agent
-  // settings decide, and the host variables that would override them are
-  // taken away. OFF SAYS NOTHING AND TAKES NOTHING AWAY — the agent's own
-  // settings and the host's variables decide, which is what every chat did
-  // before these settings existed. Only an engine that can be told
-  // (`@olai/plugin-api`'s `Registering.compacting`) is told; every other one
-  // is opened as it always was, whatever these say. The switch's file words
-  // (`yes`, `no`) are `@olai/plugin-api/configuration`'s, read where every
-  // leaf is read from text (`coerceLeaf`).
+  // `model-limit`, THE DEFAULT, TELLS THE ENGINE THE MODEL'S WHOLE WINDOW (a
+  // window no model has, which the engine's own answer caps at the model's
+  // own), so the agent compacts when the model's window is nearly full; a
+  // size tells the engine that size, and the host variables that would
+  // override them are taken away. OFF SAYS NOTHING AND TAKES NOTHING AWAY —
+  // the agent's own settings and the host's variables decide, which is what
+  // every chat did before these settings existed. Only an engine that can be
+  // told (`@olai/plugin-api`'s `Registering.compacting`) is told; every other
+  // one is opened as it always was, whatever these say. The switch's file
+  // words (`yes`, `no`) are `@olai/plugin-api/configuration`'s, read where
+  // every leaf is read from text (`coerceLeaf`).
   "auto-compact": Schema.Boolean.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(true)),
     Schema.annotate({
@@ -173,7 +176,7 @@ export const Config = Schema.Struct({
     Schema.withDecodingDefaultKey(Effect.succeed(MODEL_LIMIT)),
     Schema.annotate({
       description:
-        "Where a conversation is compacted: model-limit (the agent's own settings decide), 200k, or a number of thousands from 100k to 1000k.",
+        "Where a conversation is compacted: model-limit (when the model's own window is full), 200k, or a number of thousands from 100k to 1000k.",
     }),
   ),
 })

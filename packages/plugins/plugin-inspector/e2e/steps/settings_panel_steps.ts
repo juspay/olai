@@ -112,6 +112,11 @@ Then("the plugin {string} line reads {string} beside its labelled enable switch"
   assert.equal(await line.locator(".plugins-status").count(), 0)
   assert.equal(await row.locator(`${PLUGIN_SUMMARY_GONE}, ${PLUGIN_DEFAULTS_GONE}`).count(), 0)
 })
+/** The few words the panel shows beside a row's name: a core condition, or the row's own `needs`. */
+Then("the plugins panel's {string} row says {string}", async function(this: OlaiWorld, name: string, words: string) {
+  const status = this.pluginsPanel().locator(`${attr("data-pref", `plugin-${name}`)} .plugins-status`).first()
+  await this.waitUntil(async () => (await status.count()) === 1 && (await status.innerText()).trim() === words, `the ${name} row to say ${JSON.stringify(words)}`)
+})
 When("I focus the enable switch for {string}", async function(this: OlaiWorld, name: string) {
   await (await this.showPluginRow(name)).locator(selector(TESTID.pluginSwitch)).focus()
 })

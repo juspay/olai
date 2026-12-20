@@ -107,8 +107,14 @@ export const ASKS: Record<LookKind, boolean> = {
   broken: true,
 }
 
-export const distroNeedsYou = (harnesses: Harnesses): boolean =>
-  harnesses.some((one) => one.look !== null && ASKS[one.look.kind])
+/** The few words the plugins panel draws beside this row when one of the
+ *  looks above asks: a look that failed, a copy refused and a held copy
+ *  nothing replaced all leave a person the same job — go and look at what this
+ *  machine holds — and the row's own body names the agent and says why. */
+export const DISTRO_NEEDS = "Needs a look"
+
+export const distroNeedsYou = (harnesses: Harnesses): string | null =>
+  harnesses.some((one) => one.look !== null && ASKS[one.look.kind]) ? DISTRO_NEEDS : null
 
 export const surface = defineSurface({
   cells: {

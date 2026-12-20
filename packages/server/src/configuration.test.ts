@@ -3,6 +3,8 @@ import { expect, test } from "bun:test"
 import { Effect, Deferred, Exit, Fiber, Scope, SubscriptionRef, Schema } from "effect"
 import { ROWS } from "@olai/bundle"
 import { mountBundle, patchBundleRow, provide } from "@olai/bundle/bundle"
+import { isRegular } from "@olai/format"
+import { readingOf, setOf } from "@olai/format/testlib"
 import { ConfigurationSource, Ops as WriteDoor, openPlugins } from "@olai/plugin-api/services"
 import type { Configuration } from "@olai/plugin-api/configuration"
 import { followConfiguration } from "./configuration.ts"
@@ -130,6 +132,30 @@ test("configure has no session fallback and preserves broken files", () => bench
   yield* withdraw
   expect((yield* Effect.flip(policy.configure("git", "commit", "auto"))).message).toBe("Settings can be edited when the configuration reader is running")
   expect(writes).toBe(0)
+})))
+
+/**
+ * A ROW FILED UNDER THE WORD ITS PLUGIN HAD is the same row, so changing a
+ * setting writes a property onto it and creates no second row.
+ */
+test("configure edits the row a person filed under the word the plugin had", () => bench(({ plugins, policy, publish }) => Effect.gen(function*() {
+  const writes: unknown[] = []
+  yield* provide(plugins.host, WriteDoor, () => ({ gate: { run: (request: unknown) => Effect.sync(() => { writes.push(request); return { rev: 2 } }) } } as unknown as WriteDoor))
+  const file = "_olai/Settings.olai"
+  const nodes = readingOf(setOf({ [file]: JSON.stringify({ id: "old-now", title: "dashboard", ord: "a0", custom: { on: "no" } }) }))
+    .derived.nodes.filter(isRegular)
+  yield* publish({
+    revision: 2,
+    file,
+    nodes,
+    rows: new Map([["now", { on: false, config: {}, values: [], node: { id: "old-now", file } }]]),
+  })
+  yield* until(() => policy.current()?.revision === 2)
+  const press = yield* Effect.forkChild(policy.configure("now", "every", "2h"))
+  yield* until(() => writes.length === 1)
+  yield* publish(publication(3))
+  expect(yield* Fiber.join(press)).toBe(true)
+  expect(writes[0]).toEqual({ op: "prop", id: "old-now", key: "every", value: "2h" })
 })))
 
 test("policy edits create missing namespaces and section children atomically, and default deletes the leaf", async () => {

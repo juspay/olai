@@ -155,6 +155,60 @@
 #     the roster is on an open wire; olai's `wire.ts` awaits it as before. No
 #     exported signature changed. https://github.com/juspay/kolu/pull/2478
 #
+#   * PR #2493 — `resolve` is told whether the command changes anything
+#     (`resolve(values, request)`, `request.mutates`), so a host may refuse a
+#     write that named no server as a usage error instead of dialling a default;
+#     `--json` is accepted by every command. A host endpoint flag named `json`
+#     is refused at build. `olai surface` rests on all three.
+#     https://github.com/juspay/kolu/pull/2493
+#
+#   * PR #2495 — a message of the OTHER opener waits in the harness, unsent,
+#     until every turn ahead of it has ended and that ending has been reported
+#     through `onChange({kind: "turn"})`: a person's message behind a turn
+#     olai started goes out after olai has processed that turn's end, and a
+#     turn olai starts behind a person's does the same in reverse. The row is
+#     marked `queued` while it waits, `cancel` reaches only the turns at the
+#     agent, and a waiting turn whose conversation ends is marked `refused`.
+#     `packages/plugins/chat/src/chat.ts`'s `personTurn` reads the turn in
+#     flight from that row, and `send` lets the words wait rather than steer
+#     them into olai's own turn. No new option, verb or exported signature.
+#     https://github.com/juspay/kolu/pull/2495
+#
+#   * PR #2497 — the Claude adapter is claude-agent-acp 0.117.1 (from 0.81.2).
+#     It asks Claude Code for the context window when a session starts, so the
+#     limit chat draws is right from the first reply. A steer is taken in at
+#     the turn's next step instead of cutting the turn off, a steer into a
+#     session that has held a queued message is answered (the harness's latch
+#     is gone), a cancel also ends the prompts queued behind the turn, and a
+#     typed `/clear` is refused. It compacts a conversation left idle on a
+#     one-hour cache, which olai leaves as the adapter ships it.
+#     `compactingAt` sends its settings in the `--settings` flag. A person's
+#     own Claude Code must be 2.1.328 or newer.
+#     https://github.com/juspay/kolu/pull/2497
+#
+#   * PR #2499 — a tab's missed liveness check drops nothing by itself: the
+#     link tries a second connection and replaces the first only when the
+#     second is answered while the first stays silent. `packages/tests`'
+#     `support/wire_hold.ts` models a silent socket that way.
+#     https://github.com/juspay/kolu/pull/2499
+#
+#   * PR #2501 — `@kolu/acp-claude`'s `compactingAt` also takes
+#     `"model-limit"`, its `compacts` is one function of the model's window,
+#     and `REPORTING_COMPACTION` and the picker's `windowIn` are gone: Claude
+#     Code reports the running model's window on `usage_update`. olai calls
+#     `compactingAt` with a number and reads its own point off the window it
+#     told (`packages/plugins/claude/src/server.ts`), so nothing here moved.
+#     https://github.com/juspay/kolu/pull/2501
+#
+#   * PR #2502 — each choice of a question (`AskChoice` in `@kolu/acp/wire`)
+#     carries `preview`, the text the Claude adapter puts under an option's
+#     `_meta["_claude/askUserQuestionOption"]`, or `null`; a saved choice
+#     without the key decodes to `null`. kolu's adapter build also sends the
+#     "Other" box's question marker to every client. Chat's question form
+#     draws the preview under the options (`AskControl.tsx`, which option by
+#     `askPreview.ts`).
+#     https://github.com/juspay/kolu/pull/2502
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.

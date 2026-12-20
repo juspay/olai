@@ -60,6 +60,22 @@ Then("the unclaimed file {string} is absent and refused by the outline tool", as
   assert.equal(JSON.stringify(index).includes(file), false)
   assert.equal(await this.wholeWindow().getByTestId(TESTID.sidebarFiles).locator(attr("data-file", file)).count(), 0)
 })
+/** The names a served folder holds, AS THE DISK SPELLS THEM. Read off the
+ *  listing rather than asked one name at a time, because on a file system that
+ *  sets capitals aside `UPPER.md` "exists" wherever `UPPER.MD` does — and the
+ *  claim is that a save wrote the file that was opened and minted no twin. */
+Then("the served folder {string} holds exactly the files {string}", async function(this: OlaiWorld, folder: string, names: string) {
+  const expected = names.split(",").map(name => name.trim()).sort()
+  let held: ReadonlyArray<string> = []
+  // Waited for, since a save lands a moment after the page says so; then
+  // asserted on the LAST listing read, so a failure names what the folder held
+  // when the wait gave up rather than when it began.
+  await this.waitUntil(async () => {
+    held = readdirSync(join(this.scratch(), folder)).sort()
+    return JSON.stringify(held) === JSON.stringify(expected)
+  }, `the folder ${folder} to hold exactly ${expected.join(", ")}`).catch(() => undefined)
+  assert.deepEqual(held, expected)
+})
 Then("the directory reports both ambiguous Trash convention files", async function(this: OlaiWorld) {
   await this.waitUntil(async () => {
     // A finding blaming files is on those files' read refusal, not the

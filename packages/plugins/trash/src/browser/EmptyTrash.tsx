@@ -29,15 +29,19 @@
  * a fact about the query, and the page already keeps that division for its
  * "The Trash is empty." sentence (`./TrashPage.tsx`).
  *
- * **WHAT IT SENDS IS ONE EDIT.** `emptyTrash` carries nothing at all: which
- * archives there are and which hold anything is read where the write is judged
- * (`@olai/server`'s `edit.ts`), so this control cannot empty a stale list. The
- * refusal — an archive something still points into, an archive that would not
- * parse — comes back in the ops layer's own words and lands in the line below,
- * verbatim, like every other refusal a person meets in this app.
+ * **WHAT IT SENDS IS ONE EDIT**, and the fields it adds are the two a confirm
+ * makes honest: the count it showed (`was`), and — after a refusal — the
+ * `force` that answers it. Which file is the trash, and whether it holds
+ * anything, is read where the write is judged (`@olai/server`'s `edit.ts`), so
+ * this control cannot empty a stale list. The refusal — a record outside still
+ * pointing in, a trash that would not parse — comes back in the ops layer's
+ * own words and lands in the line below, verbatim, like every other refusal a
+ * person meets in this app. The one refusal with an answer of its own draws
+ * **Empty anyway** beside the control: it says the links may go with the rows,
+ * and the ops layer retires them in the same write.
  */
 import { TESTID } from "olai-plugin-trash/testids"
-import { Match,Show,Switch } from "solid-js"
+import { createEffect,createSignal,Match,Show,Switch } from "solid-js"
 
 import { createConfirming } from "@olai/web/client/confirming.ts"
 import { ALARM_PILL,QUIET_PILL } from "@olai/web/client/pill.ts"
@@ -78,22 +82,44 @@ export function EmptyTrash(props: {
    *  agreeing to a sentence that has stopped being true. */
   const confirm = createConfirming(going)
 
-  const empty = async () => {
+  /** THE COUNT THE LAST ATTEMPT CARRIED, when it was refused — the sentence
+   *  somebody read, kept so the force that answers it can carry the very same
+   *  number. It is not the line's lifetime: the sentence says WHY in the ops
+   *  layer's words, and this says the page heard it and has something to add. */
+  const [refused, setRefused] = createSignal<number | undefined>(undefined)
+
+  // The offer is about a sentence somebody read. A trash that moved under it
+  // is a different answer, so the offer goes with the question — the same rule
+  // `../confirming.ts` keeps, asked of the thing this one is about.
+  createEffect(
+    () => going(),
+    () => {
+      setRefused(undefined)
+    },
+    { defer: true, name: "trash.force.disarm" },
+  )
+
+  const empty = async (was: number, force: boolean) => {
     confirm.begin()
-    // THE COUNT TRAVELS WITH THE WRITE, and it is read here rather than
-    // remembered from when the question went up — which is the same value,
-    // because a count that moved took the question down with it
-    // (`../confirming.ts`). What it buys is the frames AFTER this: a write is
-    // re-planned against a newer snapshot when the store moves under it, so
-    // without the number a record archived in between is one the retry deletes
-    // under a sentence that named a smaller one. The ops layer checks it on
-    // every attempt.
+    setRefused(undefined)
+    // THE COUNT TRAVELS WITH THE WRITE, forced or not — `force` answers the
+    // pointer guard and nothing else, and a trash that moved under the
+    // question is still a trash nobody agreed to this number of. The FORCED
+    // press sends the count the refused sentence named ({@link refused}),
+    // never a newer reading: the guard it bypasses must not also swallow the
+    // one about the number.
     //
     // The answer is handed straight through: a refusal is the ops layer's own
     // sentence and a landed write may have a nudge, and `say` reads
     // `undefined` as "nothing to report" rather than as a sentence.
-    const answer = await applying({ verb: "emptyTrash", was: going() }, undo().record)
+    const answer = await applying(
+      { verb: "emptyTrash", was, ...(force ? { force: true } : {}) },
+      undo().record,
+    )
     confirm.done()
+    setRefused(
+      !force && answer?.tone === "alarm" && going() === was ? was : undefined,
+    )
     say(answer)
   }
 
@@ -116,7 +142,7 @@ export function EmptyTrash(props: {
                 type="button"
                 class={`${ALARM_PILL} cursor-pointer`}
                 data-testid={TESTID.trashEmptyVerb}
-                onClick={() => void empty()}
+                onClick={() => void empty(going(), false)}
               >
                 Empty trash
               </button>
@@ -139,12 +165,37 @@ export function EmptyTrash(props: {
                 class={`${QUIET_PILL} cursor-pointer`}
                 data-testid={TESTID.trashEmptyVerb}
                 disabled={confirm.where() === "working"}
-                onClick={() => confirm.ask()}
+                onClick={() => {
+                  setRefused(undefined)
+                  confirm.ask()
+                }}
               >
                 Empty trash
               </button>
             </Match>
           </Switch>
+          {/* AFTER A REFUSAL, the page offers the one answer a person can give
+              to the guard the ops layer just named: the alarm names every
+              record still pointing in, and this says the links may go. It
+              carries the count the REFUSED attempt carried, never a newer
+              reading, so a forced press cannot widen the delete; and a refusal
+              force cannot answer — a file that will not parse, a count that
+              moved — simply comes back, in the same words. What the force does
+              is narrow: the deleted rows' pointers go, and every other field
+              of every outside row stays. */}
+          <Show when={refused() !== undefined}>
+            <button
+              type="button"
+              class={`${ALARM_PILL} cursor-pointer`}
+              data-testid={TESTID.trashEmptyForce}
+              onClick={() => {
+                const was = refused()
+                if (was !== undefined) void empty(was, true)
+              }}
+            >
+              Empty anyway
+            </button>
+          </Show>
         </div>
       </Show>
       {/* OUTSIDE the `Show` above, and that is the bug this placement fixes

@@ -10,6 +10,7 @@ export const TESTID = {
   trashSaid: "trash-said",
   trashEmpty: "trash-empty",
   trashEmptyVerb: "trash-empty-verb",
+  trashEmptyForce: "trash-empty-force",
   trashEmptyConfirm: "trash-empty-confirm",
   trashEmptyCancel: "trash-empty-cancel",
   trashPageSaid: "trash-page-said",

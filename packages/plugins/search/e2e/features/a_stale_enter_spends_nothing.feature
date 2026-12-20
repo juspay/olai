@@ -77,7 +77,7 @@ Feature: A stale Enter is claimed and spends nothing
     Given I open the outline "house.olai"
     When I press the palette shortcut
     And I retype the palette as "agenda" and press Enter at once
-    Then the address is "/agenda"
+    Then the address is "/now/agenda"
     And there should be no page errors
 
   Scenario: The @ list writes nothing for a row the word has moved past

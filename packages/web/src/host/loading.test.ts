@@ -42,7 +42,7 @@ test("recovery changes only the failed entry URL and retains the recovered modul
 })
 
 
-test("a failed retry requires reload without repeatedly importing its cached dependency graph", async () => {
+test("a failed retry requires reload and does not make a third attempt", async () => {
   const dependency = new Error("dependency fetch failed")
   let retries = 0
   const load = retryableModule(async () => { throw dependency }, () => "/entry.js", async () => {

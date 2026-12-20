@@ -1,7 +1,7 @@
 import { TESTID } from "@olai/bundle/testids"
 import * as assert from "node:assert";
 import { Given, Then, When } from "@cucumber/cucumber";
-import { BROWSER_MODULES_ID, selector } from "@olai/web/testlib"
+import { BOOT_NOTICE_NAME, BROWSER_MODULES_ID, selector } from "@olai/web/testlib"
 import type { OlaiWorld } from "../support/world.ts";
 
 const refused = new WeakMap<OlaiWorld, { url: string; requests: number }>();
@@ -47,11 +47,10 @@ const retryInPanel = (world: OlaiWorld) =>
 /** The host's own card when the renderer itself cannot start: `olai couldn't
  *  start`, the reason, and `Try again` (or `Reload page` once a retry cannot
  *  help). Plain DOM, drawn with no renderer at all (`host/boot-status.ts`). */
-const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: "olai couldn't start" });
+const startupCard = (world: OlaiWorld) => world.wholeWindow().getByRole("alert", { name: BOOT_NOTICE_NAME });
 
-/** Where a retry cannot help — the failed module is cached — the offer becomes
- *  a reload: `Reload page` on the startup card, or `Reload` in the failed
- *  row's detail in the plugins panel. */
+/** Where a retry still fails the offer becomes a reload: `Reload page` on the
+ *  startup card, or `Reload` in the failed row's detail in the plugins panel. */
 const reloadOffer = (world: OlaiWorld) =>
   world.wholeWindow().getByRole("button", { name: /^Reload( page)?$/ }).first();
 
@@ -156,16 +155,26 @@ When("the static dependency can be fetched again", function (this: OlaiWorld) {
   this.errors = this.errors.filter((error) => error !== expected);
 });
 
-Then("browser recovery offers a reload for the cached dependency failure", async function (this: OlaiWorld) {
+Then("browser recovery offers a reload after the retry still fails", async function (this: OlaiWorld) {
   await reloadOffer(this).waitFor({ state: "visible" });
   await this.wholeWindow().getByRole("button", { name: "Try again", exact: true }).waitFor({ state: "detached" });
-  assert.equal(dependencyFailures.get(this)?.requests, 1, "retrying an entry cannot refetch its cached failed dependency");
 });
 
 When("I reload using browser recovery", async function (this: OlaiWorld) {
+  const record = dependencyFailures.get(this);
+  assert.ok(record?.available, "the dependency must be reachable before a reload can recover it");
+  const attempted = record.requests;
   await Promise.all([
     this.page.waitForEvent("load"),
     reloadOffer(this).click(),
   ]);
-  await this.waitUntil(async () => dependencyFailures.get(this)?.requests === 2, "a new document to refetch the previously failed dependency");
+  await this.waitUntil(async () => record.requests > attempted, "a new document to refetch the previously failed dependency");
+});
+
+/** THE PAGE'S OWN ACCOUNT of why it has not opened — the same words a timed-out
+ *  `I open the app` adds to its error (`world.whatThePageHad`), asked
+ *  directly, so a scenario need not wait out the time limit to read them. */
+Then("the page's account of why it has not opened says {string}", async function (this: OlaiWorld, said: string) {
+  const account = await this.whatThePageHad();
+  assert.ok(account.includes(said), `the account does not say ${JSON.stringify(said)}:\n${account}`);
 });

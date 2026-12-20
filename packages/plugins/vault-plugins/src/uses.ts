@@ -53,6 +53,7 @@ const DOORS: Readonly<Record<string, string>> = {
   Surfaces: "Puts members of its own on the wire",
   Deliveries: "Speaks into your agent conversations",
   Wakes: "Can wake a conversation",
+  Attention: "Puts what is waiting on you on the Now page",
   Clock: "Reads the time",
   Env: "Reads this server's environment",
   LocalState: "Remembers things between restarts",

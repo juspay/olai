@@ -259,6 +259,13 @@ export const openDynamic = (
    * the honest default.
    */
   conversations: () => plugins.Conversations | undefined = () => undefined,
+  /**
+   * THE WORD A ROW HAS NOW, for a word it had — `Bundle.current`. A folder
+   * under an old word would share that row's settings node, so it is a fault
+   * like a built row's own name (`./source.ts`'s `faultOf`). The identity is
+   * the answer where no bundle is behind the runtime (every bench here).
+   */
+  current: (word: string) => string = (word) => word,
 ): DynamicRuntime => {
   /** WHAT CAME OF THE LAST ATTEMPT AT EACH WORD — see {@link Started}. */
   const started = new Map<string, Started>()
@@ -490,7 +497,7 @@ export const openDynamic = (
         rowOf(one, started.get(one.name), report.get(one.name), approvedSource.get(one.name), checkedBuilds.get(one.name), chats.has(itemKey(readmeItem(one.name))), asking))
     },
     names: () => seen.map((one) => one.name),
-    follow: (reading) => follow(reading === null ? [] : definedIn(reading, built)),
+    follow: (reading) => follow(reading === null ? [] : definedIn(reading, built, current)),
     chunk: (path) => {
       for (const one of started.values()) {
         if (!one.up) continue

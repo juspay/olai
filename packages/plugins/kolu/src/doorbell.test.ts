@@ -119,7 +119,7 @@ const row = (
   agentState,
   label,
   labelColor: "",
-  subline: { text: "", fromAgent: true },
+  subline: { text: "", reported: true },
   pr: null,
   recencyAt: null,
   repo,

@@ -12,5 +12,12 @@
   },
   "vault": {
     "src/server.ts": 9
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/contracts/reading.ts": 1,
+    "src/contracts/ui/Result.tsx": 4,
+    "src/matcher.ts": 2,
+    "src/server.ts": 2
   }
 }

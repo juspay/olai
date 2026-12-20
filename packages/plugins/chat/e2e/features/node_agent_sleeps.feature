@@ -11,10 +11,11 @@ Feature: A node agent tidies its own memory when nobody is looking
 
   These scenarios hold the four things a person could check: the row in the
   transcript, the memo on the node, the commit in the log, and the one thing a
-  sleep must never do, which is wake somebody. The spans are the scenario's own
-  (`@sleep-fast` writes them into the chat row, the same words an operator would
-  write), because the product's are hours — and `@sleep-off` writes the pass's
-  own switch into the same row before the server boots.
+  sleep must never do, which is to wake somebody. The spans are the scenario's
+  own (`@sleep-fast` writes them into the chat row, the same words an operator would
+  write, and turns the pass on there), because the product's are hours and the pass
+  is off until a person turns it on — and `@sleep-off` writes the pass off in the
+  same row before the server boots.
 
   The fake agent's behaviour is chosen by marker files rather than by anything
   said to it: the pass always sends the same words, so there is no verb a
@@ -31,11 +32,22 @@ Feature: A node agent tidies its own memory when nobody is looking
   (250 ms here) and take an ordinary turn before. Every scenario below therefore
   writes its marker first and moves the memory after it.
 
-  AND NOTHING IS TIDIED UNTIL SOMEBODY ASKS. The pass is opt-in per chat, off by
-  default, so a scenario that wants the LOOP to pick a node up turns that node's
-  sleep on first — through the row-menu verb a person presses, never by writing
-  the property from the fixture — and the two scenarios that are about the mark
-  being absent or taken off say so themselves.
+  THE MARK AND THE NEWS ARE TWO WRITES TO ONE FILE, and the press that sets the
+  mark returns before the server's write. So a scenario that turns sleep on from
+  the row menu waits for the mark to land before it moves the memory (`the vault
+  node <node> has property "chat-agent-sleep" holding "on"`). Without that order
+  either write can land last: if the harness's rewrite lands last the mark is
+  lost and the item says `unmarked`; if the server's write lands last the moved
+  rows are lost, the mark stays, and the item says `unchanged` — the one that
+  failed in CI.
+
+  AND NOTHING IS TIDIED UNTIL SOMEBODY ASKS, twice over: the pass is off in the
+  directory's settings until a person turns it on, and off per chat until that
+  chat is marked. A scenario that wants the LOOP to pick a node up therefore has
+  both switched on — the directory switch by `@sleep-fast`, the chat's own
+  through the row-menu verb a person presses, never by writing the property from
+  the fixture — and the two scenarios that are about the mark being absent or
+  taken off say so themselves.
 
   @scratch:chat @git:repo
   Scenario: A node agent whose memory moved sleeps, and the pass is one commit
@@ -119,6 +131,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     When the next sleep asks a question
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     Then the sleep's question is waiting
     And the sleep pass has had its chance
@@ -158,6 +171,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # WHICH HALF, if this ever fails: the marker is one shot, so a pass stopped
     # after it was read leaves the next one an ordinary turn and no refused call
@@ -192,6 +206,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     And the quiet window is given its full run
     # THE PASS IS MID-TURN, so the item says so rather than "due": a person looking
@@ -241,6 +256,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # THE PASS IS MID-TURN: the fake holds its turn open, so the permit is held
     # and this node's turn is marked as olai's own.
@@ -273,6 +289,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     Then the node agent "install" has been tidied
     # A PERSON STOPS IT, which is the one press the pass must not read as a
@@ -303,6 +320,7 @@ Feature: A node agent tidies its own memory when nobody is looking
     And the node agent's fold is ready
     And I open the node menu of "install"
     And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
     And the memory under "install" has moved
     # BOTH REFUSED, in the fence's own words — and the pass still finishes: what
     # it was asked to do was inside the subtree.

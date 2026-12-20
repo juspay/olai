@@ -4,6 +4,8 @@
 import { createSignal, Loading, onCleanup, Show } from "solid-js"
 
 import type { Navigation } from "olai-plugin-navigation/contract"
+import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { contextMenuKey } from "./menuKey.ts"
 import { targetOf } from "olai-plugin-navigation/routing"
 import { workspaceFor, type Workspace } from "olai-plugin-navigation/workspace"
 
@@ -17,6 +19,7 @@ export function LinkMenu(props: { readonly tabs: TabsState; readonly router: Nav
     readonly y: number
     readonly anchor: HTMLAnchorElement
     readonly workspace: Workspace
+    readonly opening: MenuOpening
   } | null>(null)
 
   const onContextMenu = (event: MouseEvent) => {
@@ -34,7 +37,12 @@ export function LinkMenu(props: { readonly tabs: TabsState; readonly router: Nav
     // one fetch and took it away again — a flicker, which Solid counts
     // (FALLBACK_FLASH). The press asks for the chunk; the panel goes up when
     // there is something to draw in it.
-    const at = { x: event.clientX, y: event.clientY, anchor, workspace: workspaceFor(target.destination) }
+    const at = {
+      x: event.clientX, y: event.clientY, anchor, workspace: workspaceFor(target.destination),
+      // Only the context-menu key's `contextmenu` has no button (`button` −1;
+      // the mouse's right-click says 2) — `./menuKey.ts` holds the measurement.
+      opening: contextMenuKey(event) ? "first" as const : "pointer" as const,
+    }
     void PointMenu.preload().then(() => setOpen(at))
   }
   document.addEventListener("contextmenu", onContextMenu)
@@ -42,7 +50,7 @@ export function LinkMenu(props: { readonly tabs: TabsState; readonly router: Nav
 
   return (
     <Show when={open()} keyed>{(at) =>
-      <Loading><PointMenu x={at.x} y={at.y} label="Link menu" close={() => setOpen(null)} entries={[
+      <Loading><PointMenu x={at.x} y={at.y} label="Link menu" opening={at.opening} close={() => setOpen(null)} entries={[
         { label: "Open", run: () => at.anchor.isConnected ? at.anchor.click() : props.router.open(at.workspace) },
         { label: "Open in new tab", run: () => props.tabs.open(at.workspace, { behind: true }) },
       ]} /></Loading>

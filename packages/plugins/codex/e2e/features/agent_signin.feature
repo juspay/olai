@@ -7,7 +7,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: A conversation refused for want of a signature is signed in to and opened
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I rewrite "lanes.olai" as:
       """
@@ -45,7 +45,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: The agent line says which account the agent is signed in as
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     When I open the "codex" agent on node "lane-fresh"
@@ -65,7 +65,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: An account switched elsewhere is what the next turn runs as
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     When I open the "codex" agent on node "lane-fresh"
@@ -86,7 +86,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: Backing out of a device-code sign-in leaves nothing running
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     When I open the "codex" agent on node "lane-fresh"
@@ -110,7 +110,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: A device-code sign-in stops with the agent it belongs to
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     When I open the "codex" agent on node "lane-fresh"
@@ -135,7 +135,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: A signature the agent wanted mid-conversation is asked for and given
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     When I open the "codex" agent on node "lane-fresh"
@@ -153,7 +153,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: Chats plus keeps an auth-refused new conversation visible until it opens
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     And the agent needs a sign-in
@@ -179,7 +179,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: A stored Codex chat resumes its own session after signing in
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     And the agent needs a sign-in
@@ -198,7 +198,7 @@ Feature: Signing in to Codex from inside olai
 
   @signin
   Scenario: Starting Codex on an untouched node offers sign-in before a session exists
-    Given I open the app
+    Given I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     And the agent needs a sign-in
@@ -226,7 +226,7 @@ Feature: Signing in to Codex from inside olai
   @signin
   Scenario: An auth-refused fresh start retries new instead of resuming a stored chat
     Given the harness keeps distinct sessions on disk
-    And I open the app
+    And I open the outline "backlog.olai"
     And I show the done nodes
     And I open the outline "lanes.olai"
     When I open the "codex" agent on node "lane-fresh"

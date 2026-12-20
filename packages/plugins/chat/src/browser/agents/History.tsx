@@ -1,4 +1,5 @@
 import { createMemo, For, Show, untrack } from "solid-js"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { Schema } from "effect"
 import { SessionInfo } from "olai-plugin-chat/wire"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
@@ -52,7 +53,7 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
   const count = () => past().every(one => one.messageCount !== null) ? past().reduce((sum, one) => sum + (one.messageCount ?? 0), 0) : null
   return <div class="relative flex flex-wrap items-center gap-2 border-b border-rule px-3 py-1.5 text-caption text-muted">
     <span class="font-semibold uppercase tracking-[0.08em]">Chat</span><span class="h-px min-w-2 flex-1 bg-rule" />
-    <button type="button" ref={picker.setTrigger} class="hover:text-ink"
+    <button type="button" ref={picker.setTrigger} class={`hover:text-ink ${TARGET} md:min-h-0`}
       data-testid={TESTID.chatSessions} data-count={past().length + 1} aria-expanded={picker.open() ? "true" : "false"} onClick={picker.toggle}>
       <Show when={isPast()} fallback={<>
         <Show when={whenOf(props.chat.state().session?.updatedAt ?? null)}>{date => <>Last {date()} · </>}</Show>
@@ -62,7 +63,7 @@ export function History(props: { readonly chat: Chat; readonly node: string }) {
       </Show>
     </button>
     <Show when={isPast() && agent()?.session}>{session =>
-      <button type="button" class="hover:text-ink" data-session-id={session()}
+      <button type="button" class={`hover:text-ink ${TARGET} md:min-h-0`} data-session-id={session()}
         onClick={() => { picker.shut(); const row = agent(); if (row?.session) props.chat.loadSession(row.engine, row.session) }}>Back to current chat ↩</button>
     }</Show>
     <Show when={picker.open()}>

@@ -12,6 +12,7 @@ import { For, onCleanup, Show } from "solid-js"
 
 import { MENU_ITEM, MENU_PANEL } from "@olai/ui-primitives/menu.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
+import { focusMenuAfterMount, type MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { topmostWhileOpen } from "@olai/web/client/topmost.ts"
 
 import { TESTID } from "./testids.ts"
@@ -24,6 +25,10 @@ export default function PointMenu(props: {
   readonly x: number
   readonly y: number
   readonly label: string
+  /** How the menu was asked for: a mouse's right-click, or the keyboard's
+   *  context-menu key, which wants the caret on the first entry
+   *  (`@olai/web/client/menu-focus.ts`). */
+  readonly opening: MenuOpening
   readonly entries: ReadonlyArray<MenuEntry>
   readonly close: () => void
 }) {
@@ -34,6 +39,9 @@ export default function PointMenu(props: {
   // ON THE STACK DIRECTLY, like chat's engine menu: its dismissal gestures are
   // Kobalte's, so it joins without `dismissOn`.
   const topmost = topmostWhileOpen(() => true)
+  // Drawn only while it is open (`Strip.tsx` and `Links.tsx` own the `<Show>`),
+  // so the shown test is this component's own life.
+  const focusAfterMount = focusMenuAfterMount(() => true)
   const { x, y } = props
   return <DropdownMenu open modal={false} placement="bottom-start" gutter={0}
     getAnchorRect={() => ({ x, y, width: 0, height: 0 })}
@@ -41,7 +49,7 @@ export default function PointMenu(props: {
     <DropdownMenu.Portal mount={portal}>
       <DropdownMenu.Content class={`${MENU_PANEL} ${LAYER.over}`} aria-label={props.label}
         data-testid={TESTID.tabsMenu}
-        ref={(element) => queueMicrotask(() => { if (element.isConnected) element.focus({ preventScroll: true }) })}
+        ref={element => focusAfterMount(element, props.opening)}
         onCloseAutoFocus={(event) => event.preventDefault()}>
         <For each={props.entries}>{(entry) =>
           <Show when={"label" in entry ? entry : undefined} fallback={<DropdownMenu.Separator class="my-1 border-0 border-t border-rule" />}>

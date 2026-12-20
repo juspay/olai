@@ -301,9 +301,10 @@ export const mountBundle = (
   yield* provide(host, BundleModules, () => ({
     read: Effect.promise(() => Promise.all(ROWS.map(async (row) => {
       const exports = await importByName(row.name)
-      if (row.slots === undefined) return { name: row.id, exports }
+      const formerly = row.formerly === undefined ? {} : { formerly: row.formerly }
+      if (row.slots === undefined) return { name: row.id, exports, ...formerly }
       const door = await import(row.slots) as { readonly slotContracts?: unknown }
-      return { name: row.id, exports: { ...exports as object, slots: door.slotContracts } }
+      return { name: row.id, exports: { ...exports as object, slots: door.slotContracts }, ...formerly }
     }))),
   }))
   // The schema supplies policy defaults to the current roster too. This is a

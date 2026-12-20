@@ -330,13 +330,15 @@ test("a row's line is marked in exactly the module that reads it and the tree th
 // for the heading, `OutlinePage.tsx` for the row). A sixth file spelling it is
 // a new reader, which is a new answer to "which page is this in".
 // The portalled link preview carries its anchor’s pane into nested navigation.
-// Navigation's own self-drawn plugin page host draws a pane like any page.
+// Navigation's own self-drawn plugin page host draws a pane like any page, and
+// so does its front-page host, which draws whatever page `/` is.
 test("a pane's index is drawn by the workspace and read where two panes must be told apart", () => {
   expect(filesSpelling(/data-pane/)).toEqual([
     "plugins/layout/src/pane/Panes.tsx",
     "plugins/link-preview/src/browser.tsx",
     "plugins/markdown/src/browser/BodyPage.tsx",
     "plugins/markdown/src/browser/PageView.tsx",
+    "plugins/navigation/src/FrontPage.tsx",
     "plugins/navigation/src/PageView.tsx",
     "plugins/navigation/src/SelfDrawnPage.tsx",
     "plugins/navigation/src/routing.tsx",
@@ -464,6 +466,31 @@ test("only the chunked menu names @kobalte/core's dropdown-menu", () => {
     // (that file's own header argues it).
     "plugins/vault-plugins/src/browser/page/MorePanel.tsx"
   ])
+})
+
+// WHERE THE CARET GOES WHEN A MENU OPENS, ONE DOOR. Every menu used to put it
+// on its own content by hand, in the content's `ref`, and each spelling
+// carried the same knowledge of when Kobalte runs its own deferred focus — so
+// the knowledge lived in as many files as there were menus, and the four that
+// forgot it opened with a keyboard and left `Enter` doing nothing. The files
+// below are the ones that draw a Kobalte menu content; all of them take the
+// caret from `web/src/client/menu-focus.ts`, and none reaches for `.focus` in
+// an element's `ref` itself. A seventh menu written the old way is red here
+// rather than silently the one menu a keyboard cannot use.
+const MENU_CONTENT = /DropdownMenu\.(?:Sub)?Content\b/
+test("a menu's open focus comes from one door", () => {
+  const menus = SOURCES.filter(one => /@kobalte\/core\/dropdown-menu/.test(one.code) && MENU_CONTENT.test(one.code))
+  expect(menus.map(one => one.file)).toEqual([
+    "plugins/chat/src/browser/agents/ChatRowPanel.tsx",
+    "plugins/chat/src/browser/agents/EngineMenu.tsx",
+    "plugins/files/src/NewMenu.tsx",
+    "plugins/outlines/src/browser/menu/Dropdown.tsx",
+    "plugins/outlines/src/browser/menu/Panel.tsx",
+    "plugins/tabs/src/Menu.tsx",
+    "plugins/vault-plugins/src/browser/page/MorePanel.tsx",
+  ])
+  expect(menus.filter(one => !one.code.includes("@olai/web/client/menu-focus.ts")).map(one => one.file)).toEqual([])
+  expect(menus.filter(one => /ref=\{[^}]*\.focus\s*\(/.test(one.code)).map(one => one.file)).toEqual([])
 })
 
 // And the other edge, which is the way the first one would be undone without
@@ -927,7 +954,8 @@ test("no edge is drawn as a shadow", () => {
 // meanings in this tree and a regex cannot tell them apart honestly:
 //
 //   - a PROP named `title` that is content. `NodeTitle`, `NodeLine`,
-//     `DropRef` and `TrashPage`'s row all take the node's own words under
+//     `DropRef`, `TrashPage`'s row and the journal's Agenda part (handing
+//     outlines' title seat a row's words) all take the node's own words under
 //     that name, which is what the records call them.
 //   - `<iframe title>`, which is a frame's ACCESSIBLE NAME rather than a
 //     tooltip, and is required (`hypertext`).
@@ -943,6 +971,7 @@ test("the title attribute is left only where it is not a tooltip", () => {
   expect(filesSpelling(/\stitle=/)).toEqual([
     "plugins/chat/src/browser/chat/Model.tsx",
     "plugins/hypertext/src/browser/Hypertext.tsx",
+    "plugins/journal/src/browser/agenda/Part.tsx",
     "plugins/outlines/src/browser/Breadcrumbs.tsx",
     "plugins/outlines/src/browser/DatedRow.tsx",
     "plugins/outlines/src/browser/LinkPreview.tsx",

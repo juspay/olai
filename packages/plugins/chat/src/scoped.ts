@@ -5,9 +5,9 @@
 
 import { BusyFailure, type NodeAgent, type NodeAgents, UsageFailure } from "@olai/format"
 import type { OpFailure } from "@olai/format"
-import { Deferred, Duration, Effect, Exit, Fiber, Scope, Semaphore } from "effect"
+import { Clock, Deferred, Duration, Effect, Exit, Fiber, Scope, Semaphore } from "effect"
 
-import { AgentGone, type StopReason } from "@kolu/acp-client"
+import { AgentGone, type Probe, type StopReason } from "@kolu/acp-client"
 import type { Panel, PanelOptions, WakeScope } from "./chat.ts"
 export type { Prepared } from "./chat.ts"
 import { makePanel } from "./chat.ts"
@@ -115,6 +115,14 @@ export interface Chat extends Panel {
   readonly seen: (to: Conversing, at: string) => Effect.Effect<void, OpFailure>
   readonly live: () => ReadonlyMap<string, LiveSession>
   /**
+   * WHETHER THE TURN THIS NODE AGENT IS ON WAS OPENED BY THE PERSON'S OWN SEND
+   * — the panel's own fact ({@link Panel.personTurn}), read per call.
+   *
+   * `false` for a node with no live seat and no such panel: there is no turn
+   * there to open, which is the same answer as a turn a plugin opened.
+   */
+  readonly personTurnAt: (node: string) => boolean
+  /**
    * TAKE BACK ONE PLUGIN'S UNDELIVERED WORDS for one conversation — BOTH HOLDS,
    * because a body can be waiting in either of them.
    *
@@ -210,6 +218,17 @@ export interface Options extends Omit<PanelOptions, "memory"> {
   readonly nodes: () => NodeAgents
   /** Mint the MCP credential acquired and released with a node scope. */
   readonly ticket: (node: string) => ToolTicket
+  /** WHOSE TOOLS THIS ITEM'S CHAT KEEPS, or `null` for an ordinary one — the
+   *  vault's own restriction (`./server/agents.ts`'s `readOnlyAt`), asked per
+   *  opening rather than captured, because a restriction is written just
+   *  before the chat it is about is started. The seat reads it twice: its
+   *  credential carries it to the write door, and {@link handedProbes} is why
+   *  it is handed no tool server of anybody else's.
+   *
+   *  OPTIONAL, and absent is NOTHING RESTRICTED: a scheduler stood up without
+   *  a vault behind it (every bench here) has no key to read, which is the
+   *  state it was already in. */
+  readonly readOnlyAt?: (node: string) => string | null
   /** The nearest candidate node at or above an arbitrary claim node. The
    * server answers from its current derived vault reading. */
   readonly nearestAt: (node: string, candidates: ReadonlySet<string>) => string | null
@@ -313,6 +332,29 @@ const empty: Change<ChatEntry> = { upserts: [], removes: [], appends: [] }
 const whole = (panel: Panel, gone: ReadonlyArray<string> = []): Change<ChatEntry> =>
   ({ ...empty, removes: gone, upserts: [...panel.entries().values()] })
 
+/**
+ * WHAT A SEAT IS HANDED BESIDE OLAI'S OWN SERVER — this host's other MCP
+ * servers, and NONE OF THEM for a conversation that reads and changes nothing.
+ *
+ * A thunk over a thunk, and both halves matter. The outer one is read when a
+ * session is OPENED (`./chat.ts` asks it there and at a listing), so a seat
+ * acquired before its restriction landed still opens under it; the inner one
+ * is the composition root's own roster, asked afresh per opening so a plugin
+ * that unloaded contributes nothing.
+ *
+ * SEPARATE AND EXPORTED because it is the whole of one of this feature's three
+ * rules and the only one with no door of its own to be tested at: the other
+ * two are a ticket and a tool call.
+ */
+export const handedProbes = (
+  readOnly: () => string | null,
+  probes: () => Effect.Effect<ReadonlyArray<Probe>>,
+): () => Effect.Effect<ReadonlyArray<Probe>> =>
+() => readOnly() === null ? probes() : Effect.succeed(NO_PROBES)
+
+/** One value for every restricted seat: nothing of anybody else's. */
+const NO_PROBES: ReadonlyArray<Probe> = []
+
 /** Build the scheduler. Focused state-machine tests call `makePanel` directly;
  * package consumers always get the node-scoped lifecycle. */
 export const make = (options: Options): Effect.Effect<Chat, never, never> =>
@@ -328,12 +370,19 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       onLive,
       seatableAt,
       ticket: mintTicket,
+      readOnlyAt = () => null,
       fork,
       ...givenPanelOptions
     } = options
     const memory = givenPanelOptions.memory
       ?? Memory.volatile()
     const panelOptions: PanelOptions = { ...givenPanelOptions, memory }
+    // THE INSTANT A SLOT CARRIES IS A UNIX TIMESTAMP, and one clock answers it:
+    // the same clock restores a spent budget and sleeps what is left of it, so
+    // a reopened slot and a live one are the same arithmetic, even across
+    // scheduler forks. `currentMillis` is that reading's one name.
+    const clock = yield* Clock.Clock
+    const currentMillis = () => clock.currentTimeMillisUnsafe()
     const gate = yield* Semaphore.make(1)
     /** One reopen pass at a time — see {@link reopenPending}. */
     const reopening = yield* Semaphore.make(1)
@@ -396,7 +445,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           continue
         }
         if (slot.node !== node) continue
-        slot.touched = Date.now()
+        slot.touched = currentMillis()
         armIdle(slot)
       }
       // The record carries the new budget too, for the SIGKILL that lands
@@ -554,7 +603,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
     }
 
     const activate = (slot: NodeSlot): void => {
-      slot.touched = Date.now()
+      slot.touched = currentMillis()
       if (active.kind === "node" && active.slot === slot) return
       const before = panelOf()
       active = { kind: "node", slot }
@@ -633,7 +682,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         // instant. `Math.max` keeps a budget that is already spent from asking
         // for a negative sleep: the boot check drops those, and an arm that
         // races it closes at once.
-        yield* Effect.sleep(Duration.millis(Math.max(0, slot.touched + idleMs - Date.now())))
+        yield* clock.sleep(Duration.millis(Math.max(0, slot.touched + idleMs - currentMillis())))
         if (slot.generation !== generation || slot.closing) return
         if (!quietState(slot.state)) return
         // The panel somebody is reading is part of their working set. Keep one
@@ -645,7 +694,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         // reader stayed. The reader is here NOW, so now is the budget's start.
         if (read(slot) || slot.uses > 0) {
           slot.timer = null
-          slot.touched = Date.now()
+          slot.touched = currentMillis()
           // ...and the record follows: a SIGKILL during a long read must not
           // find an instant that says the budget was spent hours ago.
           persistLive()
@@ -710,7 +759,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         const held = nodes.get(key)
         if (held !== undefined && !held.closing) {
           held.uses += 1
-          held.touched = Date.now()
+          held.touched = currentMillis()
           if (quietState(held.state)) {
             armIdle(held)
           } else {
@@ -769,6 +818,24 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
                 if (server === null || ticket.bearer === "") return null
                 return { ...server, token: ticket.bearer }
               },
+              // ...AND WHATEVER ELSE THIS HOST IS RUNNING, WHICH A RESTRICTED
+              // SEAT IS HANDED NONE OF.
+              //
+              // A read-only conversation's restriction is olai's to keep, and
+              // olai keeps it on the tools it hands over: a terminal, a CI
+              // runner or a browser on somebody else's MCP server is a way to
+              // change the world that no rule of this build's reaches
+              // (`olai-plugin-mcp`'s refusal is about OLAI's own tools). So the
+              // honest restriction is not to hand them over at all — and the
+              // one server that is still handed is olai's own, above, which
+              // this seat's own credential has already narrowed.
+              //
+              // READ WHEN THE SESSION IS OPENED, like the ticket beside it, so
+              // a restriction that arrives before a conversation is opened is
+              // one this conversation was opened under ({@link handedProbes}).
+              ...(panelOptions.probes === undefined ? {} : {
+                probes: handedProbes(() => readOnlyAt(node), panelOptions.probes),
+              }),
               onState: (state) => {
                 const before = slot.state
                 // A FRAME BETWEEN TWO QUIET STATES OF THE SAME CONVERSATION IS
@@ -786,7 +853,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
                 const session = state.session?.id ?? state.unopened?.what
                 if (agent != null && session != null) slot.readingFor = { agent: agent.id, session }
                 options.onConversationState?.(state, slot.panel.entries(), slot.node)
-                if (!still) slot.touched = Date.now()
+                if (!still) slot.touched = currentMillis()
                 if (quietState(state)) {
                   armIdle(slot)
                 } else {
@@ -826,7 +893,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             panel,
             since: new Date().toISOString(),
             state: panel.state(),
-            touched: Date.now(),
+            touched: currentMillis(),
             generation: 0,
             closing: false,
             closeReason: "scope released",
@@ -1019,7 +1086,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
      */
     const reopenPending = reopening.withPermit(Effect.gen(function*() {
       if (stopped || restore.size === 0) return
-      const now = Date.now()
+      const now = currentMillis()
       const present = new Set(here(options.roster()).map(row => row.id))
       // Most recently touched first, so a restart that finds more work than it
       // can hold opens the conversations a person would expect to be there.
@@ -1466,6 +1533,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       reading,
       entries: () => panelOf().entries(),
       state: () => panelOf().state(),
+      personTurn: () => panelOf().personTurn(),
       withdraw,
       /**
        * ONE CLOSE, AND IT IS THE WHOLE VERB ({@link Chat.sleep}).
@@ -1492,6 +1560,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       seats: (listen: () => void) => {
         seatWatchers.add(listen)
         return () => { seatWatchers.delete(listen) }
+      },
+      personTurnAt: (node) => {
+        for (const one of nodes.values()) {
+          if (one.node === node && !one.history && !one.closing) return one.panel.personTurn()
+        }
+        return false
       },
       live: () => new Map(
         [...nodes.values()].filter((slot) => !slot.history).map((slot) => [slot.node, {

@@ -4,7 +4,7 @@ Feature: Messages sent while Codex works steer its current turn
   overlapping ordinary prompts. Mid-turn delivery must use steering.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
     And I open the "codex" agent on node "kitchen"
@@ -78,7 +78,7 @@ Feature: Messages sent while Codex works steer its current turn
     When I press the node "order" in the write
     Then the node "order" is focused
     When I unfold the tool call
-    Then the tool call is called "mcp.olai.outlines_done" underneath
+    Then the tool call is called "olai: outlines_done" underneath
     And the tool call's reply is shown once
 
   Scenario: Codex's olai read has a title and outline with no write story

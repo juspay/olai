@@ -8,7 +8,8 @@ import { agentReadings } from "./agents/reading.ts"
 import { fold, unfold } from "./agents/folding.ts"
 import { chatWire } from "./wire.ts"
 
-import { freshStartQuestion } from "./agents/fresh-start.ts"
+import { freshStartQuestion, startFreshChat } from "./agents/fresh-start.ts"
+import { isPast } from "./agents/past.ts"
 import { CLOSE_CHAT, closeMade } from "./agents/closing.ts"
 
 /**
@@ -48,9 +49,8 @@ export const rowVerbs = (
   /** THE CHAT ON THIS ROW — a node's chat is its own row's — and the row every
    *  verb below acts on. */
   const bound = roster.at(node)
-  /** THE START GESTURE, SHARED BY BOTH HALVES: start a session on a node with
-   *  a given engine, and on success mark the node read and unfold it. The
-   *  start and fresh-start entries are the same act on different labels. */
+  /** START A SESSION on a bare node with a given engine, and on success mark
+   *  the node read and unfold it. */
   const startOn = (engine: { readonly id: string }) => async (drawn: string) => {
     const outcome = await runAsync(chatWire().procedures.conversation.startAgentSession({ node, agent: engine.id }))
     if (Result.isFailure(outcome)) return outcome.failure.message
@@ -86,13 +86,23 @@ export const rowVerbs = (
   const available = roster.engines()
   const current = available.find(engine => engine.id === bound.engine)
   const engines = current === undefined ? available : [current, ...available.filter(engine => engine !== current)]
+  /** THE FRESH START IS THE ONE EVERY FACE SHARES (`./agents/fresh-start.ts`),
+   *  so a message sent to the chat in the fold under this row while it opens
+   *  goes to the new conversation; this face adds only the unfolding. */
+  const replaced = { agent: bound.engine, session: bound.session }
+  const freshOn = (engine: { readonly id: string }) => async (drawn: string) => {
+    const failure = await startFreshChat(node, engine.id, replaced, () =>
+      isPast(replaced, roster.at(node)) ? null : replaced)
+    if (failure !== null) return failure.message
+    unfold(drawn)
+  }
   return [
     ...(openAbove === undefined ? [] : [openAbove]),
     {
       id: "fresh-start", label: "Fresh start", writes: true,
       choices: engines.map(engine => ({
         id: `fresh-start-${engine.id}`, label: engine.name, writes: true,
-        confirm: freshStartQuestion(roster.named(bound).name), run: startOn(engine),
+        confirm: freshStartQuestion(roster.named(bound).name), run: freshOn(engine),
       })),
     },
     // THE OPT-IN, AND THE LABEL IS THE INDICATOR: nothing is tidied on its own

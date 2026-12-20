@@ -1,0 +1,28 @@
+/* THE WIDGET PAGE. The kit's own sheet draws the widgets; this sets its
+ * colours from the site's palette, so a preview follows the colours picked in
+ * the header, and lays a widget beside the call that makes it. */
+.wk-preview {
+  --wk-ink: var(--ink); --wk-ink-quiet: var(--muted); --wk-rule: var(--rule);
+  --wk-alarm: var(--alarm); --wk-notice: var(--doing); --wk-accent: var(--accent);
+  --wk-paper: var(--panel); --wk-card: var(--panel); --wk-wash: transparent;
+  --wk-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent); --wk-radius-box: 10px;
+  padding: 14px 16px 2px; border: 1px solid var(--rule); border-radius: 12px; background: var(--desk);
+  font-size: 1rem; line-height: 1.4; text-align: left;
+}
+.wk-preview .wk-board { margin: 0 0 14px; }
+/* THE SITE'S OWN SECTION CHROME stops at the frame: it numbers a section's
+ * heading and sets it in the display face, and a widget's title or a day's
+ * date is the kit's, not the site's — and a rung of the line of time is not a
+ * section with room above it. */
+.wk-preview h2 { font-family: inherit; font-style: normal; line-height: normal; }
+.wk-preview h2::before { content: none; }
+.wk-preview section { padding: 0; counter-increment: none; }
+.widget { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 1.75rem; align-items: start; margin-top: 1.25rem; }
+/* A widget that runs across the top of a board is drawn at the page's width, under its call. */
+.widget.wide { grid-template-columns: minmax(0, 1fr); }
+.widget h3 { margin: 0 0 0.4rem; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.widget pre { margin: 0; padding: 0.9rem 1rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--desk); font-size: 0.8rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.widget-told { max-width: 48rem; color: var(--muted); }
+.widget-rules { max-width: 48rem; padding-left: 1.2rem; }
+.widget-rules li + li { margin-top: 0.4rem; }
+@media (max-width: 52rem) { .widget { grid-template-columns: minmax(0, 1fr); } }

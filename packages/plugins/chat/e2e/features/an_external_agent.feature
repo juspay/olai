@@ -18,7 +18,7 @@ Feature: An agent olai did not start
   slower and less certain.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     # The pick the whole feature reads its tree at: the very first thing a
     # terminal may do to a row is mark it done, and the row the page was
     # about must still be there to be checked off.

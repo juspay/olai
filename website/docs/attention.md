@@ -4,17 +4,17 @@ olai interrupts you for one thing: an agent that stopped and is waiting for your
 
 ## When an agent is waiting on you
 
-A turn that stops on a question never times out.[^form] If that conversation is in front of you, nothing rings.[^front] Otherwise three things happen at once: a short chime,[^chime] a system notification,[^notification] and a count on olai's icon.[^icon][^count] Looking at the conversation clears all three.[^clear] A turn that simply finishes rings nothing, on purpose.[^silent]
+A turn that stops on a question never times out.[^form] If that conversation is in front of you, nothing rings.[^front] Otherwise three things happen at once: a short chime,[^chime] a system notification,[^notification] and a count on olai's icon.[^icon][^count] Looking at the conversation clears all three.[^clear] A turn that simply finishes rings nothing.[^silent]
 
 ## Choosing what reaches you
 
-Three rows under **Notifications** in preferences decide this, and all three start on: **Alerts**, **Sound** and **Reminders**.[^rows] The notification is the one part that needs the browser's permission.[^permission]
+Three rows under **Notifications** in preferences decide this, and all three start on: **Alerts**, **Sound** and **Reminders**.[^rows] Only the notification needs the browser's permission.[^permission]
 
 > Alerts travel over the same live connection as everything else, so they reach you when the window is behind an editor or on another desktop. A closed olai is not listening, and nothing wakes it.
 
 ## What you have not read yet
 
-An agent that answers while you are looking elsewhere leaves an unread mark.[^mark] Three places show it: its row in **Chats**, the **Asleep** line, and the browser tab.[^places] Looking at the conversation clears it.[^clears][^limits] What you read is not reported anywhere.[^private]
+An agent that answers while you are looking elsewhere leaves an unread mark.[^mark] Three places show it: its row in **Chats**, the **Asleep** line, and the browser tab.[^places] Looking at the conversation clears it.[^clears][^limits]
 
 ## Letting a plugin interrupt a conversation
 
@@ -22,7 +22,7 @@ A plugin can put a message into a conversation, about new mail, a terminal or a 
 
 ## Reading a message a plugin sent
 
-A plugin's message sits in the left column, written as prose.[^machine] It shows one line until you open the rest.[^open] A message arriving during a turn waits for the turn to end.[^queued]
+A plugin's message sits in the left column, as prose.[^machine] It shows one line until you open the rest.[^open] One sent during a turn waits.[^queued]
 
 [^form]: A question stops the turn, and the agent does not carry on until you answer. The question arrives as a form in the conversation, and each form keeps its own half-written answer, so switching between agents, or folding the conversation away, leaves an unfinished answer where it was.
 
@@ -56,8 +56,6 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 
 [^limits]: olai marks only what it heard, so a conversation driven from a terminal, and a conversation no row claims, have no line to be unread about. A turn that adds no prose of its own shows the line before it again, so an agent that repeats itself word for word does not make its row unread a second time.
 
-[^private]: What you read is not reported to the agent, to another machine or to a plugin. It is one record on the machine that did the looking.
-
 [^wakes]: Every conversation starts with every plugin's messages switched off, and the row says so rather than hiding the control. Each plugin's choice is kept for that conversation across restarts. A conversation on a row may choose any outline it is offered, including one outside its own row's file, and putting a chat on a row subscribes it to nothing by itself.
 
 [^picker]: The file picker offers the outlines you keep, because only an outline has rows that can claim a terminal or a run. It leaves out what is in the Trash, a left-over `Archive.olai`, and the files olai made for itself under `_olai/`. **Clear** switches that plugin's messages off and discards what it had waiting. Choosing a different file is how you go quiet about one board without going quiet about the tool itself.
@@ -75,7 +73,7 @@ A plugin's message sits in the left column, written as prose.[^machine] It shows
 | --- | --- |
 | **wake on terminal activity · terminals from** an outline | a terminal claimed by an unfinished row of that outline has stopped and is waiting on a person ([kolu](plugins/kolu.md)) |
 | **wake on CI runs · runs from** an outline | a run claimed by those rows first fails, and again when it settles ([odu](plugins/odu.md)) |
-| **Alert on new mail · On** | mail arrives ([mail](plugins/mail.md)) |
+| **Alert on new mail · On** | mail arrives ([Google](plugins/google.md)) |
 
 </details>
 

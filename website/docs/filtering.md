@@ -75,7 +75,7 @@ Every page but a document filters the same way: same query language, address, co
 | --- | --- | --- |
 | an outline, or a zoomed row | every row that did not match | the matches, their subtrees, and the ancestors that lead to one |
 | a day | every row that did not match, and an outline heading left with none | the matches, which never had ancestors on this page |
-| the agenda | the same, for each day the agenda lists; a day left with nothing keeps its line | the matches, under the days that still hold one |
+| the agenda on Now | the same, for each day the agenda lists; a day left with nothing keeps its line | the matches, under the days that still hold one |
 | the trash | the same as an outline, within each group the trash lists; a group left with nothing goes | the matches, their subtrees, and the headings saying where the rows came from |
 | a document | nothing: prose has no filter box | — |
 
@@ -83,6 +83,6 @@ Every page but a document filters the same way: same query language, address, co
 - A day's note is not drawn while a filter is on, since prose can never be a match. Clearing the box brings the day back whole.
 - The trash searches within what it shows, so a word typed there finds what was put away without `is:trashed`. Trashed rows are drawn on the trash page and nowhere else ([organising.md](organising.md)).
 - A page's own sentence for being empty is not the filter's. **Nothing due today**, **Nothing is on 2026-08-12.** and **Trash is empty** are claims about the page; `No matches of 57` is the claim about your query. A filtered page says one or the other, never both.
-- The count beside **Agenda** in the sidebar counts the unfiltered agenda: what is late is a fact about the directory, not about the page you are on.
+- The count beside **Now** in the sidebar counts the unfiltered agenda: what is late is a fact about the directory, not about the page you are on. The box over the agenda narrows the agenda alone — the widgets beside it, the other lists on Now and every count stand still.
 
 </details>

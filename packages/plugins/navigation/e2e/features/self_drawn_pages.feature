@@ -23,7 +23,7 @@ Feature: A plugin page that draws itself
 
   Scenario: A malformed word under the claimed prefix opens the front page, not a file
     When I open the address "/fixture/Not-A-Word"
-    Then the focused pane is drawing the outline "Daily/2026-08.olai"
+    Then the focused pane draws the Now page
     And no fixture page is drawn
     And there should be no page errors
 
@@ -89,7 +89,7 @@ Feature: A plugin page that draws itself
     Then pane 0 draws the fixture page for "alpha"
     When the settings file switches the row "test-page" off
     Then no fixture page is drawn
-    And the focused pane is drawing the outline "Daily/2026-08.olai"
+    And the focused pane draws the Now page
     And the address is "/fixture/alpha"
     When the settings file switches the row "test-page" on
     Then pane 0 draws the fixture page for "alpha"
@@ -142,7 +142,7 @@ Feature: A plugin page that draws itself
     And I tag the page drawn in pane 0
     And the settings file switches the row "test-page" off
     Then no fixture page is drawn
-    And pane 1 is drawing the outline "Daily/2026-08.olai"
+    And pane 1 draws the Now page
     And pane 0 is drawing the outline "house.olai"
     And the address is "/s/house.olai/fixture%2Falpha"
     When the settings file switches the row "test-page" on

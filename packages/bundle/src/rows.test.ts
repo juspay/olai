@@ -22,7 +22,7 @@ import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 
 import { profilePatch } from "./bundle.ts"
-import { BUNDLE_NAMES, DEFAULT_BUNDLE_NAMES, inBundleOrder, ROWS } from "./rows.ts"
+import { BUNDLE_NAMES, bundleCurrent, DEFAULT_BUNDLE_NAMES, inBundleOrder, ROWS } from "./rows.ts"
 
 test("the built-in default is the rows that did not opt out", () => {
   expect(DEFAULT_BUNDLE_NAMES.length).toBeGreaterThan(0)
@@ -169,4 +169,22 @@ test("maintained fixtures require an explicit selection and never select each ot
 test("the outline format row's switch explains its withdrawal consequences", () => {
   const row = ROWS.find(row => row.id === "outline-olai")
   expect(row?.switchHint).toBe("Disabling this row unclaims outlines and prevents creating them; trash, inbox and agenda become unavailable, and settings reading withdraws until it returns.")
+})
+
+/**
+ * THE WORD A ROW HAD still names the row: a settings row or a chat restriction
+ * a person wrote under it is read as this row's, and nothing rewrites it.
+ */
+test("a word a row had comes back as the word it has now, and any other word as itself", () => {
+  expect(bundleCurrent("dashboard")).toBe("now")
+  expect(bundleCurrent("now")).toBe("now")
+  expect(bundleCurrent("journal")).toBe("journal")
+  expect(bundleCurrent("no-such-row")).toBe("no-such-row")
+})
+
+test("no row was formerly another row's id", () => {
+  for (const row of ROWS) {
+    if (row.formerly === undefined) continue
+    expect(BUNDLE_NAMES).not.toContain(row.formerly)
+  }
 })

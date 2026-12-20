@@ -3,7 +3,7 @@
  * loaded. Withdrawing this scope closes its plugins and HTTP integration,
  * while writes already accepted by the vault remain durable. */
 import { slotCatalog } from "@olai/plugin-api/slots"
-import { ConversationsWatch, definePlugin, FileKinds, HostLoading, Ops, Offers, Surfaces, Vault, BundleModules } from "@olai/plugin-api/services"
+import { Bundle, BundleModules, ConversationsWatch, definePlugin, FileKinds, HostLoading, Ops, Offers, Surfaces, Vault } from "@olai/plugin-api/services"
 import { TransportSurface } from "@olai/plugin-api/transport"
 import { WRITABLE_MODULES } from "@olai/plugin-build/shared"
 import { Effect } from "effect"
@@ -30,7 +30,7 @@ import { compiles, openDynamic, RESERVED } from "./runtime.ts"
 import { pluginChunks } from "./route.ts"
 import { claim } from "./claim.ts"
 import { GUIDE } from "./guide.ts"
-import { APPROVED_KEY, type Decides, isApproved, ON_KEY, refusalFor, versionOf } from "./source.ts"
+import { APPROVED_KEY, type Decides, isApproved, mintRefusal, ON_KEY, refusalFor, versionOf, writeRefusal } from "./source.ts"
 export { name } from "./index.ts"
 
 /**
@@ -73,8 +73,9 @@ const preambleFor = (word: string, title: string): ReadonlyArray<string> => [
 ]
 
 export default definePlugin({
-  name, needs: [HostLoading, Ops, Offers, Surfaces, Vault, BundleModules, FileKinds, ConversationsWatch],
+  name, needs: [Bundle, HostLoading, Ops, Offers, Surfaces, Vault, BundleModules, FileKinds, ConversationsWatch],
   apply: Effect.gen(function*() {
+    const bundle = yield* Bundle
     const moduleCatalog = yield* (yield* BundleModules).read
     const describedSlots = slotCatalog(moduleCatalog.map(module => module.exports))
     const loading = yield* HostLoading
@@ -99,7 +100,7 @@ export default definePlugin({
     const dynamic = openDynamic(yield* loading.acquire, loading.reserved, request => Effect.gen(function*() {
       yield* gate.run(request, "web")
       yield* followed(yield* gate.read)
-    }), () => builders.current())
+    }), () => builders.current(), bundle.current)
     const settling = <T, E>(run: Effect.Effect<T, E>) => Effect.ensuring(run, Effect.sync(loading.changed))
     const followed = (read: Reading | null) => Effect.asVoid(settling(dynamic.follow(read)))
     yield* Effect.addFinalizer(() => Effect.asVoid(dynamic.follow(null)))
@@ -182,12 +183,9 @@ export default definePlugin({
             }))
           }
           yield* abreast
-          if (loading.reserved.includes(word) || dynamic.names().includes(word)) {
-            return yield* Effect.fail(new UsageFailure({
-              reason: `"${word}" is already taken — ${loading.reserved.includes(word)
-                ? "this build ships a plugin by that name"
-                : "this vault already has a plugin in that folder"}. Call it something else.`,
-            }))
+          const refusedMint = mintRefusal(word, loading.reserved, dynamic.names(), bundle.current)
+          if (refusedMint !== null) {
+            return yield* Effect.fail(new UsageFailure({ reason: refusedMint }))
           }
           // THE FOLDER IS THE PLUGIN, so the README is what creates it — and it
           // carries the person's own sentence, verbatim, because that sentence
@@ -337,11 +335,9 @@ export default definePlugin({
                 + `Anything else belongs in your own notes.`,
             }))
           }
-          if (loading.reserved.includes(word)) {
-            return yield* Effect.fail(new UsageFailure({
-              reason: `this build already has a plugin called "${word}", so a folder in the vault `
-                + `cannot take that word. Call it something else.`,
-            }))
+          const refusedWrite = writeRefusal(word, loading.reserved, bundle.current)
+          if (refusedWrite !== null) {
+            return yield* Effect.fail(new UsageFailure({ reason: refusedWrite }))
           }
           const path = `${PLUGIN_FOLDER}${word}/${input.file}`
           const before = yield* Effect.catch(gate.read, () => Effect.succeed(null))

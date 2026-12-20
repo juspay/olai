@@ -2,5 +2,14 @@
   "//settings": "`nix.settings.trusted-users` and `nix.settings.trusted-public-keys` are the NixOS options the trust-refusal sentence names, so a person can paste them. They are Nix's settings, not a reach for the settings plugin.",
   "settings": {
     "src/steps.ts": 2
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/Row.tsx": 8,
+    "src/harnesses.ts": 14,
+    "src/server.ts": 1,
+    "src/steps.ts": 3,
+    "src/testids.ts": 1,
+    "src/wire.ts": 2
   }
 }

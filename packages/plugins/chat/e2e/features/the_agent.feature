@@ -194,8 +194,8 @@ Feature: Talking to a node agent
     # nothing on screen to say an agent had been started.
     #
     # The spawn's own frame is what says it, and it arrives at the spawn: the
-    # adapter stamps `subagent: true` on it, with the kind of agent in the
-    # call's arguments. Asserted BEFORE the release, which is the only moment
+    # adapter stamps the tool's name (`Agent`) on it, with the kind of agent in
+    # the call's arguments. Asserted BEFORE the release, which is the only moment
     # this claim is falsifiable — after it the lane fills and the old panel
     # would look right too.
     When I ask the agent "subagent slow"
@@ -855,10 +855,10 @@ Feature: Talking to a node agent
     Then the agent is idle
     # 12,900 after one turn, and NOT the 12,000 of that turn's first frame: the
     # panel holds the newest report rather than the first.
-    And the panel header says the context is "13k/200k"
+    And the panel header says the context is "13k/167k"
     When I ask the agent "hello again"
     Then the agent is idle
-    And the panel header says the context is "26k/200k"
+    And the panel header says the context is "26k/167k"
 
   @scratch:chat
   Scenario: The context readout says what it counts, hovered or not
@@ -873,7 +873,7 @@ Feature: Talking to a node agent
     And the node agent's fold is ready
     And I ask the agent "hello"
     Then the agent is idle
-    And the panel header says the context is "13k/200k"
+    And the panel header says the context is "13k/167k"
     # The chip's own words are still the fraction and nothing more...
     And the context readout is called "Context used" beside the number
     And the context readout carries no native tooltip
@@ -884,29 +884,30 @@ Feature: Talking to a node agent
   Scenario: The context window itself can move, and the header follows that too
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    # Both halves of the fraction are the agent's to revise. The real adapter
-    # seeds the window from what it last learned for the model and corrects it
-    # authoritatively at the end of a turn, so the first turn after a `/model`
-    # can report the previous model's window and then the true one. A percentage
-    # would have hidden this entirely — 6% of 200k and 6% of 1M are the same
-    # number and quite different amounts of work left.
+    # The second number moves when the agent revises the window it states: at
+    # `model-limit` the limit is that window less the 33k reserve. The real
+    # adapter seeds the window from what it last learned for the model and
+    # corrects it authoritatively at the end of a turn, so the first turn after
+    # a `/model` can report the previous model's window and then the true one.
+    # A percentage would have hidden this entirely — 26k of 167k and 26k of
+    # 967k are not the same amount of work left.
     When I ask the agent "hello"
-    Then the panel header says the context is "13k/200k"
+    Then the panel header says the context is "13k/167k"
     # HELD between the turn's two usage frames, so the mid-stream state is
     # looked at rather than inferred from where the turn ended. Inferring it
     # would pin nothing about the ORDER: an agent that moved the window before
     # both frames ends in the same place.
     When I ask the agent "window 1000000 hold"
     Then the agent is working
-    # Mid-turn: the window the conversation began on, and this turn's first
+    # Mid-turn: the limit the conversation began on, and this turn's first
     # count of what it has spent.
-    And the panel header says the context is "25k/200k"
+    And the panel header says the context is "25k/167k"
     When the agent is released
     Then the agent is idle
     # ... and the correction lands on the turn's last frame, which is where the
     # adapter puts it. A panel that kept the turn's FIRST report would still be
     # showing the line above.
-    And the panel header says the context is "26k/1M"
+    And the panel header says the context is "26k/967k"
 
   @scratch:chat
   Scenario: A new conversation is not asked how full the last one was
@@ -916,7 +917,7 @@ Feature: Talking to a node agent
     # session change would be the panel answering "should I compact?" about a
     # conversation that no longer exists.
     When I ask the agent "hello"
-    Then the panel header says the context is "13k/200k"
+    Then the panel header says the context is "13k/167k"
     When I start a fresh session
     Then the agent is idle
     And the panel header says nothing about the context
@@ -1191,7 +1192,7 @@ Feature: Talking to a node agent
     # notice. That moment is almost never the moment the agent stops.
     #
     # It is a SECOND gesture rather than what enter does, because it costs
-    # something: pre-empting a turn tears down what it was doing. So the panel
+    # something: words put into a turn change what that turn does. So the panel
     # asks for it to be meant — a button of its own, and Alt+Enter for a hand
     # already on the keyboard.
     When I ask the agent "hold"
@@ -1211,50 +1212,29 @@ Feature: Talking to a node agent
     Then the agent is idle
 
   @scratch:chat
-  Scenario: Once this conversation has queued, the interruption is withdrawn
+  Scenario: A message waiting behind the turn leaves the interruption on offer
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    # A GUARD AROUND SOMEBODY ELSE'S DEFECT, and the one thing in this feature
-    # that is not a rule of olai's own. The pinned adapter leaves a turn's
-    # `session/prompt` unanswered forever if a steer is injected into any turn
-    # of a session that has ever held a QUEUED one — the steered words run and
-    # stream, and only a cancel ends the turn. Reproduced on the wire with no
-    # olai in it; before this feature it was unreachable, because nothing ever
-    # sent a mid-turn prompt on this leg. Which pins that has been measured
-    # against, and the second trigger this latch does NOT cover, are in
-    # `@kolu/acp-claude`'s `adapter/patches/README.md` — named here rather than restated, because a
-    # version number in a scenario is one more copy to re-check per bump.
-    #
-    # So the panel stops offering what it cannot make end. The cost is real and
-    # is the ruling: after one message typed during a turn, this conversation
-    # has no interruption for the rest of its life. The scripted agent has no
-    # such defect — what is pinned here is the GUARD, which is olai's.
+    # THE PINNED ADAPTER ANSWERS A STEER INTO A SESSION THAT HAS HELD A QUEUED
+    # MESSAGE. Older adapters left such a turn unanswered for ever, and olai
+    # withdrew the control for the rest of the conversation once a message had
+    # waited. `@kolu/acp-claude`'s `adapter/patches/README.md` has the
+    # measurements that retired that guard.
     When I ask the agent "hold"
     Then the agent is working
     And the composer offers an interruption
     When I ask the agent "hello"
     Then the chat shows my message "hello" as waiting
-    # THE CLAIM: the control is gone the moment a message takes its place in
-    # the agent's queue, not when the turn ends.
-    And the composer offers no interruption
-    When the agent is released
-    Then the agent is idle
-    # ... and it stays gone, because what poisoned it was the SESSION.
-    When I ask the agent "hold"
-    Then the agent is working
-    And the composer offers no interruption
-    # ... and the keyboard door is shut with it: Alt+Enter is an ordinary send
-    # here, so the node does NOT move while the first turn is still running.
+    # THE CLAIM: still on offer, with a message waiting behind the turn.
+    And the composer offers an interruption
+    # ... and it is taken as an interruption, not as a second message waiting
+    # its turn. WHEN the agent takes the words in is the agent's own.
     When I interrupt the agent with "done order" by keyboard
-    Then the chat shows my message "done order" as waiting
-    And node "order" is not done
+    Then my message "done order" is no longer waiting
     When the agent is released
     Then node "order" is done
     And the agent is idle
-    # A NEW CONVERSATION is a new session, and the defect is per session — so
-    # the gesture comes back rather than being lost for the life of the panel.
-    When I start a fresh session
-    Then the chat is empty
+    # ... and the control is there again in the next turn of this conversation.
     When I ask the agent "hold"
     Then the agent is working
     And the composer offers an interruption
@@ -1366,14 +1346,14 @@ Feature: Talking to a node agent
     And the agent is idle
 
   @scratch:chat
-  Scenario: Cancel stops the turn, and the message waiting behind it still runs
+  Scenario: Cancel stops the turn, and the message waiting behind it goes with it
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    # #194's ruling, kept word for word: cancel means stop the agent and nothing
-    # else. What changed under it is that there is something behind the turn
-    # again — and it is the AGENT'S queue, not this panel's, so a cancel has no
-    # array to empty and nobody's words to throw away. That was the whole sin of
-    # the queue that got deleted, and it is not reachable from here.
+    # THE QUEUE IS THE AGENT'S, AND SO IS WHAT A CANCEL DOES TO IT. The pinned
+    # adapter answers `cancelled` for the running turn and for every message
+    # waiting behind it, and runs none of them: the words stay in the chat,
+    # unanswered, for the person to send again. Older adapters ran a waiting
+    # message after the cancel.
     # `slow` rather than `hold` because this turn has to STOP when it is told
     # to, which is the thing being cancelled; `hold` waits for a scenario to
     # release it and would outlive the press.
@@ -1382,18 +1362,37 @@ Feature: Talking to a node agent
     When I ask the agent "done order"
     Then the chat shows my message "done order" as waiting
     When I cancel the turn
-    # The turn stops and says so, once — one press, one notice, however many
-    # messages were behind it. The agent answers `cancelled` for every turn it
-    # had in flight, this one's queue included, and in whatever order it likes:
-    # a person who pressed one button is told one thing.
+    # One press, one notice, however many messages were behind the turn.
     Then the chat says the turn was cancelled
     And the chat says it once
-    # THE CLAIM: the words survived. They were never here to be dropped, and the
-    # agent runs them next, in order.
-    And node "order" is done
+    And the agent is idle
+    # THE CLAIM: the waiting message was cancelled with the turn. It is no
+    # longer marked waiting, its words were not run, and nothing is marked
+    # undelivered: the agent had it and dropped it.
     And my message "done order" is no longer waiting
-    # ... and nothing is marked undelivered: nothing failed to be delivered.
+    And node "order" is not done
     And no message is marked undelivered
+    # ... and the next message is answered as usual.
+    When I ask the agent "done order"
+    Then node "order" is done
+    And the agent is idle
+
+  @scratch:chat
+  Scenario: A typed /clear is refused, and the conversation goes on
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    # The pinned adapter refuses Claude Code's own `/clear`: it would start a
+    # conversation this session cannot follow. The words stay on their row,
+    # marked, and the conversation is the one it was.
+    When I ask the agent "hello"
+    Then the agent is idle
+    When I ask the agent "/clear"
+    Then the chat shows my message "/clear" as "refused"
+    And the strip under my message "/clear" reads "Not sent"
+    And the agent is idle
+    When I ask the agent "done order"
+    Then node "order" is done
+    And the agent is idle
 
   @scratch:chat
   Scenario: A message the agent REFUSED stays on screen, and can be sent again
@@ -1713,6 +1712,8 @@ Feature: Talking to a node agent
     When I ask the agent "ask"
     Then the chat shows a question
     And the question offers "oak"
+    # Options the agent sent no preview for draw as they always did: no box.
+    And the question shows no preview
     # The turn is STOPPED on a person and nothing times out, so every place a
     # reader might be looking has to say so.
     And the composer says the agent is waiting on me
@@ -1724,6 +1725,216 @@ Feature: Talking to a node agent
     # The form stays where it was asked, disabled, with what was chosen on it.
     And the question has been answered
     And the question can no longer be answered
+
+  @scratch:chat
+  Scenario: An option's preview is shown under the question, as the agent wrote it
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    # Claude can send a preview with an option: a mockup of what picking it
+    # means. Before anything is picked, the first option that has one is
+    # shown, named, with its spaces and line breaks as written.
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+
+  @scratch:chat
+  Scenario: Picking an option shows its preview, and one without a preview says so
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I choose "birch"
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    # `pine` has none, and another option's preview beside it would read as
+    # pine's, so the box stays where it is and says pine has none.
+    When I choose "pine"
+    Then the question's preview box says "pine" has no preview
+
+  @scratch:chat
+  Scenario: Moving keyboard focus to an option shows its preview without picking it
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I tab from "oak" to "birch" in the question
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    When I tab from "birch" to "pine" in the question
+    Then the question's preview box says "pine" has no preview
+    # Focus leaving the options gives the box back to the first option that
+    # has a preview, since nothing is picked.
+    When I tab from "pine" into the question's other box
+    Then the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+
+  @scratch:chat
+  Scenario: An answered question keeps the chosen option's preview, after a reload too
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I choose "birch"
+    And I answer the question
+    Then the question has been answered
+    And the agent's answer mentions "\"question_0\":\"birch\""
+    And the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+    # The preview rides the saved row, so a fresh page draws it from the
+    # transcript alone.
+    When I reload the page
+    And the node agent's fold is ready
+    Then the question has been answered
+    And the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+
+  # A PRESS IS TWO HALVES, and a click needs both on the same control: a press
+  # moves focus at its start, and anything that moved the control before its
+  # end made the press do nothing. These press with the keyboard on an option
+  # whose preview is not the one that takes over when focus moves, in a fold
+  # that scrolls and follows its newest line and on a page too short to scroll.
+  @scratch:chat
+  Scenario: Answer stays put under a press, in a conversation that scrolls
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "flood"
+    Then the agent is idle
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript is scrolled to the newest line
+    When I tab from "oak" to "birch" in the question
+    And I press the question's answer button in two halves
+    Then the question has been answered
+
+  @scratch:chat
+  Scenario: Answer stays put under a press, in a conversation too short to scroll
+    When the window is 1440 by 2000
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I press the Chats row "kitchen"
+    And the chat page conversation is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript does not scroll
+    When I tab from "oak" to "birch" in the question
+    And I press the question's answer button in two halves
+    Then the question has been answered
+
+  @scratch:chat
+  Scenario: Options stay put under a press, in a conversation that scrolls
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "flood"
+    Then the agent is idle
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript is scrolled to the newest line
+    # A first press, with nothing focused.
+    When I press the option "birch" in two halves
+    Then the question shows "birch" as what I chose
+    # A press on another option, with the keyboard on one that has none.
+    When I tab from "birch" to "pine" in the question
+    And I press the option "oak" in two halves
+    Then the question shows "oak" as what I chose
+
+  # A press on the preview's own text, to select or copy it, moves focus off
+  # the option. It moves it INTO the box, so the box stays on the option whose
+  # text is under the pointer.
+  @scratch:chat
+  Scenario: Pressing inside a preview keeps the box on that option
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    When I tab from "oak" to "birch" in the question
+    And I press inside the preview of "birch" in two halves
+    Then the question shows the preview of "birch", reading:
+      """
+        +-----------------+
+        |  open shelves   |
+        +-----------------+
+      """
+
+  @scratch:chat
+  Scenario: The other box stays put under a press, in a conversation too short to scroll
+    When the window is 1440 by 2000
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I press the Chats row "kitchen"
+    And the chat page conversation is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the transcript does not scroll
+    When I tab from "oak" to "birch" in the question
+    And I press into the question's other box in two halves
+    Then the question's other box has focus
+
+  @scratch:chat
+  Scenario: The preview box keeps one size while the question waits
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask previews"
+    Then the chat shows a question
+    And the question shows the preview of "oak", reading:
+      """
+        +--------+--------+
+        | drawer | drawer |
+        +--------+--------+
+        |  door  |  door  |
+        +--------+--------+
+      """
+    When I note the size of the question's preview box
+    And I tab from "oak" to "birch" in the question
+    Then the question's preview box is the size I noted
+    When I tab from "birch" to "pine" in the question
+    Then the question's preview box says "pine" has no preview
+    And the question's preview box is the size I noted
+    When I choose "birch"
+    Then the question shows "birch" as what I chose
+    And the question's preview box is the size I noted
+    When I choose "pine"
+    Then the question's preview box says "pine" has no preview
+    And the question's preview box is the size I noted
+
+  @scratch:chat
+  Scenario: A preview longer than its box scrolls inside it, and Answer is still there
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "ask longpreview"
+    Then the chat shows a question
+    And the transcript is scrolled to the newest line
+    And the question's preview of "tall" scrolls inside its cap, with Answer still on screen
+    When I answer the question
+    Then the question has been answered
 
   @scratch:chat
   Scenario: The free-text box beside a question is what travels
@@ -2123,9 +2334,10 @@ Feature: Talking to a node agent
     And the node agent's fold is ready
     # The human's ask, verbatim: outside with only the phone, wanting to take
     # photos into the chat. One invocation of a camera is ONE photo, so the
-    # strip is what makes it several — shoot → chip → shoot again — and the
-    # taps are the same two taps every time, with the `+` beside it exactly
-    # as reachable as it always was.
+    # strip is what makes it several — shoot → chip → shoot again. On a phone
+    # the camera is a row of "+", beside the library and the agent's
+    # commands, so the row under the box stays one row through a turn.
+    Then the composer's + holds "Attach a file, Take a photo, Record a video, Commands"
     #
     # The same photo TWICE is two attachments — what the chips pin here is
     # the SERVER's answer to a name it has already stored (`porch-1.jpg`)
@@ -2143,18 +2355,48 @@ Feature: Talking to a node agent
     When I ask the agent "what are these"
     Then the agent read "porch.jpg, porch-1.jpg, door.jpg" in that order
 
+  # ON A THUMB DEVICE RETURN IS A NEW LINE, and Send sends. A phone's keyboard
+  # has one Return and no Shift beside it, so a Return that sent left a thumb
+  # no way to write a second line. This replaces the scenario that held the
+  # Return key to sending: the label and the press are still asserted
+  # together, because a label whose key does something else is worse than
+  # none — they now say "enter" and make the line.
   @scratch:chat @phone
-  Scenario: A thumb's return key says Send, and sends
-    # The whole of what a phone keyboard knows about a box is what the markup
-    # tells it. This composer's return key SENDS, so the cap says Send — and
-    # the press is made in the same scenario, because a hint whose key does
-    # something else is worse than no hint at all.
+  Scenario: A thumb's return key makes a new line, and Send sends both lines
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
-    Then the chat composer's return key is labelled "send"
-    When I type "hello from a thumb" into the chat and send it with the return key
-    Then the chat shows my message "hello from a thumb"
+    Then the chat composer's return key is labelled "enter"
+    When I type "hello from a thumb", press the return key, and type "and a second line" into the chat
+    Then the chat input reads "hello from a thumb" over "and a second line"
+    And I have sent nothing to the chat
+    When I send the chat message
+    Then the chat shows one message of mine reading "hello from a thumb" over "and a second line"
     And the agent's answer mentions "you said: hello from a thumb"
+    And there should be no page errors
+
+  # ...AND THE BOX THAT STARTS A CHAT keeps the same rule.
+  @scratch:chat @phone
+  Scenario: A thumb's return key makes a new line in the box that starts a chat, and Send starts it with both lines
+    Given I open the plain node composer for "install"
+    Then the plain node composer's return key is labelled "enter"
+    When I type "hello from a thumb", press the return key, and type "and a second line" into the plain node composer
+    Then the plain node composer reads "hello from a thumb" over "and a second line", unsent
+    When I press Send on the plain node composer
+    Then the node page conversation is ready for "install"
+    And the chat shows one message of mine reading "hello from a thumb" over "and a second line"
+    And there should be no page errors
+
+  # ...BUT AN OPEN COMPLETION LIST STILL TAKES RETURN for the row it is on,
+  # on every device: picking a name is not writing a line.
+  @scratch:chat @phone
+  Scenario: A thumb's return key takes the completion row while the list is open
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I type "read @cab" into the chat
+    Then the completion offers "notes/cabinets.md"
+    When I press "Enter" in the chat
+    Then the chat input reads "read @notes/cabinets.md "
+    And I have sent nothing to the chat
     And there should be no page errors
 
   @scratch:chat @phone
@@ -2379,10 +2621,10 @@ Feature: Talking to a node agent
 
   @scratch:chat
   Scenario: A model the account is not entitled to says so, in the agent's words
-    # The pinned Claude adapter (0.81.2) answers every refused switch with
-    # -32603 "Internal error" and keeps the CLI's sentence in `data.details`.
-    # The person reads the sentence — never the code word — and nothing else
-    # moves.
+    # The pinned Claude adapter answers every refused switch with
+    # -32603 "Internal error" and keeps the CLI's sentence in `data.details`
+    # (captured at 0.81.2, not re-measured at 0.117.1). The person reads the
+    # sentence — never the code word — and nothing else moves.
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     Given the signed-in account may not use the model "fable"

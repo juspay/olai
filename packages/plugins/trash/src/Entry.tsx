@@ -18,7 +18,7 @@ import { TESTID } from "olai-plugin-trash/testids"
 import { RailButton } from "@olai/ui-primitives/RailButton.tsx"
 import { Tip } from "@olai/web/client/Tip.tsx"
 
-import { ENTRY_SHAPE } from "olai-plugin-layout/entry"
+import { ENTRY_SHAPE, QUIET_INK } from "olai-plugin-layout/entry"
 import { Link,useRouter } from "olai-plugin-navigation/routing"
 
 const TRASH_ROUTE = { kind: "trash" } as const
@@ -30,7 +30,7 @@ export function Trash() {
       route={TRASH_ROUTE}
       // The quiet ink says what the row is: a door onto a page, not one more
       // file of the reader's own.
-      class={`${ENTRY_SHAPE} text-muted`}
+      class={`${ENTRY_SHAPE} ${QUIET_INK}`}
       testid={TESTID.trashLink}
       current={router.route().kind === "trash"}
     >

@@ -2,6 +2,7 @@
  * replacement link, selection and the caller's open gesture. The list itself
  * belongs to the fold/page history line. */
 
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { Show } from "solid-js"
 
 import type { SessionInfo } from "olai-plugin-chat/wire"
@@ -38,7 +39,7 @@ export function Conversation(props: {
   return (
     <button
       type="button"
-      class="flex w-full flex-col rounded-control px-2 py-1 text-left text-label hover:bg-rule"
+      class={`flex w-full flex-col justify-center rounded-control px-2 py-1 text-left text-label hover:bg-rule ${TARGET} md:min-h-0`}
       data-testid={props.testid ?? TESTID.chatSession}
       data-session-id={props.session.id}
       data-agent={props.session.agent}

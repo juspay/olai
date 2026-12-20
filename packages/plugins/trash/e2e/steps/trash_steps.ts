@@ -28,6 +28,7 @@ import {
   TRASH_EMPTY,
   TRASH_EMPTY_CANCEL,
   TRASH_EMPTY_CONFIRM,
+  TRASH_EMPTY_FORCE,
   TRASH_EMPTY_VERB,
   TRASH_PAGE,
   TRASH_PAGE_SAID,
@@ -268,6 +269,17 @@ When("I confirm emptying the Trash", async function (this: OlaiWorld) {
 When("I confirm emptying the Trash while updates are delayed", async function (this: OlaiWorld) {
   await this.frontLane().locator(TRASH_EMPTY_CONFIRM).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await pressEmptyTrash(this);
+});
+
+/** THE SECOND ANSWER TO THE SAME GESTURE, and it exists only after the first
+ *  one refused: the alarm names every outside row that still points in, and
+ *  this press says the links may go with the rows. It is not a step that opens
+ *  the question — the question was answered above it and wrote nothing. */
+When("I empty the Trash anyway", async function (this: OlaiWorld) {
+  const force = this.frontLane().locator(TRASH_EMPTY_FORCE);
+  await force.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await force.click();
+  await this.waitForFrame();
 });
 
 Then("the Trash is not asking for confirmation", async function (this: OlaiWorld) {

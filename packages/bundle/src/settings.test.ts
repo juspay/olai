@@ -137,8 +137,8 @@ const spelledKeys = (source: string, keys: ReadonlySet<string>): string[] => {
     // Package paths and type contracts are not configuration lookups.
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) return
     if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) {
-      // Array.push is generic collection construction, not a policy key.
-      const collectionAppend = ts.isIdentifier(node) && node.text === "push" &&
+      // Array.push and Array.every are generic collection methods, not policy keys.
+      const collectionAppend = ts.isIdentifier(node) && (node.text === "push" || node.text === "every") &&
         ts.isPropertyAccessExpression(node.parent) && node.parent.name === node &&
         ts.isCallExpression(node.parent.parent) && node.parent.parent.expression === node.parent
       if (!collectionAppend && keys.has(node.text)) found.add(node.text)
@@ -174,10 +174,10 @@ test("the key fence catches literals, dotted keys, property reads and local iden
   expect(spelledKeys('// commit\nimport type { commit } from "commit"; rows.push(value)', new Set([...keys, "push"]))).toEqual([])
 })
 
-test("mail declares a two-minute poll knob with duration validation", async () => {
-  const { Config } = await import("olai-plugin-mail/server")
-  expect(Schema.decodeUnknownSync(Config)({})).toEqual({ poll: "2m" })
-  expect(Schema.decodeUnknownSync(Config)({ poll: "1s" })).toEqual({ poll: "1s" })
+test("google declares a two-minute poll knob with duration validation, every service on, and Now's lists off", async () => {
+  const { Config } = await import("olai-plugin-google/server")
+  expect(Schema.decodeUnknownSync(Config)({})).toEqual({ calendar: true, mail: true, drive: true, now: false, poll: "2m" })
+  expect(Schema.decodeUnknownSync(Config)({ poll: "1s" })).toMatchObject({ poll: "1s" })
   expect(() => Schema.decodeUnknownSync(Config)({ poll: "0s" })).toThrow()
 })
 
@@ -195,5 +195,5 @@ test("only person-facing leaves are promoted, and no operator row promotes one",
     for (const value of decodePolicy(plugin.config, [], undefined, () => {}).values)
       if (value.preference === true) promoted.push(`${row.id}.${value.key}`)
   }
-  expect(promoted).toEqual(["git.commit", "git.push", "mail.poll"])
+  expect(promoted).toEqual(["git.commit", "git.push", "now.every", "now.soon", "google.calendar", "google.mail", "google.drive", "google.now", "google.poll"])
 })

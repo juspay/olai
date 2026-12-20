@@ -35,16 +35,14 @@ whose only outline is broken, then correct it or create healthy content beside i
 `empty_vault_capture.feature` creates the Inbox through capture on desktop and
 through the phone header’s touch control.
 
-## `mail/` — nothing, and nothing is the point
+## `google/` — two rows to talk from
 
-Only an ignored `.gitkeep` keeps this directory tracked, like `empty/`. The
-scenarios in `packages/plugins/mail/e2e/features/` are about a serve's GMAIL
-ACCOUNT — the header pill, the panel row, the record a restart reads back, the
-route Google redirects to — so what a serve is pointed at is a directory and no
-outline in it is ever opened. It is its own name rather than a corner of `empty/`
-for the reason a corpus is a name at all: `@scratch:mail` says which row's
-scenarios these are, the way `@scratch:odu-run` does for the CI chip, and the two
-sets of scenarios then move independently.
+One outline, `house.olai`, holding two rows, `kitchen` and `pantry`: one
+conversation, and a second for when two wait on Google at once. The scenarios in
+`packages/plugins/google/e2e/features/` are about a serve's Google account and
+the tools an agent calls on it: the row is where a conversation opens, and what
+the tools read and write lives in the fake Google, never in this directory.
+`@scratch:google` says which row's scenarios these are.
 
 ## `good/` — a set that validates
 
@@ -293,6 +291,33 @@ its sections, and one file cannot show a grouping. `visas` (life.olai) is
 dated between `permit` and `posts` (work.olai), so the two orders — path order
 across the groups, oldest first inside one — cannot both be satisfied by
 accident.
+
+## `now/` — a morning with something owed and a chat to start
+
+One outline and one note, for the Now page's features under `packages/plugins/now/e2e/`. `worktop` is a `todo` dated `2026-08-09`, so it is late on every day this suite runs; the other two kitchen rows are undated until a scenario writes today's date onto one, which is how a row comes to be due today. `demo` is done and never owed. `cabinets.md` is a note a chat can belong to. Scenarios here are `@scratch:now`, because an agent and a person both write.
+
+## `now-plugin/` — a plugin the vault defines, with a list of its own on Now
+
+`house.olai` is `now/`'s outline, so `worktop` is late on every day this suite
+runs and the Agenda has a line before this plugin's list does. Beside it is
+`plugins/bin-day/`, two files, for
+`packages/plugins/now/e2e/features/a_plugin_in_the_served_directory.feature`,
+and `plugins/errands/`, which hands in two named lists (`Shopping` and
+`To post`) and nothing else.
+
+The plugin is the OTHER half of what core's `Attention` door is for: the Now
+page's agent is handed what is waiting from the plugins a build ships, and this
+is a folder somebody wrote into their own directory this morning doing exactly
+the same thing — one `register` call in `server.ts`, no browser half, no slot,
+and two lines of invented data (`Put the green bin out`, `Flatten the packing
+boxes`) that no file in the corpus holds. `read` is handed the day the page is
+drawn for and stamps each line with it, which is why the source needs no clock.
+
+**There is no consent anywhere in the corpus** — no `_olai/Settings.olai` — so
+the folder arrives off and unapproved, like `morning-agenda/` and `plugins/`,
+and a scenario that wants its list in the agent's sort presses **Turn on** on the
+plugin's own page. Scenarios are `@scratch:now-plugin`, because approving
+writes the settings file and one scenario edits `server.ts` to pause the plugin.
 
 ## `broken/` — two broken files and a healthy one
 

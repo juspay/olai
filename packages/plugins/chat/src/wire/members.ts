@@ -67,7 +67,6 @@ import {
   Spawned,
   TerminalView,
   ToolStatus,
-  Usage,
   Watching,
 } from "@kolu/acp/wire"
 import { isStillRunning } from "@kolu/acp-harness"
@@ -75,10 +74,10 @@ import { BusyCause, Found, OpFailure } from "@olai/format"
 import { Schema } from "effect"
 
 /**
- * The ask vocabulary — and {@link FileDiff}, {@link Usage} and
- * {@link AuthStatus} — are IMPORTED and not re-exported.
+ * The ask vocabulary — and {@link FileDiff} and {@link AuthStatus} — are
+ * IMPORTED and not re-exported.
  *
- * They belong to `@kolu/acp` now: they are ACP's elicitation, diff, usage and
+ * They belong to `@kolu/acp` now: they are ACP's elicitation, diff and
  * identity shapes in olai's spelling, and the package that speaks the protocol
  * owns its words. They travel on the rows below, so this file names them — but
  * a reader that wants one goes to the package that owns it, which is the rule
@@ -255,27 +254,34 @@ export const UserEntry = Schema.Struct({
    *  deliberately in tmp. */
   attachments: Schema.optionalKey(Schema.Array(Schema.String)),
   /**
-   * THE AGENT HAS NOT STARTED ON THIS YET — it went out while a turn was still
-   * running, and it is waiting its turn at the agent.
+   * THE AGENT HAS NOT STARTED ON THIS YET — it is next in line, and not being
+   * worked on.
    *
    * The one row in this collection that says where a message stands rather than
    * what became of it, and it is on the ROW because that is where a person is
    * looking: they pressed send, the words appeared, and the question in their
    * head is whether anything is happening about them. *queued* answers it
-   * without the panel holding anything — the message really is at the agent,
-   * really is next, and this end is only saying so.
+   * without the panel holding anything.
    *
-   * OLAI'S OWN FACT, and honest for any agent: this end sent a prompt while a
-   * turn of its own was still in flight, and no turn has started on it since.
-   * It is not read off a capability — an agent's `queues` advertisement
+   * TWO PLACES A MESSAGE CAN WAIT, and this mark says the same thing about
+   * both: at the AGENT, when a turn of the same opener is running there and the
+   * agent holds it; or in the conversation itself, unsent, when the turn ahead
+   * is OLAI'S OWN — a person's message behind an update, a wake or a sleep goes
+   * out only once that turn has ended and its end has been processed
+   * (`@kolu/acp-harness`'s turns).
+   *
+   * OLAI'S OWN FACT, and honest for any agent: a message was sent while a turn
+   * ahead of it was still in flight, and no turn has started on it since. It is
+   * not read off a capability — an agent's `queues` advertisement
    * ({@link Talking}) is what lets the COMPOSER promise, in advance, that a
    * message sent now will be got to.
    *
-   * Absent once the agent takes it up, which is when the turns before it have
-   * ended, and absent on every message sent to an idle agent — those are
-   * started on at once, and a hint that appeared on every message would be a
-   * hint nobody reads. Absent rather than `false` for {@link AgentEntry}'s
-   * `streaming` reason: the writer only ever writes `true`.
+   * Absent once the agent takes it up — or, for a turn that waited here, the
+   * moment it goes out, which is the moment nothing is ahead of it any more.
+   * Absent on every message sent to an idle agent: those are started on at
+   * once, and a hint that appeared on every message would be a hint nobody
+   * reads. Absent rather than `false` for {@link AgentEntry}'s `streaming`
+   * reason: the writer only ever writes `true`.
    */
   queued: Schema.optionalKey(Schema.Literal(true)),
   /**
@@ -1148,17 +1154,10 @@ export const Talking = Schema.Union([
      *     a panel that has not been told cannot offer an interruption on an
      *     agent's behalf. False for pi and omp, which have no such method at
      *     all; true for the Claude adapter, Codex and opencode, which say so.
-     *   - **and this CONVERSATION has not yet held a message behind a running
-     *     turn.** That half is a guard around somebody else's defect rather
-     *     than a property of anything here: the pinned Claude Code adapter
-     *     leaves a turn's `session/prompt` unanswered forever if it steers
-     *     one in a session that has ever queued, so the panel would sit on
-     *     *working…* until somebody pressed cancel (`queuedHere` in
-     *     `olai-plugin-chat`'s `chat.ts` is where that is argued out). Ruled in by the human
-     *     against a known cost — after one message typed during a turn, this
-     *     conversation has no interruption left — and it lifts when the pinned
-     *     adapter does, since `+ new` and opening a stored conversation both
-     *     start a session the defect has not touched.
+     *   - **and the turn in flight is not OLAI'S OWN.** While an update, a wake
+     *     or a sleep is the turn at the agent, a person's words wait for a turn
+     *     of their own and no interruption is offered, whatever the agent
+     *     advertised (`olai-plugin-chat`'s `chat.ts`, `bound` and `olaisTurn`).
      *
      * ON THE AGENT because the first half is a fact about one, and because
      * this is the member a composer already asks who it is talking to. Beside
@@ -1182,6 +1181,12 @@ export const Talking = Schema.Union([
      * changes: every send still goes at once, and the message's own row still
      * says it is waiting ({@link UserEntry}'s `queued`), because that much is
      * olai's fact about its own turns.
+     *
+     * WHILE THE TURN IN FLIGHT IS OLAI'S OWN this is TRUE for every agent: the
+     * words a person sends wait in the conversation until that update, wake or
+     * sleep has ended (`olai-plugin-chat`'s `chat.ts`, `bound` and `olaisTurn`),
+     * so the promise is a fact about this turn rather than what any handshake
+     * said.
      */
     queues: Schema.Boolean,
     /**
@@ -1484,7 +1489,11 @@ export const ChatState = Schema.Struct({
   /** Model choices advertised by this session. Empty when unsupported. */
   models: Schema.Array(Schema.Struct({ value: Schema.String, name: Schema.String })),
   /**
-   * How full this conversation's context is — see {@link Usage}.
+   * How full this conversation's context is.
+   *
+   * `used` is tokens in the context; `limit` is where the conversation stops
+   * growing: the compaction point olai told the agent, or, for an agent olai
+   * told nothing, the window the agent states.
    *
    * Beside the model rather than under it, and for the model's own reason: the
    * header names what a turn RUNS ON because its cost and character depend on
@@ -1497,7 +1506,7 @@ export const ChatState = Schema.Struct({
    * session, and the header simply says nothing about room. It goes with the
    * conversation, like the model and the missing servers.
    */
-  usage: Schema.NullOr(Usage),
+  usage: Schema.NullOr(Schema.Struct({ used: Schema.Int, limit: Schema.Int })),
   commands: Schema.Array(Command),
   /**
    * A SIGN-IN THE PANEL IS OFFERING OR RUNNING, or `null` — see {@link SignIn},

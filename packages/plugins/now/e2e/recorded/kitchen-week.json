@@ -1,0 +1,5 @@
+[
+  { "widget": "headline", "args": { "text": "The worktop is late; order it before anything else." } },
+  { "widget": "focus", "args": { "label": "order the worktop", "why": "The fitters come next week and need it." } },
+  { "widget": "list", "args": { "title": "Then", "items": [{ "label": "measure the alcove" }] } }
+]

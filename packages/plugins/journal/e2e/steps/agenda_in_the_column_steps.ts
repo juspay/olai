@@ -10,18 +10,19 @@
  * exactly midnight.
  *
  * The FELT WORD is the one assertion that has to ask the app's own reading
- * (`@olai/format`'s `feltOn`) for what it expects: the fixtures are dated in
+ * (`@olai/widgets`' `feltOn`) for what it expects: the fixtures are dated in
  * 2019, so the words are "seven years ago" today and something else next year,
  * and a scenario that pinned one of them would expire. What that step checks is
- * therefore the WIRING — that each late row names its own day, in the spine's
- * vocabulary, from the day it is drawn for — while the wording itself is pinned
- * by the scenario that writes yesterday's work and asks for "Yesterday".
+ * therefore the WIRING — that each late row names its own day, in the line of
+ * time's vocabulary, from the day it is drawn for — while the wording itself is
+ * pinned by the scenario that writes yesterday's work and asks for "Yesterday".
  */
 
 import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 
-import { feltOn, shiftDay } from "@olai/format";
+import { shiftDay } from "@olai/format";
+import { feltOn } from "@olai/widgets";
 import { isoDayOf } from "@olai/web/testlib";
 
 import { attr, expectAbsent, expectDrawn, HYDRATION_TIMEOUT, oneLine, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";

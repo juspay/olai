@@ -67,10 +67,21 @@
  * It sits at the client's root rather than in any one feature because several
  * callers share it — one edge, named once, wherever a procedure is called
  * from.
+ *
+ * ## A CALL CUT WITH ITS CONNECTION, from either side, is one answer
+ *
+ * The interrupt above is one way a call loses its connection; the socket
+ * closing or breaking under it is the other, and arrives as a transport
+ * failure (`RpcClientError` over a socket reason). Both are answered with
+ * {@link REPLACED}, so a caller can tell a call its connection cut, which the
+ * next connection may carry again, from every other failure, which is that
+ * call's own ({@link cutWithConnection}).
  */
 
 import { BusyFailure, isOpFailure, type OpFailure } from "@olai/format"
 import { Cause, Effect, Exit, Result } from "effect"
+import { RpcClientError } from "effect/rpc"
+import type { Socket } from "effect/socket"
 
 import { quiescence } from "./quiescence.ts"
 
@@ -157,13 +168,35 @@ export const runAsync = <A>(effect: Call<A>): Promise<Result.Result<A, OpFailure
       // then moves the row, and a first step that never landed must not be
       // followed by a second judged against it. "The server did not take it,
       // try again" is exactly what happened.
-      return Result.fail(
-        new BusyFailure({
-          reason: "the connection this call was on was replaced before the server answered it",
-        }),
-      )
+      return Result.fail(new BusyFailure({ reason: REPLACED }))
     }),
   )
+
+/** THE ANSWER TO A CALL CUT WITH ITS CONNECTION: a redial superseded it, or
+ *  the socket closed or broke under it. The tab did not hear the server's
+ *  answer, which is not the same as the server not having taken the call: a
+ *  caller that makes it again on the next connection makes it twice unless
+ *  the call says it is the same one. */
+export const REPLACED = "the connection this call was on went before the server answered it"
+
+/** Whether `failure` is a call cut with its connection, and nothing else:
+ *  every other failure is that call's own and is said. */
+export const cutWithConnection = (failure: OpFailure): boolean =>
+  failure._tag === "BusyFailure" && failure.reason === REPLACED
+
+/** The socket reasons a transport failure carries when the call's socket
+ *  closed, broke, never opened or could not be written to: every one. */
+const SOCKET_WENT: Record<Socket.SocketErrorReason["_tag"], true> = {
+  SocketCloseError: true,
+  SocketReadError: true,
+  SocketWriteError: true,
+  SocketOpenError: true,
+  SocketUpgradeError: true,
+}
+
+/** A transport failure saying the call's own socket went. */
+const socketWent = (failure: unknown): boolean =>
+  failure instanceof RpcClientError.RpcClientError && Object.hasOwn(SOCKET_WENT, failure.reason._tag)
 
 /**
  * IS THIS DEFECT A MEMBER WHOSE SIBLING HAS LEFT THE BUNDLE — the one defect
@@ -202,7 +235,8 @@ const siblingDropped = (defect: unknown): boolean => {
 /** A failure the panel can draw. The declared ones already are one — recognised
  *  against the format's own closed table, not by the shape of a tag — and a
  *  transport failure is re-said as `busy`, which is what it means to a reader:
- *  the server did not take it, try again.
+ *  the server did not take it, try again. One whose socket went is said as
+ *  {@link REPLACED}, the interrupt's answer, since it is the same event.
  *
  *  Exported for the one caller that COMPOSES a procedure into a larger effect
  *  rather than running it ({@link ./attach.ts}, whose chunk loop is a sequence
@@ -212,5 +246,5 @@ export const asFailure = (failure: unknown): OpFailure =>
   isOpFailure(failure)
     ? failure
     : new BusyFailure({
-      reason: failure instanceof Error ? failure.message : String(failure),
+      reason: socketWent(failure) ? REPLACED : failure instanceof Error ? failure.message : String(failure),
     })

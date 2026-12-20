@@ -10,7 +10,9 @@ Feature: A blink is not an outage, and a silent socket is brought back
 
   The other half is the reverse: a socket that stays OPEN and stops answering is
   the state nothing in the transport can see. The watchdog probes it on its own
-  clock and forces it to reconnect, which is why the page comes back at all.
+  clock. When the probe goes unanswered the tab tries a second connection, and
+  one that is answered while the first stays silent replaces it, which is why
+  the page comes back at all.
 
   Scenario: A sub-second blink never freezes the page
     Given the wire can blink
@@ -28,8 +30,8 @@ Feature: A blink is not an outage, and a silent socket is brought back
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"
     And the connection is "live"
-    When I hold incoming updates to the original browser tab
+    When this tab's socket stops answering
     Then the connection is "reconnecting"
-    When I release incoming updates to the original browser tab
+    When this tab's socket answers again
     Then the connection is "live"
     And the overlay is gone

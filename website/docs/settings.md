@@ -161,7 +161,7 @@ header stays green.[^off][^door]
 | `Starting…`, `Starting in this tab` | still coming up |
 | `Can't start` | it is waiting on a service nobody provides, named on the row |
 | `Failed in this tab` | the browser half did not load; the detail offers **Try again** or **Reload** |
-| `Needs setup` | it is running and wants something from you |
+| the plugin's own words, such as `Needs a look` | it is running and wants something from you |
 
 A row that is simply running says nothing extra: the switch has already said
 it. The label on a setting comes from the setting's own key, and its
@@ -195,16 +195,16 @@ plugin back to its default, and the panel names the broken file.
 
 A plugin can mark one of its settings as a preference, and the Preferences
 panel then shows it under a heading named after the plugin: git's `commit` and
-`push`, and the mail plugin's `poll`. Those controls still write
-`_olai/Settings.olai` for everyone using the directory, and each run of groups
-ends with a line saying so.
+`push`, and the google plugin's `calendar`, `mail`, `drive`, `now` and `poll`. Those
+controls still write `_olai/Settings.olai` for everyone using the directory, and
+each run of groups ends with a line saying so.
 
 While that plugin runs, the plugins panel shows a **Set in Preferences** link
 where those settings would be. Switch the plugin off, or stop showing the
 setting in Preferences, and the controls come back to the plugins panel.
 
-Four plugins pick up a change to the file while they run, keeping what they
-were doing: git, kolu, mail and the vault's own `format`. The git plugin reads
+Three plugins pick up a change to the file while they run, keeping what they
+were doing: git, kolu and the vault's own `format`. The git plugin reads
 the new `commit` and `push` the next time it decides whether to record, so an
 open commit panel stays open. Every other plugin restarts when its settings
 change: the server starts it again and every open tab follows.
@@ -222,7 +222,7 @@ named on its row, and the first keeps running.
 | Plugin off | What goes | What stays |
 | --- | --- | --- |
 | git | the list of waiting writes, the Commit row, git's tools | every write you made, unrecorded |
-| journal | the calendar, `/today`, day pages, Agenda and its badge | the `date` and `repeat` properties in your files |
+| journal | the calendar, `/today`, day pages, the agenda on Now and its badge | the `date` and `repeat` properties in your files |
 | search | the index and every ranked answer | the search grammar, the palette and the `search_nodes` tool, each answering with no hits and the reason; the **Search** button leaves the header |
 | chat | the conversation | nothing of its own; its engines, doorbells and the mirror are left `waiting` |
 | files | its file browser and its controls for making files | the file information other plugins read to open content |
@@ -278,9 +278,8 @@ as `Set` or `Not set` and never shows the value.
 | `OLAI_BROWSER_CHROMIUM_SANDBOX` | `chromium` (default) or `container`; any other value fails the launch with a message |
 | `OLAI_ODU_BIN` | a directory put first on the odu program's `PATH`; empty switches off the version olai pins, leaving the `PATH` to decide |
 | `ODU_WEB_ORIGIN` | the address of the odu service to call; default `http://127.0.0.1:18440` |
-| `OLAI_HIMALAYA` | the `himalaya` program the mail plugin runs |
-| `OLAI_MAIL_OAUTH_CLIENT`, `OLAI_MAIL_OAUTH_SECRET` | the Google OAuth client id and secret for a mailbox |
-| `OLAI_MAIL_GOOGLE` | the Google address this server talks to; loopback only, because these requests carry the secret |
+| `OLAI_GOOGLE_OAUTH_CLIENT`, `OLAI_GOOGLE_OAUTH_SECRET` | the Google OAuth client id and secret the Google plugin signs in with ([Google](plugins/google.md)) |
+| `OLAI_GOOGLE_ENDPOINT` | one loopback origin for every Google address, for tests; anything else is refused, because these requests carry the secret |
 | `OLAI_YT_DLP` | the full path of the `yt-dlp` program the [YouTube plugin](plugins/youtube.md) runs; empty leaves its two tools refusing in words |
 | `OLAI_SPACES_URL`, `OLAI_SPACES_TOKEN` | the Xyne Spaces address and its installed-app token |
 | `PADI_SOCKET` | the path of the local kolu socket |
@@ -288,6 +287,7 @@ as `Set` or `Not set` and never shows the value.
 | `OLAI_HOSTNAME` | the machine name the page shows |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, other provider keys | secrets the agents olai starts inherit |
 | `OLAI_TOKEN` | the token the terminal client sends ([connecting-agents.md](connecting-agents.md)) |
+| `OLAI_SURFACE_URL` | the olai the terminal client calls when `--url` is left out ([connecting-agents.md](connecting-agents.md)) |
 
 A path you set is used as written, never guessed from how it is spelt. Where a
 row lists what it found in the environment, a path the packaging supplied

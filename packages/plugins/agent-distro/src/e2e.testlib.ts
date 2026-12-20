@@ -4,7 +4,7 @@
  * download an agent without a network, a cache or anybody's signing key.
  *
  * THIS DOOR IS THIS PLUGIN'S for the reason kolu's padi, odu's run service and
- * mail's himalaya are theirs: the thing being stood in for is this row's own
+ * google's fake Google are theirs: the thing being stood in for is this row's own
  * boundary. The index FORMAT (`latest/<system>/<harness>.json` carrying
  * `{ rev, ia, ca }`), the four variables a serve reads it through, and what a
  * published copy IS are all this package's statements — a harness that spelled

@@ -1,0 +1,184 @@
+/**
+ * THE GOOGLE PLUGIN'S SERVER HALF.
+ *
+ * What the activation owns, in the order it acquires it:
+ *
+ *   1. the stored record (`./local.ts`), behind one write permit;
+ *   2. the account cell and the machine (`./account.ts`), holding the access
+ *      token in memory only;
+ *   3. the calls (`./calls.ts`), a bound of four at once, answering
+ *      Google's questions by themselves, and what Google refused a service
+ *      with;
+ *   4. with the `now` setting on, Mail's and Calendar's lists on the Now page
+ *      (`./now.ts`), each registered with core's `Attention` while its service
+ *      is on; a list's read is a look at Google, run through the gate core's
+ *      door keeps for this activation, one at a time per list;
+ *   5. the tools (`./tools.ts`) behind one gate, and the browser-only
+ *      procedures, on its surface registration;
+ *   6. the redirect route `/_olai/google/oauth`, passive, on the listener the
+ *      serve already has;
+ *   7. the boot and the refresh fiber, forked onto this scope.
+ *
+ * It lets go in this order: the activation first shuts its gates, the tools'
+ * and each Now list's, and cuts every running call and every look (aborting
+ * its request), joining them before anything else closes; then, last acquired
+ * first, the alert, refresh and boot fibers are interrupted, the route and the
+ * surface are withdrawn, Now's lists are withdrawn, and what the lists last
+ * read and the access token go with the closure.
+ * Nothing is offered to another plugin: the lists go through core's door.
+ */
+
+import type { ImplementSurfaceDeps } from "@kolu/surface/server"
+import { Attention, Clock, definePlugin, Deliveries, detached, Env, LocalState, Surfaces, Wakes } from "@olai/plugin-api/services"
+import { TransportSurface } from "@olai/plugin-api/transport"
+import { Effect } from "effect"
+
+import { makeAccount } from "./account.ts"
+import { ownedCell } from "./cell.ts"
+import { forgetOnChange, makeHeld } from "./connection.ts"
+import { DOOR } from "./doors.ts"
+import { openSaved } from "./saved.ts"
+import { openMemory } from "./local.ts"
+import { googleOf } from "./oauth.ts"
+import { fetchPost as post } from "./post.ts"
+import { makeGoogle } from "./calls.ts"
+import { googleRoute } from "./route.ts"
+import { permissionsOf, servicesFor } from "./services.ts"
+import { Config, pollMillis } from "./settings.ts"
+import { calendar } from "./calendar/index.ts"
+import { calendarList } from "./calendar/now.ts"
+import { mail } from "./mail/index.ts"
+import { alertLoop, makeAlert, wake } from "./mail/alert.ts"
+import { mailList } from "./mail/now.ts"
+import { type NowList, nowLists } from "./now.ts"
+import { makeTools } from "./tools.ts"
+import { faces, GOOGLE_UNCONNECTED, name, NO_REFUSALS, surface } from "./wire.ts"
+
+export { faces, name, surface } from "./wire.ts"
+export { Config } from "./settings.ts"
+
+/** A variable's trimmed value, or `undefined`: an empty string is how a
+ *  wrapper's off switch arrives, and it means not set. */
+const doorOf = (vars: Record<string, string | undefined>, key: string): string | undefined => {
+  const value = vars[key]
+  return value === undefined || value.trim() === "" ? undefined : value.trim()
+}
+
+/** How often the alert looks by itself when the setting holds nothing it can
+ *  use. */
+const DEFAULT_POLL_MS = 120_000
+
+export default definePlugin({
+  environment: [
+    {
+      key: DOOR.client,
+      secret: false,
+      says: "the Google OAuth client id (type: Web application, marked for an AI-powered agent) this serve signs in with",
+    },
+    {
+      key: DOOR.secret,
+      secret: true,
+      says: "the Google OAuth client secret that goes with the client id",
+    },
+    {
+      key: DOOR.endpoint,
+      secret: false,
+      says: "one loopback origin for every Google address, for tests only; unset in every deployment",
+    },
+  ],
+  name,
+  needs: [Attention, Clock, Env, LocalState, Surfaces, TransportSurface, Deliveries, Wakes],
+  config: Config,
+  apply: (config: Config) => Effect.gen(function*() {
+    const clock = yield* Clock
+    const environment = yield* Env
+    const localState = yield* LocalState
+    const surfaces = yield* Surfaces
+    const transport = yield* TransportSurface
+    const run = yield* detached
+    const warn = (line: string): void => run(Effect.logWarning(line))
+    const info = (line: string): void => run(Effect.logInfo(line))
+
+    const memory = yield* openMemory(localState, warn)
+    const account = ownedCell(GOOGLE_UNCONNECTED)
+    const google = googleOf(doorOf(environment.vars, DOOR.endpoint), DOOR.endpoint)
+    /** THE SERVICES THE SETTINGS SWITCH ON: only their tools are offered and
+     *  only their permissions asked for. */
+    const services = servicesFor(config)
+    /** The directory saved attachments go to, removed when the plugin stops. */
+    const saved = yield* openSaved(environment.vars["XDG_RUNTIME_DIR"])
+
+    const machine = makeAccount({
+      clock,
+      client: doorOf(environment.vars, DOOR.client),
+      secret: doorOf(environment.vars, DOOR.secret),
+      google,
+      permissions: permissionsOf(services),
+      services: services.map((service) => service.word),
+      memory,
+      post,
+      // EVERY PUBLISH ALSO ASKS WHETHER THE CONNECTION CHANGED: what belonged
+      // to the old one (labels, seen attachments, saved files, Now's lists)
+      // goes. The account coming, going, breaking or healing
+      // moves Now's lists too.
+      paint: (next) => {
+        account.paint(next)
+        connectionSeen(memory.current()?.connectedAt)
+        if (now?.moved(next) === true) run(now.changed)
+      },
+      warn,
+    })
+
+    const refusals = ownedCell(NO_REFUSALS)
+    const calls = makeGoogle({ machine, endpoints: google, post, report: refusals.paint, info })
+    const held = makeHeld()
+    // NOW'S LISTS, with the switch on: one per service that is on, each read
+    // by a look at Google, keeping its last good reading for the connection.
+    const lists: ReadonlyArray<NowList> = config.now
+      ? [
+        ...(services.includes(mail) ? [mailList({ google: calls, held, address: () => memory.current()?.address ?? undefined, warn })] : []),
+        ...(services.includes(calendar) ? [calendarList({ google: calls })] : []),
+      ]
+      : []
+    const now = lists.length === 0
+      ? undefined
+      : yield* nowLists({ attention: yield* Attention, clock, held, account: machine.current, warn, info, lists })
+    const connectionSeen = forgetOnChange({ initial: memory.current()?.connectedAt, held, calls, saved, forgotten: now?.changed ?? Effect.void, run })
+
+    yield* surfaces.register({
+      surface,
+      faces,
+      // A CALL THAT CHANGES SOMETHING tells its service's list on Now, when
+      // there is one, so Now's next read of that list looks again.
+      tools: yield* makeTools(calls, saved, services, held, (word) => now?.changedList(word) ?? Effect.void),
+      deps: {
+        cells: {
+          account: { store: account.store, connect: account.connect(machine.current) },
+          refusals: { store: refusals.store, connect: refusals.connect(calls.refusals) },
+        },
+        procedures: {
+          connect: {
+            begin: ({ input }) => machine.begin(input.origin),
+            disconnect: () => machine.disconnect().pipe(Effect.as({})),
+          },
+        },
+      } satisfies ImplementSurfaceDeps<typeof surface.spec>,
+    })
+
+    yield* transport.register({ passive: true, routes: googleRoute(machine) })
+
+    // Boot first: it offers the refresh fiber its first deadline. Both are
+    // forked, so activation never waits on a network round trip.
+    yield* Effect.forkScoped(machine.boot())
+    yield* Effect.forkScoped(machine.refresh)
+
+    // THE ALERT ON NEW MAIL, while Mail is on: the conversation switch's
+    // declaration, and one check every `poll`, forked onto this activation so
+    // a stop or a changed setting ends it.
+    if (services.includes(mail)) {
+      yield* (yield* Wakes).register(wake)
+      const alert = makeAlert({ google: calls, memory, signedIn: () => machine.bearer() !== undefined, deliveries: yield* Deliveries, clock, warn })
+      yield* Effect.forkScoped(alertLoop(alert.check, pollMillis(config.poll) ?? DEFAULT_POLL_MS))
+    }
+  }),
+})

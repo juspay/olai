@@ -54,14 +54,16 @@ import {
   stampOf,
 } from "@olai/format"
 import { isStale, type Vintage } from "@olai/store"
-import { landed, type Acting, type Applied, type Asking, type Planning, type Running, type Tool } from "@olai/ops"
+import { landed, type Acting, type Applied, type Asking, type CalledFrom, type Planning, type Running, type Tool } from "@olai/ops"
 import { type BespokeTool, scopedToolName, ToolFailure, type ToolInputSchema } from "@kolu/surface-mcp"
 import { Effect, Result, Schema } from "effect"
+import type { Restricted } from "@olai/plugin-api/services"
 
 import type { Request } from "@olai/ops"
 import { resolvedWrite } from "@olai/ops/resolved"
 import { clientAt, type RootedSurfaceClients, type SurfaceClientCallable } from "@kolu/surface/client"
 import { ownerIn, runnerIn, type Row } from "./bundle.ts"
+import { opened } from "./restriction.ts"
 
 /** The three ops-layer doors a tool call needs, together. `@olai/ops` names
  *  them one per tool arm; nothing but this projection ever wants all three, so
@@ -154,8 +156,81 @@ export const bespokeFrom = (
         // because a node agent's session rule is minted per ticket
         // (`./tickets.ts`). So the ticket resolves the bundle and the argument
         // goes unread rather than being trusted for the half it can answer.
+        const restriction = at.readOnly?.() ?? null
+        // ...AND A CONVERSATION THAT CHANGES NOTHING IS REFUSED HERE, which is
+        // the one rule on this face that is not about the vault.
+        //
+        // The ticket's own answer for the WRITE DOOR is `closed` and lands in
+        // `@olai/ops` (`./tickets.ts`), so a `markdown_edit` never reaches this
+        // clause needing it. What that door cannot see is every tool whose
+        // subject is somewhere else — a mail archive, a terminal, a browser —
+        // and those are the whole reason this is judged where a CALL is, with
+        // the row's own `mutates` as the test, so one declaration decides both
+        // what is advertised as changing something and what is refused
+        // ({@link changes}).
+        //
+        // THE KEEPING ROW IS THE EXCEPTION, because a read-only conversation is
+        // opened BY a row that has something for it to do: refusing that row's
+        // own tools would be a chat that cannot do the one thing it is for.
+        //
+        // ...AND SO IS A TOOL A LIST NAMES IN ITS `acts`, IN A TURN THE PERSON
+        // OPENED AND IN NO OTHER. That is the one turn the door is open for
+        // (`@olai/plugin-api`'s `Restricted`), and it is the list's word
+        // rather than this file's: an update still changes no note and no mail, and a person
+        // asking for their mail to be filed gets it filed. Read afresh on every
+        // call, so a list withdrawn takes its `acts` with it.
+        const mayChange = opened(restriction)
+        const acted = mayChange && at.acted?.(owner, tool.name) === true
+        /** THE SENTENCES A LISTS CHAT SAYS, true of the call it refuses: an
+         *  update's turn is olai's, and the person's own is the one their message
+         *  started. One spelling each, so the two clauses cannot disagree. */
+        const lists = restriction?.rule.reads === "lists"
+        const person = restriction?.person === true
+        const called = scopedToolName(owner, tool.name)
+        /** ONE SPELLING EACH, built only where a call is refused: the two
+         *  clauses cannot disagree, and a call that passes pays for neither. */
+        const startedSaid = (): string => `olai started this turn, and nothing but \`${restriction!.rule.keeps}\`'s own tools `
+          + `changes anything in it. A change the person asks for is made in the turn their own message starts.`
+        const personSaid = (): string => `in this conversation the person's own turn may change the directory and call the tools `
+          + `the lists on Now name for it, and \`${called}\` is not one of them.`
+        // ...AND THE DIRECTORY'S OWN WRITES GO TO THE DIRECTORY'S DOOR. A
+        // `write` or `plan` is a request `@olai/ops` will run against the
+        // directory, so the ticket's rule — not this face — is what answers for
+        // it: open in the person's turn, closed in an update's. This face stays
+        // the judge of everything whose subject is somewhere else (`surface`,
+        // `act`).
+        const directory = mayChange && (tool.kind === "write" || tool.kind === "plan")
+        if (restriction !== null && changes(tool) && owner !== restriction.rule.keeps && !acted && !directory) {
+          return Effect.fail(new ToolFailure(
+            `\`${called}\` was refused (read-only): ${!lists
+              ? `this conversation reads and `
+                + `changes nothing. Only \`${restriction.rule.keeps}\`'s own tools change anything here; everything `
+                + `else is yours to read.`
+              : person ? personSaid() : startedSaid()}`,
+            { kind: "read-only", keeps: restriction.rule.keeps, ...(restriction.rule.reads === undefined ? {} : { reads: restriction.rule.reads }) },
+          ))
+        }
+        // ...AND ONE THAT READS ONLY THE LISTS: besides the keeping row's own
+        // tools, the table's `read` kind answers (the directory's queries),
+        // and so does a tool a list names — its `tools` on every turn, its
+        // `acts` on the person's, asked afresh on every call so a list
+        // withdrawn takes its tools with it. Any other row's tool is refused
+        // whatever it says it does.
+        if (
+          restriction?.rule.reads === "lists" && owner !== restriction.rule.keeps && tool.kind !== "read"
+          && at.listed?.(owner, tool.name) !== true && !acted && !directory
+        ) {
+          return Effect.fail(new ToolFailure(
+            `\`${called}\` was refused (read-only): ${person
+              ? personSaid()
+              : `this conversation reads the `
+                + `directory olai serves, what it was handed, and the read tools the lists on Now name, `
+                + `and nothing else of another plugin's.`}`,
+            { kind: "read-only", keeps: restriction.rule.keeps, reads: restriction.rule.reads },
+          ))
+        }
         const door = at.doorAt()
-        const said = answer(tool, doorOver(door, rows, at), door, owner, scopedToolName(owner, tool.name), args, at.login())
+        const said = answer(tool, doorOver(door, rows, at), door, owner, scopedToolName(owner, tool.name), args, at.login(), at.callerAt())
         if (tool.kind !== "read") return Effect.map(said, (it) => named(it, at.root))
         // THE AGE IS ESTABLISHED FIRST, and that order is the honest one: the
         // look happens, then the read runs against a set that is at least as
@@ -216,6 +291,36 @@ export interface Served {
    *  a face with no ticket gets the panel bundle, which is the same answer it
    *  always got. */
   readonly doorAt: () => RootedSurfaceClients
+  /** WHICH CONVERSATION THIS REQUEST COMES FROM, or nobody's: read on the
+   *  request's own stack, as `doorAt` is, and handed to a row's own verb. */
+  readonly callerAt: () => CalledFrom | null
+  /**
+   * ...AND WHAT IT MAY NOT CHANGE OUTSIDE THE VAULT — the restriction on this
+   * request's ticket, or `null` for every ordinary caller
+   * (`./tickets.ts`'s `readOnlyAt`). Read on the request's own stack, beside
+   * the bundle, for {@link doorAt}'s reason.
+   *
+   * OPTIONAL, and absent is UNRESTRICTED: a face stood up without a ticket
+   * registry (the benches in this tree) has no bearer to resolve, which is the
+   * state they were already in.
+   */
+  readonly readOnly?: () => Restricted | null
+  /**
+   * WHETHER A LIST ON NOW NAMES `tool` AMONG `owner`'S READ TOOLS — core's
+   * `Attention` table, read afresh on each call, which is what a conversation
+   * that reads only the lists may reach beyond the directory.
+   *
+   * OPTIONAL, and absent is no list.
+   */
+  readonly listed?: (owner: string, tool: string) => boolean
+  /**
+   * ...AND WHETHER A LIST NAMES IT AMONG THE TOOLS A PERSON'S OWN TURN MAY
+   * ALSO CALL ({@link AttentionSource.acts}). Read afresh on each call, and on
+   * the same table as {@link listed}: a list withdrawn takes both with it.
+   *
+   * OPTIONAL, and absent is no list.
+   */
+  readonly acted?: (owner: string, tool: string) => boolean
   /**
    * RECORD A WRITE, with this face's writer already bound — `ops.commit`
    * through the ledger door. A serve that did not mount the git row refuses
@@ -280,6 +385,18 @@ interface Dialled {
   readonly url: string
 }
 
+/**
+ * WHETHER CALLING THIS TOOL CHANGES SOMETHING — the row's own word where it
+ * has one, and the table's kind where it has not.
+ *
+ * ONE SPELLING FOR TWO READERS, and that is the whole reason it has a name:
+ * what the adapter ADVERTISES as changing something and what a read-only
+ * conversation is REFUSED for are the same claim, and two copies of this
+ * expression would be a tool advertised as harmless and refused anyway, or the
+ * reverse.
+ */
+export const changes = (tool: Tool): boolean => tool.kind === "surface" ? tool.mutates : tool.kind !== "read"
+
 /** One row of the table, with its dispatch left open. Both faces build their
  *  verbs through this, so the two cannot drift on what a verb is CALLED, what it
  *  TAKES, or whether it is read-only — only on what calling it does. */
@@ -302,7 +419,7 @@ const verb = (
     // `outlines_read`, `outlines_subtree`, `markdown_read`, `search_nodes`), and
     // `readOnlyHint` is what can let a host run a call unconfirmed. Everything
     // else is left mutating.
-    mutates: tool.kind === "surface" ? tool.mutates : tool.kind !== "read",
+    mutates: changes(tool),
     // The client the ADAPTER holds, not one this projection closed over — so a
     // socket that dropped and was re-dialled is answered by the fresh one, and
     // the tool surface never has to be rebuilt. Typed at this one seam, where
@@ -473,6 +590,7 @@ const answer = (
   called: string,
   args: unknown,
   login: string | null,
+  caller: CalledFrom | null,
 ): Effect.Effect<unknown, ToolFailure> =>
   Effect.mapError(
     tool.kind === "write"
@@ -506,7 +624,7 @@ const answer = (
         const client = clientAt(bundle, owner)
         return client === undefined
           ? Effect.die(new Error(`the row "${owner}" is not standing`))
-          : tool.call(client as never, args as never)
+          : tool.call(client as never, args as never, caller)
       })
       : tool.ask(door, args as never),
     (failure: OpFailure) => refusal(called, failure),

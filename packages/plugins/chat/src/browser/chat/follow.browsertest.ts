@@ -57,10 +57,13 @@ afterAll(() => {
  *  listens on the element, as the browser does; `read` lets the queued
  *  events run. */
 const scroller = () => {
-  const client = 200
+  let client = 200
   let height = 1000
   let top = 0
   let head = 40
+  /** How many times anything assigned `scrollTop` — the follower's writes,
+   *  since a row's reader and the browser move `top` without the setter. */
+  let writes = 0
   const listeners: Array<() => void> = []
   const fire = () => queueMicrotask(() => { for (const listener of listeners) listener() })
   const to = (next: number) => {
@@ -70,10 +73,10 @@ const scroller = () => {
     fire()
   }
   const element = {
-    clientHeight: client,
+    get clientHeight() { return client },
     get scrollHeight() { return height },
     get scrollTop() { return top },
-    set scrollTop(next: number) { to(next) },
+    set scrollTop(next: number) { writes++; to(next) },
     getBoundingClientRect: () => ({ top: 0 }),
     addEventListener: (_type: string, listener: () => void) => { listeners.push(listener) },
     removeEventListener: (_type: string, listener: () => void) => { listeners.splice(listeners.indexOf(listener), 1) },
@@ -96,6 +99,19 @@ const scroller = () => {
     },
     /** A person's own scroll. */
     reader: (next: number) => to(next),
+    /** The view is now this tall — a browser bar sliding away, a keyboard
+     *  going down — and a top past its new end is clamped. */
+    viewport: (next: number) => {
+      client = next
+      if (top > height - client) to(height - client)
+    },
+    /** The browser reports a top past the end, as Safari does while it
+     *  bounces, and says so with a `scroll` event. */
+    bounce: (by: number) => {
+      top = height - client + by
+      fire()
+    },
+    get writes() { return writes },
     /** The content's size, heard after the `scroll` event. */
     observed: () => { for (const callback of resized) callback() },
     read: async () => { for (let i = 0; i < 4; i++) await Promise.resolve() },
@@ -178,6 +194,48 @@ const TABLE: ReadonlyArray<{
     atEnd: true,
   },
   {
+    name: "a reader's ten pixels up end following at once, and growth after it moves nothing",
+    run: async (area) => {
+      // Well inside the slack that counts as coming back: being near the end
+      // is how a reader returns, never how one stays.
+      area.reader(790)
+      await area.read()
+      area.content(1500)
+      area.observed()
+      await area.read()
+    },
+    following: false,
+    atEnd: false,
+  },
+  {
+    name: "the view grows taller at the end and the browser lowers the top: still following, at the end",
+    run: async (area) => {
+      // A browser bar sliding away: the top falls to the new end, which is
+      // still the end — a hand's move up never leaves it there.
+      area.viewport(280)
+      await area.read()
+      area.content(1500)
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+  },
+  {
+    name: "the reader goes up, then back down within reach of the end: following again",
+    run: async (area) => {
+      area.reader(700)
+      await area.read()
+      area.reader(760)
+      await area.read()
+      area.content(1500)
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+  },
+  {
     name: "the reader scrolls up: the view stays where they left it",
     run: async (area) => {
       area.reader(100)
@@ -205,6 +263,31 @@ const TABLE: ReadonlyArray<{
   },
 ]
 
+test("a scroll event past the end writes nothing, and the view is still following", async () => {
+  resized.length = 0
+  let follower: Follower | undefined
+  const area = scroller()
+  const dispose = createRoot((dispose) => {
+    follower = createFollower({ scroller: () => area.element, rows: () => area.rows, content: () => area.rows, shown: () => true })
+    return dispose
+  })
+  try {
+    flush()
+    await area.read()
+    follower!.arrive()
+    await area.read()
+    const before = area.writes
+    area.bounce(30)
+    await area.read()
+    area.bounce(0)
+    await area.read()
+    flush()
+    expect({ writes: area.writes - before, following: follower!.following() }).toEqual({ writes: 0, following: true })
+  } finally {
+    dispose()
+  }
+})
+
 for (const row of TABLE) {
   test(row.name, async () => {
     resized.length = 0
@@ -221,6 +304,7 @@ for (const row of TABLE) {
       await area.read()
       expect(area.atEnd).toBe(true)
       await row.run(area)
+      flush()
       expect({ following: follower!.following(), atEnd: area.atEnd }).toEqual({ following: row.following, atEnd: row.atEnd })
     } finally {
       dispose()

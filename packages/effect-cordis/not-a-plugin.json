@@ -1,0 +1,6 @@
+{
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/host.ts": 4
+  }
+}

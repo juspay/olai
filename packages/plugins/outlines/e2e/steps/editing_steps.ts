@@ -43,7 +43,7 @@ import type { ElementHandle, Locator } from "@olai/tests/harness/playwright.ts";
 
 import { leavingTheLine, nothingIsBeingTyped } from "@olai/tests/harness/caret.ts";
 import { pressed, typed } from "@olai/tests/harness/settling.ts";
-import { retypedAndTaken } from "@olai/tests/harness/atonce.ts";
+import { caretMovedAndPressed, retypedAndTaken } from "@olai/tests/harness/atonce.ts";
 import { announcedAs, saysNothing, saysThat } from "@olai/tests/harness/said.ts";
 import {
   DESC_EDITOR,
@@ -63,6 +63,7 @@ import {
   START_LINE,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts";
 
 // ── opening an editor ──────────────────────────────────────────────────
 
@@ -333,6 +334,15 @@ When("I put the caret at the start of the line", async function (this: OlaiWorld
   });
 });
 
+/** ...and the same move with a key pressed IN THE SAME TASK, before the move
+ *  has raised any event (`@olai/tests/harness/atonce.ts`). */
+When(
+  "I put the caret at the start of the line and press {string} in the same task",
+  async function (this: OlaiWorld, key: string) {
+    await caretMovedAndPressed(this, await openEditor(this), 0, key);
+  },
+);
+
 When(
   "I select {string} in the line",
   async function (this: OlaiWorld, text: string) {
@@ -584,6 +594,21 @@ Then("the refusal is announced at once", async function (this: OlaiWorld) {
 
 Then("the nudge is announced politely", async function (this: OlaiWorld) {
   await announcedAs(this, EDIT_NUDGE, "politely", "nudge");
+});
+
+/** A SAVE THE SERVER NEVER HEARD: the next edit this tab sends is kept from
+ *  the server (`@olai/tests/harness/wire_hold.ts`), so the page waits for an
+ *  answer to a call that was never made. */
+When("this tab's next save of a row is kept from the server", function (this: OlaiWorld) {
+  const hold = wireHoldOf(this);
+  assert.ok(hold, "this tab's socket was never routed through a hold");
+  hold.keepNext((tag) => tag === "surface/outlines/edit/apply");
+});
+
+/** ...and the refusal alone, on every row: a write the server took must not
+ *  leave a reason under the draft it came from. */
+Then("no refusal is drawn under any row", async function (this: OlaiWorld) {
+  await saysNothing(this, [EDIT_REFUSAL], "no row to carry a refusal");
 });
 
 Then("nothing is being said about the row", async function (this: OlaiWorld) {

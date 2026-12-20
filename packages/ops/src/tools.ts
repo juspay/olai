@@ -84,7 +84,7 @@ import {
   type WriteRequest as Request,
   type WriteResult as Applied,
 } from "@olai/format"
-import type { KindVocabulary } from "@olai/format"
+import type { AgentItem, KindVocabulary } from "@olai/format"
 import type { Search } from "./ops.ts"
 
 import * as Query from "./query.ts"
@@ -476,8 +476,20 @@ export type Tool =
      */
     readonly kind: "surface"
     readonly mutates: boolean
-    readonly call: (client: never, args: never) => Effect.Effect<unknown, OpFailure>
+    /** `caller` is the conversation the call comes from, or `null` for a call
+     *  that comes from none (the loopback door). */
+    readonly call: (client: never, args: never, caller: CalledFrom | null) => Effect.Effect<unknown, OpFailure>
   })
+
+/**
+ * WHICH CONVERSATION A TOOL CALL COMES FROM: the item the session is seated
+ * on, as the ticket it called with was minted for (`@olai/plugin-api`'s
+ * `Tools.ticket`). Handed to a row's own verb with each call, in the open, so
+ * the row can say something back to that conversation later.
+ */
+export interface CalledFrom {
+  readonly about: AgentItem
+}
 
 /**
  * A SURFACE CALL, NARROWED BACK TO THE FAILURES A TOOL MAY DECLARE — the rule
@@ -649,7 +661,7 @@ export const calls = <S extends Arguments, C>(
   description: string,
   schema: S,
   mutates: boolean,
-  answer: (client: C, args: S["Type"]) => Effect.Effect<unknown, OpFailure>,
+  answer: (client: C, args: S["Type"], caller: CalledFrom | null) => Effect.Effect<unknown, OpFailure>,
 ): Tool => ({
   name,
   title,
@@ -657,7 +669,7 @@ export const calls = <S extends Arguments, C>(
   schema,
   kind: "surface",
   mutates,
-  call: answer as (client: never, args: never) => Effect.Effect<unknown, OpFailure>,
+  call: answer as (client: never, args: never, caller: CalledFrom | null) => Effect.Effect<unknown, OpFailure>,
 })
 
 /** The plan arm's constructor, inferring its `args` the way {@link read} does

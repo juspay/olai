@@ -29,5 +29,13 @@
   },
   "vault": {
     "src/server.ts": 13
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/commit/Commit.tsx": 4,
+    "src/browser/commit/Panel.tsx": 3,
+    "src/browser/commit/said.ts": 3,
+    "src/git/git.ts": 1,
+    "src/testids.ts": 1
   }
 }

@@ -85,7 +85,9 @@ Feature: A chat is a page of its own
   # THE CHIPS SAY THEIR STRIP IN A FEW WORDS AND OPEN IT ONE AT A TIME: a
   # second chip swaps what the panel shows rather than stacking a second
   # panel, Escape puts it away, and a switch pressed inside it is read back on
-  # the chip without opening anything.
+  # the chip without opening anything. THE PASS IS TURNED ON by `@sleep-fast`,
+  # because the switch it presses only exists when the directory allows a pass.
+  @sleep-fast
   Scenario: The status bar's chips open one strip at a time and say what is in it
     Given I open the plain node composer for "install"
     When I send "hello" from the plain node composer

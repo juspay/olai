@@ -24,10 +24,12 @@ A line under **Alerts** says what you are told about, or what is stopping a noti
 | The alert | Where it takes you |
 | --- | --- |
 | an agent's question | the question it is about |
-| something due | today's agenda |
+| something due | the agenda on Now[^off] |
 | a plugin ready for you, or one that would not start | that plugin's own page |
 
 The alert about a plugin is the only one that names what it is about.[^named]
+
+[^off]: With the Now plugin switched off there is no agenda, and the press opens the day the alert is about instead.
 
 ## What alerts cannot do
 

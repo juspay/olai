@@ -20,14 +20,16 @@ describe("Codex steering", () => {
     expect(steering?.advertised(null)).toBe(false)
   })
 
-  test("does not duplicate either outcome that consumed the message", () => {
-    expect(steering?.taken({ outcome: "injected" })).toBe(true)
-    expect(steering?.taken({ outcome: "startedNewTurn" })).toBe(true)
-    expect(steering?.taken({ outcome: "failed" })).toBe(false)
-    expect(steering?.taken({ outcome: "future" })).toBe(false)
+  test("opts into the host-owned idle fallback and counts only an injected message", () => {
     expect(steering).toMatchObject({ method: "_session/steering", timeout: "30 seconds",
       meta: { steering: { idleBehavior: "promptRequired" } } })
+    expect(steering?.taken({ outcome: "injected" })).toBe(true)
+    // The adapter's idle answer under the opt-in: the words are still olai's.
     expect(steering?.taken({ outcome: "promptRequired", reason: "noRunningTurn" })).toBe(false)
+    for (const outcome of ["failed", "startedNewTurn", "future"]) {
+      expect(steering?.taken({ outcome })).toBe(false)
+    }
+    for (const answered of [null, {}, "injected"]) expect(steering?.taken(answered)).toBe(false)
     expect(CODEX.queues(HANDSHAKE)).toBe(false)
   })
 })
@@ -59,8 +61,9 @@ describe("Codex's conservative wire readings", () => {
 })
 
 describe("Codex MCP startup reports", () => {
+  // The adapter's own frame: a unique `.<uuid>` after the encoded server name.
   const failed = {
-    sessionUpdate: "tool_call", toolCallId: "mcp_startup.my%20server",
+    sessionUpdate: "tool_call", toolCallId: "mcp_startup.my%20server.0b7e4c52-3f0e-4a8f-9d61-2c5a7e9f1b30",
     title: "mcp__my server__startup", kind: "other", status: "failed",
     content: [{ type: "content", content: { type: "text", text: "connection refused" } }],
   }
@@ -68,11 +71,16 @@ describe("Codex MCP startup reports", () => {
     expect(CODEX.serversInUpdate?.(failed)).toEqual([
       { name: "my server", attached: false, said: "connection refused" },
     ])
+    // A dot in a name is not encoded, so the name is the title's.
+    expect(CODEX.serversInUpdate?.({ ...failed, title: "mcp__docs.v2__startup",
+      toolCallId: "mcp_startup.docs.v2.0b7e4c52-3f0e-4a8f-9d61-2c5a7e9f1b30" }))
+      .toEqual([{ name: "docs.v2", attached: false, said: "connection refused" }])
   })
   test("does not interpret ordinary failed tools, malformed ids, or silence as connection failure", () => {
     for (const update of [null, {}, { ...failed, toolCallId: "ordinary" },
       { ...failed, title: "mcp__my server__read" }, { ...failed, status: "completed" },
-      { ...failed, toolCallId: "mcp_startup.%" }]) {
+      { ...failed, toolCallId: "mcp_startup.my%20server." }, { ...failed, title: "mcp____startup" },
+      { ...failed, toolCallId: "mcp_startup.other.0b7e4c52-3f0e-4a8f-9d61-2c5a7e9f1b30" }]) {
       expect(CODEX.serversInUpdate?.(update)).toBeNull()
     }
   })
@@ -94,7 +102,8 @@ test("MCP display reads this adapter's announcement and completion", () => {
   expect(CODEX.replyIn(wrapped({ content: [{ type: "text", text: "permission denied" }], isError: true }).rawOutput)).toBeUndefined()
 })
 
-test("dotted titles alone never identify an MCP call", () => {
+test("titles alone never identify an MCP call", () => {
+  expect(CODEX.mcpCall({ title: "olai: outlines_done" }, ["olai"])).toEqual([])
   expect(CODEX.mcpCall({ title: "mcp.olai.outlines_done" }, ["olai"])).toEqual([])
   expect(CODEX.mcpCall({ _meta: { is_mcp_tool_call: true }, rawInput: { server: "olai", tool: 7 } }, ["olai"])).toEqual([])
   expect(CODEX.replyIn({ result: { structuredContent: [] } })).toBeUndefined()

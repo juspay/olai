@@ -26,7 +26,7 @@ Each tool call is one line you can unfold.[^fold] A file the agent rewrote shows
 
 Paste a file into the box, drag one onto the panel, or press **Attach a file**.[^camera][^kinds] While a file goes up the box says **attaching…**.[^progress] The file is stored outside the directory olai serves.[^temp]
 
-[^say]: The three doors are **Say** on each awake chat's row in **Chats**, the palette's **Say to a chat** row, and `Cmd` + `U`, which works while you are typing. `Cmd` is the key on a Mac and `Ctrl` elsewhere. What the box shows, and how it sends, are in the closed block at the foot of this page.
+[^say]: Saying something to a chat without opening it: `Cmd` + `U` works while you are typing, and `Cmd` is the key on a Mac and `Ctrl` elsewhere. The three doors, what the box shows and how it sends, are in the closed block at the foot of this page.
 
 [^tools]: The tools an agent is given are a fixed list it cannot add to. The outline tools each name one row, or one row with everything under it. The document tools read one `.md` file, replace it whole, or replace one exact passage of it, and `trash_empty` empties the Trash.
 
@@ -66,7 +66,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^ids]: Pressing an id in the panel shows you that row. Three things are ids: the chips on your own message, the row a write names, and an id the agent wrote in backticks. A row on another page takes you to that page, unfolded to the row, and a row hidden because it is done is revealed for the visit without changing what that page itself shows.
 
-[^camera]: On a phone, **Take a photo** and **Record a video** open the camera. Each capture joins the strip above the box, and one send carries them all.
+[^camera]: On a phone, **Take a photo** and **Record a video** under `+` open the camera. Each capture joins the strip above the box; one send carries them all.
 
 [^kinds]: Pictures and documents stop at 50 MB, videos at 200 MB. The agent is given the file's path and nothing else, so a video is not converted or given a thumbnail on the way through. An SVG is taken neither as a picture nor as a document. A transport stream is taken as `.m2ts` only, because a `.ts` file is TypeScript. Every extension olai takes is in the closed block at the foot of this page.
 
@@ -83,7 +83,7 @@ While the box is aimed, the chat's name stands in front of what you type, in the
 
 On a desktop the box stops at 490 pixels at the default text size, or the window if shorter; longer turns scroll inside it.
 
-The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says what that agent said about a message sent while it works ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
+The line above `Enter` says what sending now does. It names the chat, and for a chat that is working it says whether your message waits or goes into the running turn. While an update, wake or sleep runs, your message always waits ([talking to an agent](chat.md)). A screen reader is told the line whenever it changes.
 
 An agent that ends its turn for your message, or that has not said what it does, is drawn with a warning glyph and in a heavier weight, not by colour alone.
 
@@ -98,7 +98,7 @@ A chat that fell asleep while the box was open on it says so, and `Enter` wakes 
 
 A refused send keeps your words and gives the reason in the palette's own line, in the words of whatever refused it. A chat that could not be opened reads *All 8 agents are awake — put one to sleep in Chats. Your message was kept.*
 
-While the box is aimed at a chat, that chat's replies count as read ([attention](attention.md)). The box offers the awake chats only, one chat at a time. It takes no files, no slash commands and no attached rows, and a question with more than one part shows its words and **Open this chat** instead of a form.
+While the box is aimed at a chat, that chat's replies count as read ([attention](attention.md)). The box offers the awake chats only, one chat at a time. It takes no files, no slash commands and no attached rows, and a question with several parts or previews shows its words and **Open this chat** instead of a form.
 
 With the chat plugin switched off, the button, the palette row and the key go with it.
 
@@ -112,7 +112,7 @@ With the chat plugin switched off, the button, the palette row and the key go wi
 | outlines | search, read a row with everything under it, create an outline, add a row, mark it, retitle it, write its note, schedule it, move it, trash it, mirror it, and set what a row waits on |
 | `outlines_update`, `outlines_apply` | several fields of one row as one write; a list of operations over many rows |
 | documents | `markdown_index` and `markdown_read` find one document and read it, whole or just its version; `markdown_create`, `markdown_write` and `markdown_edit` make one, replace its text, or replace one exact passage |
-| the Trash | `trash_empty` empties the whole of `_olai/Trash.olai`, and is refused while a row still in use points into it |
+| the Trash | `trash_empty` empties `_olai/Trash.olai`, refused while a row still in use points in; `force: true` drops those pointers |
 
 No document tool names an offset or a range of lines: `markdown_edit` quotes the exact text it replaces.
 
@@ -177,7 +177,7 @@ An agent that dies says so at the bottom of the conversation, in the word the ag
 
 | Server | What it brings | When it arrives |
 | --- | --- | --- |
-| `olai` | the outline, document and Trash tools above, plus the [mail](plugins/mail.md) and [YouTube](plugins/youtube.md) tools | always |
+| `olai` | the outline, document and Trash tools above, plus the [Google](plugins/google.md) and [YouTube](plugins/youtube.md) tools | always |
 | `kolu` | the terminals this host's [kolu](plugins/kolu.md) daemon is running | when the daemon answers |
 | `odu` | the run commands of [odu](plugins/odu.md), such as `run_start` and `run_wait` | when `odu` on the server's path answers |
 | `browser` | the [browsing](plugins/browsing.md) plugin's Playwright tools, which drive the browser olai runs for this directory | when its executable answers the probe |

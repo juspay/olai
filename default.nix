@@ -21,8 +21,7 @@ let
     # at eval, install path at run time, relative to the build's source).
     #
     # Every knob the fold bakes into the `olai` wrapper comes from a plugin's
-    # own `default.nix` — `OLAI_HIMALAYA` among them, owned by the mail
-    # plugin, so there is no hand-written exception left to spare.
+    # own `default.nix`, so there is no hand-written exception left to spare.
   };
   # The framework's pin: `nix/kolu.nix` takes `extraSeeds` and `pinnedSources`
   # from the fold (each plugin's contribution), and computes the closure for
@@ -158,7 +157,7 @@ let
   # `b2n.fetchBunDeps` reads the committed bun.nix and builds a fake Bun cache
   # from per-tarball FODs (hashes out of the lockfile, so no network in the
   # sandbox); `b2n.hook` installs that cache with `bun install
-  # --ignore-scripts`. `--offline` (bun 1.4.1) is the sandbox contract: a
+  # --ignore-scripts`. `--offline` (bun 1.4.1+) is the sandbox contract: a
   # registry round-trip is a hard error naming the missing cache entry, not
   # DNSResolveFailed from a private netns. `--frozen-lockfile` is the other
   # half — bun 1.4 otherwise wants to rewrite bun.lock (lockfileVersion 1→2)
@@ -379,13 +378,12 @@ let
   # panel's 'wrapper-provided' label), one `--set-default` per knob (unset →
   # the pin, empty → the off switch), one `--run` per `dir` knob splicing the
   # directory onto PATH. The ACP adapters are plugins now — claude, pi and
-  # codex each own a `default.nix` declaring their knob — so every knob,
-  # engine and mail alike (KOLU_ACP_AGENT, OLAI_ACP_CODEX, OLAI_ACP_PI,
-  # OLAI_ODU_BIN, OLAI_HIMALAYA), arrives here by composition; nothing is
-  # hand-written any more.
+  # codex each own a `default.nix` declaring their knob — so every knob
+  # (KOLU_ACP_AGENT, OLAI_ACP_CODEX, OLAI_ACP_PI, OLAI_ODU_BIN) arrives here
+  # by composition; nothing is hand-written any more.
 
   # Every plugin's package output arrives through the fold: `bundle.packages`
-  # merges each plugin's `packages.*` (mail's `himalaya-bin` among them), and
+  # merges each plugin's `packages.*`, and
   # the flake reads `bundle.packages // { inherit (olai) … }`, so no plugin
   # needs a root line to reach the flake.
   #

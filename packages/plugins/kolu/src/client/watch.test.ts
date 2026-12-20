@@ -73,7 +73,7 @@ const row = (id: string, agentState: string | null, label = ""): FleetTerminal =
     agentState,
     label,
     labelColor: "",
-    subline: { text: word, fromAgent: true },
+    subline: { text: word, reported: true },
     pr: null,
     recencyAt: null,
     repo: null,

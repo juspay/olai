@@ -47,6 +47,15 @@ for (const page of PAGES) {
 
 
 test("every link on every page is a door, and every anchor opens", () => {
+  // A page is parsed for its headings once, however many links land on it.
+  const anchors = new Map<string, ReadonlySet<string>>()
+  const anchorsOf = (address: string): ReadonlySet<string> => {
+    const known = anchors.get(address)
+    if (known !== undefined) return known
+    const read = anchorsIn(fs.readFileSync(at(address), "utf8"))
+    anchors.set(address, read)
+    return read
+  }
   const broken = PAGES.flatMap((page) =>
     linksIn(page)
       .filter((target) => isLocal(target) || target.startsWith("#"))
@@ -62,7 +71,7 @@ test("every link on every page is a door, and every anchor opens", () => {
           return [`${page}: ${target} is not a page; the site publishes pages, so draw a picture with ![]()`]
         }
         if (fragment === undefined || fragment === "") return []
-        return anchorsIn(fs.readFileSync(at(address), "utf8")).has(fragment)
+        return anchorsOf(address).has(fragment)
           ? []
           : [`${page}: ${target} names no heading on ${address}`]
       }),

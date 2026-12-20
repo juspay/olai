@@ -28,7 +28,7 @@ If its adapter or its program is missing, Codex is listed but cannot start.[^mis
 
     | Shipped with olai | Version |
     | --- | --- |
-    | `codex-acp` | 1.13.1 |
+    | `codex-acp` | 2.16.0 |
 
 [^swap]: `OLAI_ACP_CODEX` holds the command line olai runs as the adapter; the wrapper sets it to the build olai ships unless you set it first. `OLAI_CODEX` chooses the Codex program. Unset, olai downloads agent-distro's. A path runs that copy instead, and empty switches Codex off. A `codex` on any `PATH` is never used. Signing in to Codex and configuring it happen through Codex's own files and environment variables.
 
@@ -38,7 +38,7 @@ If its adapter or its program is missing, Codex is listed but cannot start.[^mis
 
 [^failed]: If Codex refuses full access, the conversation fails to open, and olai tells you which mode it asked for, which conversation it was, and what Codex answered. That conversation is not started or remembered: the model, settings and transcript olai had ready are thrown away, and sending another message opens it again from the beginning.
 
-[^asks]: A permission question from Codex is answered by you rather than by olai's own rule about which calls run unasked. The adapter displays titles such as `mcp.server.tool`, but the fields that rule reads carry only a meaningless call id, with no dependable server or tool name, so olai asks you instead of guessing from the displayed title.
+[^asks]: A permission question from Codex is answered by you rather than by olai's own rule about which calls run unasked. The adapter displays titles such as `server: tool`, but the fields that rule reads carry only a meaningless call id, with no dependable server or tool name, so olai asks you instead of guessing from the displayed title.
 
 [^steer]: A message sent mid-reply is delivered through `_session/steering`, and the box you type in offers **Interrupt** only because the adapter says it accepts such a message. The reply you first asked for is still the one that ends when the working indicator stops. olai asks for `idleBehavior: "promptRequired"`. If the reply finishes before your message arrives, the adapter leaves it unused, and olai sends it as an ordinary new message instead. Cancelling while that is happening starts no second reply.
 

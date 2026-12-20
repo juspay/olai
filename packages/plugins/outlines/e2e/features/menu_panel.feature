@@ -44,19 +44,41 @@ Feature: The ••• menu opens and shuts
   # On the shipped binary too (`just e2e-shipped`): a dropdown menu opens and
   # picks by keyboard.
   @shipped-build
-  Scenario: The keyboard opens it, reaches an entry, and chooses
-    # What the primitive brought. The panel this replaced was a plain list of
-    # buttons — "not role=menu: we do not implement roving focus / arrow keys",
-    # in its own words — so a keyboard could only Tab through them one at a
-    # time. Enter on the `•••` opens the menu with the caret inside it, Home
-    # goes to the first entry (`Zoom in`) and Enter chooses it.
+  Scenario: The keyboard opens it, and Enter at once chooses the first entry
     Given I mark the page
     When I open the node menu of "kitchen" with the keyboard
-    And I press "Home"
-    And I press "Enter"
+    Then the node menu's "Zoom in" has the caret
+    When I press "Enter"
     Then the zoomed node is "kitchen"
     And the page has not reloaded
     And there should be no page errors
+
+  Scenario: ArrowUp on a row never opened puts the caret on the last entry
+    # The other end of the same rule, and the one a person using the menu
+    # upward expects: the row is UNARMED here — no menu has ever been mounted
+    # on it — so the lazy `•••` answers, not Kobalte's own trigger.
+    When I open the node menu of "install" with the ArrowUp key
+    Then the node menu's "Move to Trash" has the caret
+
+  Scenario Outline: Every key that opens the menu puts the caret on the first entry
+    When I open the node menu of "kitchen" with the <key> key
+    Then the node menu's "Zoom in" has the caret
+    When I press "Enter"
+    Then the zoomed node is "kitchen"
+    And there should be no page errors
+
+    Examples:
+      | key       |
+      | Space     |
+      | ArrowDown |
+
+  Scenario: Opened with the mouse, the caret stays on the panel and off the entries
+    # "Pointer opens are unchanged" was a promise nothing held. The panel
+    # takes the caret, where the press put it; no entry does.
+    When I open the node menu of "kitchen"
+    Then the node menu has no entry with the caret
+    When I press "Escape"
+    Then the node menu is closed
 
   Scenario: The question takes the caret, and Cancel hands it back
     # The panel swaps its content for the question one verb asks first, and a
@@ -174,18 +196,19 @@ Feature: The ••• menu opens and shuts
     When I press "Escape"
     Then the node menu is closed
 
-  Scenario: A row opened a SECOND time still puts the caret in the panel
+  Scenario: A row opened a SECOND time puts the caret on the first entry, and Enter at once chooses it
     # The row is armed after the first press (`Dots`), and that is the case the
-    # panel's own focus line exists for: the first open creates the primitive
-    # while it is already open, so a binding-not-a-signal can miss it. Without
-    # the line this scenario walks nothing — the caret stays on the `•••` and
-    # the arrows go to a button that is not a menu.
+    # panel's own focus line exists for: the second open goes through Kobalte's
+    # own trigger, which notes the key the way it notes a pointer press. Without
+    # the note the caret is wherever the primitive last decided — and with the
+    # `Home` this used to press, a menu that opened with the caret on the
+    # trigger (or on the last entry) would still pass.
     Given I mark the page
     When I open the node menu of "kitchen" with the keyboard
     And I press "Escape"
     And I open the node menu of "kitchen" with the keyboard
-    And I press "Home"
-    And I press "Enter"
+    Then the node menu's "Zoom in" has the caret
+    When I press "Enter"
     Then the zoomed node is "kitchen"
     And the page has not reloaded
     And there should be no page errors

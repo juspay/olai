@@ -1,0 +1,7 @@
+{
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/measured.ts": 6,
+    "src/server.ts": 2
+  }
+}

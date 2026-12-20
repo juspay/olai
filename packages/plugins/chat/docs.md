@@ -10,7 +10,7 @@ One engine plugin, the plugin that runs one agent program: [claude](claude.md), 
 
 ## Where a conversation is drawn
 
-Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter]
+Every chat has a page of its own, at `/chat/<the row's id>` or `/chat/<the document's path>`, which a pane shows.[^page][^drawnonce][^faces][^noteline][^links] The sidebar's **Chats** lists every chat holding a seat.[^list][^loaded] Chat adds no tools an agent can call, only instructions.[^charter] A read-only chat says so.[^readonly][^nowreadonly]
 
 ## Give a row or a document a chat
 
@@ -34,11 +34,15 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^workflow]: [Talking to an agent](../chat.md) explains how to work with an agent. This page describes the plugin itself: what it needs, what it draws, and what it stores. The seven services it offers other plugins have [a page of their own](../architecture/chat-services.md).
 
+[^readonly]: A plain one reads **This chat can read your notes and change nothing.** Only that plugin's own tools change anything, with no terminal, CI or browser handed over. A plugin opens one to report, not change. The engine's own tools still work; no agent removes the mark, and `chat-read-only` is on the item: it survives a restart.
+
+[^nowreadonly]: The Now page's chat reads **This chat changes your notes and mail only in a turn you start. An update changes neither.** [The Now page](now.md) says what that turn may change.
+
 [^none]: With no engine available the agent menu says `No agent is set up` and offers **Open plugins**. The palette offers no **New chat** row while nothing can start.
 
 [^engine]: Each engine plugin names the program it runs in a variable of its own, such as `OLAI_OPENCODE`. Set it to a path to run that copy, or to the empty string to switch that engine off; unset, olai downloads the agent itself ([agent downloads](agent-distro.md)). Switching one engine plugin off makes only that engine unavailable, and conversations with the others carry on.
 
-[^fetch]: The first conversation with such an agent waits while olai downloads it and then checks it. The conversation says which of the two is happening, with Nix's own latest line, such as `/nix/store/…-opencode: 12.0 MiB of 129.0 MiB`, and opens once the check passes. Your message is sent then. A download that fails says why, and the conversation does not open. The agent line of a conversation on a downloaded agent names that copy's version after the agent's name, as `OpenCode · opencode 0.0.0-fake`.
+[^fetch]: The first conversation with such an agent waits while olai downloads it and then checks it, and your message is sent then. A download that fails says why, and the conversation does not open. [Agent downloads](agent-distro.md) says how the wait reads and how a downloaded agent is named.
 
     Nothing else in the chat waits with it: another agent picked while it downloads starts at once.
 
@@ -48,7 +52,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 [^drawnonce]: The **Open beside ›** button opens the conversation in a new pane to the right, taking no pane already open. Pressing the item's name on a chat page puts the item in a pane beside the conversation, or goes to the pane already showing it; a deleted document leaves that name as plain text. Where a pane already holds a conversation, every other place reads **Shown beside** and takes you to that pane.
 
-[^faces]: Chat draws in ten places, from inside a row to the phone's bottom bar. The closed block below says what it draws in each.
+[^faces]: Chat draws in eleven places. The closed block below says what it draws in each.
 
 [^noteline]: A document's page carries one line at the top, under the path: the agent's mark, how its chat stands, the words **Chat about this page**, and **Open beside ›**, which opens the conversation in the pane to the right. No other page has one, not an outline, a day, the Agenda, the Trash or a file olai only shows. It reads nothing, so opening the document wakes no agent.
 
@@ -93,6 +97,7 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | a node's page | The agent line under the title, and the conversation and the box after the rows. |
 | the chat's own page | The whole conversation, headed by the name of the row or document it is about, with the agent line on its box on a desktop. |
 | the line at the top of a document | How that document's chat stands, **Chat about this page** and **Open beside ›**, or the box that starts a chat. |
+| the Now page | The conversation of `_olai/Now.md` in a card under the board, or one **Shown beside** line while a pane holds it. |
 | beside a row | What the row's agent is doing, or a button to start an agent while one is available. |
 | a row's menu | **Start an agent** on a plain row; **Fresh start**, **Close the chat** and the sleep entries on a row that has one. |
 | the breadcrumbs | A mark on an ancestor row that has an agent, on a trail, a day's row and a search result. |
@@ -100,9 +105,9 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 | the palette | Every agent, the **New chat** row, **Chat about this page** and **Say to a chat**, while an engine can start. |
 | a phone's bottom bar | The **Chats** button, with a count of how many conversations need an answer. It opens the drawer and puts the caret on the **Chats** list. |
 
-Where a pane already holds a conversation, the fold under its row and that row's page take you to it.
+Where a pane already holds a conversation, the fold under its row, that row's page and the Now page's card take you to it.
 
-On a phone the chat page fills the screen. The line with the item's name and its door stays pinned under the app's bar for the whole scroll; the rest of the head scrolls. With the document as a second tab, that strip is pinned too, and each tab keeps its place. Pressing the name there puts the row or document in the next tab along.
+On a phone the chat page fills the screen; [the chat on a phone](../chat-on-a-phone.md) says what it draws there and how to leave it.
 
 An agent that is working or starting shows a dot that pulses, with a ring around it, so a computer set to reduce motion still shows what the agent is doing. On a screen that forces its own colours, these marks are drawn in your colours rather than olai's ([theme](theme.md)). The words beside them say the same thing either way.
 
@@ -176,7 +181,7 @@ Changing a setting other than `on` restarts chat. A chat open under a row closes
 | --- | --- | --- |
 | `on` | `yes` | Whether this plugin runs at all. |
 | `idle-ms` | `172800000` | How long an idle chat keeps its agent running, in milliseconds. |
-| `sleep` | `on` | Whether olai may shorten a chat's memory on a schedule. Each chat still has to ask. |
+| `sleep` | `off` | Whether olai may shorten a chat's memory on a schedule. Each chat still has to ask. |
 | `sleep-after` | `6h` | How long a node agent is left alone before olai shortens its memory. |
 | `sleep-floor` | `5` | How many rows must have changed since the last pass before olai shortens. |
 | `sleep-latest` | `7d` | How long a changed row may wait before olai shortens anyway. |
@@ -184,8 +189,8 @@ Changing a setting other than `on` restarts chat. A chat open under a row closes
 | `sleep-question` | `20m` | How long a tidying turn may sit on a question before olai stops it. |
 | `sleep-limit` | `1h` | How long one tidying turn may run before olai stops it. |
 | `remind-every` | `20` | Every how many messages a node agent is reminded where to write. Zero never reminds. |
-| `auto-compact` | `yes` | Whether olai acts on `compact-at` for Claude Code. At `no`, olai sends nothing and leaves the host's compaction variables alone, where `model-limit` removes them. |
-| `compact-at` | `model-limit` | Where a conversation compacts. `model-limit` sends no size, so Claude Code's own settings decide. `200k`, or a size you type under **custom** from `100k` to `1000k`, sets one. |
+| `auto-compact` | `yes` | Whether olai acts on `compact-at` for an agent that can be told where to compact. At `no`, olai sends nothing and leaves the host's compaction variables alone. |
+| `compact-at` | `model-limit` | Where a conversation is compacted: `model-limit` (when the model's own window is full), `200k`, or a size you type under **custom** from `100k` to `1000k`. |
 
 </details>
 
@@ -196,7 +201,7 @@ Eight node agents are awake at once. Opening a ninth is refused in its own conve
 
 A conversation the engine cannot load is a different refusal. It names the machine, shows the engine's own sentence in a muted line, and offers one button to start a session. It does not heal on its own, and it never waits for a place.
 
-Chat keeps at most 32 choices an agent is waiting on, rejects any an agent tries to write itself, and cancels queued messages when a choice is cleared or replaced. It stores the choice you made and draws how many are waiting, without reading what they mean: [kolu](kolu.md) and [odu](odu.md) draw their file pickers there, and [mail](mail.md) draws its switch there.
+Chat keeps at most 32 choices an agent is waiting on, rejects any an agent tries to write itself, and cancels queued messages when a choice is cleared or replaced. It stores the choice you made and draws how many are waiting, without reading what they mean: [kolu](kolu.md) and [odu](odu.md) draw their file pickers there, and [Google](google.md) draws its **Alert on new mail** switch there.
 
 An action naming a conversation you are not looking at is refused rather than applied to another one, so a read, a send or a retry cannot land on the wrong chat.
 

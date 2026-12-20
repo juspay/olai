@@ -5,8 +5,10 @@ Feature: The ••• menu on the agenda and a day's page
   acted on — complete it, move it to another day, put it away.
 
   A dated row wears the tree row's `•••`, through the same two doors (the `•••`
-  beside the bullet on a pointer device, a finger held on the row on a phone),
-  and the same catalog asked of the same node. Every verb is the one op it is
+  on a pointer device, a finger held on the row on a phone), and the same
+  catalog asked of the same node. On the agenda, which is drawn on the widget
+  kit's line of time, that menu is what the kit's one control seat holds — so
+  the verbs are the same verbs and the drawing round them is the kit's. Every verb is the one op it is
   in the outline, through the same write gate, and nothing is echoed: the row
   moves when the file says it moved — to another day, or off the page.
 
@@ -36,10 +38,12 @@ Feature: The ••• menu on the agenda and a day's page
     And there should be no page errors
 
   @corpus:agenda
-  Scenario: The ••• hangs beside the bullet, and the row does not move for it
+  Scenario: The ••• is quiet until it is wanted, and the row does not move for it
     When I open the agenda
     Then the node menu of "posts" is hidden
-    And the ••• of "posts" hangs left of its bullet
+    # On the line of time the control seat is at the END of the row, where it
+    # cannot push the title off the column the day's heading lines up with.
+    And the ••• of "posts" hangs at the end of its row
     When I hover the node "posts"
     Then the node menu of "posts" is revealed
 

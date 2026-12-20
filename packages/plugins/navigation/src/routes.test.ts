@@ -505,3 +505,54 @@ test("an app.route entry not built by a definer is dropped", () => {
   expect(settleRoutePages([{ plugin: "forged", face: forged }], (message) => logged.push(message))).toEqual([])
   expect(logged).toHaveLength(1)
 })
+
+// ── an address that answers with another ──────────────────────────────
+
+/** A page that moved: its old address answers with the new one, filter and
+ *  all, while the new one is served, and is its own page when it is not. */
+test("an address answers with another page while that page is served, filter and all", () => {
+  const moved = drawnRoute()
+  const old = defineSelfDrawnRoute<Record<never, never>>({
+    claims: [{ kind: "exact", path: "/old" }],
+    parse: (pathname) => pathname === "/old" ? {} : null,
+    href: () => "/old",
+    breadcrumb: () => "Old",
+    narrowable: true,
+    answersWith: (_value, filter) => ({ ...moved.to({ word: "alpha" }), ...(filter === undefined ? {} : { filter }) }),
+  })
+  const both = routingIn(settleRoutePages([
+    { plugin: "old", face: defineSelfDrawnPage(old, () => null) },
+    { plugin: "drawn", face: defineSelfDrawnPage(moved, () => null) },
+  ]))
+  expect(both.routeOf("/old")).toEqual(moved.to({ word: "alpha" }))
+  expect(both.routeOf("/old?q=is%3Atodo")).toEqual({ ...moved.to({ word: "alpha" }), filter: "is:todo" })
+  const alone = routingIn(settleRoutePages([{ plugin: "old", face: defineSelfDrawnPage(old, () => null) }]))
+  expect(alone.routeOf("/old")).toEqual(old.to({}))
+})
+
+/** ...and the ADDRESS of that answer, which is what the bar has to say so
+ *  that the address on screen is the page on screen. Nothing for an address
+ *  that answers for itself, and nothing while the page it names is away — the
+ *  reader is then looking at the old claim's own face, at its own address. */
+test("an answered address spells the page it was handed to, and no other does", () => {
+  const moved = drawnRoute()
+  const old = defineSelfDrawnRoute<Record<never, never>>({
+    claims: [{ kind: "exact", path: "/old" }],
+    parse: (pathname) => pathname === "/old" ? {} : null,
+    href: () => "/old",
+    breadcrumb: () => "Old",
+    narrowable: true,
+    answersWith: (_value, filter) => ({ ...moved.to({ word: "alpha" }), ...(filter === undefined ? {} : { filter }) }),
+  })
+  const both = routingIn(settleRoutePages([
+    { plugin: "old", face: defineSelfDrawnPage(old, () => null) },
+    { plugin: "drawn", face: defineSelfDrawnPage(moved, () => null) },
+  ]))
+  expect(both.answeredBy("/old")).toBe("/drawn/alpha")
+  expect(both.answeredBy("/old?q=is%3Atodo")).toBe("/drawn/alpha?q=is%3Atodo")
+  // The page it answers with, asked about itself: an answer is not a loop.
+  expect(both.answeredBy("/drawn/alpha")).toBeUndefined()
+  expect(both.answeredBy("/house.olai")).toBeUndefined()
+  const alone = routingIn(settleRoutePages([{ plugin: "old", face: defineSelfDrawnPage(old, () => null) }]))
+  expect(alone.answeredBy("/old")).toBeUndefined()
+})

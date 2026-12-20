@@ -22,7 +22,8 @@ import { join } from "node:path"
 import { FORWARDS, QUEUES } from "@kolu/acp-client/testlib"
 import type { Installed } from "./agents/roster.ts"
 import { seated } from "./agents/roster.testlib.ts"
-import { type CompactAt, makePanel } from "./chat.ts"
+import type { CompactAt } from "@olai/plugin-api/services"
+import { makePanel } from "./chat.ts"
 import { volatile } from "./memory.ts"
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "compaction-agent.ts")
@@ -79,7 +80,10 @@ const engine = (capable: boolean): Installed => ({
   ...(capable
     ? {
       compacting: {
-        at: (tokens: number) => ({ ...QUEUES, rawMessages: { ...FORWARDS.rawMessages!, openMeta: { compactAt: tokens } } }),
+        at: (choice: CompactAt) => ({
+          leg: { ...QUEUES, rawMessages: { ...FORWARDS.rawMessages!, openMeta: { compactAt: choice } } },
+          point: (window: number) => window,
+        }),
         unset: [OVERRIDE],
       },
     }
@@ -123,12 +127,11 @@ test("an engine that can be told, with a number, is opened at the number without
   expect(opened.seen).toEqual([])
 })
 
-test("model-limit opens an engine that can be told with its registered open, without the overriding variable", async () => {
-  // NOTHING ABOUT COMPACTING RIDES THE OPEN — the registered leg's `_meta`,
-  // which here is none — and the host's override is still taken away, so the
-  // agent's own settings decide.
+test("model-limit opens an engine that can be told with the open the engine answers for it, without the overriding variable", async () => {
+  // THE ENGINE'S OWN ANSWER FOR model-limit RIDES THE OPEN, and the host's
+  // override is still taken away.
   const opened = await openedWith(engine(true), "model-limit")
-  expect(opened.meta).toBeNull()
+  expect(opened.meta).toEqual({ compactAt: "model-limit" })
   expect(opened.seen).toEqual([])
 })
 

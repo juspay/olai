@@ -12,6 +12,7 @@ import { Edits, Wired, editApply } from "@olai/plugin-api"
 import { holdClient, type Client } from "./client.ts"
 import { dispatch } from "./surface.ts"
 import { holdEdits, writeEdit } from "./browser/writes.ts"
+import { connection } from "@olai/web/client/wire.ts"
 import type {} from "olai-plugin-layout/slots"
 import { UndoSaid } from "@olai/edit-history/UndoSaid.tsx"
 import {Clocks} from "@olai/plugin-api"
@@ -38,13 +39,12 @@ import { holdShell } from "./browser/shell.ts"
 import { EmbeddedDocument } from "./browser/EmbeddedDocument.tsx"
 import { createReferrerMemory } from "@olai/ui-primitives/referrer-memory.ts"
 import { referrersMemory } from "./browser/memory.ts"
-import { openCreated, clearMinted } from "./browser/document/minted.ts"
+import { openCreated, clearMinted, makeDocument } from "./browser/document/minted.ts"
 import { documentFile } from "./browser/document-route.ts"
 import { MarkdownPageView } from "./browser/PageView.tsx"
 import { atFile } from "olai-plugin-navigation/routes"
 import { name, browserState, documentBodies, noteLine, properties, type MarkdownBrowser } from "./index.ts"
 import { client } from "./client.ts"
-import { runAsync } from "@olai/web/client/run.ts"
 import { documentMaking, NewDocument } from "./browser/document/NewDocument.tsx"
 import { propertyRoutes } from "olai-plugin-outlines/contract"
 
@@ -57,7 +57,7 @@ export default definePlugin({ name, needs: [Wired, Offers, Edits], apply: Effect
   // beside it is how this row's faces spend the same table (`./browser/writes.ts`).
   const edits = yield* Edits
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
-  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits, connection)), stop => Effect.sync(stop))
 
   // Made in a detached root, held outside it: a hold is a write, and a root's
   // body is an owned scope.
@@ -65,7 +65,7 @@ export default definePlugin({ name, needs: [Wired, Offers, Edits], apply: Effect
     const made = runWithOwner(null, () => createRoot(dispose => ({
       dispose,
       documents: createDocuments(),
-      history: createUndo(edit => runAsync(writeEdit(edit))),
+      history: createUndo(writeEdit),
     })))
     const release = [holdDocuments(made.documents), holdHistory(made.history)]
     return {
@@ -178,8 +178,10 @@ export const components = {
     })
     yield* slots.contribute(documentBodies, EmbeddedDocument)
   }) }),
-  files: definePlugin({ name: "files", needs: [browserState, rendererSlots], apply: Effect.gen(function*() {
-    yield* (yield* rendererSlots).contribute(fileTypes, { making: documentMaking, Create: NewDocument })
+  files: definePlugin({ name: "files", needs: [browserState, rendererSlots, navigation], apply: Effect.gen(function*() {
+    const { history } = yield* browserState
+    const nav = yield* navigation
+    yield* (yield* rendererSlots).contribute(fileTypes, { making: documentMaking, Create: NewDocument, make: (file) => makeDocument(file, history, nav) })
   }) }),
   /** A press on a tag in a document opens the palette searching for it
    *  (`./browser/tags.ts`) — a component of its own, so a serve with no

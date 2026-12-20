@@ -76,12 +76,39 @@ When("I open the Files + menu from the keyboard", async function (this: OlaiWorl
   await this.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
+/** The same `+`, pressed by any of the keys that press it. A button's keyboard
+ *  activation synthesises a click with no pointer behind it (`detail` 0),
+ *  which is the fact the menu reads to put the caret on its first item. */
+When("I open the Files + menu with the {word} key", async function (this: OlaiWorld, key: string) {
+  await this.showSidebar();
+  const plus = this.wholeWindow().locator(PLUS);
+  await plus.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await plus.focus();
+  await this.page.keyboard.press(key);
+  await this.wholeWindow().locator(MENU).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+/** The caret a POINTER open leaves: on the panel, where the press put it, and
+ *  on no item. The panel's own focus lands after Kobalte's deferred list
+ *  focus (`menu-focus.ts`), so this waits for it before reading. */
+Then("the Files + menu has no item with focus", async function (this: OlaiWorld) {
+  const menu = this.wholeWindow().locator(MENU);
+  await this.waitUntil(async () => menu.evaluate(el => el === document.activeElement), "the + menu's panel to hold the caret");
+  const onItem = await menu.getByRole("menuitem").evaluateAll(items => items.some(one => one === document.activeElement));
+  assert.equal(onItem, false, "a pointer open leaves the caret on the panel, not on an item");
+});
+
 Then("the Files + menu offers {string}", async function (this: OlaiWorld, labels: string) {
   const items = this.wholeWindow().locator(MENU).getByRole("menuitem");
   await this.waitUntil(
     async () => (await items.allInnerTexts()).map((one) => one.trim()).join("|") === labels,
     `the + menu to offer ${labels}`,
   );
+});
+
+Then("the Files + menu item {string} has focus", async function (this: OlaiWorld, label: string) {
+  const item = this.wholeWindow().locator(MENU).getByRole("menuitem", { name: label, exact: true });
+  await this.waitUntil(async () => item.evaluate(el => el === document.activeElement), `focus on ${label}`);
 });
 
 When("I choose {string} from the Files + menu with the keyboard", async function (this: OlaiWorld, label: string) {

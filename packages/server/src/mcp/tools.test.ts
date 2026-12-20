@@ -233,6 +233,8 @@ const withTools = <A>(
         // argument now: a door is minted from the roster rather than narrowed
         // from a client that was handed in.
         doorAt: panel,
+        // ...and so no conversation either: every call here comes from none.
+        callerAt: () => null,
         record: (request) => ops.commit(request, "mcp"),
         push: ops.push,
       })),

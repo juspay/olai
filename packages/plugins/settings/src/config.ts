@@ -4,12 +4,12 @@ import { configurationNodes, configurationNode, decodePolicy, switchValue, type 
 import type { Schema } from "effect"
 
 export type Declarations = ReadonlyMap<string, Schema.ConstraintDecoder<unknown, never> | undefined>
-export const readConfiguration = (reading: Pick<Reading, "set" | "derived">, declarations: Declarations, revision: number, warn: (line: string) => void): Configuration => {
+export const readConfiguration = (reading: Pick<Reading, "set" | "derived">, declarations: Declarations, revision: number, warn: (line: string) => void, formerly: ReadonlyMap<string, string> = new Map()): Configuration => {
   const { file, broken, nodes } = configurationNodes(reading)
   if (broken !== undefined) warn(`${file}: malformed settings file; every row uses its defaults`)
   const rows = new Map<string, PolicyRow>()
   for (const [name, schema] of declarations) {
-    const node = configurationNode(nodes, name)
+    const node = configurationNode(nodes, name, formerly.get(name))
     let parsed: ReturnType<typeof decodePolicy>
     try { parsed = schema === undefined ? { config: {}, values: [] } : decodePolicy(schema, nodes, node,
       (key, value, why) => warn(`${file}: ${name}.${key}: ${JSON.stringify(value)} uses its default — ${why}`)) }

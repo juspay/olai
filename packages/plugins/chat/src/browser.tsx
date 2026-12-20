@@ -1,5 +1,8 @@
 import { linkPreviews } from "olai-plugin-navigation/contract"
 import { noteLine } from "olai-plugin-markdown/contract"
+import { agentLine, nowChat, nowRunning } from "olai-plugin-now/contract"
+import { NowSeat } from "./browser/agents/NowSeat.tsx"
+import { NowChat } from "./browser/agents/NowChat.tsx"
 import { NoteLine } from "./browser/agents/NoteLine.tsx"
 import { BESIDE, type BesideDoor } from "./beside.ts"
 import { ChatLinkPreview, previewNode } from "./browser/LinkPreview.tsx"
@@ -119,11 +122,13 @@ export default definePlugin({
     const state = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
       const agents = createAgents()
       const folding = createFolding()
+      // CHATS' UNSENT WORDS that no conversation holds yet, and their moves
+      // to and from a conversation's draft (`./browser/chat/unsent.ts`). The
+      // readings hand a fresh start's words to them when it stops at a sign-in.
+      const unsent = createUnsentWords()
       return {
-        dispose, agents, engines: enginesService(agents), readings: createAgentReadings(agents), folding, history: createHistory(),
-        // CHATS' UNSENT WORDS that no conversation holds yet, and their moves
-        // to and from a conversation's draft (`./browser/chat/unsent.ts`).
-        unsent: createUnsentWords(),
+        dispose, agents, engines: enginesService(agents), readings: createAgentReadings(agents, unsent), folding, history: createHistory(),
+        unsent,
         // ...a chat's row saying **Sent** for a moment, where a door lands on
         // the Chats list, and the banner presses a transcript is to answer
         // (`./browser/agents/sent.ts`, `landing.ts`, `reveals.ts`).
@@ -288,6 +293,34 @@ export const components = {
       // activation installs one — which is what a new context value is.
       body: () => <Show when={roster()} keyed>{agents => <AgentsProvider value={agents}><ChatsThumb reveal={geometry.revealSidebar} /></AgentsProvider>}</Show>,
     })
+  }) }),
+  /** THIS ROW'S PART OF THE NOW PAGE'S LINE, DECLARED — both halves of it:
+   *  which agent updates that page, how its chat stands and its model, and the
+   *  way into that chat, whose address is this plugin's own
+   *  (`./browser/agents/NowSeat.tsx`).
+   *
+   *  A component of its own, on the service Now stands behind for as long as
+   *  it runs (`olai-plugin-now/contract`'s `nowRunning`), because the
+   *  seat is that page's: with the Now row off there is no page and no
+   *  `agentLine` to sit in, and a contribution made anyway waits in the
+   *  renderer for a location nobody declares — which the tab reads as a part
+   *  of chat that never started. Chat off instead, and the page says no agent
+   *  is set up. The roster is read the way the thumb's is, and keyed for the
+   *  same reason. */
+  now: definePlugin({ name: "now", needs: [nowRunning, rendererSlots], apply: Effect.gen(function*() {
+    yield* nowRunning
+    const renderer = yield* rendererSlots
+    const roster = () => agentReadings()?.agents
+    yield* renderer.contribute(agentLine, props =>
+      <Show when={roster()} keyed>{agents =>
+        <AgentsProvider value={agents}><NowSeat item={props.item} draws={props.draws} /></AgentsProvider>}</Show>)
+    // ...AND THE CONVERSATION ITSELF, in the seat the page keeps for it: the
+    // card that draws and talks to the agent which updates the page. The same
+    // roster gate and the same provider, because it is the same conversation
+    // drawn a second way.
+    yield* renderer.contribute(nowChat, props =>
+      <Show when={roster()} keyed>{agents =>
+        <AgentsProvider value={agents}><NowChat item={props.item} /></AgentsProvider>}</Show>)
   }) }),
   /** THE SHELL'S BREAKPOINT, DECLARED — a component of its own, so the chat
    *  page keeps drawing under another layout (`./browser/shell.ts`). Below

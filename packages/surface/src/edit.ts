@@ -150,7 +150,7 @@
  */
 
 import { OpFailure, Status } from "@olai/format"
-import { Schema } from "effect"
+import { Schema, Tuple } from "effect"
 
 /** A node this edit is about — the record occupying a row, which for a text
  *  edit is the node the row SHOWS (a mirror has no title of its own) and for a
@@ -708,9 +708,10 @@ export const Edit = Schema.Union([
    * by hand (`outlines_index`, then the call). What the browser is spared is the
    * READING, not an op — quick capture's sentence, a page over.
    *
-   * WHAT IT DOES CARRY is the number the confirm showed, and only that
-   * ({@link was} below): a count nobody is asked to compute, checked where
-   * every other condition is checked.
+   * WHAT IT DOES CARRY is the count the confirm showed ({@link was} below), and
+   * — after the refusal — the `force` that answers it ({@link force} below): a
+   * count nobody is asked to compute, and a decision nobody is asked to make
+   * twice, both checked where every other condition is checked.
    *
    * **THIS IS THE DELETE, AND IT IS NOT THE DELETE THE DEFERRAL IS ABOUT.**
    * The header above has said since #124 that no key erases a branch, and that
@@ -757,6 +758,18 @@ export const Edit = Schema.Union([
      * caller in this client sends it.
      */
     was: Schema.optionalKey(Schema.Int),
+    /**
+     * The question's way past its one proactive refusal.
+     *
+     * `emptyTrash` is refused while a record outside the Trash still names
+     * something in it, and the sentence names each holder. This is the person
+     * saying they know, and that the links may go with the rows: the write
+     * removes those references in the same plan, leaving every other field of
+     * every outside record alone. Optional because almost every emptying has
+     * nothing to force, and because the unforced call is the one the page
+     * offers first.
+     */
+    force: Schema.optionalKey(Schema.Boolean),
   }),
 
   // ── the palette's one ────────────────────────────────────────────────
@@ -1031,6 +1044,20 @@ export const Applied = Schema.Struct({
 export type Applied = typeof Applied.Type
 
 /**
+ * AN EDIT AS A PAGE SENDS IT: the edit, and the PRESS it is — one id the page
+ * mints at its edit door (`@olai/web`'s `client/writes.ts`) and sends again,
+ * unchanged, when a replaced connection cut the call before its answer came
+ * back. The server answers a press it has already taken with that press's own
+ * answer and makes nothing twice (`@olai/edit-intents`' `editPresses`).
+ *
+ * OPTIONAL, because a press is the page's promise and not every caller makes
+ * one: an older page, the MCP door and an agent send the bare {@link Edit},
+ * and it is applied exactly as it always was.
+ */
+export const PressedEdit = Edit.mapMembers(Tuple.map(Schema.fieldsAssign({ press: Schema.optionalKey(Schema.String) })))
+export type PressedEdit = typeof PressedEdit.Type
+
+/**
  * The one procedure, and its failure channel is the half the editor is built
  * on: a refused write comes back as {@link OpFailure} — the validator's own
  * rows — so the draft it came from can be KEPT and the reason shown beside it.
@@ -1038,5 +1065,5 @@ export type Applied = typeof Applied.Type
  * silently lost.
  */
 export const editProcedures = {
-  apply: { input: Edit, output: Applied, error: OpFailure },
+  apply: { input: PressedEdit, output: Applied, error: OpFailure },
 } as const

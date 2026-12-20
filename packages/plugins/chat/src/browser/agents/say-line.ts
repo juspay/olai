@@ -4,17 +4,18 @@
  * (`./say.tsx`).
  *
  * Seven meanings, decided here as a pure function of how the chat stands and
- * what this conversation's agent said about itself, so the table is a bun
- * test rather than a face's guess. The chat is named in every one of them;
- * the agent where what happens depends on it.
+ * what the server publishes about a busy send, so the table is a bun test
+ * rather than a face's guess. The chat is named in every one of them; the
+ * agent where what happens depends on it.
  *
- * WHAT THE RUNNING AGENT SAID AT ITS HANDSHAKE DECIDES, read into plain facts
- * in one place (`../chat/mid-turn.ts`): it keeps a message only where it
- * advertised a queue, and a message goes into the running turn where it
- * advertised steering and no queue (`@kolu/acp-harness`'s busy send; the box
- * sends no files, which are never steered). The plugin's declared word
- * (`midTurn`) decides only what a handshake cannot say, today that the turn
- * ends. Anything else is "has not said", drawn loud.
+ * THE PAIR IS THE SERVER'S, read into plain facts in one place
+ * (`../chat/mid-turn.ts`): a message is kept where the server says it is, and
+ * goes into the running turn where that is what it says (`@kolu/acp-harness`'s
+ * busy send; the box sends no files, which are never steered). While the turn
+ * in flight is olai's own, the server says it is kept, for every agent
+ * (`chat.ts`'s `bound`). The plugin's declared word (`midTurn`) decides only
+ * what neither can say, today that the turn ends. Anything else is "has not
+ * said", drawn loud.
  *
  * TWO ARE DRAWN SO THEY CANNOT BE MISSED: an agent that ends the turn it is
  * running, and one that has not said what it does. Both are a send whose
@@ -90,15 +91,17 @@ export const lastTwoTurns = (
 /**
  * A QUESTION THE BOX CAN HOLD WHOLE: one set of choices, and at most the box
  * the agent paired with it for an answer in the person's own words. Anything
- * more — several parts, typed fields, a place to go instead — is `null`, and
- * the box shows its words and the way into the chat rather than cutting it
- * down.
+ * more — several parts, typed fields, a place to go instead, options that
+ * carry a preview the box has no room to show — is `null`, and the box shows
+ * its words and the way into the chat rather than cutting it down. A choice
+ * pressed there without its preview would be answered blind.
  */
 export const heldWhole = (ask: AskEntry["ask"]) => {
   if (ask.link !== null) return null
   const blocks = ask.fields.filter((field) => field.attachedTo === null)
   const field = blocks[0]
   if (blocks.length !== 1 || field === undefined || field.kind !== "choice" || field.choices.length === 0) return null
+  if (field.choices.some((choice) => choice.preview !== null)) return null
   return { field, own: ask.fields.find((each) => each.attachedTo === field.key) ?? null }
 }
 

@@ -42,7 +42,7 @@ export const CODEX_CONFIG_ENV = "CODEX_CONFIG"
 
 /** THE ADAPTER'S OWN MEMORY IS OFF — the node's subtree is the only memory,
  *  and a second one the panel cannot see would drift from it. `CODEX_CONFIG`
- *  is a JSON object the pinned codex-acp (1.13.1) merges into the Codex
+ *  is a JSON object the pinned codex-acp merges into the Codex
  *  session config, and this engine's own `features.memories` setting is
  *  forced false in it: a user-level `~/.codex/config.toml` may have enabled
  *  it (Codex CLI has no environment switch of its own), and the overlay is

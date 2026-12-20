@@ -44,6 +44,11 @@ interface PageGrammar {
    *  about it in the sidebar, or the palette. Absent wears the address mark
    *  every other address does. */
   readonly glyph?: () => JSX.Element
+  /** AN ADDRESS THAT ANSWERS WITH ANOTHER: the page this one's value and
+   *  filter now live at, or `undefined` to be drawn here. Honoured only while
+   *  the answer is served — a plugin page whose tenant has left is not an
+   *  answer — so the claim's own face stands in for it then. */
+  readonly answersWith?: (page: unknown, filter: string | undefined) => Route | undefined
 }
 
 /** The NODE-page protocol: a value that becomes a document-format request and
@@ -165,6 +170,7 @@ interface GrammarSpec<Value> {
   readonly breadcrumb: (value: Value) => string
   readonly narrowable: boolean
   readonly glyph?: () => JSX.Element
+  readonly answersWith?: (value: Value, filter: string | undefined) => Route | undefined
 }
 
 /** The grammar half, erased — shared by both definers so the one cast of a
@@ -177,6 +183,7 @@ const erasedGrammar = <Value>(spec: GrammarSpec<Value>): PageGrammar => ({
   breadcrumb: (value) => spec.breadcrumb(value as Value),
   narrowable: spec.narrowable,
   ...(spec.glyph === undefined ? {} : { glyph: spec.glyph }),
+  ...(spec.answersWith === undefined ? {} : { answersWith: (value, filter) => spec.answersWith!(value as Value, filter) }),
 })
 
 const definedOver = <Value, Source extends PageRoute>(source: Source, spec: GrammarSpec<Value>): DefinedGrammar<Value, Source> => ({
@@ -650,6 +657,8 @@ const routeNamedIn = (table: Claims | undefined, pages: MountedPages, parts: Spl
   if (tenant !== undefined) {
     const value = tenant.route.parse(pathname)
     if (value === null) return null
+    const answer = answerOfIn(pages, tenant.route, value, narrowed.filter)
+    if (answer !== undefined) return answer
     return {
       kind: "plugin",
       source: tenant.route,
@@ -686,6 +695,52 @@ const routeNamedIn = (table: Claims | undefined, pages: MountedPages, parts: Spl
   // for one file, because neither of them says which page.
   const route = atAddress(named)
   return narrowablePlain(table, route) || sourceLanding(route) ? { ...route, ...narrowed } : route
+}
+
+/**
+ * WHAT A CLAIM ANSWERS WITH — the other page this one's value and filter now
+ * live at, or `undefined` for a claim that is drawn where it stands.
+ *
+ * An answer is honoured only while the page it names is SERVED: a route of a
+ * tenant that has left spells the front page, so handing a reader there would
+ * lose the address instead of answering it, and the claim's own face is what
+ * stands in then.
+ */
+const answerOfIn = (
+  pages: MountedPages,
+  route: PageRoute,
+  value: unknown,
+  filter: string | undefined,
+): Route | undefined => {
+  const answer = route.answersWith?.(value, route.narrowable ? filter : undefined)
+  return answer === undefined
+    || (answer.kind === "plugin" && !pages.some((one) => one.page.route === answer.source))
+    ? undefined
+    : answer
+}
+
+/**
+ * THE ADDRESS AN ADDRESS ANSWERS WITH — `undefined` for one that answers for
+ * itself, which is every address but a handed-over claim's.
+ *
+ * {@link routeNamedIn} already reads the answer, and a reader of an answered
+ * address is looking at the other page's own drawing; what this adds is the
+ * SPELLING of it, which is what the bar has to say so that the address on
+ * screen is the page on screen. The router replaces its location with it
+ * (`./router.tsx`), and it is a replace rather than a push because the handing
+ * over is not a place anybody went: Back from an answered address is wherever
+ * the reader was before it.
+ */
+export const answeredByIn = (pages: MountedPages, address: string): string | undefined => {
+  const { pathname, search } = splitAddress(address)
+  const tenant = pages.find((one) => claims(one.page.route, pathname))?.page
+  if (tenant?.route.answersWith === undefined) return undefined
+  const value = tenant.route.parse(pathname)
+  if (value === null) return undefined
+  const answer = answerOfIn(pages, tenant.route, value, narrowedBy(search).filter)
+  if (answer === undefined) return undefined
+  const href = hrefHeld(answer)
+  return href === address ? undefined : href
 }
 
 /**
@@ -810,6 +865,10 @@ export interface Routing {
   /** ...and the address bar's kinder reading, which falls back to the front
    *  page rather than answering nothing. */
   readonly routeOf: (address: string) => Route
+  /** The address an address HANDS ITS READER TO, where a claim answers with
+   *  another page — `undefined` for every address that answers for itself.
+   *  {@link answeredByIn}. */
+  readonly answeredBy: (address: string) => string | undefined
   /** The same PAGE, whatever it is narrowed by. */
   readonly samePage: (a: Route, b: Route) => boolean
   /** A short name for a page — a pane's header, a tab's title before its page
@@ -878,6 +937,7 @@ export const routingOver = (claims: () => Claims | undefined, pages: () => Mount
   href: (route) => route.kind === "plugin" ? hrefOfIn(claims(), pages(), route) : hrefOfPlain(route),
   routeIn: (href) => routeInIn(claims(), pages(), href),
   routeOf: (address) => routeOfIn(claims(), pages(), address),
+  answeredBy: (address) => answeredByIn(pages(), address),
   samePage: (a, b) => samePageIn(claims(), pages(), a, b),
   label: (route) => labelIn(pages(), route),
   name: (route) => nameIn(claims(), route),

@@ -4,7 +4,7 @@ import * as assert from "node:assert";
 import { When, Then } from "@olai/tests/harness/runner.ts";
 import { isoDayOf } from "@olai/web/testlib";
 import { alertsOn, type Alerts } from "@olai/tests/harness/alerts.ts";
-import { AGENDA_LINK, PREFS_ROW, PREFS_SWITCH, POLL_TIMEOUT, attr } from "@olai/tests/harness/world.ts";
+import { NOW_LINK, PREFS_ROW, PREFS_SWITCH, POLL_TIMEOUT, attr } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { showPreferences, setSwitch, hintOf } from "@olai/tests/harness/preferences.ts";
 
@@ -52,7 +52,7 @@ When("I open a second tab after the reminder", async function (this: OlaiWorld) 
     if (message.type() === "error") this.errors.push(`second tab console.error: ${message.text()}`);
   });
   await other.goto(this.page.url());
-  await other.locator(`${AGENDA_LINK}${attr("aria-label", "Agenda — 1 due today")}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await other.locator(`${NOW_LINK}${attr("aria-label", "Now — 1 due today")}`).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.waitUntil(() => other.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active != null), "the second tab's worker to activate");
   assert.equal(await other.evaluate(() => localStorage.getItem("olai.reminders.said")), isoDayOf(new Date()));
   assert.deepStrictEqual(await alertsOn(other), { banners: [], notes: 0 });

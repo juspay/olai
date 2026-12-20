@@ -1,5 +1,9 @@
 {
   "navigation": {
     "src/browser.tsx": 2
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/browser/Hypertext.tsx": 4
   }
 }

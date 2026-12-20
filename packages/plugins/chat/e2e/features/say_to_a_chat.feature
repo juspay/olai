@@ -303,6 +303,18 @@ Feature: Saying something to a chat without opening it
     Then the command palette is closed
     And the Chats row "order" is current
 
+  # A choice pressed in the box without the preview it came with would be
+  # answered blind, so a question whose options carry previews is held whole
+  # nowhere but the chat.
+  Scenario: A question whose options carry previews is not answered blind: its words, and the way into the chat
+    When I ask the agent "ask previews"
+    Then the Chats row "order" stands "needs-you"
+    When I press Say on the Chats row "order"
+    Then the Say box asks "Which cabinets should I order?" and offers to open the chat instead of a form
+    When I press Open this chat on the question
+    Then the command palette is closed
+    And the Chats row "order" is current
+
   # ── the key, and the second way ───────────────────────────────────────
 
   Scenario: Cmd/Ctrl + U opens the choosing step with nothing chosen, and works while typing in a row without touching it
@@ -442,6 +454,50 @@ Feature: Saying something to a chat without opening it
     Then the chat shows my message "after all that" as waiting
     When the agent is released
     Then the agent's answer mentions "after all that"
+
+  # OLAI'S OWN TURN IN AN ORDINARY CHAT, which is the case `bound` decides for
+  # every agent: the sleep pass holds its turn open, and Codex — which steers a
+  # busy send and promises nothing — is still promised the wait.
+  @codex @sleep-fast @git:repo
+  Scenario: While olai tidies a chat's memory, the line says the message is kept, and the message waits
+    When the next sleep holds its turn open
+    And I open the "Codex" agent on node "install"
+    And the node agent's fold is ready
+    And I open the node menu of "install"
+    And I choose "Sleep when idle" from the node menu
+    Then the vault node "install" has property "chat-agent-sleep" holding "on"
+    And the memory under "install" has moved
+    Then the sleep item says "running"
+    When I press Say on the Chats row "install"
+    Then the line above Enter means "kept"
+    And the line above Enter reads "install the cabinets is working. Codex keeps your message and answers it when this turn is over."
+    When I type "after the tidy" into the palette
+    And I press "Enter"
+    Then the chat shows my message "after the tidy" as waiting
+    When the agent is released
+    Then the agent's answer mentions "after the tidy"
+    And there should be no page errors
+
+  # A LINE SAID WHILE THE CHAT'S FRESH START OPENS is for the new
+  # conversation, as one sent from the chat's own box is.
+  Scenario: Said while the chat's Fresh start opens, a line goes to the new conversation once
+    When I remember this conversation as "before"
+    And the next agent boot will hang
+    And I start a fresh session
+    Then the fresh start's own open is held
+    When I press Say on the Chats row "order"
+    And I type "said while it opens" into the palette
+    And I press "Enter"
+    Then the old box says the agent is starting, with my message waiting
+    And the conversation "before" holds no message "said while it opens"
+    When the agent is released
+    Then the Chats row "order" says Sent
+    And the Say box holds ""
+    When I press "Escape"
+    Then the panel has a different conversation from "before"
+    And the agent has answered "said while it opens" exactly once
+    And the chat input reads ""
+    And there should be no page errors
 
   @node-idle-fast
   Scenario: A chat that falls asleep under the box is said to be asleep, and Enter wakes it and sends
@@ -706,6 +762,9 @@ Feature: Saying something to a chat without opening it
   @phone
   Scenario: On a phone, Say on a row in the drawer opens the step, which sends and answers, and Send and open opens the chat
     When I ask the agent "ask"
+    # A thumb typing has the keyboard up and no bar of buttons under it, so
+    # the keyboard goes down before the bar is reached for.
+    And I put the keyboard down
     And I tap the thumb "Chats"
     And I press Say on the Chats row "order"
     Then Say to a chat is aimed at "order"

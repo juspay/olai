@@ -10,7 +10,8 @@ import { namesOf } from "./names.ts"
 import { wikilinkAddress, wikilinkFallback, wikilinkFor, wikilinkOffers, wikilinkPath, wikilinkPicture } from "./wikilink.ts"
 import { WALK_CLAIMS } from "@olai/format/testlib/claims"
 import { pathsFor, wikilinkFallbackWalked, wikilinkPictureWalked } from "../walks.testlib.ts"
-import { fileKind } from "../kinds.ts"
+import { claims, fileKind } from "../kinds.ts"
+import { isPicture } from "../serving.ts"
 import { readdirSync } from "node:fs"
 import { join, relative } from "node:path"
 
@@ -214,6 +215,19 @@ describe("what the row editor offers and writes", () => {
     expect(wikilinkOffers(names, TEST_CLAIMS, "zzz", 8)).toEqual([])
     expect(wikilinkOffers(names, TEST_CLAIMS, "", 3)).toHaveLength(3)
   })
+})
+
+// A TARGET IS A NAME, AND A NAME HAS NO FOLDER. A claim may say where it
+// applies, and a path from the served root is judged by that; a wikilink's
+// target is asked before its file is found, so it is asked whose SUFFIX it
+// ends in and nothing else — in any capitals, like every other suffix.
+test("a picture target is known by its suffix, wherever a scoped claim keeps its files", () => {
+  const table = claims([{ kind: "shots", exts: [".shot"], holds: "bytes", kept: false, fetched: true, picture: true, noun: "shot", article: "a", under: "roll/" }])
+  expect(wikilinkPicture(table, "Evening.SHOT")).toBe(true)
+  expect(wikilinkPicture(table, "evening.shot")).toBe(true)
+  expect(wikilinkPicture(table, "evening")).toBe(false)
+  expect(isPicture(table, "roll/Evening.SHOT")).toBe(true)
+  expect(isPicture(table, "Evening.SHOT")).toBe(false)
 })
 
 // THE TWO READERS THAT WALKED THE TABLE, held to the walk: a fallback page is

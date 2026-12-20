@@ -3,10 +3,10 @@ import { Edits, Wired, editApply } from "@olai/plugin-api"
 import { holdClient, type Client } from "./client.ts"
 import { dispatch } from "./surface.ts"
 import { holdEdits, writeEdit } from "./browser/writes.ts"
+import { connection } from "@olai/web/client/wire.ts"
 import { createUndo } from "@olai/edit-history/undoing.ts"
 import { definePlugin,Offers,Slots } from "@olai/plugin-api"
 import { holdLocations } from "./browser/locations.ts"
-import { runAsync } from "@olai/web/client/run.ts"
 import { client } from "./client.ts"
 import { Effect } from "effect"
 import { content,navigation } from "olai-plugin-navigation/contract"
@@ -27,12 +27,12 @@ export default definePlugin({name:"trash", needs:[Wired, Offers, Edits], apply:E
   // beside it is how this row's faces spend the same table (`./browser/writes.ts`).
   const edits = yield* Edits
   yield* edits.register(dispatch["edit.apply"], edit => editApply(ownWire.client() as Client, edit))
-  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits)), stop => Effect.sync(stop))
+  yield* Effect.acquireRelease(Effect.sync(() => holdEdits(edits, connection)), stop => Effect.sync(stop))
 
  // Made in a detached root, held outside it: a hold is a write, and a root's
  // body is an owned scope.
  yield* Effect.acquireRelease(Effect.sync(()=>{
-  const made=runWithOwner(null,()=>createRoot(dispose=>({dispose,undo:createUndo(edit=>runAsync(writeEdit(edit)))})))
+  const made=runWithOwner(null,()=>createRoot(dispose=>({dispose,undo:createUndo(writeEdit)})))
   const stop=holdTrashUndo(made.undo)
   return ()=>{stop();made.dispose()}
  }),stop=>Effect.sync(stop))

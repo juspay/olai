@@ -100,13 +100,11 @@ import { BROWSER_ARGS } from "./browser.ts";
 import { LAN_RESOLVER_ARG } from "./lan.ts";
 import { type LivePadi, startPadi } from "olai-plugin-kolu/appliance/testlib";
 import { type LiveOdu, startOduService } from "olai-plugin-odu/appliance/testlib";
-// THE MAIL ROW'S TWO FAKES AND ITS FOUR DOORS. All of it comes off the plugin's
-// appliance door, like odu's and kolu's: the starters, which take the NAME a
-// `@mail-*` tag carried and resolve it against the row's own tables, the names
-// a spawn must set or strip, and the two credential VALUES `@mail-doors` puts in
-// them. Which fixture a name stands for — and what a door is called — is this
-// row's vocabulary, so the harness holds no copy of either.
-import { DOOR as MAIL_DOOR, DOORS as MAIL_DOOR_NAMES, DOOR_VALUES, startFakeGoogle, startFakeHimalaya } from "olai-plugin-mail/appliance/testlib";
+// THE GOOGLE ROW'S FAKE AND ITS THREE VARIABLES, off its own appliance door,
+// like odu's and kolu's: the starter takes the NAME a `@google:` tag carried and
+// resolves it against the row's own table, and the variable names and the two
+// credential values are the row's vocabulary, so the harness holds no copy.
+import { DOOR as GOOGLE_DOOR, DOOR_VALUES as GOOGLE_DOOR_VALUES, startFakeGoogle as startGoogle } from "olai-plugin-google/appliance/testlib";
 import { ILLEGIBLE_PX, PAINTS, recordPaints, WAITING } from "./paints.ts";
 import {
   alreadyShared,
@@ -402,37 +400,17 @@ const PADI_TAG = /^@padi:([\w-]+)$/;
 const ODU_SERVICE_TAG = /^@odu-service:([\w-]+)$/;
 
 /**
- * `@mail-himalaya:<fixture>` / `@mail-google:<fixture>`: this scenario's server
- * spawns a fake Himalaya and talks to a fake Google, both described by a table
- * this ROW owns (`olai-plugin-mail/appliance/testlib`, whose `./fixtures.ts` says
- * why the names live beside the row rather than here).
- *
- * TWO TAGS rather than one, because they are two services with two failure
- * arms: a scenario that wants a revoked grant moves Google's fixture and leaves
- * the mailbox alone, and one that wants a serve with no binary at all simply
- * omits the first — which is a scenario of its own, and the reason the second is
- * not implied by the first.
- *
- * Both need `@scratch:` for the mail row's third tag's reason, below.
+ * `@google:<fixture>`: this scenario's server talks to the google row's fake,
+ * one loopback origin for every Google address, described by the row's own
+ * table. `@google-doors`: the serve was handed the two OAuth credentials;
+ * without it both are unset, which is a scenario of its own: the row then names
+ * them and offers no Connect. The values are fixtures, never a real client.
+ * Both are TAGS rather than steps because they are read at spawn, before any
+ * step runs, and the first needs `@scratch:`, since a shared corpus server is
+ * already deciding the variable for every other scenario.
  */
-const MAIL_HIMALAYA_TAG = /^@mail-himalaya:([\w-]+)$/;
-const MAIL_GOOGLE_TAG = /^@mail-google:([\w-]+)$/;
-
-/**
- * `@mail-doors`: this scenario's serve was handed the two OAuth credentials
- * (`OLAI_MAIL_OAUTH_CLIENT` and `OLAI_MAIL_OAUTH_SECRET`).
- *
- * WITHOUT IT BOTH ARE UNSET, and that is a scenario rather than a gap: the row
- * then says so in its own words and offers no Connect button, because a Connect
- * with nothing to authorize with is a button that teaches a person the feature
- * is broken (`olai-plugin-mail`'s `./src/browser/Row.tsx`). The values are
- * fixtures (the row's `appliance/testlib` fixtures' `DOORS`), not a real client: what a scenario
- * asserts about a credential is that the row GOT one, never which one.
- *
- * A TAG rather than a step for every reason the tags above are: these are read
- * at spawn and a step runs after the server is up.
- */
-const MAIL_DOORS_TAG = "@mail-doors";
+const GOOGLE_TAG = /^@google:([\w-]+)$/;
+const GOOGLE_DOORS_TAG = "@google-doors";
 
 /** `@wire`: this scenario asks what the SERVER SENT rather than what the page
  *  drew, so every websocket frame the tab is delivered is kept for it
@@ -665,6 +643,26 @@ const PHONE = {
  *  so the two sizes cannot drift into being two different phones. */
 export const PHONE_WIDTH = PHONE.viewport.width;
 export const SHORT_PHONE_HEIGHT = 400;
+
+/** THE PAGE A PHONE'S BROWSER ACTUALLY GIVES — which is never the whole
+ *  screen `@phone` is laid out on. Safari on an iPhone 13 spends 180 of its
+ *  844 points on its own bars while they show, and 99 once the address bar
+ *  has slid away; the Galaxy Z Fold 6's two screens are what Chrome leaves of
+ *  them (an estimate, from the hardware's pixels and Chrome's bars); and 360
+ *  is the narrowest phone anything here must fit; a keyboard that shrinks the
+ *  page leaves what is over it. A scenario names the page by
+ *  what a person is holding, and `world.sizeWindow` makes it. */
+export const PHONE_PAGES: Readonly<Record<string, { readonly width: number; readonly height: number }>> = {
+  "an iPhone 13 in Safari": { width: 390, height: 664 },
+  "an iPhone 13 in Safari with its bar away": { width: 390, height: 745 },
+  "the Fold's cover screen": { width: 369, height: 780 },
+  "the Fold's inner screen": { width: 707, height: 700 },
+  "a small phone": { width: 360, height: 740 },
+  // Chrome on Android shrinks the page under its keyboard
+  // (`interactive-widget=resizes-content`): about 300 points of an iPhone 13
+  // in Safari's 664 are left.
+  "a phone with its keyboard up": { width: 390, height: 364 },
+};
 /** Everything else: a laptop, with a pointer. */
 export const DESKTOP = { viewport: { width: 1440, height: 900 } } as const;
 
@@ -871,9 +869,9 @@ interface Spawn {
   readonly port?: number;
   readonly stored?: boolean;
   readonly fastNodeIdle?: boolean;
-  /** Whether this scenario's server runs the sleep pass on test-sized spans
-   *  (`@sleep-fast`). Carried for `fastNodeIdle`'s reason: a restart has to
-   *  reproduce the first boot. */
+  /** Whether this scenario's server runs the sleep pass on test-sized spans and
+   *  with the pass turned on (`@sleep-fast`). Carried for `fastNodeIdle`'s
+   *  reason: a restart has to reproduce the first boot. */
   readonly fastSleep?: boolean;
   /** ...and whether it runs one at all (`@sleep-off`), written into the settings
    *  file before the server boots. */
@@ -922,22 +920,13 @@ interface Spawn {
    *  in, and the one the hollow chip is drawn from. */
   readonly padiSocket?: string;
   readonly oduOrigin?: string;
-  /** WHICH HIMALAYA this server spawns — `@mail-himalaya:<fixture>`'s value,
-   *  the absolute path of the fake's executable. ABSENT is not "the pinned
-   *  pin": `./workers.ts` deletes the host's `OLAI_HIMALAYA` and this field is
-   *  what sets it, so a scenario with no tag hands the serve the empty string,
-   *  which is the row's own off switch and the state the scenario about a serve
-   *  with no Nix build asserts against. */
-  readonly himalaya?: string;
-  /** WHICH GOOGLE this server talks to — `@mail-google:<fixture>`'s origin.
-   *  Set on every spawn, for `ODU_WEB_ORIGIN`'s reason: an omitted variable is
-   *  not "derived and absent", it is the REAL Google, and no scenario may talk
-   *  to it (the default is an un-routable loopback port). */
-  readonly mailGoogle?: string;
-  /** Whether this server was given the two credential doors (`@mail-doors`).
-   *  Their ABSENCE is a scenario of its own — the row names the two doors and
-   *  offers no Connect — so there is no default to set. */
-  readonly mailDoors?: boolean;
+  /** WHICH GOOGLE the google row talks to (`@google:<fixture>`). Set on every
+   *  spawn, for `ODU_WEB_ORIGIN`'s reason: an omitted variable is not "derived
+   *  and absent", it is the REAL Google, and no scenario may talk to it (the
+   *  default is an un-routable loopback port). */
+  readonly googleEndpoint?: string;
+  /** Whether the google row was given its two credentials (`@google-doors`). */
+  readonly googleDoors?: boolean;
   /** Repository condition, independent of the default manual commit policy. */
   readonly git?: GitMode;
   /** Explicit policy leaves; absent leaves use the schema defaults. */
@@ -1108,31 +1097,13 @@ const startServerChild = async (
         // this machine's real per-user service on CI. A scenario that did
         // not ask for a fake would otherwise connect to the host's odu.
         ODU_WEB_ORIGIN: spawnOptions.oduOrigin ?? "http://127.0.0.1:1",
-        // THE MAIL ROW'S FOUR DOORS, on the same reasoning and with one extra
-        // twist worth reading. `OLAI_HIMALAYA` is ALWAYS set — the fake's path,
-        // or the EMPTY STRING — because the packaged wrapper bakes the pinned
-        // Himalaya into this variable with `--set-default` (default.nix), so a
-        // scenario that simply did not tag `@mail-himalaya:` would otherwise
-        // spawn the REAL binary and read somebody's mailbox. Empty is the row's
-        // own off switch — `./src/server.ts`'s `doorOf` reads a blank value as
-        // *not set* — and it is what the scenario about a serve with no Nix
-        // build asserts against. `--set-default` is what lets the empty string
-        // survive the wrapper: a value is already there, so the default does
-        // not replace it.
-        [MAIL_DOOR.himalaya]: spawnOptions.himalaya ?? "",
-        // ...and this one is set for `ODU_WEB_ORIGIN`'s reason verbatim:
-        // omitting it is not "derived and absent", it is the REAL Google, which
-        // no scenario may talk to. The default is an un-routable loopback port.
-        [MAIL_DOOR.google]: spawnOptions.mailGoogle ?? "http://127.0.0.1:1",
-        // THE CREDENTIALS ONLY WHERE ASKED FOR, unlike the two above: their
-        // ABSENCE is the state one scenario is about (the row names the two
-        // doors and offers no Connect), so there is no default to set. The
-        // values are fixtures — this suite's own serve and its fake Google
-        // (the row's own `appliance/testlib` fixtures) — never a client id anybody's console knows.
-        ...(spawnOptions.mailDoors === true
+        // THE GOOGLE ROW'S THREE, on the same reasoning: the endpoint always,
+        // so no scenario reaches Google; the credentials only where asked for.
+        [GOOGLE_DOOR.endpoint]: spawnOptions.googleEndpoint ?? "http://127.0.0.1:1",
+        ...(spawnOptions.googleDoors === true
           ? {
-              [MAIL_DOOR.client]: DOOR_VALUES.client,
-              [MAIL_DOOR.secret]: DOOR_VALUES.secret,
+              [GOOGLE_DOOR.client]: GOOGLE_DOOR_VALUES.client,
+              [GOOGLE_DOOR.secret]: GOOGLE_DOOR_VALUES.secret,
             }
           : {}),
         // The avatar template, when the scenario asked for one (`AVATAR_TAG`).
@@ -1329,19 +1300,10 @@ export const startOwnServer = async (world: OlaiWorld): Promise<void> => {
       ...(world.rowsOff === undefined
         ? {}
         : { rowsOff: world.rowsOff }),
-      // ...and the same MAIL doors, on the same sentence: `OLAI_HIMALAYA` is a
-      // path to a fake this scenario started, and a restart that came back
-      // without it would be a serve whose row reports the fault a machine with
-      // no Nix build reports — a different server, read as a lost connection.
-      // The fakes themselves keep running: they are this scenario's, their
-      // lifetimes are the scenario's, and only the restarted CHILD is new.
-      ...(world.mailHimalaya === undefined
-        ? { himalaya: "" }
-        : { himalaya: world.mailHimalaya.path }),
-      ...(world.mailGoogle === undefined
-        ? {}
-        : { mailGoogle: world.mailGoogle.origin }),
-      ...(world.mailDoors ? { mailDoors: true } : {}),
+      // ...and the same Google, on the same sentence: the fake is this
+      // scenario's and keeps running; only the restarted CHILD is new.
+      ...(world.google === undefined ? {} : { googleEndpoint: world.google.origin }),
+      ...(world.googleDoors ? { googleDoors: true } : {}),
       // ... and the same avatar template, on the same sentence: a restart that
       // came back without it would draw the open page's person off a lower rung.
       ...(world.avatarTemplate === undefined
@@ -1711,7 +1673,7 @@ Before(
     this.fastSleep = scenario.pickle.tags.some((tag) => tag.name === "@sleep-fast");
     if (this.fastSleep && asked.mode !== "own") {
       throw new Error(
-        "@sleep-fast shortens the server's sleep spans and requires a private " +
+        "@sleep-fast shortens the server's sleep spans, turns the pass on, and requires a private " +
           "@scratch:<corpus>; use @own-scratch when the feature shares its scratch.",
       );
     }
@@ -1755,15 +1717,10 @@ Before(
     this.oduFleet = scenario.pickle.tags
       .map((tag) => ODU_SERVICE_TAG.exec(tag.name)?.[1])
       .find((fleet): fleet is string => fleet !== undefined);
-    this.mailHimalayaFleet = scenario.pickle.tags
-      .map((tag) => MAIL_HIMALAYA_TAG.exec(tag.name)?.[1])
+    this.googleFleet = scenario.pickle.tags
+      .map((tag) => GOOGLE_TAG.exec(tag.name)?.[1])
       .find((name): name is string => name !== undefined);
-    this.mailGoogleFleet = scenario.pickle.tags
-      .map((tag) => MAIL_GOOGLE_TAG.exec(tag.name)?.[1])
-      .find((name): name is string => name !== undefined);
-    this.mailDoors = scenario.pickle.tags.some(
-      (tag) => tag.name === MAIL_DOORS_TAG,
-    );
+    this.googleDoors = scenario.pickle.tags.some((tag) => tag.name === GOOGLE_DOORS_TAG);
 
     // On the world rather than in a local, because a restart mid-scenario has
     // to reproduce this boot (`startOwnServer`).
@@ -1937,30 +1894,15 @@ Before(
       this.odu = await startOduService(this.oduFleet);
     }
 
-    // ...AND THE MAIL ROW'S TWO, for the same reason said twice: both arrive as
-    // a VARIABLE at spawn (`OLAI_HIMALAYA`, `OLAI_MAIL_GOOGLE`), so a shared
-    // corpus server is already deciding them for every other scenario. The
-    // check is the same shape as `@odu-service:`'s, deliberately: a reader who
-    // has met one of these tags has met all of them.
-    if (this.mailHimalayaFleet !== undefined) {
+    if (this.googleFleet !== undefined) {
       if (!writes) {
         throw new Error(
-          `@mail-himalaya:${this.mailHimalayaFleet} points a server at a mailbox of its own, ` +
+          `@google:${this.googleFleet} points a server at a Google of its own, ` +
             "so the scenario must own that server: tag it @scratch:<corpus> rather than " +
             "@corpus:<corpus>.",
         );
       }
-      this.mailHimalaya = await startFakeHimalaya(this.mailHimalayaFleet);
-    }
-    if (this.mailGoogleFleet !== undefined) {
-      if (!writes) {
-        throw new Error(
-          `@mail-google:${this.mailGoogleFleet} points a server at a Google of its own, ` +
-            "so the scenario must own that server: tag it @scratch:<corpus> rather than " +
-            "@corpus:<corpus>.",
-        );
-      }
-      this.mailGoogle = await startFakeGoogle(this.mailGoogleFleet);
+      this.google = await startGoogle(this.googleFleet);
     }
 
     if (writes) {
@@ -1983,18 +1925,8 @@ Before(
         distroLooks: this.distroLooks,
         ...(this.padi === undefined ? {} : { padiSocket: this.padi.socket }),
         ...(this.odu === undefined ? {} : { oduOrigin: this.odu.origin }),
-        // THE MAIL ROW'S THREE, and here the difference between them matters:
-        // `himalaya` is passed as the fake's path or as the EMPTY STRING (the
-        // row's own off switch, and the arm a scenario with no binary asserts),
-        // `mailGoogle` as the fake's origin or the harness's un-routable
-        // default, and `doors` only when the scenario asked for credentials.
-        ...(this.mailHimalaya === undefined
-          ? { himalaya: "" }
-          : { himalaya: this.mailHimalaya.path }),
-        ...(this.mailGoogle === undefined
-          ? {}
-          : { mailGoogle: this.mailGoogle.origin }),
-        ...(this.mailDoors ? { mailDoors: true } : {}),
+        ...(this.google === undefined ? {} : { googleEndpoint: this.google.origin }),
+        ...(this.googleDoors ? { googleDoors: true } : {}),
         ...(this.avatarTemplate === undefined
           ? {}
           : { avatar: this.avatarTemplate }),
@@ -2118,8 +2050,16 @@ Before(
     // ONE listener, recording everything: which of those left this server, and
     // which arrived after a step started watching, are both questions asked of
     // the same list afterwards (see `world.offSite` / `world.watchRequests`).
+    this.unanswered = new Set();
+    // Where this scenario's lines in the server's log begin: a shared server's
+    // box holds every scenario's that borrowed it.
+    this.logFrom = { box: this.serverLog, at: this.serverLog.text.length };
     this.page.on("request", (request) => {
       this.requests.push(request.url());
+      this.unanswered.add(request);
+    });
+    this.page.on("requestfinished", (request) => {
+      this.unanswered.delete(request);
     });
     // …and a second recording of a different fact: which of them the browser
     // refused to make, and why it said so. A request is recorded above when a
@@ -2127,6 +2067,7 @@ Before(
     // so the two lists are what tell "asked and was stopped" apart from "asked
     // and was answered" (`world.refused`).
     this.page.on("requestfailed", (request) => {
+      this.unanswered.delete(request);
       this.refused.push({
         url: request.url(),
         why: request.failure()?.errorText ?? "no reason given",
@@ -2233,16 +2174,10 @@ After({ timeout: AFTER_SHARE_TIMEOUT }, async function (this: OlaiWorld, scenari
   this.padi = undefined;
   this.odu?.stop();
   this.odu = undefined;
-  // ...and the mail row's two fakes, one of which is a SERVER in this worker's
-  // own process and the other a temp directory: both are this scenario's, they
-  // outlive nothing, and a fake left listening would be a port held for the
-  // rest of the run. The HTTP one is stopped first only so the directory the
-  // binary lives in is not removed while something might still be answering
-  // from it.
-  await this.mailGoogle?.stop();
-  this.mailGoogle = undefined;
-  await this.mailHimalaya?.stop();
-  this.mailHimalaya = undefined;
+  // ...and the google row's fake, a SERVER in this worker's own process: a
+  // fake left listening would be a port held for the rest of the run.
+  await this.google?.stop();
+  this.google = undefined;
   // A feature-shared scratch outlives the scenario: After drains in-flight
   // writes (a blur-on-close, a last key still staging), puts the fixture
   // back under the still-running server, and asks it to re-read, so the

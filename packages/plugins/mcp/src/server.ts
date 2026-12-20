@@ -27,9 +27,13 @@
  * it: `git_commit` and `git_push` go through the write gate, which refuses in
  * the vault's words on a serve with no history. An undeclared reach for an
  * answer nobody wanted.
+ *
+ * IT READS CORE'S `Attention` TABLE, declared below: a conversation that reads
+ * only the lists may call the read tools a list on Now names, and the table is
+ * asked afresh on each call. Core always provides it.
  */
 import { definePlugin } from "@olai/plugin-api"
-import { Offers, Served } from "@olai/plugin-api/services"
+import { Attention, Offers, Served } from "@olai/plugin-api/services"
 import { TransportSurface } from "@olai/plugin-api/transport"
 import type { Directory as OpenDirectory, Ops as Gate } from "@olai/ops"
 import { Effect } from "effect"
@@ -42,16 +46,18 @@ import { currentTicket } from "./route.ts"
 
 export default definePlugin({
   name,
-  needs: [TransportSurface, Served, Offers],
+  needs: [TransportSurface, Served, Offers, Attention],
   apply: Effect.gen(function*() {
     const shared = yield* TransportSurface
     const served = yield* Served
+    const attention = yield* Attention
     const policy = bindAgent({ shared, ticket: currentTicket,
       // PER CALL, both of them: the roster moves under a standing connection,
       // and a vault switched off mid-session must refuse the NEXT tool call
       // rather than the one after the next reconnect.
       directory: () => served.directory() as OpenDirectory | undefined,
       ops: () => served.gate() as Gate | undefined,
+      lists: attention.current,
     })
     // Offers and routes belong to the same activation; unloading withdraws the
     // mint, catalogue and carrier before any subsequent activation allocates a new table.

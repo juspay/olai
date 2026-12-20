@@ -1491,33 +1491,33 @@
       hasInstallScript = false;
     };
   };
-  "@kobalte/core@2.1.0" = fetchurl
+  "@kobalte/core@2.1.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/@kobalte/core/-/core-2.1.0.tgz";
-      hash = "sha512-SnmZfZKYP6MQyYvufhQHqzDptgXEtjEmiMTSnLOBznLuXJLSWv0VA9G0fUbgSLsc3DsLW+8IqKOlw6si7kFr/A==";
+      url = "https://registry.npmjs.org/@kobalte/core/-/core-2.1.1.tgz";
+      hash = "sha512-NsGkKmBjPUBPDlkfPZR6J7WNvfHODEonHzi2HpZOOPJyfJ9BNloAZuebm05ivt83aNcodBhGRjRxe4/DChyyOA==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@kobalte/core/-/core-2.1.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@kobalte/core/-/core-2.1.1.tgz";
       dependencies = {
         "@floating-ui/dom" = "^1.8.0";
-        "@internationalized/number" = "^3.6.9";
+        "@internationalized/number" = "^3.6.10";
         "@kobalte/utils" = "2.0.0";
-        "@solid-primitives/a11y" = "1.0.0";
+        "@solid-primitives/a11y" = "1.0.1";
         "@solid-primitives/controlled-signal" = "1.0.0";
         "@solid-primitives/event-listener" = "3.0.0";
-        "@solid-primitives/focus" = "1.0.0";
-        "@solid-primitives/form" = "1.0.1";
+        "@solid-primitives/focus" = "1.1.1";
+        "@solid-primitives/form" = "1.0.2";
         "@solid-primitives/i18n" = "3.0.1";
-        "@solid-primitives/interaction" = "1.1.0";
+        "@solid-primitives/interaction" = "1.2.2";
         "@solid-primitives/keyboard" = "2.1.0";
         "@solid-primitives/platform" = "1.0.0";
-        "@solid-primitives/presence" = "1.1.0";
+        "@solid-primitives/presence" = "1.1.1";
         "@solid-primitives/props" = "4.0.0";
         "@solid-primitives/refs" = "3.0.0";
-        "@solid-primitives/resize-observer" = "4.1.0";
-        "@solid-primitives/scroll" = "3.1.0";
+        "@solid-primitives/resize-observer" = "4.1.2";
+        "@solid-primitives/scroll" = "3.1.1";
         "@solid-primitives/upload" = "1.0.0";
-        "@solid-primitives/utils" = "7.0.1";
+        "@solid-primitives/utils" = "7.1.0";
       };
       peerDependencies = {
         "@solidjs/web" = "^2.0.0";
@@ -1676,6 +1676,7 @@
   "@olai/tests" = copyPathToStore ./packages/tests;
   "@olai/ui-primitives" = copyPathToStore ./packages/ui-primitives;
   "@olai/web" = copyPathToStore ./packages/web;
+  "@olai/widgets" = copyPathToStore ./packages/widgets;
   "@parcel/watcher-android-arm64@2.5.1" = fetchurl
     {
       url = "https://registry.npmjs.org/@parcel/watcher-android-arm64/-/watcher-android-arm64-2.5.1.tgz";
@@ -2084,15 +2085,15 @@
       hasInstallScript = false;
     };
   };
-  "@solid-primitives/a11y@1.0.0" = fetchurl
+  "@solid-primitives/a11y@1.0.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solid-primitives/a11y/-/a11y-1.0.0.tgz";
-      hash = "sha512-RQYV+xY4nVznwTPbclFX9CjzUVML9FAHF4a1IBmsEjmPTXXWkusOVXCmCfnnDG/uqg5go7b+Bta22PNEwFPwmw==";
+      url = "https://registry.npmjs.org/@solid-primitives/a11y/-/a11y-1.0.1.tgz";
+      hash = "sha512-yYeUuqB8TFfxdApCakzuyXQXD4SFAia97k3NpCAgqTTqrVjxwzbdN8G08oSJayRGJPG1L1MPaCsxVOAQOFnPpA==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solid-primitives/a11y/-/a11y-1.0.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/a11y/-/a11y-1.0.1.tgz";
       dependencies = {
-        "@solid-primitives/utils" = "^7.0.0";
+        "@solid-primitives/utils" = "^7.1.0";
       };
       peerDependencies = {
         "@solidjs/web" = "^2.0.0";
@@ -2171,16 +2172,16 @@
       hasInstallScript = false;
     };
   };
-  "@solid-primitives/focus@1.0.0" = fetchurl
+  "@solid-primitives/focus@1.1.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solid-primitives/focus/-/focus-1.0.0.tgz";
-      hash = "sha512-Zg110I0UkpAoMK7C+vXSAptoqamZt7GXLPuSVQqiTajLhTwTVTYGS04pEsQezfiHJYghgVYSHOFO9r/rLWKmFQ==";
+      url = "https://registry.npmjs.org/@solid-primitives/focus/-/focus-1.1.1.tgz";
+      hash = "sha512-yaL5M7hiq7nb3ytgB/Hu3NmU+X8UlepiG+3k6ZD0axmaon1VL3jVJCQXzIFkD11GSIGV34IipFKDs0t9G2lMlw==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solid-primitives/focus/-/focus-1.0.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/focus/-/focus-1.1.1.tgz";
       dependencies = {
         "@solid-primitives/event-listener" = "^3.0.0";
-        "@solid-primitives/utils" = "^7.0.0";
+        "@solid-primitives/utils" = "^7.0.1";
       };
       peerDependencies = {
         "@solidjs/web" = "^2.0.0";
@@ -2194,16 +2195,15 @@
       hasInstallScript = false;
     };
   };
-  "@solid-primitives/form@1.0.1" = fetchurl
+  "@solid-primitives/form@1.0.2" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solid-primitives/form/-/form-1.0.1.tgz";
-      hash = "sha512-DUOgg8yHtNUVH/37MjqW+BM2xP07Bg5JyHogU4uoqVlFIw8kMw9eHecL8c8F9Q+EDKa9v7okyAI5JhSR1u9oGg==";
+      url = "https://registry.npmjs.org/@solid-primitives/form/-/form-1.0.2.tgz";
+      hash = "sha512-MbMBCd2ZZaAcq6aDg6/rDD4RZQrJaVWFhcF/A1SQG6uACzxXwINVqF/2Ak31ywT6JrdIJdB9e0ShcxaG/sC2Eg==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solid-primitives/form/-/form-1.0.1.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/form/-/form-1.0.2.tgz";
       dependencies = {
         "@solid-primitives/a11y" = "^1.0.0";
-        "@solid-primitives/event-listener" = "^3.0.0";
         "@solid-primitives/utils" = "^7.0.1";
       };
       peerDependencies = {
@@ -2238,15 +2238,15 @@
       hasInstallScript = false;
     };
   };
-  "@solid-primitives/interaction@1.1.0" = fetchurl
+  "@solid-primitives/interaction@1.2.2" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solid-primitives/interaction/-/interaction-1.1.0.tgz";
-      hash = "sha512-YNpk5aKAtGnBewYuGlgRYtV+iIxAegTndmZ/esdI8hSg1YtA5oSvGCPssPiRM+hv+El5Z0Vh7WzbxiKoGTH86Q==";
+      url = "https://registry.npmjs.org/@solid-primitives/interaction/-/interaction-1.2.2.tgz";
+      hash = "sha512-KKDu0a8Vtj/eCnOZaL43ly/QMwiGB9fxef4q8GUklf3liviV3rM9JM2E4IXVYXPqKm9hwec8BuZUT1Wy7LVxZA==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solid-primitives/interaction/-/interaction-1.1.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/interaction/-/interaction-1.2.2.tgz";
       dependencies = {
-        "@solid-primitives/utils" = "^7.0.1";
+        "@solid-primitives/utils" = "^7.1.0";
       };
       peerDependencies = {
         "@solidjs/web" = "^2.0.0";
@@ -2373,13 +2373,13 @@
       hasInstallScript = false;
     };
   };
-  "@solid-primitives/presence@1.1.0" = fetchurl
+  "@solid-primitives/presence@1.1.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solid-primitives/presence/-/presence-1.1.0.tgz";
-      hash = "sha512-WB6GiMkXSZ6+EXrmNgofyjubqgHG1qHIqUaVWpN3JVqzdrU8P9luc3oRtEOQqmpYa7LmePPqTSttqew42lDBIg==";
+      url = "https://registry.npmjs.org/@solid-primitives/presence/-/presence-1.1.1.tgz";
+      hash = "sha512-tSjUR38WfMlANBnZuJ4J1qEzkW9SjsMoFaEr0369ige5a0zi6sIUPFLa/L1dBaTfI6ebuA9DONhl9tZaKv0FeA==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solid-primitives/presence/-/presence-1.1.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/presence/-/presence-1.1.1.tgz";
       dependencies = {
         "@solid-primitives/utils" = "^7.0.1";
       };
@@ -2438,18 +2438,18 @@
       hasInstallScript = false;
     };
   };
-  "@solid-primitives/resize-observer@4.1.0" = fetchurl
+  "@solid-primitives/resize-observer@4.1.2" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solid-primitives/resize-observer/-/resize-observer-4.1.0.tgz";
-      hash = "sha512-/7fCgnblzeDxC5P+vOb271wMoJrKcJCUScIlYFfVfhlKyAOznbf4mBGA/PR+m6xKiziVciSpkOQ9O1GBjzfXcg==";
+      url = "https://registry.npmjs.org/@solid-primitives/resize-observer/-/resize-observer-4.1.2.tgz";
+      hash = "sha512-tlj9ILaWf6zZQ2NoJb/10HjMGnt33LGUKDFsaQf86Sc6qSjKWMh8b1IpBIlZhLKh2SUGHKrPmvIdFzkbXFhLJA==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solid-primitives/resize-observer/-/resize-observer-4.1.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/resize-observer/-/resize-observer-4.1.2.tgz";
       dependencies = {
         "@solid-primitives/event-listener" = "^3.0.0";
         "@solid-primitives/rootless" = "^2.0.0";
-        "@solid-primitives/static-store" = "^1.0.0";
-        "@solid-primitives/utils" = "^7.0.1";
+        "@solid-primitives/static-store" = "^1.0.1";
+        "@solid-primitives/utils" = "^7.1.0";
       };
       peerDependencies = {
         "@solidjs/web" = "^2.0.0";
@@ -2505,18 +2505,18 @@
       hasInstallScript = false;
     };
   };
-  "@solid-primitives/scroll@3.1.0" = fetchurl
+  "@solid-primitives/scroll@3.1.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solid-primitives/scroll/-/scroll-3.1.0.tgz";
-      hash = "sha512-22fmsma6h51RLdwCTy6EUwd0FxGmFtu7ksCH/UxBE4Tyi03bGiF64M+kyr+9na5AnfIXYuICyHbKV80zXX9mQQ==";
+      url = "https://registry.npmjs.org/@solid-primitives/scroll/-/scroll-3.1.1.tgz";
+      hash = "sha512-kPNgTE+yT6TgSaCxkdXrhqm3gNyHHcdK/369Hp37Evc3SN5HN72MAJtPRN5lKxS1UowKiz5M7pk/3OGWmoqgsQ==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solid-primitives/scroll/-/scroll-3.1.0.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/scroll/-/scroll-3.1.1.tgz";
       dependencies = {
         "@solid-primitives/event-listener" = "^3.0.0";
         "@solid-primitives/rootless" = "^2.0.0";
-        "@solid-primitives/static-store" = "^1.0.0";
-        "@solid-primitives/utils" = "^7.0.1";
+        "@solid-primitives/static-store" = "^1.0.1";
+        "@solid-primitives/utils" = "^7.1.0";
       };
       peerDependencies = {
         "@solidjs/web" = "^2.0.0";
@@ -2539,6 +2539,28 @@
       tarballUrl = "https://registry.npmjs.org/@solid-primitives/static-store/-/static-store-1.0.0.tgz";
       dependencies = {
         "@solid-primitives/utils" = "^7.0.0";
+      };
+      peerDependencies = {
+        "@solidjs/web" = "^2.0.0";
+        "solid-js" = "^2.0.0";
+      };
+      optionalDependencies = { };
+      optionalPeers = [ ];
+      bin = { };
+      os = [ ];
+      cpu = [ ];
+      hasInstallScript = false;
+    };
+  };
+  "@solid-primitives/static-store@1.0.1" = fetchurl
+    {
+      url = "https://registry.npmjs.org/@solid-primitives/static-store/-/static-store-1.0.1.tgz";
+      hash = "sha512-LekDI48QrAL75TnuVJoFcKFFPMo1/CHihE8nbPdwOm2zzStKyfVFZdb7p+t/x/pwpfeqz6f6nuIq2Vob0dzdfg==";
+    } // {
+    manifest = {
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/static-store/-/static-store-1.0.1.tgz";
+      dependencies = {
+        "@solid-primitives/utils" = "^7.1.0";
       };
       peerDependencies = {
         "@solidjs/web" = "^2.0.0";
@@ -2616,6 +2638,26 @@
       hasInstallScript = false;
     };
   };
+  "@solid-primitives/utils@7.1.0" = fetchurl
+    {
+      url = "https://registry.npmjs.org/@solid-primitives/utils/-/utils-7.1.0.tgz";
+      hash = "sha512-bAO25x1gex6vdH7mnL5WKqCYFnzSVWIrvglF7xH2As2C6NvWk2rfMwuw7Fv1bEGQWVE95s1GujPZ70E60Ek9sg==";
+    } // {
+    manifest = {
+      tarballUrl = "https://registry.npmjs.org/@solid-primitives/utils/-/utils-7.1.0.tgz";
+      dependencies = { };
+      peerDependencies = {
+        "@solidjs/web" = "^2.0.0";
+        "solid-js" = "^2.0.0";
+      };
+      optionalDependencies = { };
+      optionalPeers = [ ];
+      bin = { };
+      os = [ ];
+      cpu = [ ];
+      hasInstallScript = false;
+    };
+  };
   "@solidjs/babel-plugin@2.0.3" = fetchurl
     {
       url = "https://registry.npmjs.org/@solidjs/babel-plugin/-/babel-plugin-2.0.3.tgz";
@@ -2642,13 +2684,13 @@
       hasInstallScript = false;
     };
   };
-  "@solidjs/signals@2.0.5" = fetchurl
+  "@solidjs/signals@2.0.4" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solidjs/signals/-/signals-2.0.5.tgz";
-      hash = "sha512-oiqlo1pQYs6YjXqmdHv7Iw8K8LPUeez0JHrLCViZg7JfPGyF+0yTjPLoI9tsW6GIla6dPwFuVX+1ChSWpuGugQ==";
+      url = "https://registry.npmjs.org/@solidjs/signals/-/signals-2.0.4.tgz";
+      hash = "sha512-U/Z0DOsoJO18Wsw/5piSrJhtj85nMOOD/ldn8ZP+CCA5RVcu4GDheNTOECOZwxCS+l7BVIzIakToJC91Q6lMXQ==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solidjs/signals/-/signals-2.0.5.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solidjs/signals/-/signals-2.0.4.tgz";
       dependencies = { };
       peerDependencies = { };
       optionalDependencies = { };
@@ -2659,20 +2701,20 @@
       hasInstallScript = false;
     };
   };
-  "@solidjs/web@2.0.5" = fetchurl
+  "@solidjs/web@2.0.4" = fetchurl
     {
-      url = "https://registry.npmjs.org/@solidjs/web/-/web-2.0.5.tgz";
-      hash = "sha512-Ko6SGud0TeytNFpho1jw4O86cUjZkSUdOqY8OR150LSzqTu8e5CsA1fWZdcSwrH9hmqM3Ky9wRr/E+yG+LiDrg==";
+      url = "https://registry.npmjs.org/@solidjs/web/-/web-2.0.4.tgz";
+      hash = "sha512-E7bEnI/+z5Lj8fthibMbud8zXbdn5fc0/QJpC4kruxmVIwj/FyrkgiMVqfBmILjaYtKXD3QNEZCKyTV3agbH5A==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/@solidjs/web/-/web-2.0.5.tgz";
+      tarballUrl = "https://registry.npmjs.org/@solidjs/web/-/web-2.0.4.tgz";
       dependencies = {
         "csstype" = "^3.1.0";
         "seroval" = "^1.8.0";
         "seroval-plugins" = "^1.8.0";
       };
       peerDependencies = {
-        "solid-js" = "^2.0.5";
+        "solid-js" = "^2.0.4";
       };
       optionalDependencies = { };
       optionalPeers = [ ];
@@ -5025,23 +5067,6 @@
       optionalPeers = [ ];
       bin = { };
       os = [ ];
-      cpu = [ ];
-      hasInstallScript = false;
-    };
-  };
-  "fsevents@2.3.2" = fetchurl
-    {
-      url = "https://registry.npmjs.org/fsevents/-/fsevents-2.3.2.tgz";
-      hash = "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA==";
-    } // {
-    manifest = {
-      tarballUrl = "https://registry.npmjs.org/fsevents/-/fsevents-2.3.2.tgz";
-      dependencies = { };
-      peerDependencies = { };
-      optionalDependencies = { };
-      optionalPeers = [ ];
-      bin = { };
-      os = [ "darwin" ];
       cpu = [ ];
       hasInstallScript = false;
     };
@@ -7738,6 +7763,7 @@
   "olai-plugin-csv" = copyPathToStore ./packages/plugins/csv;
   "olai-plugin-files" = copyPathToStore ./packages/plugins/files;
   "olai-plugin-git" = copyPathToStore ./packages/plugins/git;
+  "olai-plugin-google" = copyPathToStore ./packages/plugins/google;
   "olai-plugin-hledger" = copyPathToStore ./packages/plugins/hledger;
   "olai-plugin-hypertext" = copyPathToStore ./packages/plugins/hypertext;
   "olai-plugin-identity" = copyPathToStore ./packages/plugins/identity;
@@ -7746,10 +7772,10 @@
   "olai-plugin-kolu" = copyPathToStore ./packages/plugins/kolu;
   "olai-plugin-layout" = copyPathToStore ./packages/plugins/layout;
   "olai-plugin-link-preview" = copyPathToStore ./packages/plugins/link-preview;
-  "olai-plugin-mail" = copyPathToStore ./packages/plugins/mail;
   "olai-plugin-markdown" = copyPathToStore ./packages/plugins/markdown;
   "olai-plugin-mcp" = copyPathToStore ./packages/plugins/mcp;
   "olai-plugin-navigation" = copyPathToStore ./packages/plugins/navigation;
+  "olai-plugin-now" = copyPathToStore ./packages/plugins/now;
   "olai-plugin-odu" = copyPathToStore ./packages/plugins/odu;
   "olai-plugin-omp" = copyPathToStore ./packages/plugins/omp;
   "olai-plugin-opencode" = copyPathToStore ./packages/plugins/opencode;
@@ -8014,13 +8040,13 @@
       hasInstallScript = false;
     };
   };
-  "playwright-core@1.61.1" = fetchurl
+  "playwright-core@1.64.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.1.tgz";
-      hash = "sha512-h7Qlt6m4REp25qvIdvbDtVmD4LqVXfpRxhORv9L0jzETM05p4fuPJ3dKyuSXQxDSbXnmS79HAgi9589lGSpLkg==";
+      url = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.64.1.tgz";
+      hash = "sha512-BC4s8y6SEVA6Q1rSxZTto8hI1KUI3xXlHGZgvGqP4IqPdI/a6FX9H29IDNz7vKo9l21b6LfYosScPL6M3xxyDQ==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.61.1.tgz";
+      tarballUrl = "https://registry.npmjs.org/playwright-core/-/playwright-core-1.64.1.tgz";
       dependencies = { };
       peerDependencies = { };
       optionalDependencies = { };
@@ -8033,20 +8059,18 @@
       hasInstallScript = false;
     };
   };
-  "playwright@1.61.1" = fetchurl
+  "playwright@1.64.1" = fetchurl
     {
-      url = "https://registry.npmjs.org/playwright/-/playwright-1.61.1.tgz";
-      hash = "sha512-DWnY5o3YbLWK4GovuAVwpqL+1VwGNdUGrRr++8j8PtQQzvAVZUIMjKQ90fY689sEJZJBbZVw1rXaOKSTitkzPQ==";
+      url = "https://registry.npmjs.org/playwright/-/playwright-1.64.1.tgz";
+      hash = "sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/playwright/-/playwright-1.61.1.tgz";
+      tarballUrl = "https://registry.npmjs.org/playwright/-/playwright-1.64.1.tgz";
       dependencies = {
-        "playwright-core" = "1.61.1";
+        "playwright-core" = "1.64.1";
       };
       peerDependencies = { };
-      optionalDependencies = {
-        "fsevents" = "2.3.2";
-      };
+      optionalDependencies = { };
       optionalPeers = [ ];
       bin = {
         "playwright" = "cli.js";
@@ -8905,15 +8929,15 @@
       hasInstallScript = false;
     };
   };
-  "solid-js@2.0.5" = fetchurl
+  "solid-js@2.0.4" = fetchurl
     {
-      url = "https://registry.npmjs.org/solid-js/-/solid-js-2.0.5.tgz";
-      hash = "sha512-NCckQA6aM+SJQqRJr8Cnb6l7xqKrwW1srq6Ebz09LH7cOFlj8lUxY9UmrnMjjzlPW2Ylq+hyyp+0f2hHyfN8lA==";
+      url = "https://registry.npmjs.org/solid-js/-/solid-js-2.0.4.tgz";
+      hash = "sha512-RaBVDtzYGgQEAcMa9QgyT8UdzOayFgXJ1w1/f8vz7aoeF5tQDZwrHLfM1PDTIuprb8RdMWFGZwwyKCXtXEUX0w==";
     } // {
     manifest = {
-      tarballUrl = "https://registry.npmjs.org/solid-js/-/solid-js-2.0.5.tgz";
+      tarballUrl = "https://registry.npmjs.org/solid-js/-/solid-js-2.0.4.tgz";
       dependencies = {
-        "@solidjs/signals" = "^2.0.5";
+        "@solidjs/signals" = "^2.0.4";
         "seroval" = "^1.8.0";
         "seroval-plugins" = "^1.8.0";
       };

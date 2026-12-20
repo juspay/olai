@@ -39,6 +39,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { isNotePath, itemKey } from "@olai/format"
 import { composing } from "@olai/web/client/composition.ts"
+import { THUMB_FIELD_TEXT } from "@olai/ui-primitives/touch.ts"
 import { useHere, useRouter } from "olai-plugin-navigation/routing"
 
 import { TESTID } from "../../testids.ts"
@@ -146,7 +147,11 @@ function Ask(props: { readonly path: string }) {
           drawn by the chat row inside markdown's page, so the window-wide
           guard that keeps an IME's key out of every handler is not promised
           to it. */}
-      <input type="text" class="min-w-0 flex-1 bg-transparent text-label outline-none placeholder:text-muted"
+      {/* ONE LINE, SO RETURN SENDS on every device, and the key says so; at
+          16 pixels or more where the pointer is a finger, so Safari does not
+          zoom the page into it (`THUMB_FIELD_TEXT`). */}
+      <input type="text" class={`min-w-0 flex-1 bg-transparent text-label outline-none placeholder:text-muted ${THUMB_FIELD_TEXT}`}
+        enterkeyhint="send"
         data-testid={TESTID.agentPlainInput} disabled={starting()}
         aria-label={`Ask about ${name()}`} placeholder={`Ask about ${name()}…`}
         value={draft()} onInput={event => unsentWords()?.set(owner(), event.currentTarget.value)}

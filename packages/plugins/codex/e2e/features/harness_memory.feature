@@ -12,7 +12,7 @@ Feature: The harness's own memory is switched off under olai
   the merged overlay crossed — memory off, the other key intact.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
     And I open the "codex" agent on node "kitchen"

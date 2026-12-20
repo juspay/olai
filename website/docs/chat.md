@@ -33,19 +33,21 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 
 What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
 
-While a turn runs, an agent that keeps your message draws **Messages wait their turn** under the box. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+An update, a [wake](attention.md) or a [sleep](node-agents.md) is a turn olai starts: your message waits, marked *Queued*, until that turn ends, and **Interrupt** is hidden.
 
-Each agent's own page says what else it supports. What a conversation does with the work of an agent it sent out is on [giving an agent work](giving-an-agent-work.md).
+While a turn runs, **Messages wait their turn** is drawn under the box when your message will be kept: for an agent that keeps one, and for every agent while a turn olai started runs. Saying something to a chat without opening it puts the same fact in the line above `Enter` ([giving an agent work](giving-an-agent-work.md)).
+
+Each agent's page says what else it supports, and [giving an agent work](giving-an-agent-work.md) covers the work of an agent a conversation sent out.
 
 </details>
 
 ## Sign in
 
-An agent not signed in cannot answer, so olai shows the ways it offers. Type `/login` to sign in first.[^methods] There are three kinds:
+An agent not signed in cannot answer. Type `/login` to sign in.[^methods] There are three kinds:
 
 - a command olai runs for you[^command]
 - a sign-in page the agent opens[^card]
-- a command you type in a terminal on the server[^wizard]
+- a command you type in a terminal[^wizard]
 
 One sign-in runs at a time per agent.[^one]
 
@@ -55,7 +57,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 - the account it is signed in as[^account]
 - the model, which you can change[^model]
-- how full the model's context is, such as `22k/1M`[^context][^compact]
+- context used and where it compacts, such as `22k/967k`[^context][^compact]
 - **Working…**, **Waiting on you** or **Ready**
 - chips for the plan, tools, running tasks and sleep[^chips]
 
@@ -63,7 +65,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 ## Type while the agent works
 
-Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) cuts into a turn that is running.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
+Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) puts your words into the running turn.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
 
 <details>
 <summary>What the word under your message means</summary>
@@ -116,21 +118,21 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     The closed block at the foot of this page covers the agent's other settings and `/model`.
 
-[^context]: `22k/1M` means the conversation holds 22,000 tokens of the 1,000,000 the model takes. The agent sends that number several times during a turn, so it moves while the agent works. It is a fraction rather than a percentage because the limit changes with the model.
+[^context]: `22k/967k` means the conversation holds 22,000 tokens of the 967,000 it is compacted at. The agent sends it several times a turn, so it moves while the agent works. A fraction rather than a percentage, because the limit changes.
 
-    An agent that reports no number leaves the line blank, which is different from a conversation that has spent nothing and says `0/200k`. You see that before a new conversation's first turn, and when you open a stored conversation, which replays its messages without any report of usage. The next turn fills the number in.
+    An agent that reports no number leaves the line blank, which is different from a conversation that has spent nothing and says `0/167k`. You see that before a new conversation's first turn, and when you open a stored conversation, which replays its messages without any report of usage. The next turn fills the number in.
 
-[^compact]: olai tells a Claude Code conversation where to compact only when you choose a size in the chat plugin's `compact-at` setting. By default it sends none, and Claude Code's own settings decide. `auto-compact` at `no` stops olai sending a size and removing the variables that would override those settings ([Claude Code](plugins/claude.md), [chat](plugins/chat.md)).
+[^compact]: The chat plugin's `compact-at` setting tells Claude Code where to compact ([chat's settings](plugins/chat.md), [Claude Code](plugins/claude.md)). The second number is where the conversation compacts for being full when olai told the agent, and the model's window otherwise.
 
 [^chips]: Each chip is there only while it has something to show: **Plan 2/5**, **✓ 4 tools** (a **×** when one did not connect), **2 running** and **Sleep · On**, which reads **Alert** for a chat that does not sleep. Clicking a chip opens that list over the conversation, with its own buttons, such as **Tidy memory** and the switches. Click it again or press `Escape` to close it. On a phone the lists sit under the agent line instead.
 
 [^send]: The box never locks, and **Send** says the same thing the whole time. While a turn runs, **Cancel** sits beside **Send**, and on an agent that takes interruptions, **Interrupt** sits between them. What you send goes to the conversation on screen when you press. A browser tab that has moved to another row cannot send, interrupt, cancel or retry here, and the refused text, with the files and rows attached to it, goes back to the conversation it came from.
 
-[^grow]: The box grows as the message gets longer, up to just under half the height of the window, then scrolls. Sending the message takes it back to two lines.
+[^grow]: The box grows with the message, up to two fifths of the window you can see, then scrolls. Once sent, it is two lines again, or one on a phone.
 
-[^cancel]: Pressing **Cancel** stops the turn and nothing else. Messages waiting behind it are already at the agent, so they survive and are answered next.
+[^cancel]: Pressing **Cancel** stops the turn. A message waiting behind it is the agent's to keep or drop: Claude Code drops it, leaving it unanswered for you to send again. A message waiting for a turn olai started is still sent.
 
-[^interrupt]: An interruption reaches the turn that is running, so whatever the agent was in the middle of is thrown away to make room for your message. Once a conversation has queued a message, it stops offering the control for the rest of its life, and `Alt` + `Enter` then sends an ordinary message. A new conversation offers the control again.
+[^interrupt]: An interruption reaches the running turn and changes what the agent does next. Claude Code takes the words in at its next step, so a running command finishes first. The control stays on offer after a message has queued. A message that waited for olai's turn is marked *Queued* too.
 
 [^plan]: An agent that sends a plan draws **Execution plan**, listing the steps it has not started, the one it is on and the ones it has finished. Each update from the agent replaces the whole plan, an empty plan removes it, and starting another conversation clears it.
 
@@ -140,9 +142,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     *Not sent* means the message or interruption was refused, or the agent was not running, or you cancelled while it was on its way. **Send again** sends it as an ordinary message. After *no answer* olai offers no button, because sending again could deliver a second copy.
 
-[^scroll]: A conversation opens at its newest message, and **Earlier messages** sits above the transcript only when there are older ones. Pressing it fetches the messages before what is on screen, so you walk back through the conversation a page at a time, and the button goes once you reach the first message.
+[^scroll]: A conversation opens at its newest message. **Earlier messages**, above the transcript while older ones exist, fetches the page before what is on screen, and goes once you reach the first message.
 
-    New text follows along while you are at the bottom, and scrolling up keeps your place. Reconnecting never takes a message away, and a short break in the connection is invisible.
+    New text follows along while you are at the bottom. Scrolling up keeps your place, and **Latest ↓** over the box takes you back, with a dot once more has arrived. Reconnecting never takes a message away, and a short break in the connection is invisible.
 
 [^restart]: On starting again, olai reopens those conversations, most recently used first, before any browser asks for one. A reopened conversation is closed 48 hours after it was last used, however many restarts fall in that time, and one already older than that when olai starts is dropped. The entry for an agent whose plugin is off waits, so switching that plugin back on brings the conversation back.
 
@@ -154,8 +156,6 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 Besides the model, an agent may offer settings such as how much reasoning it does, which mode it operates in, or a switch such as fast mode, under whatever names and values that agent chooses. You can change all of them while the conversation is idle, and changing the model can change which of the others are offered. If the agent refuses a change, olai keeps the value the agent confirmed and shows the agent's reason.
 
 Claude Code also takes `/model` typed in the box. The agent line then names the model the agent is running, and it changes one turn late: the agent announces the model as a turn starts, so the turn that ran the command still names the model it began on. A model the picker does not list is shown under the identifier it arrived as, and never rounded to the nearest model in the list.
-
-The agent reads its account again at every handshake, every conversation it opens and the start of every turn, so a `/login` you run elsewhere shows up on your next message.
 
 A model you chose comes back after a restart, and the agent line names it before you type. A model you switched to in a terminal while olai was not running is overwritten, because olai reapplies what it recorded. If the agent will not take the model olai asks for, the conversation opens on the model the agent chose instead, with the reason on a line of its own.
 
@@ -170,9 +170,13 @@ A model you chose comes back after a restart, and the agent line names it before
 
 Output keeps the newest whole characters and says that it was cut: 64 KiB by default, and up to 1 MiB where the agent asks for more. Commands that olai itself runs start in the directory olai serves, unless the agent gives an absolute directory, and cancelling stops them together with the processes they started.
 
-A tool call that failed discloses what it was asked to do rather than what came back. The reason is already on the call's own line, and showing it again under the line would say one error twice.
+A tool call that failed discloses what it was asked to do rather than what came back, since the reason is already on the call's own line.
 
-When the agent asks you something through a form, the form is the only thing drawn: the call it asked through gets no line of its own, because the question is already the question.
+When the agent asks you something through a form, the call it asked through gets no line of its own.
+
+Claude Code can send a preview with an option: a sketch of what picking it means. It shows in a box under the options, in fixed-width type, as written.
+
+The box shows the option you moved to with `Tab` or a click, else your last pick, else the first with a preview. An option without one reads **No preview**. The box keeps its size until you answer, then shows only your answer's preview.
 
 A turn that ends having produced nothing gets a notice naming the agent and asking you to check that it is signed in, and that its provider key is set in the environment olai itself runs in.
 

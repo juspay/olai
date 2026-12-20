@@ -23,7 +23,7 @@ import { expect, test } from "bun:test"
 import { Effect } from "effect"
 
 import { CHAT_OFF } from "../wire/members.ts"
-import { SESSION_TYPE } from "../kinds.ts"
+import { READ_ONLY_TYPE, SESSION_TYPE } from "../kinds.ts"
 import type { Chat } from "../scoped.ts"
 import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, retie, setSleeping, startAgentSession } from "./binding.ts"
 
@@ -100,16 +100,19 @@ const binding = (
   readonly removed: ReadonlyArray<string>
   readonly marked: ReadonlyArray<{ node: string; value: string }>
   readonly docs: ReadonlyArray<{ path: string; text: string; was: string }>
+  readonly restricted: ReadonlyArray<{ node: string; value: string }>
 } => {
   const wrote: Array<{ node: string; value: string }> = []
   const removed: Array<string> = []
   const marked: Array<{ node: string; value: string }> = []
   const docs: Array<{ path: string; text: string; was: string }> = []
+  const restricted: Array<{ node: string; value: string }> = []
   return {
     wrote,
     removed,
     marked,
     docs,
+    restricted,
     boundAt: () => bound,
     // The key the roster would resolve on a vault that has declared nothing —
     // the word this kind claims (`../kinds.ts`). It is spent by the refusal
@@ -119,6 +122,8 @@ const binding = (
     write: (node, value) => Effect.sync(() => void wrote.push({ node, value })),
     remove: (node) => Effect.sync(() => void removed.push(node)),
     mark: (node, value) => Effect.sync(() => void marked.push({ node, value })),
+    readOnlyKey: () => READ_ONLY_TYPE,
+    restrict: (node, value) => Effect.sync(() => void restricted.push({ node, value })),
     text: (path) => Effect.sync(() => notes[path] ?? null),
     doc: (path, text, was) =>
       Effect.sync(() => {

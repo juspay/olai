@@ -212,8 +212,12 @@ export const createCompletion = (field: {
   readonly dismissal?: Dismissal
   /** What is in the editor right now. */
   readonly text: Accessor<string>
-  /** Where the caret is in it. */
+  /** Where the caret is in it, as the field last heard. */
   readonly caret: Accessor<number>
+  /** Read the caret off the field NOW into {@link caret}: the element's own
+   *  answer, asked when a key is offered to the list, because the key can
+   *  arrive before any event that would have said the caret moved. */
+  readonly readCaret: () => void
   /** Put this text in the field and the caret at that offset — the DOM half,
    *  which is the one thing this hook cannot do for itself. */
   readonly rewrite: (next: Written) => void
@@ -238,6 +242,11 @@ export const createCompletion = (field: {
   const setDismissed: (token: string | null) => void = field.dismissal?.dismiss
     ?? ((token) => { own[1](token) })
 
+  /** WHICH token a dismissal is about: the widget and where it starts, so the
+   *  same `#` keeps its dismissal while it is being typed and a second one
+   *  further along the line is a fresh offer. */
+  const tokenOf = (found: Trigger): string => `${found.kind}:${found.from}`
+
   /** What the caret is inside, minus anything Escape has shut.
    *
    *  BY VALUE (`./trigger.ts`'s `sameTrigger`), because a parse mints a fresh
@@ -247,11 +256,6 @@ export const createCompletion = (field: {
     const found = triggerIn(field.text(), field.caret())
     return found === null || tokenOf(found) === dismissed() ? null : found
   }, { equals: sameTrigger })
-
-  /** WHICH token a dismissal is about: the widget and where it starts, so the
-   *  same `#` keeps its dismissal while it is being typed and a second one
-   *  further along the line is a fresh offer. */
-  const tokenOf = (found: Trigger): string => `${found.kind}:${found.from}`
 
   // The server's search, asked only while `((` is what is armed — the same
   // primitive, the same debounce and the same minimum the palette uses. RECORDS
@@ -448,6 +452,14 @@ export const createCompletion = (field: {
       // ungated, the key writes the row of a question the reader has already
       // typed past. Draining here is what a person's own hands buy for free,
       // one task apart.
+      //
+      // ...AND WHERE THE CARET IS NOW, for the same reason one step earlier:
+      // the caret can move with no event yet saying so — `Home` moves it after
+      // every handler of its own keydown has run, and a script can move it and
+      // press a key in one task. The armed list is judged from the field's
+      // selection at this moment, so an Enter with the caret outside the
+      // trigger finds nothing armed and is the row's.
+      field.readCaret()
       flush()
       const found = trigger()
       // NOTHING ON SCREEN TAKES NOTHING. A trigger with no matches draws no

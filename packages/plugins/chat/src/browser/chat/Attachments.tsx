@@ -20,6 +20,7 @@
  * pending one can be taken back off, which is `onRemove`.
  */
 
+import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { isAttachmentPicture as isPicture } from "@olai/surface"
 import { createMemo, For, onCleanup, Show } from "solid-js"
 
@@ -112,7 +113,7 @@ function Attachment(props: {
         {(remove) => (
           <button
             type="button"
-            class="text-muted hover:text-alarm"
+            class={`inline-flex items-center justify-center text-muted hover:text-alarm ${TARGET_BOX} md:min-h-0 md:min-w-0`}
             aria-label={`Remove ${props.name}`}
             data-testid={TESTID.chatAttachmentRemove}
             onClick={() => remove()(props.name)}

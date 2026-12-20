@@ -20,9 +20,11 @@
  * {@link PluginsRowFace.needs} is the half the GROUPING reads: a row whose own
  * plugin says it needs you is filed under **Needs you** with the failed and
  * waiting rows, so a person finds it where they already look for what is
- * stuck. That reading happens in `./rows.ts`, which is pure policy over the
- * roster, so the only thing that can cross into it is a boolean — the panel
- * hands it the reader (`./Panel.tsx`), the file stays a function of its
+ * stuck — and the few words it answers with are the words the panel draws
+ * beside the row's name, because what a row needs is the plugin's sentence and
+ * never core's. That reading happens in `./rows.ts`, which is pure policy over
+ * the roster, so the only thing that can cross into it is those words — the
+ * panel hands it the reader (`./Panel.tsx`), the file stays a function of its
  * arguments, and no module table is consulted anywhere.
  *
  * {@link PluginsRowFace.body} is the half the ROW reads, and it draws inside
@@ -46,10 +48,10 @@ import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
  * WHAT A PLUGIN HANGS ON ITS OWN ROW, read at two moments.
  *
  * `needs` is asked on every walk over the roster, before that row is drawn —
- * it is the row's answer to *does a person have to do something here*, and it
- * must be a cheap reading of whatever live state the plugin already holds. It
- * takes nothing, because the walk has nothing to hand over: the row's name is
- * the key it was found under.
+ * it is the row's answer to *what does a person have to do here*, in its own
+ * few words, and it must be a cheap reading of whatever live state the plugin
+ * already holds. It takes nothing, because the walk has nothing to hand over:
+ * the row's name is the key it was found under.
  *
  * `body` draws in the row's extra area, which is a column beside the row's
  * controls rather than a sentence in it. It takes nothing for `needs`' reason
@@ -58,10 +60,11 @@ import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
  * it here.
  */
 export interface PluginsRowFace {
-  /** Does this row need a person? The panel files it under **Needs you** when
-   *  it does (`./rows.ts`'s `pluginGroups`), and draws it with the ordinary
-   *  rows otherwise. */
-  readonly needs: () => boolean
+  /** What this row needs a person for, in the row's own few words — the panel
+   *  files it under **Needs you** and draws those words beside its name
+   *  (`./rows.ts`'s `pluginGroups` and `rowCondition`). `null` where the row
+   *  needs nothing, and it is drawn with the ordinary rows. */
+  readonly needs: () => string | null
   /** ...and what that person is shown: the row's own sentence and its verbs. */
   readonly body: () => JSX.Element
 }
@@ -89,7 +92,7 @@ export const slotContracts = {
    *  — a registration into a location no active entry declared would simply
    *  wait. */
   "plugins.row": slotContract<PluginsRowFace>("plugins.row", "plugin",
-    "A `{ needs, body }` for the plugin's own row in the Plugins panel: `needs` is called with nothing and answers whether a person has to act, and `body` is called with nothing and draws under the row."),
+    "A `{ needs, body }` for the plugin's own row in the Plugins panel: `needs` is called with nothing and answers the row's own few words for what a person must do, or `null` where nothing is needed, and `body` is called with nothing and draws under the row."),
 } as const
 
 /** THE SEAT ITSELF, for a reader that wants one name rather than a table —

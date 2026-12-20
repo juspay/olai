@@ -1,0 +1,4 @@
+[
+  { "widget": "headline", "args": { "text": "Write to alice@example.com today." } },
+  { "widget": "list", "args": { "items": [{ "label": "paint the hall" }] } }
+]

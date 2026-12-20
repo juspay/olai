@@ -1,2 +1,2 @@
 /** The build’s terminal tool projection, supplied by its protocol plugin. */
-export { remoteFrom } from "olai-plugin-mcp/client"
+export { changes, remoteFrom } from "olai-plugin-mcp/client"

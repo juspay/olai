@@ -2,6 +2,7 @@ import { TESTID } from "olai-plugin-chat/testids"
 import { createInlinePicker } from "@olai/web/client/inlinePicker.ts"
 import { folded, matchFiles } from "@olai/web/client/file/matching.ts"
 import { QUIET_PILL } from "@olai/web/client/pill.ts"
+import { TARGET_BOX } from "@olai/ui-primitives/touch.ts"
 import { WITHIN } from "@olai/web/client/layer.ts"
 import { createMemo, createSignal } from "solid-js"
 import { Effect } from "effect"
@@ -23,7 +24,7 @@ export function Wake(props: { context: WakeContext; directory: Directory }) {
   const fault = createMemo(() => file() === null ? null : !paths().includes(file()!) ? "gone" : claims().byKind.get(fileKind(claims(), file()!) ?? "")?.holds !== "nodes" ? "unwatchable" : null)
   return <FileWake plugin="kolu" subject={wake.subject} from="terminals from" file={file()}
     fault={fault()}
-    paths={offered()} picker={picker} triggerClass={QUIET_PILL}
+    paths={offered()} picker={picker} triggerClass={`${QUIET_PILL} inline-flex items-center justify-center ${TARGET_BOX} md:min-h-0 md:min-w-0`}
     // The primitive cannot reach the app's tip (its package declares only
     // solid-js, and the tip's package declares IT), so the row that can hands
     // one down around the picker's own trigger.

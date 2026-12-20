@@ -281,13 +281,13 @@ test("a plugin's own composed word is the one the bundle composes", async () => 
     return [...built.keys()].filter((word) => word.startsWith(`${row.id}-`))
   })
   expect([...built.keys()].sort()).toEqual([...expected].sort())
-  // Not vacuous: five words are taught — kolu's `terminal`, odu's `run`,
-  // chat's `agent-session`, chat's `agent-slept` and chat's `agent-sleep` — so
+  // Not vacuous: six words are taught — kolu's `terminal`, odu's `run`,
+  // chat's `agent-session`, `agent-slept`, `agent-sleep` and `read-only` — so
   // the walk above compared something. A COUNT and not a floor, for this
   // file's usual reason: a derivation that came back short would satisfy the
   // equality by comparing less, and the number is one line to move when a
-  // sixth arrives.
-  expect(expected.length).toBe(5)
+  // seventh arrives.
+  expect(expected.length).toBe(6)
   // ...and each plugin's own constant is on that list, which is the half a
   // fixture cannot check — `takes` is written with it, and so is the walk that
   // finds the keys a vault declared.

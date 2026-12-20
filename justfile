@@ -48,7 +48,7 @@ default:
 [parallel]
 [metadata("ci")]
 [doc("Run all checks in the CI pipeline")]
-check: typecheck test e2e e2e-shipped kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold website
+check: typecheck test e2e e2e-shipped kolu-deps plugin-deps plugin-checks cordis-deps fmt-check nix bun-nix-fresh hm-module runtime plugin-fold noctalia website
 
 # Install deps (bun) and hydrate the @kolu/* sources from the npins kolu pin.
 # Each plugin's `npmTrees` leg is its own — the pi engine's MCP bridge tests
@@ -372,6 +372,14 @@ nix:
     out=$(sh scripts/nix-out.sh .#olai)
     echo >&2 "nix run .#olai -- --help"
     nix run .#olai --accept-flake-config -- --help > /dev/null
+    # The address a read calls when nothing names one is the address the
+    # home-manager module starts the service on (nix/runtime.nix).
+    installed="http://$(nix eval --raw .#lib.defaultHost --accept-flake-config):$(nix eval .#lib.defaultPort --accept-flake-config)"
+    page=$("$out/bin/olai" surface --help)
+    case "$page" in
+      *"$installed"*) echo "packaged default address: $installed" ;;
+      *) echo "olai surface --help does not name $installed, the address nix/runtime.nix starts the service on" >&2; exit 1 ;;
+    esac
     # EVERY DECLARED KNOB, asserted of the wrapper the build actually ships.
     # The fold's `knobsTable` (read as raw text through
     # `.#olai.passthru.knobsTable`) names each variable's kind (`file` or
@@ -474,6 +482,20 @@ hm-module:
 runtime:
     nix build .#checks.$(nix eval --impure --raw --expr builtins.currentSystem).runtime --no-link --accept-flake-config
 
+# The Noctalia plugin for the Now page and `services.olai.noctalia`, checked by
+# the pinned Noctalia's own plugin lint and config validator, with the module
+# evaluated under stubbed home-manager options. See noctalia/check.nix.
+# Noctalia is a Wayland shell, so the check exists on Linux only.
+[doc("Check the Noctalia plugin and its home-manager option")]
+noctalia:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    system=$(nix eval --impure --raw --expr builtins.currentSystem)
+    case "$system" in
+      *-linux) nix build ".#checks.$system.noctalia" --no-link --accept-flake-config ;;
+      *) echo "no Noctalia check on $system: Noctalia runs on Linux only" ;;
+    esac
+
 # olai.page, built the way it is published: Astro over website/ (the docs are
 # website/docs/), then every internal link and #anchor in the built pages
 # checked offline. `nix build .#website` is the whole of it, and the Pages
@@ -481,6 +503,13 @@ runtime:
 [doc("Build the website and check its links")]
 website:
     nix build .#website --no-link --print-out-paths --accept-flake-config
+
+# The widget previews on the website's /widgets/ page are the real kit's
+# drawings of invented data, saved as website/src/generated/widgets.json.
+# packages/widgets/src/preview.test.ts fails when that file is stale.
+[doc("Redraw the website's widget previews from the real widget kit")]
+website-widgets: install
+    {{ nix_shell }} bun --preload ./scripts/solid-jsx-preload.ts packages/widgets/src/preview.write.ts
 
 [doc("Make the website's pictures of the real app")]
 website-tour what="all":
@@ -797,7 +826,7 @@ bench: install
 # host-dependent on exactly the loop the README hands developers. The
 # generated file therefore re-spells default.nix's own shape: OLAI_DIST_DIR
 # spelled once, then the fold's `.#plugin-env` sourced — which carries every
-# declared knob (the pins' `-` defaults, the PATH splices, the mail face)
+# declared knob (the pins' `-` defaults, the PATH splices, the Google row's)
 # — so the wrapper defaults read off one manifest rather than three places
 # each writing their own.
 [doc("Create a worktree-local binary wrapper for e2e tests")]
@@ -809,7 +838,7 @@ dev-bin:
     # The wrapper the dev loop's e2e suite spawns: `OLAI_DIST_DIR` answers the
     # built client, every OTHER knob the fold declares is `export
     # VAR="${VAR-default}"` from the same `plugin-env` `serve` and `run`
-    # source. Every declared knob — the ACP adapters' and the mail plugin's
+    # source. Every declared knob — the ACP adapters' and the Google plugin's
     # alike — arrives from the same `plugin-env`.
     plugin_env="$(sh scripts/nix-out.sh .#plugin-env)"
     printf '#!/usr/bin/env bash\n' > "$dir/bin"
@@ -949,8 +978,7 @@ bun-nix-fresh:
 # own formatter's style, so normalize it here — same rule as bun.nix, and
 # the reason fmt-check needs no exception list. `just check` then names
 # anything the new kolu revision expects that this repo has not moved with
-# it. bun 1.4.1 is overlaid from `nix/bun.nix`, not a pin; drop that overlay
-# when NixOS/nixpkgs#556047 reaches nixpkgs-unstable — bun-nixpkgs-catchup.
+# it.
 [doc("Update npins dependencies and format the generated Nix file")]
 update-pins:
     {{ nix_shell }} sh -c 'npins update && nixpkgs-fmt npins/default.nix'

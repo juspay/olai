@@ -1,3 +1,17 @@
+/** An enabled entry belonging to this menu, not to a nested menu. */
+export function menuEntry(menu: HTMLElement, direction: "first" | "last"): HTMLElement | undefined {
+  const entries = menu.querySelectorAll<HTMLElement>(
+    '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]',
+  )
+  const ordered = Array.from(entries)
+  if (direction === "last") ordered.reverse()
+  return ordered.find(entry =>
+    entry.closest('[role="menu"]') === menu &&
+    !entry.hidden && !entry.hasAttribute("data-disabled") &&
+    entry.getAttribute("aria-disabled") !== "true",
+  )
+}
+
 /** Shared paint for dropdown menus; the caller supplies its stacking layer. */
 export const MENU_PANEL = "relative min-w-[11rem] overflow-y-auto rounded-surface border border-rule bg-panel p-1 text-body text-ink shadow-raised focus:outline-none"
 

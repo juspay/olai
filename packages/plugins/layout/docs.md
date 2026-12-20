@@ -31,7 +31,7 @@ The header is the only band above a page on a desktop.[^narrow] In a split, each
 
 ## The bar of buttons on a phone
 
-On a phone, while any plugin has added a button, a bar named **Quick access** is fixed to the bottom of the screen.[^thumb]
+On a phone, while any plugin has added a button, a bar named **Quick access** is fixed to the bottom of the screen.[^thumb][^nobar]
 
 | Button | Added by |
 | --- | --- |
@@ -53,7 +53,7 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 [^name]: A screen reader reads the dot as `Status: all good`, or as `Status: ` followed by each piece of news in the words of the plugin that reported it, joined by ` · `, alarms first.
 
-[^rows]: A plugin's report is a line in the same list: git's Commit line, [kolu.md](kolu.md), [odu.md](odu.md), [mail.md](mail.md), [xyne-spaces.md](xyne-spaces.md). Lines stand worst first: alarms, then notices, then healthy, then quiet. Within one colour the connection comes first and the rest follow the order their plugins started in. The order updates as you watch, so a line whose colour changes moves, and `Tab` walks the lines in the order you see.
+[^rows]: A plugin's report is a line in the same list: git's Commit line, [kolu.md](kolu.md), [odu.md](odu.md), [google.md](google.md), [xyne-spaces.md](xyne-spaces.md). Lines stand worst first: alarms, then notices, then healthy, then quiet. Within one colour the connection comes first and the rest follow the order their plugins started in. The order updates as you watch, so a line whose colour changes moves, and `Tab` walks the lines in the order you see.
 
 [^votes]: Switching a plugin off takes its line away, and takes its colour out of the count for the dot, in the same step; an open list redraws without it. So a dot that is not green always has a line of exactly its colour under it.
 
@@ -70,6 +70,8 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 [^inset]: Pages start their first line on the same edge: `1rem` in on a phone, and on a wider screen `2.5rem` at the sides and `2rem` at the top. Walking from an outline to a day, the Agenda, the Trash or a document does not move the first line sideways. A plugin's own page keeps its narrower centred column and takes the same top. A conversation keeps its own head and inset.
 
 [^thumb]: Each button is an icon above a word, a finger's height, lit in the accent colour while you are on its page, with room for one badge at the icon's top corner. Every page leaves room under its last line, and under a composer fixed to the bottom, so nothing is hidden behind the bar. A desktop draws no such bar, whatever plugins added to it: the sidebar and the command palette are how you reach those pages there.
+
+[^nobar]: The bar of buttons is left off while a page that asks for that is in front, and a chat's own page asks. It is left off too while a finger types in a field, because the keyboard is up. The room every page keeps for the bar goes with it, and both come back ([the chat on a phone](../chat-on-a-phone.md)).
 
 [^fault]: The whole frame is drawn inside a fault boundary, which catches an error instead of letting it blank the window. The page also offers a **Reload** button and a **Go home** link. The technical error text sits word for word inside a closed **Details** block, for you to copy into a bug report.
 
@@ -90,6 +92,8 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 | `app.mount` | a provider wrapped around the frame |
 
 `layout.shell` carries what the frame knows: the screen size it is drawing for, whether the sidebar is open and how wide it is, which position the phone's sheet is at, and the sidebar's drag handle. Name it on a component of your own. With no frame mounted, its readings answer as for a phone-width window and an open sidebar, and its buttons do nothing.
+
+`layout.shell` also takes a page's claim to be drawn without the phone's bar of buttons while that page is in front. The claim ends when whatever drew the page lets it go. It says, too, whether the pointer is a finger that cannot hover, as on a phone or a tablet.
 
 `layout.deployment` carries the name of this olai server and when it started; the header shows that name once the server has given it.
 

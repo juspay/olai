@@ -364,6 +364,30 @@ Feature: A plugin the vault defines
     And there should be no page errors
 
   @scratch:plugins
+  Scenario: A folder named after a word a built-in plugin had defines nothing and says why
+    # A WORD A ROW HAD is refused like a word a row has: `dashboard` names the
+    # settings node, the switch and the chat restriction of the row now called
+    # `now`, so a folder under it would be read as that row's. The folder stays
+    # a fact on disk and nothing of it runs.
+    Given I open the app
+    When I rewrite "plugins/dashboard/server.ts" as:
+      """
+      import { definePlugin } from "@olai/plugin-api"
+      import { Effect } from "effect"
+
+      export default definePlugin({ name: "whatever", needs: [], apply: Effect.void })
+      """
+    And I open the plugins panel
+    Then the plugins panel says "dashboard" is "is the word the"
+
+    When I close the plugins panel
+    # THE SAME MARKS AS ANY OTHER FAULT — nothing of this plugin runs — and the
+    # sentence where a person looks for what went wrong.
+    Then the Plugins row "dashboard" is marked "problem"
+    And the Plugins row "dashboard" is "broken"
+    And there should be no page errors
+
+  @scratch:plugins
   Scenario: A face written with a Solid 1 name is refused in words, and the page keeps working
     # A plugin somebody wrote from the older docs imports `onMount`, which the
     # Solid this build binds does not have. Bound as written, the name would be
@@ -544,3 +568,24 @@ Feature: A plugin the vault defines
     # ordinary gate, so it is in the ledger beside the code it is about.
     Then the commit ledger includes the "swatch" settings namespace
     And there should be no page errors
+
+  @scratch:plugins
+  Scenario: The ••• opens from the keyboard, and Enter at once trusts the changes
+    Given I open the outline "colours.olai"
+    When I approve the plugin "swatch"
+    And I go to the plugin "swatch"
+    And I open the plugin page's ••• with the keyboard
+    Then the plugin page's ••• menu's "Always trust changes" has the caret
+    When I press "Enter"
+    Then file "_olai/Settings.olai" has namespace "swatch" setting "approved" as "always"
+    And there should be no page errors
+
+  @scratch:plugins
+  Scenario: The ••• opened with the mouse leaves the caret on the panel
+    Given I open the outline "colours.olai"
+    When I approve the plugin "swatch"
+    And I go to the plugin "swatch"
+    And I open the plugin page's •••
+    Then no entry of the plugin page's ••• menu has the caret
+    When I press "Escape"
+    Then the plugin page's ••• menu is shut

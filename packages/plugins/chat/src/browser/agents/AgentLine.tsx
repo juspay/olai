@@ -65,7 +65,7 @@ export function AgentLine(props: { readonly chat: Chat; readonly node: string; r
       identity={identity}
       pressable={(agentIn(state())?.methods.length ?? 0) > 0 && state().signIn === null}
     />}</Show>
-    <Show when={state().model || state().settings.length > 0} fallback={<Show when={doing() === null || (doing()?.kind === "starting" && !props.foot)}><span>{doing()?.kind === "starting" ? "Starting…" : state().status === "off" ? "Not set up" : state().status === "gone" ? "Not running" : "Ready"}</span></Show>}><Model chat={props.chat} name={state().model ?? "Settings"} foot={props.foot} /></Show>
+    <Show when={state().model || state().settings.length > 0} fallback={<Show when={doing() === null || (doing()?.kind === "starting" && !props.foot)}><span>{doing()?.kind === "starting" ? "Starting…" : state().status === "off" ? "Not set up" : state().status === "gone" ? "Not running" : "Ready"}</span></Show>}><Model chat={props.chat} name={state().model ?? "Settings"} /></Show>
     {/* WHAT THE NUMBER IS. The percentage alone names nothing, so the words
         ride an sr-only companion AFTER the chip — outside it, because a
         scenario reads the chip's own text — and the tip is the pointer's
@@ -97,7 +97,7 @@ export function AgentLine(props: { readonly chat: Chat; readonly node: string; r
     <Show when={!props.own}>
       <ChatBeside item={itemOf(props.node)} class={`hidden md:inline-flex ${LINE_VERB}`} />
     </Show>
-    <Show when={!props.page}><Link route={atNode(props.node)} class={LINE_VERB}>Show in outline ›</Link></Show>
+    <Show when={!props.page}><Link route={atNode(props.node)} class={`inline-flex items-center ${LINE_VERB}`}>Show in outline ›</Link></Show>
     <Show when={agents.at(props.node)}>
       {agent => <>
         <FreshStart agent={agent()} page={props.page} />

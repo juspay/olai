@@ -27,6 +27,14 @@
  * change that may never come. A pane's parameters are its own request, but a
  * tab carries one screencast, so the first pane's size and quality hold until
  * the screencast stops; every pane scales the picture it is handed.
+ *
+ * Every start and stop of a screencast — a pane's first look, the last
+ * pane's leaving, a resize's restart — happens under one permit per launch,
+ * and reads which tabs have a screencast under it. A restart spans two calls,
+ * a stop and a start, and the last pane leaving between them used to let the
+ * start run on a tab nobody watched: Chromium kept that screencast, the next
+ * pane's start was refused as "already active", and that pane never got a
+ * picture.
  */
 import { Cause, Deferred, Effect, Exit, Fiber, Queue, Result, Scope, Semaphore, Stream } from "effect"
 import { rm } from "node:fs/promises"
@@ -111,6 +119,9 @@ interface Instance {
    *  picture-driven ask already waiting. */
   readonly lastRead: Map<string, number>
   readonly soon: Set<string>
+  /** The permit every screencast start and stop takes, with `casts` read
+   *  under it, so a start and a stop never interleave. */
+  readonly casting: Semaphore.Semaphore
 }
 
 const refused = (says: string) => new BrowserRefused({ says })
@@ -232,12 +243,20 @@ export const openLive = (options: LiveOptions): Effect.Effect<Live, never, Scope
     const want = instance.sizes.get(targetId)
     if (want === undefined) return
     yield* instance.cdp.send("Emulation.setDeviceMetricsOverride", { ...want, deviceScaleFactor: 1, mobile: false }, sessionId)
-    const cast = instance.casts.get(targetId)
-    if (cast === undefined) return
-    cast.last = null
-    yield* instance.cdp.send("Page.stopScreencast", {}, sessionId)
-    yield* instance.cdp.send("Page.startScreencast", castOf(cast.quality), sessionId)
+    yield* instance.casting.withPermit(Effect.gen(function*() {
+      const cast = instance.casts.get(targetId)
+      if (cast === undefined) return
+      cast.last = null
+      yield* instance.cdp.send("Page.stopScreencast", {}, sessionId)
+      yield* startCast(instance, targetId, sessionId, cast.quality)
+    }))
   })
+
+  /** Start a tab's screencast, under {@link Instance.casting}; a refusal ends
+   *  its cast, telling every pane on it why in the browser's words. */
+  const startCast = (instance: Instance, targetId: string, sessionId: string, quality: number): Effect.Effect<void> =>
+    Effect.catch(Effect.asVoid(instance.cdp.send("Page.startScreencast", castOf(quality), sessionId)), (failure) =>
+      Effect.sync(() => endCast(instance, targetId, `The browser would not show this tab: ${failure.why}.`)))
 
   /**
    * IS THIS A PICTURE OF A VIEWPORT THIS TAB NO LONGER HAS — a frame whose
@@ -356,7 +375,11 @@ export const openLive = (options: LiveOptions): Effect.Effect<Live, never, Scope
       yield* Scope.close(scope, Exit.void)
       return yield* refused(whyOf(opened.cause, "The browser launch was interrupted."))
     }
-    const instance: Instance = { scope, ...opened.value, sessions: new Map(), targets: new Map(), casts: new Map(), sizes: new Map(), lastRead: new Map(), soon: new Set() }
+    const instance: Instance = {
+      scope, ...opened.value,
+      sessions: new Map(), targets: new Map(), casts: new Map(), sizes: new Map(), lastRead: new Map(), soon: new Set(),
+      casting: Semaphore.makeUnsafe(1),
+    }
     yield* instance.cdp.listen(onEvent(instance)).pipe(Scope.provide(scope))
     const seeded = yield* Effect.exit(Effect.gen(function*() {
       yield* instance.cdp.send("Target.setDiscoverTargets", { discover: true })
@@ -472,28 +495,27 @@ export const openLive = (options: LiveOptions): Effect.Effect<Live, never, Scope
     // queueing a backlog of pictures nobody will look at.
     const queue = yield* Queue.sliding<Frame, Cause.Done>(2)
     yield* Effect.acquireRelease(
-      Effect.gen(function*() {
+      instance.casting.withPermit(Effect.suspend(() => {
         if (current !== instance) {
           Queue.offerUnsafe(queue, { _tag: "refused", says: NOT_UP })
           Queue.endUnsafe(queue)
-          return
+          return Effect.void
         }
         const running = instance.casts.get(ask.targetId)
         if (running !== undefined) {
           running.subscribers.add(queue)
           if (running.last !== null) Queue.offerUnsafe(queue, running.last)
-          return
+          return Effect.void
         }
         instance.casts.set(ask.targetId, { subscribers: new Set([queue]), quality: ask.quality, last: null })
-        const started = yield* Effect.exit(instance.cdp.send("Page.startScreencast", castOf(ask.quality), sessionId))
-        if (Exit.isFailure(started)) endCast(instance, ask.targetId, "The browser would not show this tab.")
-      }),
-      () => Effect.suspend(() => {
+        return startCast(instance, ask.targetId, sessionId, ask.quality)
+      })),
+      () => instance.casting.withPermit(Effect.suspend(() => {
         const cast = instance.casts.get(ask.targetId)
         if (cast === undefined || !cast.subscribers.delete(queue) || cast.subscribers.size > 0) return Effect.void
         instance.casts.delete(ask.targetId)
         return Effect.ignore(instance.cdp.send("Page.stopScreencast", {}, sessionId))
-      }),
+      })),
     )
     return Stream.fromQueue(queue)
   }))

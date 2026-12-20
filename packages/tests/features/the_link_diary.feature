@@ -53,12 +53,11 @@ Feature: The server's log says why a tab's connection dropped
     Then the connection is "live"
     And the overlay is gone
     # Going offline did not close the open socket: the heartbeat gave up on
-    # it, and the card went up before the drop was said. When a browser fires
-    # `close` for a socket the page closed while offline is not known, so the
-    # drop's place beside the card is not asserted. Posted while the tab could
-    # not reach the server too, and tried again until the server takes it.
+    # it and the card went up. A second connection cannot open while offline,
+    # so nothing is dropped, and when the network is back the same socket
+    # answers. Posted while the tab could not reach the server too, and tried
+    # again until the server takes it.
     And the server logs "connection card lifted" with "side=browser status=reconnecting"
-    And the server logs "wire dropped" with "side=browser cause=half-open by=page"
     And the browser said "heartbeat gave up", then "connection card shown", then "connection card lifted"
 
   Scenario: A tab whose socket cannot open still tells the server, and says when it opens again
@@ -102,10 +101,10 @@ Feature: The server's log says why a tab's connection dropped
     Given incoming updates to this browser tab can be held
     And I open the outline "house.olai"
     And the connection is "live"
-    When I hold incoming updates to the original browser tab
+    When this tab's socket stops answering
     Then the server logs "heartbeat gave up" with "side=browser" within 60 seconds
     And the server logs "wire dropped" with "side=browser cause=half-open by=page"
-    When I release incoming updates to the original browser tab
+    When this tab's socket answers again
     Then the connection is "live"
 
   Scenario: A roster change is olai's own redial, said at debug

@@ -12,5 +12,10 @@
   "vault": {
     "src/approval.ts": 1,
     "src/rows.ts": 2
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/Panel.tsx": 2,
+    "src/state.ts": 1
   }
 }

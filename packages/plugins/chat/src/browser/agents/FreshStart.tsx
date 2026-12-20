@@ -1,6 +1,8 @@
 import { createSignal, lazy, Loading, Show } from "solid-js"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { memoryOf } from "@olai/format"
 import { ALARM_PILL, QUIET_PILL } from "@olai/web/client/pill.ts"
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { LINE_VERB } from "./verb.ts"
 import { createSaying } from "@olai/web/client/saying.ts"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
@@ -50,7 +52,7 @@ export function FreshStart(props: {
   readonly page?: boolean
 }) {
   const saying = createSaying()
-  const [menu, setMenu] = createSignal<HTMLElement | null>(null)
+  const [menu, setMenu] = createSignal<{ readonly at: HTMLElement; readonly opening: MenuOpening } | null>(null)
   const agents = useAgents()
   const confirm = createConfirming(() => JSON.stringify([props.agent.id, props.agent.engine, props.agent.session]))
   /** WHICH ENGINES THIS NODE HAS A START IN FLIGHT FOR — a list, because a
@@ -90,7 +92,7 @@ export function FreshStart(props: {
       // The node still bound to what it was bound to when this was pressed is
       // the only node a refusal may send the reader back to — asked of the one
       // predicate that knows a conversation is a PAIR ({@link ./past.ts}).
-      const failure = await startFreshChat(node, engine, () =>
+      const failure = await startFreshChat(node, engine, previous, () =>
         previous !== null && !movedOn(previous, props.agent) ? previous : null)
       setRunning((were) => were.filter((one) => one !== engine))
       confirm.done()
@@ -107,7 +109,7 @@ export function FreshStart(props: {
       ask(props.agent.engine)
       return
     }
-    setMenu(event.currentTarget as HTMLElement)
+    setMenu({ at: event.currentTarget as HTMLElement, opening: openingOfPress(event) })
   }
 
   /** Current engine first; all other standings retain bundle order. Opening
@@ -147,8 +149,10 @@ export function FreshStart(props: {
         onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel() } }}>
         <span>{freshStartQuestion(agents.named(props.agent).name)}</span>
         <span class="mt-2 flex gap-2">
-          <button type="button" class={ALARM_PILL} onClick={() => fresh(chosen())}>Start fresh chat</button>
-          <button type="button" class={QUIET_PILL}
+          {/* A FINGER'S SIZE BELOW `md`, both: the one that ends the chat
+              stands beside the one that keeps it. */}
+          <button type="button" class={`${ALARM_PILL} inline-flex items-center ${TARGET} md:min-h-0`} onClick={() => fresh(chosen())}>Start fresh chat</button>
+          <button type="button" class={`${QUIET_PILL} inline-flex items-center ${TARGET} md:min-h-0`}
             ref={element => queueMicrotask(() => { if (element.isConnected) element.focus() })}
             onClick={cancel}>Cancel</button>
         </span>
@@ -160,7 +164,7 @@ export function FreshStart(props: {
         the few milliseconds the chunk takes — a flicker under the pointer.
         Revealed once, it holds the change instead. */}
     <Loading><Show when={menu()}>
-      {(anchor) => <EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor()}
+      {(anchor) => <EngineMenu layer={props.page ? LAYER.over : LAYER.row} anchor={anchor().at} opening={anchor().opening}
         engines={ordered()} pick={engine => { setMenu(null); ask(engine) }} close={() => setMenu(null)} />}
     </Show></Loading>
   </span>

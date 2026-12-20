@@ -13,7 +13,7 @@
  * everywhere that string IS the node's date — a tree row, a day entry, a
  * zoomed heading. On the agenda's spine it is one fact the day heading has not
  * already given: "3 days late" under a day that has gone, "14:00" on a
- * datetime (`@olai/format`'s `owedFact`, where the counting happens). The
+ * datetime (`@olai/widgets`' `pillOn`, where the counting happens). The
  * verbatim principle above is what makes that safe rather than a leak — a pill
  * that worked out how late something was would be a component doing date
  * arithmetic; a pill handed the sentence is still printing what it was given.

@@ -3,12 +3,15 @@
  * two are lookups over the vault revision the plugin already receives. */
 
 import {
+  type AgendaDay,
+  agendaOf,
   datedAnswer,
   type DatedAnswer,
   type DatedRequest,
   type Derived,
   type OwedReading,
   type OwedRequest,
+  type OwedRow,
   owedReading,
 } from "@olai/format"
 
@@ -27,3 +30,30 @@ export const dated = (derived: Derived, request: DatedRequest): DatedAnswer =>
  */
 export const owed = (derived: Derived, request: OwedRequest): OwedReading =>
   owedReading(derived, request.today, request.cap)
+
+/**
+ * WHAT IS COMING — the rows on the next days that hold anything, in the same
+ * shape the owed rows arrive in.
+ *
+ * The Now page's agent is told what is waiting AND what is about to be, so it
+ * can plan a day rather than only clear one; the days it reads are
+ * `@olai/format`'s own `upcoming` (the next seven days that HAVE something —
+ * `UPCOMING_DAYS` argues the count), so this list and the Agenda part cannot
+ * disagree about what is ahead.
+ *
+ * ONE SHAPE for both halves, because they are one list to whoever reads them:
+ * a row's `date` is the only thing that says which half it came from, and
+ * that is a fact the reader already has to do arithmetic on.
+ */
+export const coming = (derived: Derived, today: string): ReadonlyArray<OwedRow> =>
+  agendaOf(derived, today).upcoming.flatMap((day: AgendaDay) =>
+    day.groups.flatMap((group) =>
+      group.nodes.map((node) => ({
+        id: node.shows.node.id,
+        file: node.shows.file,
+        title: node.shows.node.title,
+        date: node.date,
+        ...(node.status === undefined ? {} : { status: node.status }),
+      }))
+    )
+  )

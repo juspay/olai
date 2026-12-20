@@ -36,5 +36,5 @@ Feature: An address that names nothing says so, and offers the way home
     # (`../../src/routes.ts`'s `routeOfIn`, held by `routes.test.ts`): only an
     # address that names a FILE can be a file that is not there.
     When I open the address "/no-such-thing"
-    Then the focused pane is drawing the outline "Daily/2026-08.olai"
+    Then the focused pane draws the Now page
     And there should be no page errors

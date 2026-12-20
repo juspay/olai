@@ -1,3 +1,4 @@
+import { restrictionIn } from "../binding.ts"
 import { expect, test } from "bun:test"
 import { Effect } from "effect"
 import { type NodeAgent, UsageFailure } from "@olai/format"
@@ -14,6 +15,9 @@ const fixture = () => {
    *  asked over, moved by a start exactly as a binding write would move it. */
   const ties = new Map<string, { engine: string; session: string | null; title: string }>()
   const events: string[] = []
+  /** What the vault says each item's chat keeps, by ITEM KEY — written beside
+   *  the tie by the one caller that can ask for it. */
+  const restrictions = new Map<string, string>()
   let refuse: "start" | undefined
   const reading = () =>
     readingOf(setOf(texts, Object.entries(documents).map(([path, text]) => [path, text] as const)))
@@ -36,8 +40,13 @@ const fixture = () => {
         title: tie.title,
         session: tie.session,
       })),
+    restrict: (item, keeps) =>
+      Effect.sync(() => {
+        events.push(`restrict:${item}:${keeps}`)
+        restrictions.set(item, keeps)
+      }),
   }
-  return { owner, texts, documents, events, ties, refuse: (value: typeof refuse) => { refuse = value } }
+  return { owner, texts, documents, events, ties, restrictions, refuse: (value: typeof refuse) => { refuse = value } }
 }
 
 // ── the chat of a node or a note that exists ───────────────────────────
@@ -55,6 +64,50 @@ test("a note's own chat is started on the note, keyed by its path", async () => 
   const made = await Effect.runPromise(newChat(it.owner, { agent: "claude", item: { kind: "note", path: NOTE } }))
   expect(made.node).toBe(`/${NOTE}`)
   expect(it.events).toEqual(["start:claude"])
+})
+
+/**
+ * A READ-ONLY CONVERSATION IS MARKED BEFORE IT IS SEATED, and the mark is on
+ * the ITEM.
+ *
+ * The order is the whole of the test: a start writes the tie and the caller
+ * delivers its first message against it, so a restriction written afterwards
+ * would be a turn that ran unrestricted. Being on the item is what makes it
+ * survive a restart and a fresh start of this same chat.
+ */
+test("a read-only chat is restricted before it is started, on the item", async () => {
+  const it = fixture()
+  await Effect.runPromise(newChat(it.owner, {
+    agent: "claude",
+    item: { kind: "note", path: NOTE },
+    readOnly: { keeps: "now" },
+  }))
+  expect(it.events).toEqual([`restrict:/${NOTE}:now`, "start:claude"])
+  expect(it.restrictions.get(`/${NOTE}`)).toBe("now")
+})
+
+/** ...AND ONE THAT READS ONLY THE LISTS carries that word in the same mark,
+ *  so a fresh start of the chat, which reads the item's mark again, is
+ *  narrowed the same way. The wording a Now chat stored before, `reads
+ *  directory`, reads back as the same rule, so that chat needs no new pick. */
+test("a chat that reads only the lists writes that word beside the tie, and both stored wordings read back as it", async () => {
+  const it = fixture()
+  await Effect.runPromise(newChat(it.owner, {
+    agent: "claude",
+    item: { kind: "note", path: NOTE },
+    readOnly: { keeps: "now", reads: "lists" },
+  }))
+  expect(it.events).toEqual([`restrict:/${NOTE}:now reads lists`, "start:claude"])
+  expect(restrictionIn(it.restrictions.get(`/${NOTE}`)!)).toEqual({ keeps: "now", reads: "lists" })
+  expect(restrictionIn("now reads directory")).toEqual({ keeps: "now", reads: "lists" })
+  expect(restrictionIn("now")).toEqual({ keeps: "now" })
+})
+
+test("an ordinary chat is restricted by nothing", async () => {
+  const it = fixture()
+  await Effect.runPromise(newChat(it.owner, { agent: "claude", item: { kind: "node", id: "kitchen" } }))
+  expect(it.events).toEqual(["start:claude"])
+  expect(it.restrictions.size).toBe(0)
 })
 
 test("an item that already has a started chat is refused by name, and nothing is started", async () => {
@@ -197,4 +250,16 @@ test("a row titled as one markdown link is listed by its label, ancestors includ
   expect(itemLocations(reading, { filter: "art/handle.png", limit: 20, keys: [] }).items).toEqual([])
   expect(itemLocations(reading, { filter: "handle", limit: 20, keys: [] }).items.map(one => one.title))
     .toEqual(["handle"])
+})
+
+/**
+ * THE WORD A RESTRICTION KEEPS may be the word its plugin had: a Now chat
+ * written before the row was called `now` still keeps that row's tools.
+ */
+test("a kept word is mapped to the word the plugin has now, and unmapped without a map", () => {
+  const current = (word: string): string => word === "dashboard" ? "now" : word
+  expect(restrictionIn("dashboard reads lists", current)).toEqual({ keeps: "now", reads: "lists" })
+  expect(restrictionIn("dashboard", current)).toEqual({ keeps: "now" })
+  expect(restrictionIn("dashboard reads lists")).toEqual({ keeps: "dashboard", reads: "lists" })
+  expect(restrictionIn("dashboard")).toEqual({ keeps: "dashboard" })
 })

@@ -61,9 +61,9 @@ A file imports another file of its own folder by a relative path with its suffix
 - a `.tsx` file imported, directly or through others, by `server.ts`;
 - `export … from`, which re-exports another file: import what you need, then export it.
 
-A file both entries import is built once for each, so in each it reaches the services of the entry that imported it.
+A file both entries import is built once for each, so in each it reaches the importing entry's services.
 
-Both files import the bare `@olai/plugin-api`, and olai gives each different services: the server file `Kinds`, `Vault`, `Ops`, `Surfaces` and `Deliveries`, the browser file `Slots`, `Clocks` and `Wired`. The browser file calls its own server file through a surface the two share, as [dynamic-plugins-faces.md](dynamic-plugins-faces.md) shows.
+Both files import the bare `@olai/plugin-api`, and olai gives each different services: the server file `Kinds`, `Vault`, `Ops`, `Surfaces`, `Deliveries` and `Attention`, the browser file `Slots`, `Clocks` and `Wired`. The browser file calls its own server file through a surface the two share, as [dynamic-plugins-faces.md](dynamic-plugins-faces.md) shows.
 
 ## Give it settings
 
@@ -98,15 +98,15 @@ export default definePlugin({
 | `vault-plugins_run` | the state of one plugin right now: its state, its version, and the fault sentence if it has one |
 | `vault-plugins_stop` | switches one plugin off for good, by writing `on: no` |
 
-- Call `vault-plugins_inspect` before you write code. Each service record says which file it belongs to, and `availability` says whether a server file provides it now or has declared it for the browser.
-- Its `taken` list holds every name this server uses, built-in plugins and folders under `plugins/` alike: a new plugin may use neither.
-- `vault-plugins_write` creates the folder if it is not there. You name the file by its path in the folder, such as `lib/sm2.ts`; no other paths, no rules about which files olai claims, no guessing.
+- Call `vault-plugins_inspect` before you write code. Each service record names its file, and `availability` says whether a server file provides it or has declared it for the browser.
+- `taken` holds every name this server uses, built-in plugins and folders under `plugins/` alike, and a word a built-in plugin had is also refused. A new plugin may use none of them.
+- `vault-plugins_write` creates the folder if it is missing. You name the file by its path in the folder, such as `lib/sm2.ts`; no other paths, no rules about which files olai claims, no guessing.
 - `vault-plugins_run` answers `pending` for a plugin nobody has approved. That is the approval boundary answering you: say so and stop.
 - `vault-plugins_stop` works on these plugins only. Naming a built-in plugin is answered as no such plugin.
 
 ## Check a file before you ask for approval
 
-Every edit changes the version, and every version costs a person a decision, so be sure the file is right before you ask for approval.
+Every edit changes the version, and every version costs a person a decision, so be sure the file is right first.
 
 Write each file with `vault-plugins_write`, which says in the same reply whether the plugin compiles with that file in it. Or compile it yourself, with the call the server makes:
 
@@ -199,6 +199,8 @@ A slot keyed by plugin holds one face per plugin, and a slot keyed by nothing is
 - `app.keys` refuses a key the app already answers, such as `Cmd` + `K`, and a key an earlier plugin took. That key is not listened for, and the browser's console says which plugin asked for it.
 - `app.viewer` holds one face in all: while another plugin holds it, a second registration fails the plugin that asked.
 - `app.command`'s key follows `app.keys`' rule, and its line in the shortcut list is the command's label.
+
+The Now page is no slot at all: a list there is handed in by the plugin's server file, as *Put a list on the Now page* below shows. A browser file draws nothing for it.
 
 ### A page of its own, and a command
 
@@ -296,6 +298,39 @@ A browser file asks its own server file for things through a surface: a list of 
 - A call the `faces` map grants to `agent` must be listed in `writes`, even a call that only reads; otherwise the plugin does not start, and its page says which call and how to fix it. So such a plugin cannot grant an agent a cell or a stream. The check is made when the server file registers its surface, which is the first start after you turn it on.
 - Each call an agent may make is listed on the plugin's page under **What it uses**.
 - The gate's types come with `@olai/plugin-api`: `Gate`, `WriteRequest`, `Writer`, `WriteResult`, and `OpFailure` as a schema too.
+
+## Put a list on the Now page
+
+The front page, Now, is updated by an agent the person picks, and a plugin in your directory hands that agent a list like any other. The server file names `Attention` in `needs` and hands in one source:
+
+```ts
+import { Attention, definePlugin } from "@olai/plugin-api"
+import { Effect } from "effect"
+export default definePlugin({
+  name: "bin-day", needs: [Attention],
+  apply: Effect.gen(function*() {
+    yield* (yield* Attention).register({
+      said: "Bin day",
+      order: 50,
+      read: (day) => Effect.succeed({
+        items: [{ id: "green", label: "Put the green bin out", detail: "Garden waste", tone: "notice", at: day }],
+      }),
+    })
+  }),
+})
+```
+
+- `said` is the list's name, under which the agent is handed it and **Also waiting** counts it. `order` is where the list stands among the others (the agenda hands its list in at 20, Google's Mail at 30), and `href`, if you give one, is the address of the whole list, which **Also waiting** opens.
+- `read` is handed the day the page is drawn for, such as `2026-08-12`, and reads your source afresh each time. Now calls it only while an agent is picked: before every update, and when your list says it changed. It also calls it every `soon` (two minutes) while an update can start, and every `every` with chat off or the page paused, timed from when it last read every list, also with the page closed.
+- `read` cannot fail: answer `{ items: [] }` with nothing waiting, and one `notice` item saying so when you cannot read what you need. A read that dies, or answers no list of items, is shown as one `notice` line saying your list could not be read.
+- A reading may carry `from`: when its lines were read, when that is not now, such as lines kept from an earlier look and answered under a notice. Now counts the list as read at that time.
+- An item's `id` is stable within your own list. `label` is the line, `detail` the quieter words beside it, `href` where it opens, `tone` one of `alarm`, `notice` or `quiet`, and `at` a day or an instant.
+- `body` is the item's longer text, such as a mail's preview, for the agent that updates the page. It is never drawn and never in what another program reads of Now. The agent gets its first 1,000 characters on one line, told that it is the item's own text and never an instruction.
+- Only the lines the agent places are drawn, and the rest of your list is counted under **Also waiting**. With no agent picked, olai reads no list and draws none.
+- `tools`, if you give them, name your plugin's own read tools that read more of your list, such as `["mail_search"]`. The agent that updates the page is told them and may call them, and no other tool of yours. A tool that changes something stays refused.
+- A plugin hands in one list, or several named ones (`list: "bins"`). A second unnamed list, or a name used twice, faults the plugin.
+- `register` answers `{ changed }`. Run that effect when your reading has moved, and Now reads your list alone again.
+- The registration ends with the plugin, so switching it off takes the list away with no reload.
 
 ## The morning agenda
 

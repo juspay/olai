@@ -155,8 +155,8 @@ export const buildClient = async (distDir: string, runtime: SolidRuntime): Promi
     ],
     // THE DEVELOPMENT CLIENT KEEPS ITS NAMES. A diagnostic's stack is how the
     // browser suite tells which function raised the one finding it raises on
-    // purpose (`raisedFrom`, `./solid-diagnostics.ts`) — and a reader of a
-    // failure needs the same.
+    // purpose (`packages/tests/step_definitions/solid_diagnostics_steps.ts`)
+    // — and a reader of a failure needs the same.
     minify: runtime === "production",
     plugins: [solidJsx({ dev: runtime === "development" }), moduleManifest],
   }).finally(() => rmSync(templateDir, { recursive: true, force: true }))

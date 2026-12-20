@@ -16,7 +16,7 @@ Each row says how its agent is doing.[^standings][^above] The sidebar's **Chats*
 
 ## Keep, close or replace a conversation
 
-A conversation's buttons are **Fresh start**, **Close**, **Put to sleep**, **Sleep when idle**, **Tidy memory** and **Open the agent above**.[^verbs][^earlier] Eight agents can be awake at once; a ninth is refused until one sleeps.[^seats][^waiting]
+A conversation's buttons are **Fresh start**, **Close**, **Put to sleep**, **Sleep when idle**, **Tidy memory** and **Open the agent above**.[^verbs][^meanwhile][^earlier] Eight agents can be awake at once; a ninth is refused until one sleeps.[^seats][^waiting]
 
 ## What the agent is told
 
@@ -72,9 +72,11 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
     The trail of parent rows drawn above a row, on a day's row and in the place line of a search result marks every parent that has an agent, and each mark opens that agent's conversation. Where two rows above you have agents, the button names the nearest one and both marks are drawn.
 
-[^verbs]: Replacing a conversation asks you to confirm first, and the question says that the memory is the rows under this one, and that the transcript stays in the earlier chats. What each button does, where it is, and which two a document's chat refuses, are in the closed block at the foot of this page.
+[^verbs]: Replacing a conversation asks you to confirm first; the question says the memory is the rows under this one and the transcript stays in the earlier chats. What each button does, where it is, and which two a document's chat refuses, are in the closed block at this page's foot.
 
     Where several agents can start, the **Fresh start** menu puts this row's current agent first, and picking another moves the row onto that agent. On a chat that could not be opened there is nothing to replace, so the press goes straight through.
+
+[^meanwhile]: A message sent or words typed after you confirm a fresh start, before the new chat opens, go to the new chat. A refused start leaves them in your box.
 
 [^earlier]: The conversation line's **Earlier chats ↑** lists those chats with the counts and dates its agent supplies. Choosing one opens it in the same fold or page and puts **Back to current chat ↩** on the line. An earlier chat stays writable, and opening it changes neither which chat the item has nor the current conversation. Pi lists at most its newest fifty conversations.
 
@@ -96,7 +98,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^remind]: The reminder is one line, carried by every twentieth message a person sends. A document's chat is reminded to answer from the document only as it stands now: check its version, and read it again if that changed or the text has dropped out of the conversation. The number is `remind-every` on the chat row in `_olai/Settings.olai`, where `0` never reminds.
 
-[^tidy]: The rows under an agent grow and nothing shortens them. Tidying is one turn olai starts itself: when the chat has been quiet long enough and enough rows have moved, the agent is asked to shorten its own rows and file them away. Nothing is tidied until you ask for it, chat by chat.
+[^tidy]: An agent's rows grow and nothing shortens them. Tidying is one turn olai starts: when a chat is quiet and enough rows have moved, the agent shortens its own rows and files them away. The pass is off until you set `sleep` to `on`, and each chat stays unmarked until you switch it on.
 
     Press **On** on the **Sleep** item in the **Tools** strip above the conversation, which writes `chat-agent-sleep: on` onto the row, or use **Sleep when idle** in the menus. What a pass does, what the item can say and the settings behind it are on [the chat plugin's page](plugins/chat.md).
 

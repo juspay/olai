@@ -49,12 +49,20 @@
 
 import { type Accessor, createSignal } from "solid-js"
 
+import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
 import { HANDLE } from "../drag/dragging.ts"
 import { type LongPress, longPressOn } from "@olai/web/client/longPress.ts"
 import { swallowGhost } from "../gestures.ts"
 
-/** All of what a row's menu is. */
-type Door = "unasked" | "shut" | "open"
+/** All of what a row's menu is: unasked, or asked and shut or open. The
+ *  gesture that opened it is IN the state rather than beside it, because the
+ *  caret's way in and the caret's way home are both read from it — two values
+ *  kept in step are two values that can disagree, which is the same reason
+ *  `armed` and `open` are two readings of this one value. */
+type Door =
+  | { readonly at: "unasked" }
+  | { readonly at: "shut"; readonly opening: MenuOpening }
+  | { readonly at: "open"; readonly opening: MenuOpening }
 
 export interface MenuDoor {
   /** The phone's door, as the two handlers that make it. Put them on the row's
@@ -79,12 +87,22 @@ export interface MenuDoor {
   readonly armed: Accessor<boolean>
   /** Is the panel up? */
   readonly open: Accessor<boolean>
-  /** Ask for it: the `•••`, or a long press on the row. Arms the row on the
-   *  way through, so the first ask is also the first mount. */
-  readonly show: () => void
+  /** Ask for it, saying how it was asked for: a press, or the key that opens
+   *  at the first or the last entry. Arms the row on the way through, so the
+   *  first ask is also the first mount. */
+  readonly show: (opening: MenuOpening) => void
+  /** How this menu was opened — a pointer, or a key to the first or the last
+   *  entry — kept with the open state rather than beside it. A row nobody has
+   *  asked answers `"pointer"`, the press it is waiting for. */
+  readonly opening: Accessor<MenuOpening>
   /** What the primitive says about its own open state — its trigger toggling,
-   *  Escape, a pointer outside, an entry chosen. */
+   *  Escape, a pointer outside, an entry chosen. The opening the trigger
+   *  noted is carried through both ways. */
   readonly setOpen: (open: boolean) => void
+  /** The primitive's own trigger was just used this way, noted BEFORE it
+   *  toggles: its press is the same press on the row, and the open it causes
+   *  reads this. */
+  readonly noted: (opening: MenuOpening) => void
 }
 
 /**
@@ -113,11 +131,9 @@ const onTheHandle = (event: PointerEvent): boolean =>
 /** Call it in the row's own owner: the gesture's timer and its listeners are
  *  disposed with the row that was being pressed. */
 export const createMenuDoor = (): MenuDoor => {
-  const [door, setDoor] = createSignal<Door>("unasked")
-  const show = (): void => {
-    setDoor("open")
-  }
-  const press = longPressOn(show, swallowGhost)
+  const [door, setDoor] = createSignal<Door>({ at: "unasked" })
+  const show = (opening: MenuOpening): void => { setDoor({ at: "open", opening }) }
+  const press = longPressOn(() => show("pointer"), swallowGhost)
   /** The row's own line. A SIGNAL, because its arrival is what starts the
    *  band's observer (see {@link MenuDoor.at}); the panel's placement reads it
    *  from a handler, where either shape answers the same. */
@@ -134,10 +150,18 @@ export const createMenuDoor = (): MenuDoor => {
     line: setLine,
     at: line,
     show,
-    armed: () => door() !== "unasked",
-    open: () => door() === "open",
+    opening: () => {
+      const state = door()
+      return state.at === "unasked" ? "pointer" : state.opening
+    },
+    armed: () => door().at !== "unasked",
+    open: () => door().at === "open",
+    noted: (opening) => setDoor(previous => previous.at === "unasked" ? previous : { at: previous.at, opening }),
     // Shut, never back to unasked: what is mounted stays mounted, and the row
     // that has been asked once is the row that pays once.
-    setOpen: (next) => setDoor(next ? "open" : "shut"),
+    setOpen: (open) => setDoor(previous => ({
+      at: open ? "open" : "shut",
+      opening: previous.at === "unasked" ? "pointer" : previous.opening,
+    })),
   }
 }

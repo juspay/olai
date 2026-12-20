@@ -12,7 +12,7 @@ Feature: The harness's own memory is switched off under olai
   wins over olai's own environment.
 
   Background:
-    Given I open the app
+    Given I open the outline "house.olai"
     And I show the done nodes
     And I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"

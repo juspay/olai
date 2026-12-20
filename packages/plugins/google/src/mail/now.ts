@@ -1,0 +1,165 @@
+/**
+ * NOW'S MAIL LIST — the newest unread threads in the inbox, one line each, and
+ * Google's short preview of each for the agent that updates the page.
+ *
+ * One look is one `search_threads` (`in:inbox is:unread`, {@link MAIL_PAGE} a
+ * page; a page that holds no thread but names the next is followed, at most
+ * {@link MAIL_PAGES} pages). A line's body is the search answer's snippet; no
+ * thread is opened. The agent opens one itself, with `google_mail_thread`,
+ * when the preview is not enough.
+ *
+ * THE ANSWER IS READ AS GOOGLE'S PAGE PROMISES IT (`./arrivals.ts`). What
+ * cannot be read is said, never dropped: an answer that is not that page makes
+ * the list one `notice` line, threads olai cannot read are counted in one, a
+ * look that stops with no mail read while Google names a next page says so in
+ * one, and mail Google's filters left out is counted in a quiet one
+ * ({@link MAIL_SAID}). Unreadable threads, an answer that is not the page and
+ * keys the page does not name are one WARN, said again only after a look that
+ * reads cleanly, in the names and counts `../named.ts` allows.
+ *
+ * What is kept, the last warning, is the connection's (`../connection.ts`).
+ */
+
+import type { AttentionItem, AttentionReading } from "@olai/plugin-api/services"
+import { Effect } from "effect"
+
+import type { Held } from "../connection.ts"
+import type { NowList, Trace } from "../now.ts"
+import type { Google, Refused } from "../calls.ts"
+import { type SearchPage, searchPageOf } from "./arrivals.ts"
+import { mail } from "./index.ts"
+import { ACCEPTS } from "./mailbox.ts"
+
+/** How many unread threads the list holds. */
+export const MAIL_PAGE = 20
+/** How many search pages one look reads, when Google answers pages that hold
+ *  no thread but name a next one. */
+export const MAIL_PAGES = 5
+/** Gmail's page of the inbox's unread mail, where the whole list is.
+ *  It names no account: the connection can change under one registration. */
+export const INBOX_PAGE = "https://mail.google.com/mail/#search/in%3Ainbox+is%3Aunread"
+
+/** WHAT THE LIST SAYS OF MAIL IT COULD NOT SHOW, counts only. */
+export const MAIL_SAID = {
+  /** Google's answer is not the page Google describes. */
+  answer: "olai cannot read Google's answer about your unread mail: it is all in Gmail.",
+  /** Threads in the answer with no id or no message. */
+  threads: (count: number): string => `${count} unread ${count === 1 ? "mail" : "mails"} olai cannot read ${count === 1 ? "is" : "are"} in Gmail.`,
+  /** Threads Google's own filters left out. */
+  omitted: (count: number): string => `Google left out ${count} ${count === 1 ? "mail" : "mails"} its filters held back.`,
+  /** The look stopped with no mail read while Google still named a next page. */
+  unread: "There is unread mail in Gmail that olai did not read.",
+} as const
+
+/** What the list holds for one connection. */
+export interface MailHeld {
+  /** The last warning of an answer olai could not read, until a look reads cleanly. */
+  warned: string | null
+}
+
+export const mailHeld = (): MailHeld => ({ warned: null })
+
+/** Gmail's own page of a thread, under the connected address. */
+export const threadPage = (address: string | undefined, thread: string): string =>
+  `https://mail.google.com/mail/u/${encodeURIComponent(address ?? "0")}/#inbox/${encodeURIComponent(thread)}`
+
+export const mailLook = (deps: {
+  readonly google: Pick<Google, "call">
+  /** This connection's own, made on first use. */
+  readonly held: () => MailHeld
+  readonly address: () => string | undefined
+  /** Says one line in the service's log, at WARN. */
+  readonly warn: (line: string) => void
+}) =>
+(_day: string, trace: Trace): Effect.Effect<AttentionReading, Refused> =>
+  Effect.gen(function*() {
+    const { google } = deps
+    const mine = deps.held()
+    const ask = (name: string, args: Readonly<Record<string, unknown>>) =>
+      trace.call(name, google.call({ host: mail.host, name, arguments: args, accepts: ACCEPTS.read, service: mail.label }))
+    /** An answer olai could not read, said once while it stays the same. */
+    const warnOnce = (said: string | null): void => {
+      if (said !== null && said !== mine.warned) deps.warn(said)
+      mine.warned = said
+    }
+    // THE SEARCH, page by page while a page holds no thread but names the
+    // next, as Google's page asks, and at most MAIL_PAGES of them.
+    const search = (pageToken?: string) =>
+      ask("search_threads", { query: "in:inbox is:unread", pageSize: MAIL_PAGE, ...(pageToken === undefined ? {} : { pageToken }) })
+    /** One page, read and counted, with the mails Google left out of it. */
+    let omitted = 0
+    const counted = (content: Readonly<Record<string, unknown>>): SearchPage => {
+      const one = searchPageOf(content)
+      trace.count("pages")
+      trace.keys(one.keys)
+      for (const [reason, count] of Object.entries(one.omitted)) {
+        omitted += count
+        trace.tally("omitted", reason, count)
+      }
+      return one
+    }
+    let page = counted(yield* search())
+    for (let pages = 1; page.expected && page.threads === 0 && page.next !== undefined && pages < MAIL_PAGES; pages++) page = counted(yield* search(page.next))
+    if (page.next !== undefined) trace.count("next page left unread")
+    if (!page.expected) {
+      warnOnce(`google: Now's Mail list could not read Google's answer to its inbox search: its keys are [${page.keys.join(", ")}], not the page Google describes`)
+      return { items: [{ id: "unreadable", label: MAIL_SAID.answer, tone: "notice" }] }
+    }
+    const lacking = Object.entries(page.unreadable)
+    const unreadable = lacking.reduce((sum, [, count]) => sum + count, 0)
+    // WHAT COULD NOT BE READ, in counts and the names `../named.ts` allows.
+    const unread = [
+      ...(unreadable === 0 ? [] : [`${unreadable} of ${page.threads} threads it could not read, lacking ${lacking.map(([what, count]) => `${what} ${count}`).join(", ")}; their keys [${page.unreadableKeys.join(", ")}]`]),
+      ...(page.unknown === 0 ? [] : [`${page.unknown} ${page.unknown === 1 ? "key" : "keys"} Google's page does not name`]),
+    ]
+    warnOnce(unread.length === 0 ? null : `google: Now's Mail list could not read all of Google's answer to its inbox search: ${unread.join("; ")}; the answer's keys [${page.keys.join(", ")}]`)
+    trace.count("threads", page.threads)
+    for (const [what, count] of lacking) trace.tally("dropped", what, count)
+    const threads = [...page.found].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, MAIL_PAGE)
+    trace.count("lines", threads.length)
+    const address = deps.address()
+    const items = threads.map((thread): AttentionItem => ({
+      id: thread.id,
+      label: thread.subject === "" ? "(no subject)" : thread.subject,
+      ...(thread.sender === "" ? {} : { detail: thread.sender }),
+      ...(thread.date === undefined || thread.date === "" ? {} : { at: thread.date }),
+      href: threadPage(address, thread.id),
+      ...(thread.snippet === "" ? {} : { body: thread.snippet }),
+    }))
+    // WHAT COULD NOT BE SHOWN, said in counts above the mail it could, and
+    // mail Google still holds when the look stopped before reading any.
+    const said: ReadonlyArray<AttentionItem> = [
+      ...(unreadable === 0 ? [] : [{ id: "unreadable", label: MAIL_SAID.threads(unreadable), tone: "notice" as const }]),
+      ...(threads.length === 0 && page.next !== undefined ? [{ id: "not-read", label: MAIL_SAID.unread, tone: "notice" as const }] : []),
+      ...(omitted === 0 ? [] : [{ id: "omitted", label: MAIL_SAID.omitted(omitted), tone: "quiet" as const }]),
+    ]
+    return { items: [...said, ...items] }
+  })
+
+/** NOW'S MAIL LIST, as `../now.ts` takes a list: its name, heading, order,
+ *  the page of the whole list, the read tools that go with it, and the look
+ *  over this connection's own. */
+export const mailList = (deps: {
+  readonly google: Pick<Google, "call">
+  readonly held: Held
+  readonly address: () => string | undefined
+  readonly warn: (line: string) => void
+}): NowList => ({
+  list: "mail",
+  said: mail.label,
+  order: 30,
+  href: INBOX_PAGE,
+  tools: ["mail_inbox", "mail_search", "mail_thread"],
+  // WHAT THE PERSON'S OWN TURN MAY DO WITH THIS LIST'S MAIL: file it, label it,
+  // read it, and keep a draft. Nothing here sends or deletes for good (Google
+  // has no tool for either in olai), and an update keeps none of these: they
+  // answer only in a turn the person opened (`@olai/plugin-api`'s
+  // `AttentionSource.acts`).
+  acts: [
+    "mail_archive", "mail_trash", "mail_untrash",
+    "mail_label", "mail_labels", "mail_label_create", "mail_label_update",
+    "mail_read", "mail_bulk",
+    "mail_draft", "mail_draft_update", "mail_drafts",
+  ],
+  look: mailLook({ google: deps.google, held: () => deps.held.get("now.mail.held", mailHeld), address: deps.address, warn: deps.warn }),
+})

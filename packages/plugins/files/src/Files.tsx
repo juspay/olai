@@ -1,4 +1,5 @@
 import { createCarry } from "@olai/web/client/carry.ts"
+import { type MenuOpening, openingOfPress } from "@olai/web/client/menu-focus.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { landings } from "./landings.ts"
 import type { CarriedPath } from "./carry.ts"
@@ -31,7 +32,7 @@ import { drawingOf } from "./drawings.ts"
 import { ancestorDirs,dirsIn,type FileRow,fileTree,listed } from "olai-plugin-files/fileTree.ts"
 import { openFolders,toggleFolder } from "olai-plugin-files/fold/folders.ts"
 
-import { ENTRY_SHAPE,HEAD_ACTION,REGION,REGION_HEAD,REGION_LABEL,ROW_GAP } from "olai-plugin-layout/entry"
+import { ENTRY_INK,ENTRY_SHAPE,HEAD_ACTION,QUIET_INK,REGION,REGION_HEAD,REGION_LABEL,ROW_GAP } from "olai-plugin-layout/entry"
 import { atFile,type Route } from "olai-plugin-navigation/routes"
 import { Link } from "olai-plugin-navigation/routing"
 import { useServed } from "./vault.ts"
@@ -44,14 +45,14 @@ import { openNewFile } from "./file/NewFile.tsx"
 import { listen } from "@olai/ui-primitives/listen.ts"
 const NewMenu = lazy(() => import("./NewMenu.tsx"))
 
-const ENTRY = `${ENTRY_SHAPE} ${ROW_GAP}`
-const DOOR = `${ENTRY} text-muted`
+const ENTRY = `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP}`
+const DOOR = `${ENTRY_SHAPE} ${QUIET_INK} ${ROW_GAP}`
 
 /** A directory row: folds, does not navigate. Same SHAPE and ink as a file —
  *  the padding, the gap, the type — because a muted folder in a column of
  *  files was two lists. Current-page wash is a file's, and a button does not
  *  carry it. */
-const DIR = `${ENTRY_SHAPE} ${ROW_GAP}`
+const DIR = `${ENTRY_SHAPE} ${ENTRY_INK} ${ROW_GAP}`
 
 const NO_BROKEN: ReadonlyMap<string, BrokenFile> = new Map()
 
@@ -213,7 +214,7 @@ export function Files(props: SidebarRegionProps & {readonly active: string | und
  *  Space press it) that opens the new-file menu (`./NewMenu.tsx`) under
  *  itself. Picking an item opens that kind's path box under the heading. */
 function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
-  const [menu, setMenu] = createSignal<HTMLElement | null>(null)
+  const [menu, setMenu] = createSignal<{ anchor: HTMLElement; opening: MenuOpening } | null>(null)
   // A press on the `+` while its menu is up is the menu's outside-press: it
   // has already shut by the time the click lands, and the click must not open
   // it again.
@@ -224,8 +225,9 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
    *  nothing a reader can act on. So the press waits for the module and opens
    *  the menu once it is here: the same wait, with nothing drawn over it, and
    *  the boundary below is left for the load that FAILS. */
-  const openMenu = (anchor: HTMLElement): void => {
-    void NewMenu.preload().then(() => { if (anchor.isConnected) setMenu(anchor) }, () => setMenu(anchor))
+  const openMenu = (anchor: HTMLElement, opening: MenuOpening): void => {
+    const show = () => { if (anchor.isConnected) setMenu({ anchor, opening }) }
+    void NewMenu.preload().then(show, show)
   }
   return <>
     {/* What the `+` makes, which its name ("New file") does not say — so the
@@ -244,12 +246,12 @@ function NewFileButton(props: { readonly items: ReadonlyArray<Making> }) {
           event.stopPropagation()
           if (shutting) { shutting = false; setMenu(null); return }
           if (menu() !== null) { setMenu(null); return }
-          openMenu(event.currentTarget)
+          openMenu(event.currentTarget, openingOfPress(event))
         }}>
         <PlusGlyph />
       </button>
     </Tip>
-    <Show when={menu()}>{anchor => <Loading><NewMenu anchor={anchor()} items={props.items}
+    <Show when={menu()}>{open => <Loading><NewMenu anchor={open().anchor} opening={open().opening} items={props.items}
       close={() => setMenu(null)} pick={(making) => { setMenu(null); openNewFile(making.of) }} /></Loading>}</Show>
   </>
 }

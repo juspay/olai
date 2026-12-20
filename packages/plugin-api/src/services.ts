@@ -83,6 +83,7 @@ import {
   contained,
   type Host,
   openHost,
+  gate,
   offered as readOffered,
   hostChanges,
   closeHost,
@@ -100,7 +101,7 @@ import type { AgentItem } from "@olai/format"
 import type { Ops as Gate } from "@olai/ops"
 import { ConfigurationSource, ConfigurationWatch } from "./configuration.ts"
 export { ConfigurationSource, ConfigurationWatch } from "./configuration.ts"
-import { Deferred, Effect, Exit, Scope, Semaphore, Queue, Stream } from "effect"
+import { Deferred, Effect, Exit, Fiber, Scope, Semaphore, Queue, Stream } from "effect"
 
 import { ownedKey, ownService, type OwnServices } from "./owned.ts"
 import {
@@ -203,7 +204,12 @@ export const Env = serviceTag<Env>("env")
 
 /** Inert module declarations from the selected bundle, including disabled rows. */
 export interface BundleModules {
-  readonly read: Effect.Effect<ReadonlyArray<{ readonly name: string; readonly exports: unknown }>>
+  readonly read: Effect.Effect<ReadonlyArray<{
+    readonly name: string
+    readonly exports: unknown
+    /** The word this row had, when it had another one. */
+    readonly formerly?: string
+  }>>
 }
 export const BundleModules = serviceTag<BundleModules>("host.bundle-modules")
 
@@ -431,6 +437,14 @@ export const vaultEvents = (served: string) => {
 export interface Deliveries extends DeliveryDoor {}
 export const Deliveries = serviceTag<Deliveries>("deliveries")
 
+/** A conversation that changes nothing ({@link Conversations.open}'s
+ *  `readOnly`): the plugin whose own tools it keeps, and whether it reads only
+ *  the directory and the lists' own read tools besides them. */
+export interface ReadOnly {
+  readonly keeps: string
+  readonly reads?: "lists"
+}
+
 /**
  * STARTING A CONVERSATION, AND SAYING SOMETHING INTO ONE — the door a row
  * stands behind when it can run a chat, and the second of the two things core
@@ -501,6 +515,29 @@ export interface Conversations {
     readonly engine: string
     readonly say: string
     readonly teach: ReadonlyArray<string>
+    /**
+     * ...AND THE CONVERSATION MAY BE ONE THAT CHANGES NOTHING — absent is the
+     * ordinary chat, and a value says this one READS.
+     *
+     * `keeps` is the plugin whose own changing tools it keeps, which is the
+     * whole shape of the input: a caller asks for a read-only conversation
+     * BECAUSE it has something for that conversation to do, and a restriction
+     * with no exception would be a chat that cannot do the one thing it was
+     * opened for. Everything else that changes anything is refused — the vault
+     * write door answers `closed` for every call, and any other row's tool
+     * that mutates is refused in a sentence — and reading stays.
+     *
+     * THE PROVIDER WRITES IT DOWN BESIDE THE TIE, so it is a fact about the
+     * conversation rather than about this call: it survives a restart, and a
+     * fresh start of that same chat, exactly as the tie does.
+     *
+     * `reads: "lists"` narrows it further: the chat keeps the tools that read
+     * the directory olai serves, the keeping plugin's own, and the read tools
+     * a list registered now names ({@link AttentionSource.tools}). Any other
+     * plugin's tool is refused, whether or not it changes anything, and so is
+     * a named tool that changes something.
+     */
+    readonly readOnly?: ReadOnly
   }) => Effect.Effect<{ readonly refusal: string | null }, Refusal>
   /** Say something into the chat OF AN ITEM — the same conversation a person
    *  sees on that note or that node. `false` is one of FOUR ordinary absences:
@@ -529,6 +566,22 @@ export interface Conversations {
   readonly engines: () => ReadonlyArray<{ readonly id: string; readonly name: string }>
 }
 export const Conversations = serviceTag<Conversations>("conversations")
+
+/**
+ * A RESTRICTION AS A TICKET HOLDS IT, asked on every call: the written rule,
+ * and whether the turn the call arrives in is the person's own.
+ *
+ * The written rule is the vault's — `keeps`, and `reads` — and the turn is the
+ * provider's live fact. They are two kinds of thing and they travel together
+ * because one question is asked of both: may this call change anything? A
+ * plain `keeps` chat changes nothing in any turn; only a chat that reads the
+ * lists has a turn that may, and only the person's. ({@link ReadOnly} stays
+ * what a vault writes; this is never written down.)
+ */
+export interface Restricted {
+  readonly rule: ReadOnly
+  readonly person: boolean
+}
 
 /**
  * ...AND CORE'S NARROW BROKER OVER IT, which is the whole reason a row can
@@ -563,11 +616,26 @@ export const Conversations = serviceTag<Conversations>("conversations")
  *
  * The door is the consuming ACTIVATION's, not the plugin's: a row that unloads
  * and comes back asks again and is handed a door gated on the new activation.
+ *
+ * ## CHAT COMING AND GOING is said, not left for a reader to notice
+ *
+ * A consumer that holds something across a turn — a message it said and an
+ * answer it waits for — has to know the moment the provider it said it to is
+ * gone, because nothing that provider promised survives it: its turns end
+ * with no word, and a reader polling `current()` sees chat off and on again as
+ * no change at all. `changes` is that word, {@link ConfigurationWatch}'s shape:
+ * the door standing when it is run, then each provider change in order — gone
+ * as `undefined`, and every arrival as the new provider's door — so a
+ * departure and a return are two values, never one.
  */
 export interface ConversationsWatch {
   /** The door while a provider stands behind it, gated on the asking
    *  activation, and `undefined` while none does. */
   readonly current: () => Conversations | undefined
+  /** The door standing when the stream is run, then one value for every
+   *  change of provider behind it: `undefined` when it goes, its door when
+   *  one arrives. Taken in the consumer's own scope. */
+  readonly changes: Stream.Stream<Conversations | undefined>
 }
 export const ConversationsWatch = serviceTag<ConversationsWatch>("conversations-watch")
 
@@ -813,6 +881,125 @@ export interface Wakes {
 export const Wakes = serviceTag<Wakes>("wakes")
 
 /**
+ * WHAT IS WAITING ON THE PERSON — the lines a plugin hands in, and the table a
+ * reader (the Now page) reads them from.
+ *
+ * Shaped like {@link Wakes}: a plugin registers, the registration is stamped
+ * with its name and ends with its scope, and a reader reads the table. Core
+ * always provides it, so a plugin that registers never waits on whoever reads
+ * it, and a plugin with nobody reading is a plugin whose lines go nowhere.
+ *
+ * A plugin hands in what is waiting, never a judgment of what matters.
+ */
+export interface AttentionItem {
+  /** Stable within its source. */
+  readonly id: string
+  /** The line. */
+  readonly label: string
+  /** Quieter words beside it. */
+  readonly detail?: string
+  /** `/…` or `https://…`; anything else draws no link. */
+  readonly href?: string
+  /** Absent: no mark. */
+  readonly tone?: "alarm" | "notice" | "quiet"
+  /** When: a day (`YYYY-MM-DD`) or an instant. A timeline needs it. */
+  readonly at?: string
+  /** Longer text of the item, such as the start of a mail, for whoever updates
+   *  the page: never drawn, and a reader may cut it. */
+  readonly body?: string
+}
+/** One source's reading: what is waiting, as the source answered it. */
+export interface AttentionReading {
+  readonly items: ReadonlyArray<AttentionItem>
+  /** When these lines were read, when that is not now: a source answering
+   *  the lines it kept from an earlier look says when that look was. */
+  readonly from?: string
+}
+export interface AttentionSource {
+  /** This list's name, for a plugin that hands in more than one: lowercase
+   *  letters, digits and hyphens, starting with a letter. Absent, the list is
+   *  the plugin's own, as a plugin with one list writes it. */
+  readonly list?: string
+  /** The heading. */
+  readonly said: string
+  /** Lower first; ties in bundle order. */
+  readonly order: number
+  /** Where the whole list is. */
+  readonly href?: string
+  /** WHAT IS WAITING ON `day` (`YYYY-MM-DD`), TRUE WHEN IT ANSWERS. A read is
+   *  a look: it asks its source when called, may take a network round trip,
+   *  and never answers from a copy kept to be quick. Never fails: a source
+   *  that cannot look says so in one `notice` item, beside the lines it last
+   *  read if it kept them. */
+  readonly read: (day: string) => Effect.Effect<AttentionReading>
+  /** THE WHOLE LIST AS ITS OWNER DRAWS IT ON THE NOW PAGE, for a reader
+   *  outside the page: plain JSON of the owner's own shape, for `day`, or
+   *  `undefined` while it has nothing to say. Answered from what the plugin
+   *  already holds: never a look, so it is asked on every outside read. A
+   *  list that hands one in has a part of its own on the page, and an outside
+   *  reader is given it there and not under **Also waiting**. */
+  readonly whole?: (day: string) => Effect.Effect<Readonly<Record<string, unknown>> | undefined>
+  /** This plugin's own read tools that go with the list, by the names the
+   *  plugin registers them under (`mail_search`): a conversation that reads
+   *  only the lists may call them while this list is registered. */
+  readonly tools?: ReadonlyArray<string>
+  /**
+   * ...AND WHAT A PERSON'S OWN TURN MAY ALSO CALL, BESIDE THEM.
+   *
+   * A conversation that reads only the lists changes nothing in a turn olai
+   * started, and that stays true: what is named here answers ONLY in a turn
+   * the person opened themselves, which the provider reads off its own panel
+   * ({@link Restricted}). Mail's list names the tools that file mail; an
+   * updated page still cannot archive a thread, and the person can.
+   *
+   * The same spelling {@link tools} takes, and read afresh on every call, so a
+   * list withdrawn takes its `acts` with it. A tool a list names nowhere is
+   * refused, whoever the turn belongs to.
+   */
+  readonly acts?: ReadonlyArray<string>
+}
+/** A registration as a reader sees it: stamped with its plugin's name, and its
+ *  `read` and `whole` gated on that registration, so a reading started after
+ *  the plugin left answers nothing and one already running is cut before the
+ *  plugin's resources close. A read that dies, or answers no list of items, answers one
+ *  `notice` line saying the list could not be read: the door keeps the
+ *  source's contract for a source that broke it. */
+export interface AttentionEntry extends AttentionSource {
+  /** Who owns the list. */
+  readonly plugin: string
+  /** The list's identity: the plugin's name for its unnamed list, and
+   *  `<plugin>.<list>` for a named one. The table is keyed by it. */
+  readonly key: string
+  /** How many times this registration said `changed`, from zero. A list
+   *  registered again is another entry, from zero again. */
+  readonly moved: () => number
+}
+/** What a list's name may be: a plugin's own names' grammar. */
+export const ATTENTION_LIST = /^[a-z][a-z0-9-]*$/
+export interface Attention {
+  /** Hand in a source for as long as the calling scope is open. One list per
+   *  name, where no name is a name: a second unnamed list, a name used twice
+   *  and a name outside {@link ATTENTION_LIST} are refused. The answer is how
+   *  the plugin says this list's reading may have moved: it adds one to the
+   *  entry's `moved`, then pulses. Said after the registration ended, it says
+   *  nothing. */
+  readonly register: (source: AttentionSource) =>
+    Effect.Effect<{ readonly changed: Effect.Effect<void> }, never, Scope.Scope>
+  /** Every source registered now, by `order` and then bundle order. */
+  readonly current: () => ReadonlyArray<AttentionEntry>
+  /** A bare pulse on subscribing, and whenever a source arrives, leaves or
+   *  says it changed. Which list moved is each entry's `moved`. */
+  readonly changes: Stream.Stream<void>
+}
+export const Attention = serviceTag<Attention>("attention")
+/** What a source that has left answers: it is leaving, so it says nothing. */
+const NOTHING_WAITING: AttentionReading = { items: [] }
+/** What a list whose own read failed answers: it cannot say what waits. */
+const unread = (said: string): AttentionReading => ({
+  items: [{ id: "unread", label: `olai could not read ${said} just now, and tries again by itself.`, tone: "notice" }],
+})
+
+/**
  * WHICH ACP ENGINES THIS BUILD CAN SEAT — one registration per engine plugin,
  * and the table `olai-plugin-chat`'s roster is read off.
  *
@@ -838,8 +1025,8 @@ export const Wakes = serviceTag<Wakes>("wakes")
  * {@link Registering} — a name a person reads, the leg that reads this agent's
  * wire, a probe that answers `Adapter | NotHere` for this host, the channel
  * its standing prompt rides, and — for an engine that can be told — how to tell
- * it where to compact, at a number of tokens the chat chooses or by its own
- * settings ({@link Registering.compacting}). HOW A PERSON GETS ONE is in that answer now: the
+ * it where to compact, at the chat's choice — a size, or the model's own window
+ * ({@link Registering.compacting}). HOW A PERSON GETS ONE is in that answer now: the
  * `NotHere` arm is the engine's own install sentence, spelled once in its
  * `install.ts` and spent where the reading is published — the roster's row, the
  * picker's greyed entry and the log's `missing` line — where for one revision
@@ -1030,6 +1217,22 @@ export interface Watching {
   ) => Effect.Effect<void, never, Scope.Scope>
 }
 export const Watching = serviceTag<Watching>("watching")
+
+/**
+ * ...AND CORE'S NARROW BROKER OVER IT, for {@link ConversationsWatch}'s reason:
+ * a row that follows a conversation it started must still stand up on a serve
+ * with no chat, and naming {@link Watching} — on the row or on a component —
+ * would take it out of the roster when chat is off.
+ *
+ * `seen` is what a watcher is told, for as long as the consuming activation
+ * runs it: nothing while no provider stands behind {@link Watching}, and the
+ * new provider's events once one does. The subscription behind it is the
+ * consumer's, stamped with its name and lifetime, and ends with the stream.
+ */
+export interface WatchingWatch {
+  readonly seen: Stream.Stream<ConversationSeen>
+}
+export const WatchingWatch = serviceTag<WatchingWatch>("watching-watch")
 
 /**
  * A SMALL RECORD THIS PLUGIN KEEPS about this serve, in the state home — not the
@@ -1623,6 +1826,11 @@ export interface Tools {
    * `writer` is the session provider’s attribution, validated by the host’s
    * ledger vocabulary; the transport does not choose a plugin’s name.
    *
+   * `about` is the item the session is seated on: the conversation a call
+   * under this bearer comes from. A tool is handed it with each call, in the
+   * open (`@olai/ops`' `CalledFrom`), so a plugin can say something back to the
+   * conversation that asked; it is forgotten with the ticket.
+   *
    * `release` is the session's own teardown, and it is the whole point of the
    * ticket being a value: reaping a node scope drops its MCP footprint in the
    * same breath rather than leaving a bearer alive for a session that is gone.
@@ -1630,6 +1838,7 @@ export interface Tools {
   readonly ticket: (
     forbidden: () => ReadonlyArray<Forbidden>,
     writer: string,
+    about: AgentItem,
     /** WHERE THIS SESSION'S WRITES MAY LAND, read per call: absent is the
      *  ordinary rule — the whole vault — and a value is a fence somebody raised
      *  for the span of their own work. Structurally `@olai/ops`' `Confinement`,
@@ -1637,6 +1846,15 @@ export interface Tools {
      *  spelled out here because this package does not depend on that one. The
      *  caller that owns the sessions is the one that knows; core does not. */
     confined?: () => { readonly under: string; readonly says: string } | null,
+    /** WHETHER THIS SESSION CHANGES ANYTHING AT ALL, read per call beside the
+     *  fence: `null` is the ordinary conversation, and a value is one opened
+     *  READ-ONLY ({@link Conversations.open}'s `readOnly`). The vault write
+     *  door answers `closed` for every call it makes, and the MCP face refuses
+     *  any other row's tool that mutates — except the keeping plugin's own,
+     *  which is what `keeps` names. A THUNK for the fence's reason: the ticket
+     *  outlives the reading, and what the vault says about this conversation
+     *  can move under it. */
+    readOnly?: () => Restricted | null,
   ) => MintedTicket
 }
 export const Tools = serviceTag<Tools>("tools")
@@ -1750,6 +1968,10 @@ export const opsEvents = () => broadcast<Refused>("a refused write")
  */
 export interface Bundle {
   readonly rank: (plugin: string) => number
+  /** The word a row has now, for a word it had; any other word comes back as
+   *  it is. A settings row or a chat restriction written under an old word is
+   *  read as the row's and never rewritten. */
+  readonly current: (word: string) => string
 }
 export const Bundle = serviceTag<Bundle>("bundle")
 
@@ -1881,7 +2103,9 @@ export interface PluginsConfig {
   readonly ticketFor?: (
     forbidden: () => ReadonlyArray<Forbidden>,
     writer: string,
+    about: AgentItem,
     confined?: () => { readonly under: string; readonly says: string } | null,
+    readOnly?: () => Restricted | null,
   ) => MintedTicket | null
   /** Optional live display lookup; absence means no tool is recognized as ours. */
   readonly advertisedFor?: Tools["advertised"]
@@ -1895,6 +2119,14 @@ export interface PluginsConfig {
    * (every bench here) and not a misconfiguration.
    */
   readonly rank?: (plugin: string) => number
+  /**
+   * THE WORD A ROW HAS NOW, for a word it had — see {@link Bundle.current}.
+   *
+   * OPTIONAL, and absent means EVERY WORD IS ITS OWN: a root with no bundle
+   * behind it has no old words to know, and the identity is the honest answer
+   * (every bench here).
+   */
+  readonly current?: (word: string) => string
   /** Told after every surface register and every dispose — the composition
    *  root's re-compose. Absent on a runtime nobody is serving from, which is
    *  every test that only wants the table. */
@@ -2021,6 +2253,97 @@ export const openPlugins = (
       current: wakes.read,
     }))
 
+    // WHAT IS WAITING ON THE PERSON ({@link Attention}) — keyed by the list
+    // (the plugin's name, or `<plugin>.<list>`) and refused the same way a
+    // second wake is. Each registration's `read` and `whole` go through a gate
+    // of its own, so a reader holding an old copy of the table cannot call into
+    // a plugin that has left: nothing new starts, and a reading already
+    // running is cut before that plugin's resources close.
+    const attentionListeners = new Set<() => void>()
+    const attentionPulse = () => { for (const notify of attentionListeners) notify() }
+    const sources = registry<string, AttentionEntry>(attentionPulse)
+    const rankOf = config.rank ?? (() => 0)
+    let sortedFrom: ReadonlyMap<string, AttentionEntry> | null = null
+    let sorted: ReadonlyArray<AttentionEntry> = []
+    const attentionChanges = Stream.callback<void>((queue) => Effect.acquireRelease(
+      Effect.sync(() => {
+        const notify = () => { Queue.offerUnsafe(queue, undefined) }
+        attentionListeners.add(notify)
+        notify()
+        return notify
+      }),
+      (notify) => Effect.sync(() => { attentionListeners.delete(notify) }),
+    ), { bufferSize: 1, strategy: "sliding" })
+    yield* provide(host, Attention, (plugin) => ({
+      register: (source) => Effect.gen(function*() {
+        if (source.list !== undefined && !ATTENTION_LIST.test(source.list)) {
+          return yield* Effect.die(new Error(`plugins: "${plugin}" named an attention list ${JSON.stringify(source.list)} — `
+            + "a list's name is lowercase letters, digits and hyphens, starting with a letter."))
+        }
+        const key = source.list === undefined ? plugin : `${plugin}.${source.list}`
+        const shut = yield* gate(plugin, "an attention source")
+        const whole = source.whole
+        let moved = 0
+        /** ONE ANSWER OF A LIST'S, THROUGH THE GATE its registration holds: a
+         *  call that dies says so and answers `failed`; one never started, or
+         *  cut because its plugin is stopping, answers `leaving`. */
+        const answered = <A>(call: () => Effect.Effect<A>, failed: A, leaving: A, what: string): Effect.Effect<A> => shut.through(
+          Effect.catchCause(
+            Effect.suspend(call),
+            (cause) => Effect.as(Effect.logWarning(`plugins: "${plugin}" failed on ${what}`, cause), failed),
+          ),
+          (started) => started === undefined
+            ? Effect.succeed(leaving)
+            : Effect.map(Fiber.await(started), (exit) => Exit.isSuccess(exit) ? exit.value : leaving),
+        )
+        const entry: AttentionEntry = {
+          plugin,
+          key,
+          ...(source.list === undefined ? {} : { list: source.list }),
+          said: source.said,
+          order: source.order,
+          ...(source.href === undefined ? {} : { href: source.href }),
+          ...(source.tools === undefined ? {} : { tools: [...source.tools] }),
+          ...(source.acts === undefined ? {} : { acts: [...source.acts] }),
+          moved: () => moved,
+          // A READ THAT DIES OR ANSWERS NO LIST OF ITEMS is one notice line: the
+          // list cannot say what waits, which is not "nothing waits". A read
+          // never started, or cut because its plugin is stopping, answers
+          // nothing: that list is leaving.
+          read: (day) => answered(
+            () => Effect.map(Effect.suspend(() => source.read(day)),
+              (reading) => Array.isArray((reading as AttentionReading | undefined)?.items) ? reading : unread(source.said)),
+            unread(source.said),
+            NOTHING_WAITING,
+            "an attention reading",
+          ),
+          ...(whole === undefined ? {} : {
+            whole: (day: string) => answered(() => whole(day), undefined, undefined, "its whole attention list"),
+          }),
+        }
+        yield* sources.claim(key, entry, () => source.list === undefined
+          ? `plugins: "${plugin}" registered a second attention source — a plugin hands in `
+            + "one unnamed list, and the second would silently replace the first; name each list."
+          : `plugins: "${plugin}" registered the attention list "${source.list}" twice — `
+            + "each list's name is used once, and the second would silently replace the first.")
+        return {
+          changed: Effect.sync(() => {
+            if (sources.read().get(key) !== entry) return
+            moved++
+            attentionPulse()
+          }),
+        }
+      }),
+      current: () => {
+        const table = sources.read()
+        if (table !== sortedFrom) {
+          sortedFrom = table
+          sorted = [...table.values()].sort((a, b) => a.order - b.order || rankOf(a.plugin) - rankOf(b.plugin))
+        }
+        return sorted
+      },
+      changes: attentionChanges,
+    }))
 
     // This table reports ownership; Cordis itself refuses duplicate providers.
     const offered = new Map<string, { readonly plugin: string }>()
@@ -2074,10 +2397,10 @@ export const openPlugins = (
       // with no MCP face seats a session with no remaining write rule, which is
       // the state it was already in ({@link PluginsConfig.ticketFor}).
       advertised: (server, tool) => config.advertisedFor?.(server, tool) ?? null,
-      ticket: (forbidden, writer, confined) => config.ticketFor?.(forbidden, writer, confined) ?? NO_TICKET,
+      ticket: (forbidden, writer, about, confined, readOnly) => config.ticketFor?.(forbidden, writer, about, confined, readOnly) ?? NO_TICKET,
     }))
 
-    yield* provide(host, Bundle, () => ({ rank: config.rank ?? (() => 0) }))
+    yield* provide(host, Bundle, () => ({ rank: config.rank ?? (() => 0), current: config.current ?? ((word) => word) }))
 
     // TWO READINGS ABOUT ONE PROVIDER, and the only lookup left in this file.
     // {@link Served} carries the whole of why it is allowed to be one: MCP is a
@@ -2114,6 +2437,24 @@ export const openPlugins = (
     // with the same word.
     yield* provide(host, ConversationsWatch, (plugin, lifetime) => ({
       current: () => readOffered(host, Conversations, plugin, lifetime),
+      // EACH PROVIDER CHANGE, deduplicated at the service boundary by
+      // `serviceChanges`, re-read through the same gate `current()` uses.
+      changes: Stream.map(serviceChanges(host, Conversations), (door) =>
+        door === undefined ? undefined : readOffered(host, Conversations, plugin, lifetime)),
+    }))
+
+    // ...AND THE WATCHING BROKER, for that same reason ({@link WatchingWatch}):
+    // each time the provider changes, the consumer's own subscription to the
+    // new one is taken in the stream's scope, so it ends with the stream or
+    // with the provider, whichever goes first.
+    yield* provide(host, WatchingWatch, (plugin, lifetime) => ({
+      seen: Stream.switchMap(serviceChanges(host, Watching), (door) => {
+        const mine = door === undefined ? undefined : readOffered(host, Watching, plugin, lifetime)
+        return mine === undefined
+          ? Stream.empty
+          : Stream.callback<ConversationSeen>((queue) =>
+            mine.subscribe((event) => Effect.asVoid(Queue.offer(queue, event))))
+      }),
     }))
 
     // ...AND ONE LOCAL-STATE DOOR PER PLUGIN NAME, not per activation. The write chain
@@ -2184,18 +2525,18 @@ export { exposeMapsOf, kindWordOf, NO_TICKET, NOWHERE_TO_WRITE, surfacesOf } fro
 export interface Registering extends ProtocolRegistering {
   /**
    * HOW TO TELL THIS ENGINE WHERE TO COMPACT ITS OWN CONVERSATION — the leg
-   * that opens it at a number of tokens ({@link Compacting.at}), and the
+   * and compaction point for a choice ({@link Compacting.at}), and the
    * variables that would override what decides ({@link Compacting.unset}).
    * Absent for an engine olai cannot tell where to compact, which is then
    * opened as registered.
    *
-   * A STATIC VALUE WITH A PURE FUNCTION IN IT, and that is what lets it cross
+   * A STATIC VALUE WITH PURE FUNCTIONS IN IT, and that is what lets it cross
    * here: it closes over no activation's services, environment or scope, so a
    * chat holding the registration holds no live value of the engine's
    * (`website/docs/architecture/cordis.md`, "Importing a module is not
-   * depending on a plugin"). Whether to send a number, and which, is the
-   * CALLER's — a person's setting, read by whoever opens the session — and the
-   * engine says only how to say it.
+   * depending on a plugin"). Which choice to tell it, and whether to tell it at
+   * all, is the CALLER's — a person's setting, read by whoever opens the
+   * session — and the engine says only how to say it.
    */
   readonly compacting?: Compacting
   /**
@@ -2259,15 +2600,32 @@ export interface Registering extends ProtocolRegistering {
  *  the handshake cannot say. */
 export type MidTurn = "ends"
 
+/** The choice "compact when the model's own window is full", and also
+ *  `compact-at`'s file word for it. */
+export const MODEL_LIMIT = "model-limit"
+
+/** A number of tokens, or {@link MODEL_LIMIT}. */
+export type CompactAt = number | typeof MODEL_LIMIT
+
 /** {@link Registering.compacting}: how one engine is told where to compact. */
 export interface Compacting {
-  /** The leg that opens every session so the agent compacts at `tokens`, in
-   *  place of {@link ProtocolRegistering.leg}. */
-  readonly at: (tokens: number) => Leg
+  /** Answers one choice with both halves — so what is told and what is shown
+   *  cannot be built apart. */
+  readonly at: (choice: CompactAt) => Compaction
   /** The variables that would override what decides, taken from the spawn —
-   *  added to the adapter's own `unset` — whenever the chat decides, whether
-   *  with a number or by leaving it to the agent's own settings. */
+   *  added to the adapter's own `unset` — whenever the chat tells the engine
+   *  where to compact. */
   readonly unset: ReadonlyArray<string>
+}
+
+/** One choice's answer, from {@link Compacting.at}. */
+export interface Compaction {
+  /** The leg that opens every session in place of
+   *  {@link ProtocolRegistering.leg}. */
+  readonly leg: Leg
+  /** The token count at which a session so opened compacts, given the context
+   *  window the agent states. */
+  readonly point: (window: number) => number
 }
 
 /**
@@ -2308,6 +2666,7 @@ export const SERVICES = [
   Served,
   ConfigurationWatch,
   ConversationsWatch,
+  WatchingWatch,
   VaultViews,
   VaultSettings,
   Env,
@@ -2317,6 +2676,7 @@ export const SERVICES = [
   Kinds,
   Surfaces,
   Wakes,
+  Attention,
   Agents,
   AgentFetching,
   Watching,
@@ -2380,6 +2740,11 @@ export type ComposedClaim = import("@olai/format").Claim
  * conflicting kind or overlapping suffix defects without installing anything. */
 export interface FileKinds {
   readonly current: () => ReadonlyMap<string, ComposedClaim>
+  /** The kind whose claim a path falls under, or `null` — the table's own
+   *  answer (`@olai/format`'s `fileKind`): the suffix with its capitals set
+   *  aside, inside the folder a scoped claim names. A row that needs to know
+   *  whose file a path is asks here rather than matching a suffix itself. */
+  readonly kindOf: (path: string) => string | null
   readonly changes: Stream.Stream<void>
   readonly register: (claim: FileClaim) => Effect.Effect<void, never, Scope.Scope>
 }

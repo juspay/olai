@@ -10,20 +10,13 @@
  *
  * ## THE ONE THAT MATTERS MOST
  *
- * "a doorbell does not spend the interruption a person has not spent", below.
- * `begin` withdraws steering from a conversation FOREVER the first time a
- * prompt goes out alongside a running turn — the pinned adapter hangs a steered
- * turn in any session that has once queued one — and `chat.ts` states the cost
- * verbatim: after one message queued, this conversation has no interruption for
- * the rest of its life. A machine spending that on somebody's behalf, silently
- * and permanently, is the defect this whole shape exists to make unreachable,
- * and it is unreachable BY CONSTRUCTION rather than by care: the `turns.busy`
- * re-read sits inside the same permit `turns.open` is only ever called under.
- * The test is what says the construction is still there.
- *
- * Its twin lives in `lifecycle.test.ts` — a person's own mid-turn message DOES
- * withdraw it — because an assertion that a bit stayed `true` is worth only as
- * much as the proof that something can turn it `false`.
+ * "a doorbell's words wait for the turn to end", below. A plugin's sentence
+ * never goes out alongside a running turn: it would sit in the agent's queue
+ * behind a person's turn with nobody having typed it, and a cancel of that
+ * turn would take it too. That is unreachable BY CONSTRUCTION rather than by
+ * care: the `turns.busy` re-read sits inside the same permit `turns.open` is
+ * only ever called under. The test is what says the construction is still
+ * there.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
@@ -50,15 +43,10 @@ const FIXTURE = join(import.meta.dirname, "fixtures", "doorbell-agent.ts")
 
 /**
  * A LEG THAT HOLDS A BUSY PROMPT, with STEERING ADVERTISED and nothing else
- * changed.
- *
- * The latch this pick is mostly about is only readable through
- * `Talking.steers`, which is `advertises.steers && !queuedHere` — so an agent
- * that offers no interruption makes the assertion vacuous whichever way the
- * latch goes. Nothing here ever steers (`send`'s flag is `false` and a doorbell
+ * changed. Nothing here ever steers (`send`'s flag is `false` and a doorbell
  * has no gesture behind it), so the method below is never called: what the leg
- * supplies is the ADVERTISEMENT, which is the input the panel draws its control
- * from.
+ * supplies is the ADVERTISEMENT, which is the input the panel draws its
+ * control from, and the tests below read that the control is still drawn.
  */
 const STEERS: Leg = {
   ...QUEUES,
@@ -134,6 +122,12 @@ const rung = (chat: Panel): ReadonlyArray<UserEntry> =>
   [...chat.entries().values()].flatMap((entry) =>
     entry.kind === "user" && entry.rang !== undefined ? [entry] : []
   )
+
+/** The agent whose turn it is, as the panel publishes it. */
+const talking = (chat: Panel) => {
+  const who = chat.state().talking
+  return who !== null && who.kind === "agent" ? who : null
+}
 
 /** Open a panel over the fixture. `start: false` leaves it with no conversation
  *  at all, which is the third arm's whole premise. */
@@ -584,33 +578,50 @@ describe("a doorbell somebody turned off", () => {
   }, 20_000)
 })
 
-describe("the interruption a person has not spent", () => {
-  test("a doorbell does not spend it, and its words wait for the turn to end", async () => {
+describe("a plugin's words and the interruption", () => {
+  test("a doorbell's words wait for the turn to end, and the interruption stays on offer", async () => {
     const chat = await panel()
     await closing(chat, async () => {
-      const talking = () => {
-        const who = chat.state().talking
-        return who !== null && who.kind === "agent" ? who : null
-      }
-      // The control is on offer: this agent advertises the gesture and nothing
-      // has queued in this conversation.
-      await until("the handshake", () => talking()?.steers === true)
+      // The control is on offer: this agent advertises the gesture.
+      await until("the handshake", () => talking(chat)?.steers === true)
 
       await run(chat.send("wait:1200", [], []))
       await run(chat.doorFor(KOLU).deliver(open(chat), () => RANG))
 
       // BOTH HALVES, and they are one fact seen twice. The words are not in the
       // conversation — so they did not go out alongside the running turn — and
-      // the interruption is still on offer, which is what going out alongside
-      // it would have taken away for the rest of this conversation's life.
+      // the interruption is still on offer.
       expect(rung(chat)).toEqual([])
-      expect(talking()?.steers).toBe(true)
+      expect(talking(chat)?.steers).toBe(true)
 
       await until("the turn boundary", () => rung(chat).length === 1)
-      // ... and it is still on offer after the words have landed, because what
-      // let them in was a turn that had ended.
-      expect(talking()?.steers).toBe(true)
+      // THE DOORBELL'S OWN TURN RUNS NEXT, and while it does the pair is olai's
+      // rather than the agent's — so this reads `steers` only after that turn
+      // has ended, which is the fact the assertion is about. The row and the
+      // working frame arrive together, so "not working" is already the end.
+      await until("the doorbell's turn to end", () => chat.state().status !== "thinking")
+      expect(talking(chat)?.steers).toBe(true)
       expect(rung(chat)[0]?.queued).toBeUndefined()
+    })
+  }, 25_000)
+
+  test("a message that waited for a plugin's turn leaves the interruption on offer", async () => {
+    const chat = await panel()
+    await closing(chat, async () => {
+      await until("the handshake", () => talking(chat)?.steers === true)
+      // THE PLUGIN'S TURN IS OLAI'S, and it does not end by itself: the cancel
+      // ends it, and the person's words are waiting behind it.
+      await run(chat.doorFor(KOLU).deliver(open(chat), () => "wait:600000"))
+      await until("the plugin's turn", () => chat.state().status === "thinking")
+      await run(chat.send("wait:600000", [], []))
+      await until("the person's message to be waiting", () =>
+        [...chat.entries().values()].some((entry) =>
+          entry.kind === "user" && entry.text === "wait:600000" && entry.queued === true))
+      await run(chat.cancel)
+      await until("the person's turn", () => chat.personTurn())
+      // STILL ON OFFER, during the person's turn: the words waited here rather
+      // than going alongside a running turn, so the agent never held one.
+      expect(talking(chat)?.steers).toBe(true)
     })
   }, 25_000)
 })

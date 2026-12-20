@@ -18,6 +18,7 @@ import {
   POLL_TIMEOUT,
   SIDEBAR_BODY,
 } from "@olai/tests/harness/world.ts";
+import type { ElementHandle } from "@olai/tests/harness/playwright.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
@@ -25,7 +26,10 @@ import { TESTID } from "../../src/testids.ts";
 const BAR = selector(TESTID.thumbs);
 const CHATS = selector(PLUGIN_TESTID.thumbChats);
 const ROSTER = selector(PLUGIN_TESTID.agentRoster);
-const AGENDA_PAGE = selector(PLUGIN_TESTID.agendaPage);
+const NOW_PAGE = selector(PLUGIN_TESTID.nowPage);
+
+/** What the frame reserves under every page for the bar, as it RESOLVES. */
+const reserved = (world: OlaiWorld): Promise<number> => world.lengthOf("var(--height-bottom-chrome, 0px)");
 
 /** A door, by the word under its icon — the one thing a person reads. */
 const thumb = (world: OlaiWorld, label: string) =>
@@ -39,8 +43,54 @@ Then("the thumb bar holds {string}", async function (this: OlaiWorld, labels: st
   assert.deepStrictEqual(doors, labels.split(" "), "the bar's doors, left to right");
 });
 
+/** ...and with no bar the page keeps no room for one: the frame's own reading
+ *  of the bar (`../../src/layout/live.ts`'s `thumbBar`) is what both the bar
+ *  and `--height-bottom-chrome` follow, so they go together. */
 Then("there is no thumb bar", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(BAR).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+  await this.wholeWindow().locator(BAR).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => await reserved(this) === 0, "the frame to reserve nothing under the page");
+});
+
+/** The bar on the page now, and its first door, held as elements so a later
+ *  step can ask whether they are still the ones on the page. */
+const noted = new WeakMap<OlaiWorld, { bar: ElementHandle; door: ElementHandle }>();
+
+When("I note which thumb bar is drawn", async function (this: OlaiWorld) {
+  const bar = await this.wholeWindow().locator(BAR).elementHandle({ timeout: POLL_TIMEOUT });
+  const door = await this.wholeWindow().locator(`${BAR} > *`).first().elementHandle({ timeout: POLL_TIMEOUT });
+  assert.ok(bar !== null && door !== null, "no thumb bar to note");
+  noted.set(this, { bar, door });
+});
+
+/** THE SAME ELEMENTS, still on the page: shown again rather than built again. */
+Then("the thumb bar is the one drawn before the keyboard went up", async function (this: OlaiWorld) {
+  const held = noted.get(this) ?? assert.fail("no thumb bar was noted");
+  const now = await this.wholeWindow().locator(BAR).elementHandle({ timeout: POLL_TIMEOUT });
+  assert.ok(now !== null, "no thumb bar is drawn");
+  assert.ok(await held.bar.evaluate((was, is) => was === is && was.isConnected, now), "the thumb bar was built again");
+  assert.ok(await held.door.evaluate((was) => was.isConnected), "a door in the thumb bar was built again");
+});
+
+/** A HIDDEN BAR IS OUT OF EVERY REACH: not laid out, no door in the tab order,
+ *  and nothing of it in the tree a screen reader reads. */
+Then("the thumb bar is out of reach of the keyboard and a screen reader", async function (this: OlaiWorld) {
+  const bar = this.wholeWindow().locator(BAR);
+  assert.strictEqual(await bar.count(), 1, "the thumb bar left the page rather than being hidden");
+  assert.strictEqual(await bar.isVisible(), false, "the thumb bar is still drawn");
+  const reach = await bar.evaluate((nav) => ({
+    focusable: [...nav.querySelectorAll<HTMLElement>("a[href], button, [tabindex]")].filter((one) => one.checkVisibility()).length,
+  }));
+  assert.strictEqual(reach.focusable, 0, "a door in the hidden bar can still be reached");
+  const tree = await this.wholeWindow().getByRole("navigation", { name: "Quick access" }).count();
+  assert.strictEqual(tree, 0, "the hidden bar is still in the tree a screen reader reads");
+});
+
+/** The bar is drawn, at the foot of the screen, and the page keeps its room. */
+Then("the thumb bar is drawn", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(BAR).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const bar = await this.box(this.wholeWindow().locator(BAR), "the thumb bar");
+  await this.waitUntil(async () => Math.abs(await reserved(this) - bar.height) <= 1,
+    "the frame to reserve the thumb bar's height under the page");
 });
 
 /** A finger's height (the 44px both platforms print), pinned to the foot of
@@ -66,17 +116,9 @@ Then("the thumb bar is a finger's height at the foot of the screen", async funct
  *  `var()` reference, and what matters is what it RESOLVES to. */
 Then("the frame reserves the thumb bar's height under the page", async function (this: OlaiWorld) {
   const bar = await this.box(this.wholeWindow().locator(BAR), "the thumb bar");
-  const reserved = await this.page.evaluate(() => {
-    const probe = document.createElement("div");
-    probe.style.height = "var(--height-bottom-chrome, 0px)";
-    probe.style.position = "absolute";
-    document.body.append(probe);
-    const height = probe.getBoundingClientRect().height;
-    probe.remove();
-    return height;
-  });
-  assert.ok(Math.abs(reserved - bar.height) <= 1,
-    `the frame reserves ${Math.round(reserved)}px under the page for a bar ${Math.round(bar.height)}px tall`);
+  const room = await reserved(this);
+  assert.ok(Math.abs(room - bar.height) <= 1,
+    `the frame reserves ${Math.round(room)}px under the page for a bar ${Math.round(bar.height)}px tall`);
 });
 
 When("I tap the thumb {string}", async function (this: OlaiWorld, label: string) {
@@ -98,8 +140,10 @@ Then("no thumb is current", async function (this: OlaiWorld) {
   assert.strictEqual(await this.wholeWindow().locator(`${BAR} [aria-current="page"]`).count(), 0, "a thumb is lit on a page none of them opens");
 });
 
-Then("the agenda page is open", async function (this: OlaiWorld) {
-  await this.wholeWindow().locator(AGENDA_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+/** The Now page, which is where what is owed is drawn since the Agenda page
+ *  was retired — the thumb beside **Today** is the **Now** button now. */
+Then("the Now page is open from the bar", async function (this: OlaiWorld) {
+  await this.wholeWindow().locator(NOW_PAGE).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 
 /** The badge is `data-waiting`, the count of conversations that need a person
@@ -151,4 +195,15 @@ When("I type {string} into the palette box", async function (this: OlaiWorld, te
 When("I press {string} in the palette", async function (this: OlaiWorld, key: string) {
   await this.wholeWindow().locator(PALETTE_INPUT).press(key);
   await keysSettled(this);
+});
+
+/** A LINE OF ROOM at the foot of the page, and nothing for a bar: what a
+ *  desktop keeps whether or not anything is being typed. */
+Then("the page keeps a line of room at its foot", async function (this: OlaiWorld) {
+  const kept = {
+    tall: await this.lengthOf("var(--clearance)"),
+    rem: await this.page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)),
+  };
+  assert.ok(Math.abs(kept.tall - kept.rem) <= 1, `the page keeps ${JSON.stringify(kept)} at its foot`);
+  assert.strictEqual(await reserved(this), 0, "a desktop reserves room for a bar of buttons");
 });

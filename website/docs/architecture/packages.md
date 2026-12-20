@@ -55,7 +55,7 @@ How the parts fit together while olai runs is in [overview.md](overview.md); the
 <details>
 <summary>Every plugin package, and what it is</summary>
 
-Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`, and a page of its own under `../plugins/`. `mail` and `xyne-spaces` stay off until the served directory's settings turn them on, and the four test fixtures stay off outside the test profile.
+Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`, and a page of its own under `../plugins/`. `google` and `xyne-spaces` stay off until the served directory's settings turn them on, and the four test fixtures stay off outside the test profile.
 
 | Plugin | What it is |
 | --- | --- |
@@ -77,7 +77,7 @@ Each is a package under `packages/plugins/`, a row in `packages/bundle/olai.yml`
 | `kolu` | Working with kolu: its terminals, the live pane, the feed of events, and sending those events into a conversation. |
 | `layout` | The app frame: the sidebar column, the header and its health dot, banners and the places a file viewer draws in. |
 | `link-preview` | A read-only preview of a link that points at something in the served directory. |
-| `mail` | Working with Gmail: connecting an account, and reading and filing mail from a conversation. |
+| `google` | Working with Google: connecting an account once, and the calendar, mail and files an agent reads and changes through Google's tool servers. |
 | `markdown` | Documents: editing them, their frontmatter and their headings. |
 | `mcp` | The `/mcp` address: the protocol server, the tools it offers and the tickets a session needs. |
 | `navigation` | Addresses, history, which pane has focus, and the command palette. |
@@ -134,7 +134,7 @@ SolidJS 2 draws the pages, and Tailwind 4 styles them, with utility classes writ
 
 ### Nix
 
-A flake, npins and a justfile. The pinned sources are `kolu`, `nixpkgs`, `oss-olai`, `cordis`, `odu`, `fenix`, `himalaya`, `pimalaya`, `agent-distro` and `osfacts`, and `just update-pins` moves them to newer versions. The `@kolu/*` packages are copied in as source from the Nix store.
+A flake, npins and a justfile. The pinned sources are `kolu`, `nixpkgs`, `oss-olai`, `cordis`, `odu`, `agent-distro` and `osfacts`, and `just update-pins` moves them to newer versions. The `@kolu/*` packages are copied in as source from the Nix store.
 
 - `oss-olai` is a directory of real files rather than code: four test runs read it at the path `OSS_OLAI_VAULT` gives, and throw an error naming that variable when it is unset.
 - The build is two derivations. `olai-deps` is what `bun install` makes, and depends on the manifests and `bun.lock` alone. `olai-base` is the source tree with a `node_modules` of symlinks into that, plus the sources copied in from the Nix store, the generated catalogues and the browser bundle. A commit that touches no manifest rebuilds only the second.

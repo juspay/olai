@@ -3,5 +3,10 @@
     "src/codec.ts": 1,
     "src/probe.ts": 4,
     "src/store.ts": 5
+  },
+  "//now": "The time word (a variable or Date.now()), never the Now plugin.",
+  "now": {
+    "src/store.ts": 5,
+    "src/vintage.ts": 3
   }
 }

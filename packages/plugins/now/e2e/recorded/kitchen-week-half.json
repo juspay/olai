@@ -1,0 +1,6 @@
+[
+  { "widget": "headline", "args": { "text": "Ordering the worktop today unblocks the kitchen before the joiner starts." } },
+  { "widget": "focus", "args": { "label": "order the worktop", "why": "Three days late, and nothing else waits on it." } },
+  { "widget": "list", "args": { "title": "For the kitchen", "items": [{ "label": "measure the alcove", "why": "Today, while the room is empty." }], "width": "half" } },
+  { "widget": "tally", "args": { "tiles": [{ "source": "Agenda", "title": "due or late" }, { "title": "kitchen", "labels": ["order the worktop", "measure the alcove"] }], "width": "half" } }
+]

@@ -57,30 +57,32 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 317 features and 2512 Gherkin `Scenario`/`Scenario Outline` entries, which cucumber runs as about 2680 scenarios: 64 of the entries are outlines, and their examples expand to 232. It is 143 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 299 of the 317 and 132 of the 143, with 18 features and 11 step files left here as the app's own:
+This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entries, 78 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 353 of the 374 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
-| `chat` | 70 | 645 | | `plugin-inspector` | 4 | 33 |
-| `outlines` | 65 | 578 | | `vault` | 5 | 31 |
-| `navigation` | 15 | 145 | | `codex` | 4 | 26 |
-| `markdown` | 13 | 130 | | `layout` | 6 | 24 |
-| `journal` | 9 | 94 | | `kolu` | 3 | 24 |
-| `vault-plugins` | 11 | 79 | | `theme` | 4 | 23 |
-| *the app itself* | 18 | 77 | | `trash` | 3 | 21 |
-| `tabs` | 13 | 76 | | `claude` | 3 | 19 |
-| `files` | 8 | 64 | | `settings` | 4 | 18 |
-| `hypertext` | 1 | 50 | | `browsing` | 2 | 16 |
-| `git` | 9 | 41 | | `odu` | 1 | 11 |
-| `preferences` | 5 | 41 | | `sidebar` | 2 | 10 |
-| `mail` | 3 | 40 | | `antigravity` | 1 | 10 |
-| `hledger` | 7 | 38 | | `identity` | 2 | 9 |
-| `search` | 8 | 36 | | `omp` | 1 | 3 |
-| `link-preview` | 2 | 35 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
+| `chat` | 85 | 845 | | `plugin-inspector` | 4 | 33 |
+| `outlines` | 65 | 597 | | `search` | 9 | 32 |
+| `navigation` | 16 | 192 | | `vault` | 5 | 31 |
+| `markdown` | 19 | 183 | | `codex` | 6 | 30 |
+| `journal` | 9 | 106 | | `agent-distro` | 8 | 25 |
+| *the app itself* | 21 | 101 | | `kolu` | 3 | 24 |
+| `vault-plugins` | 11 | 84 | | `theme` | 4 | 24 |
+| `now` | 15 | 83 | | `trash` | 3 | 22 |
+| `tabs` | 13 | 80 | | `settings` | 4 | 18 |
+| `google` | 10 | 74 | | `sidebar` | 3 | 16 |
+| `files` | 9 | 67 | | `browsing` | 2 | 16 |
+| `hypertext` | 1 | 50 | | `capture` | 3 | 12 |
+| `link-preview` | 2 | 45 | | `odu` | 1 | 11 |
+| `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
+| `git` | 9 | 41 | | `identity` | 2 | 9 |
+| `claude` | 5 | 39 | | `youtube` | 1 | 5 |
+| `hledger` | 7 | 38 | | `omp` | 1 | 3 |
+| `layout` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
 
-1388 of the 1699 entries run under a scratch copy. 37 features carry `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
+At the 2026-08-19 audit, 1401 of the then 1712 entries ran under a scratch copy. 37 features carried `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
 
 A 2026-08-19 audit cut ~160 that did not earn the browser; the grammar, the destination refusals, the trash wording, the install fetch and the rest of that list live in the unit suites now. Four browser-only claims the first cut left unpinned (anchor jump, sidebar inner scroll, same-page never-inside-itself, a preview's height after a late picture) are back. The second doorbell (2026-08-31) is the latest movement in both directions, and it moved a whole FILE as well as its scenarios. `the_feed_shows_its_mutes.feature` is `the_feed_opens_its_config.feature` now and lost half of itself: four of its eight scenarios went with the mute list the drawer's foot used to name, and a fifth — the one pinning what a config that muted nobody said — is a knobs scenario under a new title, since the `kolu` node in `_olai/Settings.olai` keeps the watch knobs and a conversation's wake FILTER FILE is the silence control. What the renamed file still holds is the WRENCH and its four states, which is the whole of what the foot is about once the mutes line is gone. Coming the other way, `the_doorbell_rings.feature` arrived carrying ONE scenario, which is all the doorbell earns here: what a filter file claims, what a wake MEANS and what the sentence says are pure functions over a parsed vault (`olai-plugin-kolu`'s `doorbell.test.ts`) and the three delivery arms run through a real chat against a real subprocess agent (`olai-plugin-chat`'s `deliveries.test.ts`), so what is left for a browser is the mechanics alone — a sentence nobody typed landing in the transcript, wearing a face that is not the person's, without the composer they were half way through typing in moving under them. Net: one feature more than before, and the census above counts both.
 
@@ -208,7 +210,7 @@ Which server the suite drives is two decisions, not one — **who owns the proce
 | `OLAI_E2E_SOLID_FINDINGS` | A file every Solid finding of the run is appended to, one JSON line each with its scenario. Unset, nothing is written. |
 | `CUCUMBER_SHARD` | Cucumber's native one-based `<index>/<total>` scenario shard. The `e2e` leg (`scripts/e2e.sh`) derives it from Odu's zero-based `ODU_SHARD_INDEX` and actual `ODU_SHARD_TOTAL`; ordinary `just e2e` runs leave it unset. |
 
-Playwright's browsers come from the Nix store via `PLAYWRIGHT_BROWSERS_PATH`, which `.#e2e` sets. The npm `playwright` version is pinned to the Nix `playwright-driver`'s (1.61.1) because the driver refuses a browser build it was not compiled against; the two move together or not at all.
+Playwright's browsers come from the Nix store via `PLAYWRIGHT_BROWSERS_PATH`, which `.#e2e` sets. The npm `playwright` version is pinned to the Nix `playwright-driver`'s (1.64.1) because the driver refuses a browser build it was not compiled against; the two move together or not at all.
 
 ## Watching it happen
 
@@ -278,13 +280,13 @@ cd packages/tests
 bash panel-live.sh
 ```
 
-`panel-live.ts` / `panel-live.sh` are the fifth driver, and the one a PIN BUMP is not finished without. Both it and `node-live.sh` take the Claude Code to drive from `CLAUDE` and stop at once with one sentence when it is unset — nothing is taken off `PATH`. `tasks.ts` above drives the adapter with no olai in it because what it measures is somebody else's process; this one measures the half that answer cannot reach — what the PANEL does with what the adapter sends. It opens the app, sends real turns, and asserts the behaviours the panel is steered through: sending and its answer, the model line and the context fraction, the interrupt while a conversation may still have one, the queue and the withdrawal that follows it, cancel, a background task's clock and its death notice with the harness's own word on it, a subagent's rail and the shelf its calls are read in, and the list of stored conversations.
+`panel-live.ts` / `panel-live.sh` are the fifth driver, and the one a PIN BUMP is not finished without. Both it and `node-live.sh` take the Claude Code to drive from `CLAUDE` and stop at once with one sentence when it is unset — nothing is taken off `PATH`. `tasks.ts` above drives the adapter with no olai in it because what it measures is somebody else's process; this one measures the half that answer cannot reach — what the PANEL does with what the adapter sends. It opens the app, sends real turns, and asserts the behaviours the panel is steered through: sending and its answer, the model line and the context fraction, the interrupt, the queue and the interrupt still on offer after it, cancel, a background task's clock and its death notice with the harness's own word on it, a subagent's rail and the shelf its calls are read in, and the list of stored conversations.
 
 The driver presses the sidebar's **New chat** `+`, takes the default place in the palette, chooses Claude and sends the first message to start a session. Its final stored-history check starts a fresh session, waits for the session id to change, and reads the previous conversation in the node's history picker; the retired chat toggle and unassigned-list panel are no longer its entry points.
 
 The reason it exists rather than being a scenario is the same reason `tasks.ts` does, one layer up: every scenario in `features/` drives a SCRIPTED agent, because a turn has to be deterministic before it can be asserted — and the cost of that discipline is that no scenario has ever seen the real adapter. A pin bump is exactly when that bill comes due, and this is what pays it.
 
-ORDER IS THE DRIVER'S OWN SUBJECT and not a convenience. The interrupt is asserted before anything has queued and before any `Monitor` has been armed: both histories prevented earlier adapters from settling a steered turn, and changing the order is how the second trigger was found. The Monitor-history hang did not reproduce on 0.81.2 with liveness uncontrolled; see the [steering-history table](https://github.com/juspay/kolu/blob/master/packages/acp-claude/adapter/patches/README.md#steering-history-measurements) for the measurements and their limits. The driver keeps this precautionary order because the queued-turn trigger and a controlled live/dead Monitor comparison have not been remeasured.
+THE ORDER: the interrupt, then a queued message, then the interrupt still on offer. Earlier adapters could not settle a steered turn in a session that had queued a message or armed a `Monitor`; on the pinned adapter no try hung, and the [steering-history table](https://github.com/juspay/kolu/blob/master/packages/acp-claude/adapter/patches/README.md#steering-history-measurements) has the measurements. The driver keeps this order so its claim after the queue is made in a session that has really queued.
 
 ## Measuring what a session costs the wire
 
@@ -387,6 +389,8 @@ OLAI_TEST_SLOW=20 bun run test packages/plugins/outlines/e2e/features/zoom_and_n
 ```
 
 **And a third question, which neither of those can ask: what does the PAGE lose when the page is slow?** `OLAI_TEST_SLOW` is Chromium's own CPU throttle, and it slows the renderer alone — the server, the harness and the wire keep full speed. That is what makes it a load *simulator* rather than a load test, and it is exactly the right instrument for a race between what the page does and what the page is asked about, because it widens that window and nothing else. It is also the only one of the three a REVIEWER can re-run: `BUSY=48` needs a box to spare and thirty runs to say anything, while the scroll-restore race this arrived with went 1/30 green at `=20` and 30/30 green after the fix, on the same laptop, in a quarter of an hour each way. A number a reviewer can reproduce is worth more than a number they have to believe.
+
+**And the hold that outlasts a connection check, without waiting for one.** A scenario that holds a tab's socket can run the tab's clock ahead instead of waiting out the check: `this browser tab's clock can be run ahead`, before the first page opens, puts the page's timers on Playwright's clock (still at real speed), and `the tab's connection check comes due` runs it one check interval ahead, waits until the route has seen the tab's next `system/live` request and its answer, then runs it past the check's deadline. Both numbers are the framework's own (`DEFAULT_HEARTBEAT_INTERVAL_MS`, `DEFAULT_HEARTBEAT_TIMEOUT_MS`). Under a hold of updates the check is answered and nothing happens; under a silent socket the tab replaces it, and `the tab replaces its silent socket` waits for that from the route's side. `draft_handoff.feature` uses both, in about a second of real time each: under a hold of updates the save waiting for its answer is answered on the same socket; under a silent socket the save is cut by the reconnect, and the page makes it again, with the same press, on the new one.
 
 ## Fixture corpora
 
@@ -597,7 +601,7 @@ The `ime_confirmation` feature uses Chromium’s `Input.imeSetComposition` and n
 
 ## Waiting, which is the whole of being honest under load
 
-This suite runs parallel, on machines that are also doing something else, so every assertion in it is a race unless it was written not to be. A run on a saturated box is the only way to find out — `sh underload.sh` is that run, and it counts what it dropped rather than leaving five logs to read — and there are exactly six ways to get it wrong. All six are green on an idle laptop.
+This suite runs parallel, on machines that are also doing something else, so every assertion in it is a race unless it was written not to be. A run on a saturated box is the only way to find out — `sh underload.sh` is that run, and it counts what it dropped rather than leaving five logs to read — and there are exactly seven ways to get it wrong. All seven are green on an idle laptop.
 
 **A value read on its way to its final one.** Most assertions here WAIT: they poll until the page or the file says the thing, and fail saying what they were waiting for. The ones that cannot are the NEGATIVES, and a negative is two different steps that read almost the same:
 
@@ -638,6 +642,14 @@ that actual affordance; `world.settle()` remains available to scenarios that
 intentionally inspect connecting or fault states. The held-reconnect case in
 `palette_startup.feature` checks that opening stays pending behind the dialog,
 then spends the first shortcut and verifies its command writes the file.
+
+A first paint that never comes fails on its time limit, and the locator it
+waited for is not the reason. So the error carries the page's own account
+(`world.whatThePageHad`): whether `#root` is empty, the host's "olai couldn't
+start" notice if it is up, the connection card if the frame is drawn, the
+requests still unanswered or refused, and the last browser connection-diary
+lines the server logged since the scenario began. `shell_rows.feature` asks for the same
+account directly from a page whose boot answer was refused.
 
 For cross-tab plugin changes, the controlling tab's switch is not a receipt
 that the editing tab has applied the change. `feature_plugin_lifetimes.feature`
@@ -686,7 +698,9 @@ Both were measured under load, and both failed fifteen seconds later on a file t
 
 **A search asserted before the query it typed has been answered.** The shortlist, the filter bar, the ⌘K palette and the `@` list all publish `data-asked` — which query the rows on screen answer. `support/shortlist.ts` waits on it. A negative (`the palette lists no document`) that held after one frame was reading the previous query's rows.
 
-None of the six mistakes is fixed by a longer timeout, and a step that needed one was asking the wrong question. This one is the sharpest case: the gesture was *lost*, so the fifteen seconds are the budget and not the latency, and a minute would fail the same way.
+**A hold that starved the connection check.** A scenario that holds a tab's updates means "the answers are late", and the tab is checking all the while whether the connection is there: a `Request` ending in `system/live` every fifteen seconds, given up on ten seconds after it goes unanswered (`@kolu/surface`'s `heartbeat.ts`). A hold that queued the answer to that check as well turned a late answer into a reconnect once the hold outlasted one check — which is exactly what a slow machine does to a hold — and every call in flight was cut: `draft_handoff.feature`'s save came back as *the connection this call was on went before the server answered it*, the caret went back to the old draft, and the text typed for the clicked row landed in the wrong one. `support/wire_hold.ts` is the one owner of the hold now, and it says which of two things a scenario means. `I hold incoming updates to the original browser tab` holds everything but the `Pong` and the answers to the check, so a hold of any length is a slow tab; `this tab's socket stops answering` holds everything, which is the half-open link `the_wire_recovers.feature` and `the_link_diary.feature` are about. Two narrower shapes take a predicate a row's own step supplies over the tab's `Request` frames (tag and payload): the answers to the requests it accepts wait for the release, by request id, while every other frame arrives when it does; or the next request it accepts is kept from the server altogether, which is a save the server never heard.
+
+None of the seven mistakes is fixed by a longer timeout, and a step that needed one was asking the wrong question. This one is the sharpest case: the gesture was *lost*, so the fifteen seconds are the budget and not the latency, and a minute would fail the same way.
 
 **What the first four were worth, measured** (2026-08-16, 32-core box, five suites at once, six rounds each — thirty full runs both sides; the fifth, a search asserted before `data-asked`, is this file's 2026-08-24 addition, and the sixth, a press rescued by a scroll, its 2026-08-25 one):
 
@@ -768,7 +782,7 @@ nothing for Cucumber's import of it to start.
 
 `@fetch:<engine>` (repeatable, or a comma list) is how a scenario gets an engine DOWNLOADED rather than handed over. olai looks for an agent on no `PATH` at all: an engine's own variable (`OLAI_CLAUDE`, `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI`) is a copy of the person's own, the empty string is that engine switched off, and NOT SET means olai fetches agent-distro's copy on first use. The tag is the third of those: the harness deletes that engine's variable from the child, and points the server at a stand-in index of its own.
 
-That index is the agent downloads row's own (`olai-plugin-agent-distro/testlib`, which the harness imports the way it imports kolu's padi and mail's himalaya: what agent-distro publishes, and the variables a serve reads it through, are that row's statements and not this package's). The harness owns its LIFETIME — one HTTP server per worker, started on the first scenario that fetches and closed with the run, reset for each such scenario. It serves `latest/<system>/<harness>.json` for each harness it has an entry for and 404 for the rest, over store paths it built itself: `<tmp>/<harness>-<n>/bin/<harness>`, a short `sh` script that exports `OLAI_FAKE_COPY=<n>` and execs that engine's scripted fake, added to this machine's store with `nix-store --add` (the e2e dev shell has nix). Nothing is ever copied from a cache — Nix's warm check finds the path already valid — so the cache the server is handed is an un-routable loopback port, and a download that reached for one would fail loudly rather than quietly talk to the real agent-distro.
+That index is the agent downloads row's own (`olai-plugin-agent-distro/testlib`, which the harness imports the way it imports kolu's padi and google's fake Google: what agent-distro publishes, and the variables a serve reads it through, are that row's statements and not this package's). The harness owns its LIFETIME — one HTTP server per worker, started on the first scenario that fetches and closed with the run, reset for each such scenario. It serves `latest/<system>/<harness>.json` for each harness it has an entry for and 404 for the rest, over store paths it built itself: `<tmp>/<harness>-<n>/bin/<harness>`, a short `sh` script that exports `OLAI_FAKE_COPY=<n>` and execs that engine's scripted fake, added to this machine's store with `nix-store --add` (the e2e dev shell has nix). Nothing is ever copied from a cache — Nix's warm check finds the path already valid — so the cache the server is handed is an un-routable loopback port, and a download that reached for one would fail loudly rather than quietly talk to the real agent-distro.
 
 What a step can then do, through the world: `publishAgentCopy(harness, n)` points the entry at a different copy (what a newer agent-distro run makes true), with an optional third argument for how that copy behaves when it is CHECKED — `"refuses"` is a copy that downloads, prints its version and will not answer `initialize`, `"slow"` is one that answers late enough for the *checking* line to be read, and both export `OLAI_FAKE_ANSWERS` into the engine's fake beside `OLAI_FAKE_COPY`. `agentIndexUnreachable(harness)` / `agentIndexReachable(harness)` make the index answer 503 for one harness and then answer again; `agentIndexPublishesNothing(harness)` makes it answer 404, the machine agent-distro builds nothing for; `agentIndexSlow(harness, ms)` makes it sit on its answer, which is the one step a real download spends most of its time in; and `agentIndexAsked(harness)` is how many times this server went to the index, which is what tells one download shared by two conversations from two downloads that both happened to work. Which copy a conversation is running is a question a scenario can ASK: every fake answers a prompt carrying `which copy` with `copy: <OLAI_FAKE_COPY or "none">`.
 

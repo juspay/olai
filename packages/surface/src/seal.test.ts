@@ -2,7 +2,7 @@
  *  built out of, and the value a request's `Host` header carries. */
 
 import { TEST_CLAIMS } from "@olai/format/testlib"
-const FILE_EXTS = [...TEST_CLAIMS.byExt.keys()]
+const FILE_EXTS = [...TEST_CLAIMS.folded.keys()]
 const SEAL = seal(FILE_EXTS)
 import { expect, test } from "bun:test"
 
@@ -378,6 +378,56 @@ const PRESSES: ReadonlyArray<Press> = BOTH.flatMap((defaultPrevented) =>
     )
   )
 )
+
+/**
+ * A LINK TO A FILE WITH A PAGE IS FORWARDED WHATEVER CAPITALS ITS SUFFIX IS
+ * WRITTEN IN. The handler is handed the table's suffixes, which are in lower
+ * case, and a link to `UPPER.MD` is still a link to a document — so it has to
+ * put the PATH in lower case to ask. RUN, like the resize below, because a
+ * handler that compared as written would pass every reading of its text.
+ */
+test("a click on a link to a claimed file is forwarded in any capitals", () => {
+  const [script] = scriptsIn(SEAL)
+  const said: unknown[] = []
+  const listeners = new Map<string, Array<(event: unknown) => void>>()
+  const frame = {
+    parent: { postMessage: (message: unknown) => said.push(message) },
+    document: {
+      documentElement: { offsetHeight: 1550 },
+      body: { scrollHeight: 1550 },
+      getElementById: () => null,
+    },
+    location: { hash: "", protocol: "http:", host: HOST },
+    addEventListener: (kind: string, run: (event: unknown) => void) => listeners.set(kind, [...(listeners.get(kind) ?? []), run]),
+    ResizeObserver: class {
+      observe() {}
+    },
+  }
+  new Function(...Object.keys(frame), script!)(...Object.values(frame))
+
+  /** What the app hears for one plain click on a link to `href`. */
+  const clicked = (href: string): ReadonlyArray<unknown> => {
+    said.length = 0
+    const link = {
+      href,
+      target: "",
+      getAttribute: () => href,
+      hasAttribute: () => false,
+      getBoundingClientRect: () => ({ x: 1, y: 2, width: 30, height: 20 }),
+    }
+    const press: Press = { defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }
+    for (const run of listeners.get("click") ?? []) run({ ...press, target: { closest: () => link }, preventDefault: () => {} })
+    return said.map(heard)
+  }
+  const media = (file: string): string => `http://${HOST}${mediaHref(file)}`
+
+  expect(clicked(media("notes/second.md"))).toMatchObject([{ kind: "link", href: "/notes/second.md", intent: "go" }])
+  expect(clicked(media("notes/UPPER.MD"))).toMatchObject([{ kind: "link", href: "/notes/UPPER.MD", intent: "go" }])
+  expect(clicked(media("notes/Page.Html"))).toMatchObject([{ kind: "link", href: "/notes/Page.Html", intent: "go" }])
+  // A media path the table has no page for is the frame's own business.
+  expect(clicked(media("notes/print.css"))).toEqual([])
+  expect(clicked(media("notes/PRINT.CSS"))).toEqual([])
+})
 
 test("the press rule the seal ships is the press rule this app applies", () => {
   // A BARE `return` is what the handler does with a press it refuses, so what

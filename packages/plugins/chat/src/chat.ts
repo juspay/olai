@@ -70,8 +70,10 @@
  *     message that only meant to be next in line was tearing down whatever the
  *     agent was doing — a `/compact`, most visibly, which died with an aborted
  *     request every time (`compact-lost-to-steer`, the human's screenshot).
- *     So steering is the gesture somebody makes ON PURPOSE now, and this file
- *     never learns what the agent is busy with.
+ *     That was the adapter of the time: since 0.117.0 a steer is taken in at
+ *     the turn's next step and aborts nothing. So steering is the gesture
+ *     somebody makes ON PURPOSE now, and this file never learns what the agent
+ *     is busy with.
  *   - **a message the agent has not started on says so, on its own row**
  *     (`queued`), and stops saying it when the turns in front of it end. That
  *     is this end's own fact about its own turns, not a claim about the agent's
@@ -92,10 +94,10 @@
  *     landed — so the whole path from browser to agent stays a string, and the
  *     one place that knows otherwise is the module that owns that directory.
  */
-import type { Advertised, HarnessStep, ToolServer } from "@olai/plugin-api/services"
+import { type Advertised, type CompactAt, type Compaction, type HarnessStep, type ToolServer } from "@olai/plugin-api/services"
 
 import { type Attached, type AttachChunk, CHAT_OFF, type ChatEntry, type ChatState, type Wake, type NodeContext, type Listed, type Talking } from "olai-plugin-chat/wire"
-import type { PlanStep } from "@kolu/acp/wire"
+import type { PlanStep, Usage } from "@kolu/acp/wire"
 
 import { type OpFailure } from "@olai/format"
 import { type AskAnswer } from "@kolu/acp/wire"
@@ -202,19 +204,6 @@ export const SLOTS = 32
  * list is its bound.
  */
 const CONVERSATIONS = 32
-
-/**
- * {@link PanelOptions.compactAt}'s word for "the chat decides, with no
- * number": the session opens with nothing about compaction, and only the
- * variables that would override the agent's own settings are taken from the
- * spawn. It is also `compact-at`'s file word for it (`./settings.ts`), so THE
- * ONE SPELLING lives with the option that reads it; {@link openingOf} tells it
- * from a number by type.
- */
-export const MODEL_LIMIT = "model-limit"
-
-/** Where a chat's agents compact: a number of tokens, or {@link MODEL_LIMIT}. */
-export type CompactAt = number | typeof MODEL_LIMIT
 
 /** Everything one conversation needs. Pooling, eviction and per-node
  * credentials belong to the scheduler above this constructor. */
@@ -385,16 +374,16 @@ export interface PanelOptions {
   readonly remindEvery?: number
   /**
    * WHERE THIS CHAT'S AGENTS COMPACT THEIR OWN CONVERSATION — a number of
-   * tokens of context, or `model-limit` for the agent's own settings
+   * tokens of context, or `model-limit` for the model's own window
    * (`./settings.ts`'s `auto-compact` and `compact-at`, as `compactingPolicy`
    * decodes them) — handed in, like {@link remindEvery}, by the composition
    * root that read the settings.
    *
-   * Read at each bring-up: an engine whose registration can be told
-   * (`Installed.compacting`) is opened with the leg it answers for a number,
-   * or its registered leg for `model-limit`, and with the extra `unset` it
-   * names either way. `null` — or absent — tells no engine anything, and an
-   * engine that cannot be told is opened as registered either way.
+   * Read at each bring-up: every choice is the engine's own answer for an
+   * engine whose registration can be told (`Installed.compacting`), and with
+   * the extra `unset` it names. `null` — or absent — opens the row as
+   * registered and tells no engine anything, and an engine that cannot be told
+   * is opened as registered either way.
    */
   readonly compactAt?: CompactAt | null
   /** Publish the state cell. Called on every change; the surface dedups. */
@@ -555,6 +544,18 @@ export interface Panel {
      * conversation through core's `conversations` key.
      */
     preamble?: ReadonlyArray<string>,
+    /**
+     * WHOSE MESSAGE THIS IS — absent is the person's own send from a browser,
+     * and a plugin's name makes it that plugin's: a `rang` row, and a turn the
+     * person did not open.
+     *
+     * The one caller is `Conversations.open` for a restricted conversation: its
+     * first message carries the asking plugin's own word, so the teaching still
+     * rides it and its turn cannot change anything. A plugin's message is never
+     * steered and never queues itself into somebody else's turn — that is what
+     * the doorbell holds are for.
+     */
+    rang?: string,
   ) => Effect.Effect<void, OpFailure>
   /** One chunk of a picture into the conversation's own tmp directory,
    *  answering with where the whole file is and what it is called there. See
@@ -609,6 +610,18 @@ export interface Panel {
    * the refusal a stale tab meets is the door's, one level up.
    */
   readonly seen: (to: Conversing, at: string) => Effect.Effect<void, OpFailure>
+  /**
+   * WHETHER THE TURN THE AGENT IS ON WAS OPENED BY THE PERSON'S OWN SEND — the
+   * one fact a restricted conversation's door asks, per call.
+   *
+   * By THE ROW of the turn in flight ({@link Harness.turn}), read in this
+   * panel's own transcript: a `user` row with no `rang`. A message of the
+   * person's that waited behind an update goes out as a turn of its own once
+   * that update has ended, and that turn is the person's; an update's own turn
+   * is a `rang` row and holds the answer at `false`, because nothing may change
+   * while it is open.
+   */
+  readonly personTurn: () => boolean
   readonly cancel: Effect.Effect<void, OpFailure>
   /** Start a fresh conversation with the named agent
    *  ({@link ./agents/roster.ts}). The agent is an ARGUMENT because every new
@@ -810,6 +823,10 @@ interface Bound {
   readonly lease: Scope.Closeable
   /** The version of the fetched copy it started on ({@link Prepared.version}). */
   readonly version: string | null
+  /** Where this conversation compacts given the window its agent states: the
+   *  engine's answer for the choice this bring-up opened it with, or the
+   *  window the agent states when this chat told it nothing. */
+  readonly point: Compaction["point"]
 }
 
 /** {@link PanelOptions.prepare}'s answer: the row to spawn, and the version of
@@ -952,26 +969,36 @@ const remembranceLost = (failure: AcpAgent.MemoryFailure): string =>
 /**
  * WHAT ONE BRING-UP OPENS THIS ROW WITH — its registered leg and adapter, or,
  * when this chat decides where to compact ({@link PanelOptions.compactAt}) and
- * the engine can be told ({@link Installed.compacting}), the adapter with the
- * variables the engine names taken away AS WELL AS its own — the engine's
- * `unset` is extended, never replaced, so what it strips for every spawn is
- * still stripped — and the leg the engine answers for a number, or its
- * registered leg for `model-limit`, so `model-limit` sends nothing by
- * construction for every engine.
+ * the engine can be told ({@link Installed.compacting}), the engine's own
+ * answer for that choice: the leg it opens with, the point that leg makes the
+ * agent compact, and the adapter with the variables the engine names taken
+ * away AS WELL AS its own — the engine's `unset` is extended, never replaced,
+ * so what it strips for every spawn is still stripped.
  *
- * Either half missing is the row as registered, so an engine that cannot be
- * told is opened exactly as it was before the setting existed.
+ * Either half missing is the row as registered — `null` (the switch off) or an
+ * engine that cannot be told — and where it compacts is then the window the
+ * agent states.
  */
 const openingOf = (
   row: Installed,
   compactAt: CompactAt | null,
-): Pick<Installed, "leg" | "adapter"> => {
-  if (compactAt === null || row.compacting === undefined) return { leg: row.leg, adapter: row.adapter }
+): Pick<Installed, "leg" | "adapter"> & { readonly point: Compaction["point"] } => {
+  if (compactAt === null || row.compacting === undefined)
+    return { leg: row.leg, adapter: row.adapter, point: (window) => window }
+  const told = row.compacting.at(compactAt)
   return {
-    leg: typeof compactAt === "number" ? row.compacting.at(compactAt) : row.leg,
+    leg: told.leg,
     adapter: { ...row.adapter, unset: [...(row.adapter.unset ?? []), ...row.compacting.unset] },
+    point: told.point,
   }
 }
+
+/** What a panel is told about the context: how much is used, and where it
+ *  stops growing. The one place the limit is worked out: `point` is the
+ *  engine's answer for the choice this chat opened with, or the window the
+ *  agent states when this chat told it nothing. */
+const limited = (usage: Usage | null, point: Compaction["point"]): ChatState["usage"] =>
+  usage === null ? null : { used: usage.used, limit: point(usage.size) }
 
 /**
  * THE ONE ENTRY FOR OLAI'S OWN SERVER — an `HttpServer` for the row's spelling.
@@ -1110,31 +1137,37 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *  took one is a person pressing *interrupt* at an agent that will refuse
      *  it.
      *
-     *  `steers` ARRIVES WITH BOTH HALVES ALREADY IN IT — the agent advertised
-     *  steering, AND this conversation has not spent its latch on a message
-     *  held behind a running turn. The latch is the conversation's own, because
-     *  the defect it works around is the pinned adapter's: a session that has
-     *  once queued a prompt never settles a steered turn again, and `+ new` or
-     *  a stored conversation opened is how the control comes back. A panel
-     *  deriving that bit from two fields would be a second copy of a rule the
-     *  conversation already keeps. */
-    const bound = (row: Pickable, version: string | null = null): Talking => ({
-      kind: "agent",
-      id: row.id,
-      name: row.name,
-      ...(version === null ? {} : { version }),
-      queues: conversation?.queues ?? false,
-      steers: conversation?.steers ?? false,
-      // ... AND WHAT THE ENGINE PLUGIN DECLARED A MESSAGE MID-TURN DOES, where
-      // the handshake above cannot say it (today only that the turn `ends`),
-      // carried as is. Absent stays absent: "not declared".
-      ...(row.midTurn === undefined ? {} : { midTurn: row.midTurn }),
-      // ... AND WHAT IT CAN BE SIGNED IN WITH, which is the third thing this
-      // member answers for and the only one a person PRESSES rather than reads:
-      // an agent that offered no way in shows no `/login` at all, exactly as an
-      // agent that offered no commands shows no command list.
-      methods: conversation?.methods ?? [],
-    })
+     *  `steers` IS WHAT THE AGENT ADVERTISED at the handshake, read once by
+     *  the conversation. A panel deriving it again would be a second copy of a
+     *  fact the conversation already holds.
+     *
+     *  WHILE THE TURN IN FLIGHT IS OLAI'S OWN, BOTH ARE DECIDED HERE: the words
+     *  a person sends wait for a turn of their own (`send` withdraws the steer),
+     *  so `queues` holds and `steers` does not, whatever the agent advertised.
+     *  That hides **Interrupt** and draws **Messages wait their turn** for every
+     *  agent, which is what will happen. No wire member is added: this is the
+     *  same pair with the turn's own fact folded in, on every state frame from
+     *  the one that turn opens in to the one that ends it. */
+    const bound = (row: Pickable, version: string | null = null): Talking => {
+      const ours = olaisTurn()
+      return {
+        kind: "agent",
+        id: row.id,
+        name: row.name,
+        ...(version === null ? {} : { version }),
+        queues: ours || (conversation?.queues ?? false),
+        steers: !ours && (conversation?.steers ?? false),
+        // ... AND WHAT THE ENGINE PLUGIN DECLARED A MESSAGE MID-TURN DOES, where
+        // the handshake above cannot say it (today only that the turn `ends`),
+        // carried as is. Absent stays absent: "not declared".
+        ...(row.midTurn === undefined ? {} : { midTurn: row.midTurn }),
+        // ... AND WHAT IT CAN BE SIGNED IN WITH, which is the third thing this
+        // member answers for and the only one a person PRESSES rather than reads:
+        // an agent that offered no way in shows no `/login` at all, exactly as an
+        // agent that offered no commands shows no command list.
+        methods: conversation?.methods ?? [],
+      }
+    }
 
     // The cell's own default, with the two fields that differ: an agent is
     // being started, and the roster is this machine's. Restating the others
@@ -1804,6 +1837,39 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      */
     let sleepTurn: string | null = null
 
+    /** THE ROW THE TURN IN FLIGHT IS — what the conversation's own turn names,
+     *  looked up in this panel's own transcript. `null` when no turn is in
+     *  flight, or when the row it names is one this panel has already taken
+     *  away. */
+    const turnRow = (): ChatEntry | null => {
+      const on = talking?.harness.turn() ?? null
+      return on === null ? null : rows.get(on) ?? null
+    }
+    /**
+     * IS THE TURN THE AGENT IS ON THE PERSON'S — the one fact a restricted
+     * conversation's door asks, per call.
+     *
+     * BY THE ROW, and that is exact rather than convenient. A `user` row with
+     * no `rang` is one a browser typed ({@link send}); one with `rang` is a
+     * plugin's or a pass of olai's own. The conversation writes the row
+     * SYNCHRONOUSLY, before its prompt can leave, so there is no moment in
+     * which a turn is open and the row saying whose it is has not been written;
+     * and it never has a person's turn and a plugin's at the agent together, so
+     * a plugin's row in flight cannot hide the person's behind it. A turn whose
+     * end is being processed HERE has already left the conversation's turn, so
+     * the next turn of the other opener cannot be read through it.
+     */
+    const personTurn = (): boolean => {
+      const row = turnRow()
+      return row !== null && row.kind === "user" && row.rang === undefined
+    }
+    /** ... AND IS IT OLAI'S OWN — a `user` row that carries `rang`: a plugin's
+     *  doorbell body, or a pass this panel started with `sleep`. */
+    const olaisTurn = (): boolean => {
+      const row = turnRow()
+      return row !== null && row.kind === "user" && row.rang !== undefined
+    }
+
     /**
      * THE PANEL'S ONE WORD, read off the conversation's phase.
      *
@@ -1960,7 +2026,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         settings: now.options,
         commands: now.commands,
         servers: now.servers,
-        usage: now.usage,
+        usage: limited(now.usage, at.point),
         identity: now.identity,
         asking: now.openAsks.length,
         signIn: signingIn(now),
@@ -2524,12 +2590,14 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
          * leaving is its scope being released, and the log line a person finds
          * should say so.
          */
+        const opening = openingOf(row, options.compactAt ?? null)
         const made = yield* Effect.tryPromise({
           try: (signal) =>
             startHarness<ChatEntry>({
               // THE LEG AND THE ADAPTER THIS BRING-UP OPENS WITH, which are the
               // row's own unless this chat tells the engine where to compact.
-              ...openingOf(row, options.compactAt ?? null),
+              leg: opening.leg,
+              adapter: opening.adapter,
               cwd: options.cwd,
               configDir: SIGNED_IN_FROM,
               // OLAI'S OWN SERVER, as the one entry handed over, and whatever
@@ -2586,7 +2654,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             }),
           catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
         })
-        talking = { row, harness: made, lease, version: prepared.version }
+        talking = { row, harness: made, lease, version: prepared.version, point: opening.point }
         // ... AND THE CONVERSATION OWNS THE LEASE FROM HERE, closed with its
         // subprocess rather than with this bring-up ({@link unbind}).
         holding = null
@@ -3177,19 +3245,26 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * message made them hold it in their head and come back; queueing it HERE
      * made the panel hold it for them, out of sight, until the turn it should
      * have changed was over — and then a cancel threw it away. Both were the
-     * same mistake, and neither is what happens now: the words go out as a
-     * plain prompt and the AGENT holds them behind the turn it is working on,
-     * which is why nothing here has to know what that turn is.
+     * same mistake, and neither is what happens now: the words are a plain
+     * prompt, and WHERE they wait is the conversation's own
+     * (`@kolu/acp-harness`'s turns). Behind a turn of the person's they wait at
+     * the agent, which is the agent's queue. Behind a turn OLAI started — an
+     * update, a wake, a sleep — they wait in the harness, unsent, until that
+     * turn has ended and this panel has processed its end; then they go as a
+     * turn of their own. Neither is a queue this file keeps.
      *
-     * WHICH LANE THEY TAKE IS THE CONVERSATION'S, not this file's. A steer is
-     * the asked-for exception; an agent that advertises steering without a
-     * queue takes a busy send that way whether it was asked or not; a message
-     * with files is never steered; a steer aimed at a turn somebody CANCELLED
-     * under it is refused rather than quietly started afresh; and a message
-     * sent behind a running turn is marked `queued` until the agent picks it
-     * up. All of that moved with the turns (`@kolu/acp-harness`), and so did
-     * every mark a row takes when a delivery does not land. What is left here
-     * is olai's half: what the words are ABOUT, and what rides under them.
+     * WHICH LANE THEY TAKE IS THE CONVERSATION'S, with ONE ask withdrawn here:
+     * a steer is the asked-for exception, and it is not honoured while the turn
+     * in flight is olai's own ({@link olaisTurn}) — an update is not a turn a
+     * person may pre-empt, so their words wait for a turn of their own instead.
+     * What remains is the conversation's: an agent that advertises steering
+     * without a queue takes a busy send that way whether it was asked or not; a
+     * message with files is never steered; a steer aimed at a turn somebody
+     * CANCELLED under it is refused rather than quietly started afresh; and a
+     * message that waits is marked `queued` until it goes. All of that moved
+     * with the turns (`@kolu/acp-harness`), and so did every mark a row takes
+     * when a delivery does not land. What is left here is olai's half: what the
+     * words are ABOUT, and what rides under them.
      */
     const send = (
       text: string,
@@ -3197,6 +3272,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       context: ReadonlyArray<NodeContext>,
       steer = false,
       preamble: ReadonlyArray<string> = [],
+      rang?: string,
     ): Effect.Effect<void, OpFailure> =>
       Effect.gen(function*() {
         const said = text.trim()
@@ -3253,34 +3329,55 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             Context.promptWith(annotated(said, teach?.lines ?? []), context),
             attachments,
           )
-          const sent = yield* sending.withPermit(Effect.tryPromise({
-            try: () =>
-              at.harness.prompt({
-                text: said,
-                body,
-                extra: {
-                  // The file NAMES: the tmp path is for the agent, and what a
-                  // reader wants off the row is which picture went with which
-                  // message.
-                  ...(attachments.length === 0
-                    ? {}
-                    : { attachments: attachments.map(Attachments.nameOf) }),
-                  // The nodes as the set answered for them, in the row rather
-                  // than only in the prompt: what the message was ABOUT is part
-                  // of what was said, so it survives a reload and reaches the
-                  // other tab like everything else here.
-                  ...(context.length === 0 ? {} : { context }),
-                },
-                // OLAI'S PICTURES TRAVEL AS PATHS IN THE BODY, which is the
-                // whole of its transport and is unchanged: the bytes were
-                // written to this conversation's own tmp directory as they
-                // arrived ({@link ./attachments.ts}) and the agent reads them
-                // off the disk they are on. So there is nothing here for the
-                // conversation's own attachment machinery to carry, and the
-                // caps and refusals it keeps are about blocks olai never sends.
-                files: [],
-              }, steer),
-            catch: (cause) => asFailure(cause),
+          const asked = {
+            text: said,
+            body,
+            extra: {
+              // The file NAMES: the tmp path is for the agent, and what a
+              // reader wants off the row is which picture went with which
+              // message.
+              ...(attachments.length === 0
+                ? {}
+                : { attachments: attachments.map(Attachments.nameOf) }),
+              // The nodes as the set answered for them, in the row rather
+              // than only in the prompt: what the message was ABOUT is part
+              // of what was said, so it survives a reload and reaches the
+              // other tab like everything else here.
+              ...(context.length === 0 ? {} : { context }),
+            },
+            // OLAI'S PICTURES TRAVEL AS PATHS IN THE BODY, which is the
+            // whole of its transport and is unchanged: the bytes were
+            // written to this conversation's own tmp directory as they
+            // arrived ({@link ./attachments.ts}) and the agent reads them
+            // off the disk they are on. So there is nothing here for the
+            // conversation's own attachment machinery to carry, and the
+            // caps and refusals it keeps are about blocks olai never sends.
+            files: [],
+          }
+          const sent = yield* sending.withPermit(Effect.suspend(() => {
+            // A PLUGIN'S OWN MESSAGE — a `rang` row, and a turn the person did
+            // not open. It never steers and never joins a running turn: the
+            // doorbell holds are what wait for a boundary, and the one caller
+            // here is a conversation being opened, which has no turn to join.
+            if (rang !== undefined) {
+              return Effect.tryPromise({
+                try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
+                catch: (cause) => asFailure(cause),
+              })
+            }
+            // THE ROW IS THE PERSON'S, whether it starts a turn now or waits
+            // for the agent behind one: the agent runs the held message as a
+            // turn of its own, and `harness.turn()` names that row when it
+            // does. A steered row never becomes a turn.
+            //
+            // ... AND NOBODY STEERS INTO OLAI'S OWN TURN, whatever the caller
+            // asked: an update, a wake or a sleep is olai working, and a person
+            // typing mid-pass gets a turn of their own after it rather than
+            // pre-empting it.
+            return Effect.tryPromise({
+              try: () => at.harness.prompt(asked, steer && !olaisTurn()),
+              catch: (cause) => asFailure(cause),
+            })
           }))
           outgoing.set(sent.rowId, body)
           // ... AND THE CONTRACT IS SAID AND MARKED, both halves together and
@@ -3305,26 +3402,23 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * ## The `turns.busy` re-read is INSIDE `sending`, and that is the whole
      * design
      *
-     * {@link begin} sets {@link queuedHere} the first time a prompt goes out
-     * ALONGSIDE a running turn, and what that costs is stated where it is set:
-     * after one message queued, this conversation has no interruption for the
-     * rest of its life. It is a human control, spent by a human gesture. A
-     * doorbell body that landed mid-turn would spend it with nobody having typed
-     * anything, invisibly and permanently.
+     * A doorbell's words go out at a turn boundary, as a turn of their own,
+     * and never alongside a turn that is running: a body that landed mid-turn
+     * would sit in the agent's queue behind a person's turn with nobody having
+     * typed it, and a cancel of that turn would take it too.
      *
      * So this is not a check that is CAREFUL, it is a check that cannot be
      * raced: `turns.open` is only ever called from inside `sending`
      * ({@link begin}, reached from {@link deliver} and from here and from
      * nowhere else), so `busy` cannot go false→true between the read below and
      * the {@link begin} under it. A doorbell prompt is therefore NEVER
-     * `alongside`, and therefore never flips the latch — by construction rather
-     * than by timing. `deliveries.test.ts` holds it rather than trusting this
-     * paragraph.
+     * `alongside` — by construction rather than by timing.
+     * `deliveries.test.ts` holds it rather than trusting this paragraph.
      *
      * ## {@link begin} DIRECTLY, and never {@link deliver}
      *
-     * A steer PRE-EMPTS, and pre-empting means aborting whatever the agent is
-     * doing. There is no gesture behind a doorbell, so there is nothing here
+     * A steer puts words INTO the turn that is running, and changes what it
+     * does. There is no gesture behind a doorbell, so there is nothing here
      * that could have asked for one — and `deliver` is the function that decides
      * whether to steer. Calling it and passing `false` would leave a `true`
      * one line away from a machine.
@@ -4158,6 +4252,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         if (now !== state.bound) move({ bound: now })
       },
       send,
+      personTurn,
       // Under the SAME permit as a session change, because the two touch one
       // directory: a chunk that found the conversation's directory a moment
       // before `discard` removed it would be writing into a directory being

@@ -44,7 +44,7 @@ const row = (id: string, bucket = "working"): FleetTerminal => ({
   agentState: "thinking",
   label: "",
   labelColor: "",
-  subline: { text: "", fromAgent: false },
+  subline: { text: "", reported: false },
   pr: null,
   recencyAt: null,
   repo: null,

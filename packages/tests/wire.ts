@@ -514,7 +514,9 @@ const chat = async (
   mark: (what: string) => Promise<void>,
 ): Promise<void> => {
   const panel = page.locator('[data-testid="chat-panel"]')
-  await page.goto(base)
+  // The first outline at its own address: the bare one is the Now page, and
+  // the chat below is about what the focused pane shows.
+  await page.goto(`${base}/${outlineFile(0)}`)
   await page.locator('[data-testid="outline-link"]').first().waitFor({ timeout: 30_000 })
   // A NEW CHAT, the way a person starts one: the `+` on the sidebar's Chats
   // heading opens the palette at New chat, whose rows are the ITEMS a chat can

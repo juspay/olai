@@ -3,7 +3,7 @@ import { createRoot, createSignal, flush } from "solid-js"
 import type { Owed } from "@olai/format"
 import type { Channel } from "olai-plugin-alerts/contract"
 import { createReminders } from "./circuit.ts"
-import { agendaRoute } from "../routes.ts"
+import { agendaRoute, dayRoute } from "../routes.ts"
 
 /** EVERY WRITE IS ITS OWN FRAME. What these claims are about is what ONE
  *  change wakes, so each write is applied before the next is made. */
@@ -37,9 +37,16 @@ const stage = (boot?: Owed, stored: string | null = null) => settle(createRoot(d
       return () => { released++; press = undefined }
     },
   }
-  const circuit = createReminders({ today: day, owed, channel, called, ready: () => true,
+  const [served, setServed] = createSignal(true)
+  const circuit = createReminders({ today: day, owed, channel, called, ready: () => true, served,
     state: { on, setOn, spent: () => spent, say: day => { calls.push(`said:${day}`); spent = day } },
-    goTo: found => { expect(found).toEqual({ page: agendaRoute }); calls.push("agenda") },
+    goTo: found => {
+      // WHERE A PRESS LANDS is the whole of what `served` decides: the agenda
+      // while the Now row is there to host it, and the day the notice is about
+      // when it is not.
+      expect(found).toEqual({ page: served() ? agendaRoute : dayRoute(onTheClock) })
+      calls.push(served() ? "agenda" : "day")
+    },
   })
   // THE CLAIM IS THE ACTIVATION'S, as it is in the app (`../../browser.tsx`):
   // the channel hands a press that was waiting for a claimant straight to it,
@@ -54,7 +61,8 @@ const stage = (boot?: Owed, stored: string | null = null) => settle(createRoot(d
     // Another tab spending a day: the entry moves, and nothing in this tab's
     // graph is told — which is exactly how a storage write arrives.
     otherTab: (value: string) => { spent = value },
-    on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), press: () => { press?.(); flush() }, released: () => released,
+    on: wrote(setOn), alerts: wrote(setAlerts), called: wrote(setCalled), served: wrote(setServed),
+    press: () => { press?.(); flush() }, released: () => released,
   }
 }))
 
@@ -66,6 +74,19 @@ test("the claim precedes notification and chime; frames, reconnects and naming n
   s.press(); expect(s.calls.at(-1)).toBe("agenda")
   s.dispose(); s.press(); s.owed({ overdue: 9, today: 9 })
   expect(s.calls).toHaveLength(4); expect(s.released()).toBe(1)
+})
+
+test("with the Now row off there is no agenda to open, so the press opens the day the notice is about", () => {
+  const s = stage({ overdue: 2, today: 3 })
+  s.served(false)
+  s.press()
+  expect(s.calls.at(-1)).toBe("day")
+  // ...and back on, the same press is the agenda again: it is a question
+  // asked at the moment of the press rather than when the circuit was built.
+  s.served(true)
+  s.press()
+  expect(s.calls.at(-1)).toBe("agenda")
+  s.dispose()
 })
 
 test("a day switched off is not spent; the first later frame and the next day can each announce", () => {
@@ -143,7 +164,7 @@ test("the real owed adapter clears yesterday's frame before the reminder reads a
     // As above: the entry, written where the day is spent.
     let spent: string | null = null
     const calls: string[] = []
-    createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true,
+    createReminders({ today: day, owed: createOwed(() => day() || undefined), ready: () => true, served: () => true,
       state: { on: () => true, setOn: () => {}, spent: () => spent, say: day => { spent = day } },
       called: () => undefined, goTo: () => {},
       channel: { alertsOn: () => true, notify: async () => { calls.push(onTheClock) }, chime: () => {} },

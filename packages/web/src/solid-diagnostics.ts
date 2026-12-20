@@ -56,7 +56,6 @@ export interface DiagnosticFields {
  * the upstream issue. Nothing else passes.
  */
 export interface Allowance {
-  readonly kind: "third-party"
   readonly code: string
   readonly ownerTail: ReadonlyArray<string>
   readonly issue: string
@@ -65,75 +64,14 @@ export interface Allowance {
 /** THE LEDGER. Adding a row is a decision, made here with its reason. */
 export const ALLOWANCES: ReadonlyArray<Allowance> = [
   {
-    // Kobalte registers each menu item into its list from an effect of the
-    // item's own polymorphic element, writing the list that effect's inputs
-    // read: one relay per opened menu, `Array(n) → Array(n + 1)`, from inside
-    // the library's component, at every olai menu alike. Named down to the
-    // menu item, so the polymorphic element of any other Kobalte part (where
-    // olai's own ref and props are applied too) is not passed by it. That
-    // effect is the `<div>`'s attribute effect, which Solid names `div.spread`.
-    kind: "third-party",
-    code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
-    issue: "kobaltedev/kobalte#824",
-  },
-  {
-    // The same registration, from a submenu's trigger.
-    kind: "third-party",
-    code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<DropdownMenu.SubTrigger>", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
-    issue: "kobaltedev/kobalte#824",
-  },
-  {
-    // The menu item's registration effect, run twice for one write when
-    // another of Kobalte's own effects relays the item list it registers into.
-    kind: "third-party",
-    code: "EFFECT_RELAY_TEAR",
-    ownerTail: ["<MenuItemBase>", "<provider>", "computed", "<Polymorphic>", "<Dynamic>", "<Anonymous>", "computed", "div.spread"],
-    issue: "kobaltedev/kobalte#824",
-  },
-  {
-    // Kobalte's list state, created in `Menu`'s body, clears its focused key
-    // from an effect whose compute reads that key, when the focused item has
-    // left the collection (a menu closed and reopened, its rows redrawn). The
-    // props olai passes take no part; the selection state is Kobalte's own.
-    kind: "third-party",
-    code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<MenuRoot>", "<provider>", "computed", "<Menu>", "effect"],
-    issue: "kobaltedev/kobalte#828",
-  },
-  {
-    // The same list state, in the `Menu` a submenu creates.
-    kind: "third-party",
-    code: "EFFECT_WRITES_OWN_SOURCE",
-    ownerTail: ["<DropdownMenu.Sub>", "<Menu>", "effect"],
-    issue: "kobaltedev/kobalte#828",
-  },
-  {
     // Kobalte's menu item derives its data attributes in a memo that builds a
     // new object every run and has no equality, so its gate never closes. It
     // reads none of the props olai passes the item.
-    kind: "third-party",
     code: "UNSTABLE_MEMO_OUTPUT",
     ownerTail: ["<DropdownMenu.Item>", "<MenuItemBase>", "computed"],
     issue: "kobaltedev/kobalte#829",
   },
-  {
-    // The same memo, run twice for one write: once for the change and again
-    // after Kobalte's item registration (kobaltedev/kobalte#824) writes the
-    // item list.
-    kind: "third-party",
-    code: "EFFECT_RELAY_TEAR",
-    ownerTail: ["<DropdownMenu.Item>", "<MenuItemBase>", "computed"],
-    issue: "kobaltedev/kobalte#829",
-  },
 ]
-
-/** Does `stack` hold a frame of the function `name`? A frame names its
- *  function before the place, in both Chromium's and Bun's stacks. The one
- *  finding the browser suite raises on purpose is matched by it. */
-export const raisedFrom = (stack: string, name: string): boolean =>
-  new RegExp(`\\bat (?:[\\w$.<>]+\\.)?${name} \\(`).test(stack)
 
 /** IS THIS FINDING ONE THE LEDGER NAMES? Every judge asks this one question:
  *  a row passes its code when the finding's owner path ends in the row's

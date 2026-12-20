@@ -293,6 +293,7 @@ export const refusalFor = (one: Defined, decides: Decides, version: string): Ref
 export const definedIn = (
   reading: Reading,
   taken: ReadonlyArray<string>,
+  current: (word: string) => string = (word) => word,
 ): ReadonlyArray<Defined> => {
   const consent = configurationNodes(reading)
   const folders = new Map<string, Map<string, string>>()
@@ -321,7 +322,7 @@ export const definedIn = (
   }
   return [...folders.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([word, held]) => defined(word, held, consent, taken))
+    .map(([word, held]) => defined(word, held, consent, taken, current))
 }
 
 /** The settings file as this reading found it — the whole of what consent is
@@ -337,6 +338,7 @@ const defined = (
   held: ReadonlyMap<string, string>,
   consent: Consent,
   taken: ReadonlyArray<string>,
+  current: (word: string) => string,
 ): Defined => {
   const readme = held.get(PLUGIN_README_FILE) ?? null
   const code = new Map([...held].filter(([path]) => path !== PLUGIN_README_FILE).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
@@ -364,7 +366,7 @@ const defined = (
     checked: said(CHECKED_KEY),
     uses: usesOf(...code.values()),
     consent: { file: consent.file, node, nodes: consent.nodes },
-    fault: faultOf(name, server, taken),
+    fault: faultOf(name, server, taken, current),
     holds: pluginFileOrder(held.keys()),
   }
 }
@@ -408,6 +410,7 @@ const faultOf = (
   name: string,
   server: string | null,
   taken: ReadonlyArray<string>,
+  current: (word: string) => string,
 ): string | null => {
   if (!WORD.test(name)) {
     return `"${name}" is not a plugin word, so the folder \`${PLUGIN_FOLDER}${name}/\` defines `
@@ -419,10 +422,67 @@ const faultOf = (
     return `this build already has a plugin called "${name}", so a folder in the vault `
       + `cannot take that word. Rename the folder.`
   }
+  const was = current(name)
+  if (was !== name) {
+    return `"${name}" is the word the "${was}" plugin had, so a folder in the vault `
+      + `cannot take it. Rename the folder.`
+  }
   if (server === null || server.trim() === "") {
     return `this plugin has no \`${PLUGIN_SERVER_FILE}\`: put the server half in `
       + `\`${PLUGIN_FOLDER}${name}/${PLUGIN_SERVER_FILE}\`. A \`${PLUGIN_BROWSER_FILE}\` `
       + `beside it is optional.`
+  }
+  return null
+}
+
+/**
+ * WHY A NEW PLUGIN MAY NOT BE CALLED `word` — the `mint` verb's refusal.
+ *
+ * The build's rows are taken, and so are the words those rows HAD: an old word
+ * names the row's settings node, its switch and its chat restriction, so a
+ * folder that took it would be read as that row's. The vault's own folders are
+ * taken for the older reason, and each is said in its own sentence because a
+ * person fixes them differently.
+ */
+export const mintRefusal = (
+  word: string,
+  build: ReadonlyArray<string>,
+  vault: ReadonlyArray<string>,
+  current: (word: string) => string,
+): string | null => {
+  if (build.includes(word)) {
+    return `"${word}" is already taken — this build ships a plugin by that name. `
+      + `Call it something else.`
+  }
+  const was = current(word)
+  if (was !== word) {
+    return `"${word}" is the word the "${was}" plugin had, so a plugin in the vault `
+      + `cannot take it. Call it something else.`
+  }
+  if (vault.includes(word)) {
+    return `"${word}" is already taken — this vault already has a plugin in that folder. `
+      + `Call it something else.`
+  }
+  return null
+}
+
+/**
+ * WHY A FILE MAY NOT BE WRITTEN INTO A FOLDER CALLED `word` — the `write`
+ * verb's refusal, for the same two reasons as {@link mintRefusal}.
+ */
+export const writeRefusal = (
+  word: string,
+  build: ReadonlyArray<string>,
+  current: (word: string) => string,
+): string | null => {
+  if (build.includes(word)) {
+    return `this build already has a plugin called "${word}", so a folder in the vault `
+      + `cannot take that word. Call it something else.`
+  }
+  const was = current(word)
+  if (was !== word) {
+    return `"${word}" is the word the "${was}" plugin had, so a folder in the vault `
+      + `cannot take it. Call it something else.`
   }
   return null
 }

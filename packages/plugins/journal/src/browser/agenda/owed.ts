@@ -50,6 +50,8 @@
 
 import type { Owed } from "@olai/format"
 
+import { phraseOf } from "../../agenda-part.ts"
+
 import { CHIP_ALARM, CHIP_QUIET } from "olai-plugin-layout/chip"
 
 /** Which of the three the entry is wearing. `quiet` is today's entry, unchanged
@@ -161,7 +163,10 @@ export const markOf = (counted: Owed | undefined): Mark => {
     owed,
     count: face === "overdue" ? owed.overdue : owed.today,
     ...PAINT[face],
-    said: face === "quiet" ? undefined : `Agenda — ${phraseOf(owed)}`,
+    // THE ROW THIS MARK HANGS ON IS **Now**, since the Agenda page was retired
+    // and its entry with it: the count, the paint and the words are the same
+    // reading, said on the row that now leads to it.
+    said: face === "quiet" ? undefined : `Now — ${phraseOf(owed)}`,
   }
 }
 
@@ -187,12 +192,3 @@ export const markOf = (counted: Owed | undefined): Mark => {
 export const unchanged = (before: Mark, after: Mark): boolean =>
   before.owed.overdue === after.owed.overdue && before.owed.today === after.owed.today
 
-/** The sentence, in the words the page's own sections are headed with — and
- *  never the word *due* for the today half, which is work on today rather than
- *  work that has slipped. Both numbers, whichever one the chip went on to
- *  print. */
-export const phraseOf = (owed: Owed): string => {
-  const late = owed.overdue > 0 ? [`${owed.overdue} overdue`] : []
-  const on = owed.today > 0 ? [`${owed.today} due today`] : []
-  return [...late, ...on].join(", ")
-}

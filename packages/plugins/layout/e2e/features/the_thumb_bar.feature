@@ -5,13 +5,13 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
   them, write a thought down — was a burger, a scroll and a tap away. The
   frame pins a bar to the foot of a phone's screen (`layout.thumbs`, in
   `src/Frame.tsx`) and the plugins that own those four doors put a thumb in
-  it: journal's Today and Agenda, chat's Chats, capture's `+`. A desktop has
+  it: journal's Today, the Now row's own door, chat's Chats, capture's `+`. A desktop has
   the sidebar and the palette and draws no bar.
 
   @phone
   Scenario: A phone draws the four thumbs at the foot of the screen
     Given I open the outline "house.olai"
-    Then the thumb bar holds "Today Agenda Chats Capture"
+    Then the thumb bar holds "Today Now Chats Capture"
     And the thumb bar is a finger's height at the foot of the screen
     And the frame reserves the thumb bar's height under the page
     And there should be no page errors
@@ -22,16 +22,16 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And there should be no page errors
 
   @phone
-  Scenario: Today and Agenda are one tap away, and the one open is lit
+  Scenario: Today and Now are one tap away, and the one open is lit
     Given I open the outline "house.olai"
     Then no thumb is current
     When I tap the thumb "Today"
     Then the day open is today
     And the thumb "Today" is current
-    And the thumb "Agenda" is not current
-    When I tap the thumb "Agenda"
-    Then the agenda page is open
-    And the thumb "Agenda" is current
+    And the thumb "Now" is not current
+    When I tap the thumb "Now"
+    Then the Now page is open from the bar
+    And the thumb "Now" is current
     And the thumb "Today" is not current
     And there should be no page errors
 
@@ -55,6 +55,9 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     Then the panel header names the node agent "install the cabinets"
     When I ask the agent "ask"
     Then the chat shows a question
+    # The box keeps the caret after a send, and a thumb typing has no bar of
+    # buttons under the keyboard: it goes down before the bar is read.
+    And I put the keyboard down
     And the Chats thumb counts 1 waiting
     When I tap the thumb "Chats"
     Then the directory drawer is open with a scrim
@@ -74,6 +77,9 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     # it: the row's "Not running" below is what says the chat has gone.
     When I ask the agent "crash"
     Then the chat eventually shows "the agent exited"
+    # The box keeps the caret after a send, and a thumb typing has no bar of
+    # buttons under the keyboard: it goes down before the bar is read.
+    And I put the keyboard down
     And the Chats thumb counts nobody
     When I tap the thumb "Chats"
     Then the directory drawer is open with a scrim
@@ -92,4 +98,31 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And I press "Enter" in the palette
     Then "_olai/Inbox.olai" holds exactly 1 node titled "milk, and the good kind"
     And the page has not reloaded
+    And there should be no page errors
+
+  # A THUMB TYPING HAS THE KEYBOARD UP, and the bar of buttons would be drawn
+  # on it, in the one strip left to read. The bar stands aside while a text
+  # field has the caret, the page keeps no room for it, and both come back
+  # when the keyboard goes down.
+  @phone
+  Scenario: While a thumb types, the bar stands aside and its room goes with it
+    Given I open the outline "house.olai"
+    Then the thumb bar is drawn
+    When I note which thumb bar is drawn
+    And I click the title of "install"
+    Then there is no thumb bar
+    And the page keeps room for the home indicator alone
+    And the thumb bar is out of reach of the keyboard and a screen reader
+    When I put the keyboard down
+    Then the thumb bar is drawn
+    # SHOWN AGAIN, NOT BUILT AGAIN: the bar and every door in it stayed on
+    # the page, hidden, while the keyboard was up.
+    And the thumb bar is the one drawn before the keyboard went up
+    And there should be no page errors
+
+  Scenario: Typing on a desktop leaves the foot of the page as it was
+    Given I open the outline "house.olai"
+    When I click the title of "install"
+    Then there is no thumb bar
+    And the page keeps a line of room at its foot
     And there should be no page errors

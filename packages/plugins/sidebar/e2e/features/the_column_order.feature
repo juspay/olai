@@ -1,5 +1,5 @@
 Feature: The sidebar reads in one order, and its buttons wait for a pointer
-  The column reads where to go (Agenda, Today, the inbox), then your
+  The column reads where to go (Now, Today, the inbox), then your
   conversations, then the files, then the plugins, with Trash pinned at the
   foot. Chats stands above the files, because the chats are what a person comes
   back to; Plugins is a list a person goes to on purpose, so it stands below the
@@ -13,7 +13,7 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
   Scenario: On a desktop the chats come before the files, and the plugins last
     Given I open the outline "house.olai"
     Then the sidebar reads, top to bottom:
-      | Agenda  |
+      | Now     |
       | Today   |
       | Chats   |
       | Files   |
@@ -29,7 +29,7 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
     Given I open the outline "house.olai"
     When I tap the burger
     Then the sidebar reads, top to bottom:
-      | Agenda  |
+      | Now     |
       | Today   |
       | Chats   |
       | Files   |
@@ -51,7 +51,7 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
     And the Chats count reads "1 needs you"
     And the Chats row "install" has 1 waiting questions
     And the sidebar reads, top to bottom:
-      | Agenda |
+      | Now    |
       | Chats  |
       | Files  |
     And there should be no page errors
@@ -65,7 +65,7 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
     And I close the plugins panel
     Then the sidebar draws no "Chats"
     And the sidebar reads, top to bottom:
-      | Agenda  |
+      | Now     |
       | Files   |
       | Plugins |
       | Trash   |
@@ -75,7 +75,7 @@ Feature: The sidebar reads in one order, and its buttons wait for a pointer
     And I close the plugins panel
     Then the sidebar draws no "Plugins"
     And the sidebar reads, top to bottom:
-      | Agenda |
+      | Now    |
       | Chats  |
       | Files  |
       | Trash  |

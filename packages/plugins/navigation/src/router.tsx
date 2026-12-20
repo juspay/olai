@@ -435,6 +435,36 @@ export const createRouter = (): NavigationRouter => {
   const putFront = (next: Live): void => { frontNow = next; setFront(next) }
   const lanes = createMemo(() => live().map(one => one.value))
   onCleanup(() => { for (const one of liveNow) one.dispose() })
+  /**
+   * AN ADDRESS THAT HANDS ITS READER OVER SHOWS THE PAGE IT HANDED THEM TO.
+   *
+   * A claim may answer with another page (`./routes.ts`'s `answersWith`): the
+   * reader asked for `/agenda` and what is drawn is the Now page's Agenda
+   * part. Without this the bar would keep saying `/agenda` over somebody
+   * else's page — a link copied out of it would mean the old thing, and the
+   * page itself could not tell a reader where it is.
+   *
+   * AN EFFECT rather than a line in `here()`, because the answer
+   * depends on which rows are MOUNTED: at the first paint no tenant has
+   * claimed anything, so the address answers for itself, and the hand-over
+   * only exists once both the claim and the page it names are served. This
+   * wakes when the roster does and asks again.
+   *
+   * A REPLACE: the hand-over is not a place anybody went, so Back from here
+   * is wherever the reader was before the old address. THE ADDRESS IS ALL IT
+   * WRITES — the pane is already drawing the answer, its route being its own
+   * address read under the claim table and that reading IS the hand-over
+   * (`./pane/state.ts`). Writing the pane's address here would be an effect
+   * relaying what a memo derives, which is the tear that rule is about.
+   *
+   * One page at a time, which is the only address a claim can answer for: a
+   * split's address names its panes, and `answeredBy` recognises no claim in
+   * one.
+   */
+  createEffect(() => routing.answeredBy(here()), (answered) => {
+    if (answered === undefined) return
+    history.replaceState(stamp(keyIn(history.state) ?? mintKey()), "", answered)
+  })
   let tabOwner: TabOwner | undefined
   // Service READERS follow the front and wake when it moves; lane readers
   // retain their own view. A VERB acts on the front as it stands, because two

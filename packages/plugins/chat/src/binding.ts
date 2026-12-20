@@ -1,3 +1,5 @@
+import type { ReadOnly } from "@olai/plugin-api/services"
+
 /**
  * CHAT'S INTERNAL KIND WORDS. The bare contribution and its composed name
  * stay together because they describe one vocabulary decision. The literal
@@ -65,3 +67,43 @@ export const SLEEPING_KIND = "agent-sleep"
 /** ...and what a declaration writes for it:
  *  `{"title":"agent-sleep","custom":{"type":"chat-agent-sleep"}}`. */
 export const SLEEPING_TYPE = "chat-agent-sleep"
+
+/**
+ * WHETHER THIS CHAT CHANGES ANYTHING AT ALL — the fourth kind this plugin
+ * teaches a vault, and the same two-layer composition: the bare
+ * {@link READ_ONLY_KIND} this plugin contributes, and the word a declaration
+ * writes, `chat-read-only`.
+ *
+ * A VALUE IS THE PLUGIN WHOSE OWN CHANGING TOOLS THIS CHAT KEEPS, and the key
+ * being absent is an ordinary chat. One word rather than a flag and a second
+ * key, because the two halves are never apart: a conversation is opened
+ * read-only BY a row that has something for it to do, and the row that asked is
+ * the one exception the restriction carries
+ * (`@olai/plugin-api`'s `Conversations.open`).
+ *
+ * WRITTEN BY THE PROVIDER AND BY NOBODY ELSE, and refused to a session exactly
+ * as the tie is: a chat that could take its own restriction off is not a
+ * restricted chat (`./server.ts` puts it in the ticket's forbidden table beside
+ * the binding).
+ */
+export const READ_ONLY_KIND = "read-only"
+
+/** ...and what a declaration writes for it:
+ *  `{"title":"read-only","custom":{"type":"chat-read-only"}}`. */
+export const READ_ONLY_TYPE = "chat-read-only"
+
+/** A read-only chat's restriction as the value under {@link READ_ONLY_TYPE}
+ *  holds it: the kept plugin's name, then ` reads lists` when the chat reads
+ *  only the served directory and the read tools the lists on Now name besides
+ *  that plugin's tools. */
+export const restrictionText = (restricted: ReadOnly): string =>
+  restricted.reads === "lists" ? `${restricted.keeps} reads lists` : restricted.keeps
+/** ...read back. ` reads directory`, which only the Now chat ever wrote, is
+ *  read as ` reads lists`: that chat keeps its restriction and needs no new
+ *  pick. A value in no known shape still restricts: it keeps the plugin it
+ *  names and nothing is widened. The kept word is mapped through `current`, so
+ *  a restriction written under the word a plugin had keeps that plugin. */
+export const restrictionIn = (text: string, current: (word: string) => string = (word) => word): ReadOnly => {
+  const said = /^(\S+) reads (?:lists|directory)$/.exec(text.trim())
+  return said === null ? { keeps: current(text.trim()) } : { keeps: current(said[1]!), reads: "lists" }
+}

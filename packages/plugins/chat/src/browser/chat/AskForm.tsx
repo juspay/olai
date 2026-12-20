@@ -26,6 +26,7 @@ import { useWaitingForms } from "./waiting-forms.ts"
  * when the server says it did, exactly like every other entry in this panel.
  */
 
+import { TARGET } from "@olai/ui-primitives/touch.ts"
 import type { AskEntry } from "olai-plugin-chat/wire"
 import type { AskField } from "@kolu/acp/wire"
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js"
@@ -188,12 +189,14 @@ export function AskForm(props: {
                 <AskControl
                   field={field()}
                   values={values(field().key)}
+                  waiting={waiting()}
                   disabled={!waiting() || sending()}
                   onChange={(next) => setDraft(props.entry.id, field().key, next)}
                 />
               </div>
 
-              {/* Its own box, under the options it is an alternative to.
+              {/* Its own box, under the options it is an alternative to (and
+                  under the preview of one of them, which `AskControl` draws).
                   The agent reads a typed answer as taking PRECEDENCE over
                   whichever chip is pressed, so the two live together and
                   neither is hidden behind the other. */}
@@ -203,6 +206,7 @@ export function AskForm(props: {
                     <AskControl
                       field={other()}
                       values={values(other().key)}
+                      waiting={waiting()}
                       disabled={!waiting() || sending()}
                       onChange={(next) => setDraft(props.entry.id, other().key, next)}
                     />
@@ -232,7 +236,7 @@ export function AskForm(props: {
           <Show when={link() === null}>
             <button
               type="button"
-              class="flex h-8 items-center rounded-control border border-accent px-3 text-label text-accent disabled:opacity-60"
+              class={`flex h-8 items-center rounded-control border border-accent px-3 text-label text-accent disabled:opacity-60 ${TARGET} md:min-h-0`}
               data-testid={TESTID.chatAskSubmit}
               disabled={sending()}
               onClick={submit}
@@ -245,7 +249,7 @@ export function AskForm(props: {
               the shared px-2/py-1 would shrink it out of the pair. */}
           <button
             type="button"
-            class="flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60"
+            class={`flex h-8 items-center rounded-control border border-rule px-3 text-label text-muted hover:text-ink disabled:opacity-60 ${TARGET} md:min-h-0`}
             data-testid={TESTID.chatAskDismiss}
             disabled={sending()}
             onClick={dismiss}

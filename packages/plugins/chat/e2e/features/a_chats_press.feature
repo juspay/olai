@@ -277,15 +277,64 @@ Feature: A press in Chats opens the chat's own desk
     When I scroll this tab down a screen
     And I remember where this tab stands
     And I press Alt+Left
-    # THE CHAT OPENS AT ITS END, as it does in a column on a desktop.
+    # THE CHAT OPENS AT ITS END, as it does in a column on a desktop: at it
+    # to the pixel, and still following, so the way back is not offered.
     Then this tab is at the end of what it shows
+    And the page is at its end
+    And the way back to the newest words is not offered
     When I press Alt+Right
     Then this tab stands where it was left
     # ...AND BACK AGAIN, both ways, with no drift either way.
     When I press Alt+Left
     Then this tab is at the end of what it shows
+    And the page is at its end
+    And the way back to the newest words is not offered
     When I press Alt+Right
     Then this tab stands where it was left
+    And there should be no page errors
+
+  # THE TAB'S RESTORE GIVES WAY TO THE CONVERSATION. The chat's tab is left
+  # at its end with the keyboard up, and the keyboard goes down on the note's,
+  # so the place saved for the chat is past the floor of the taller page it
+  # comes back to, and the layout goes on asking for it as the page grows.
+  # The conversation has already put the page at its end; when the reply
+  # that was waiting its turn then grows the page, the ask must not write the
+  # old place back over it, which the conversation would read as a hand going
+  # up and stop following. No key, touch or pointer moves after the tab comes
+  # back: only the reply.
+  @phone
+  Scenario: On a phone split a chat's tab stays at its end and following when a reply grows it after the keyboard went down
+    Given the vault holds a note long enough to scroll "notes/plan.md"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    And the page is the size "an iPhone 13 in Safari" gives
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "flood"
+    And the agent is idle
+    And I press the chat's name on its page
+    Then the pane tabs read "plan · chat | plan"
+    When I press Alt+Left
+    Then pane 0 is focused
+    And the page is at its end
+    When I ask the agent "hold"
+    Then the agent is working
+    When the page is the size "a phone with its keyboard up" gives
+    # Sent while a turn runs, so it waits its turn.
+    And I ask the agent "stream"
+    Then the page is at its end
+    # The box lets go of the caret first, or Alt and an arrow move it.
+    When I put the keyboard down
+    And I press Alt+Right
+    Then pane 1 is focused
+    When the page is the size "an iPhone 13 in Safari" gives
+    And I press Alt+Left
+    Then pane 0 is focused
+    When the agent is released
+    Then the agent's answer mentions "the whole of what a kitchen is"
+    And the agent is idle
+    And the page is at its end
+    And the way back to the newest words is not offered
     And there should be no page errors
 
   # ...AND THE PLACE BELONGS TO THE PAGE AS WELL AS THE TAB. A link pressed
@@ -338,6 +387,9 @@ Feature: A press in Chats opens the chat's own desk
     And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
     And I open the outline "house.olai"
     When I press the Chats row "plan-chat"
+    # The narrowest phone anything must fit, where a wrapped row would show
+    # first.
+    And the page is the size "a small phone" gives
     Then the chat page conversation is ready
     When I ask the agent "hold"
     Then the agent is working

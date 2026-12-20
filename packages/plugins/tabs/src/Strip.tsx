@@ -24,6 +24,8 @@ import { createDrags } from "@olai/web/client/pointer.ts"
 import { SHOWN_WITHOUT_HOVER } from "@olai/ui-primitives/touch.ts"
 import type { Navigation } from "olai-plugin-navigation/contract"
 import { LAYER } from "@olai/web/client/layer.ts"
+import type { MenuOpening } from "@olai/web/client/menu-focus.ts"
+import { contextMenuKey } from "./menuKey.ts"
 import { Tip } from "@olai/web/client/Tip.tsx"
 import { HOME_ROUTE } from "olai-plugin-navigation/routes"
 import { lone } from "olai-plugin-navigation/workspace"
@@ -39,7 +41,7 @@ const DRAG_PX = 8
 
 export function Strip(props: { readonly tabs: TabsState; readonly router: Navigation }) {
   const tabs = props.tabs
-  const [menu, setMenu] = createSignal<{ readonly id: string; readonly x: number; readonly y: number } | null>(null)
+  const [menu, setMenu] = createSignal<{ readonly id: string; readonly x: number; readonly y: number; readonly opening: MenuOpening } | null>(null)
   const [lifted, setLifted] = createSignal<string | null>(null)
   /** Where a carried tab would land: the tab it is over, while it travels. */
   const [over, setOver] = createSignal<{ readonly id: string; readonly side: "before" | "after" } | null>(null)
@@ -194,7 +196,14 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
                   // again — a flicker, which Solid counts (FALLBACK_FLASH).
                   // The press asks for the chunk; the panel goes up when there
                   // is something to draw in it.
-                  const at = { id: tab().id, x: event.clientX, y: event.clientY }
+                  const at = {
+                    id: tab().id, x: event.clientX, y: event.clientY,
+                    // The context-menu key (and Shift+F10) is the one
+                    // `contextmenu` with no button — `button` −1, where the
+                    // mouse's right-click says 2 (`./menuKey.ts` holds the
+                    // measurement). Only that one wants the first entry.
+                    opening: contextMenuKey(event) ? "first" as const : "pointer" as const,
+                  }
                   void PointMenu.preload().then(() => setMenu(at))
                 }}
                 onKeyDown={(event) => {
@@ -251,7 +260,7 @@ export function Strip(props: { readonly tabs: TabsState; readonly router: Naviga
         >+</button>
       </Tip>
       <Show when={menu()} keyed>{(open) =>
-        <Loading><PointMenu x={open.x} y={open.y} label="Tab menu" close={() => setMenu(null)} entries={[
+        <Loading><PointMenu x={open.x} y={open.y} label="Tab menu" opening={open.opening} close={() => setMenu(null)} entries={[
           { label: "Duplicate tab", run: () => tabs.duplicate(open.id) },
           { label: "Close other tabs", run: () => tabs.closeOthers(open.id) },
           { label: "Copy address", run: () => copyAddress(open.id) },
