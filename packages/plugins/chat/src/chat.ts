@@ -3792,12 +3792,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     const askingToSignIn = (cause: HarnessRefused): boolean =>
       cause.signIn !== "no" && (conversation?.methods.length ?? 0) > 0
 
-    const refusedOpen = (
-      failure: HarnessRefused,
-      again: Effect.Effect<void, HarnessRefused | HarnessUnavailable>,
-      completed?: Effect.Effect<void, OpFailure>,
-    ): void => {
-      unopened = { again, completed }
+    const refusedOpen = (failure: HarnessRefused, retry: Retry): void => {
+      unopened = retry
       // WHAT WAS REFUSED, as an address — which is the whole of the second
       // claim below. `talking` is the agent that answered: an open that never
       // reached one fails `unreachable` and is not this face at all.
@@ -4081,7 +4077,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // reporting a dead process, and holds what it would take to ask
             // again.
             if (failure.value instanceof HarnessRefused) {
-              refusedOpen(failure.value, retry.again, retry.completed)
+              refusedOpen(failure.value, retry)
             } else {
               wentAway(failure.value.message)
             }
