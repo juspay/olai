@@ -9,8 +9,7 @@ import { LOOK } from "./agents/roster.ts"
 import { itemKey } from "@olai/format"
 import { chatPage } from "./agents/route.ts"
 import { agentReadings } from "./agents/reading.ts"
-import { leaseChat } from "./agents/held-chat.ts"
-import { lastTwoTurns } from "./agents/say-line.ts"
+import { heldTurns, leaseChat } from "./agents/held-chat.ts"
 
 /** WHOSE CONVERSATION A LINK IS ABOUT: a chat's own page (`/chat/<item>`,
  *  which is where every door that opens a chat goes), or a node's page, which
@@ -47,24 +46,23 @@ export function ChatLinkPreview(props: { readonly route: Route; readonly roster:
   </>
 }
 
-/** An awake chat's last two turns, as the quick send box counts them
- *  (`./agents/say-line.ts`'s `lastTwoTurns`), from the held conversation. */
+/** An awake chat's last two turns, the quick send box's own reading of them
+ *  (`./agents/held-chat.ts`'s `heldTurns`), from the held conversation. */
 function HeldTurns(props: { readonly roster: Roster; readonly node: string }) {
   const chat = leaseChat(agentReadings, props.roster, props.node)
   return <Show when={chat()} keyed>{(held) => <Turns chat={held} />}</Show>
 }
 
 function Turns(props: { readonly chat: Chat }) {
-  const kindOf = (key: string) => props.chat.entry(key)()?.kind
-  const keys = createMemo(() => lastTwoTurns(props.chat.rows(), kindOf, props.chat.earlier(), true).keys)
+  const turns = heldTurns(props.chat, true)
   return <>
-    <div class="mt-2 space-y-2"><For each={keys()}>{key => {
+    <div class="mt-2 space-y-2"><For each={turns().keys}>{key => {
       const entry = props.chat.entry(key)
       const text = () => { const said = entry(); return said?.kind === "user" || said?.kind === "agent" ? said.text : "" }
       return <div class="text-sm"><span class="text-xs text-muted">{entry()?.kind === "user" ? "You" : "Agent"}</span>
         <Markdown table={servedDirectory()?.asked} names={servedDirectory()?.names()} from="" source={text()} class="olai-md-compact line-clamp-3" />
       </div>
     }}</For></div>
-    <Show when={keys().length === 0}><p class="text-sm text-muted">No turns yet.</p></Show>
+    <Show when={turns().keys.length === 0}><p class="text-sm text-muted">No turns yet.</p></Show>
   </>
 }
