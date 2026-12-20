@@ -12,7 +12,7 @@ import { collector } from "@olai/log/testlib"
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { Clock, Deferred, Duration, Effect, Exit, Fiber, References, Scope } from "effect"
 import { TestClock } from "effect/testing"
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -22,7 +22,10 @@ import { seated } from "./agents/roster.testlib.ts"
 import { ephemeralLocalState, type ChatLocalState } from "./local.ts"
 import { forLocalState as liveIn, type LiveRecord } from "./live.ts"
 import { volatile } from "./memory.ts"
-import { make, recordable } from "./scoped.ts"
+import { type Chat, make, type ReadingObserver, recordable } from "./scoped.ts"
+import type { PanelAddress } from "./wire/session.ts"
+import type { Change } from "@kolu/acp-harness"
+import type { ChatEntry } from "olai-plugin-chat/wire"
 import { forLocalState as sessionsIn } from "./sessions.ts"
 import { forLocalState as scopesIn } from "./scopes.ts"
 import { makePanel } from "./chat.ts"
@@ -1618,6 +1621,167 @@ test("an open given up on over a refusal puts the retry and its face back", asyn
     }
     expect(refused.state().unopened?.what).toBe("stored")
   }, ["--refuse-load"])
+})
+
+const NOBODY: ReadingObserver = { state: () => {}, transcript: () => {} }
+
+/**
+ * A READER THAT GOES AWAY WHILE THE CHAT IT ASKED FOR IS STILL STARTING — a
+ * fold shut, a tab closed, a socket replaced (`server/readings.ts` drops a
+ * reading when its last subscriber leaves).
+ *
+ * The probe holds the open where it is — a held Deferred, not a sleep — so the
+ * interrupt lands inside it. The reader's own scope closes after the
+ * interrupt, the way a dropped reading's does, and the held probe is let go
+ * last: the agent it was asked for has already been abandoned. `meanwhile`
+ * runs while the open is held, for a case that needs a second reader queued
+ * behind it; it runs on this fiber, so a fork it makes is joined by the caller
+ * inside the same run.
+ */
+const leftWhileStarting = <A>(
+  chat: Chat,
+  probe: (ask: Effect.Effect<void>) => void,
+  to: PanelAddress,
+  meanwhile: Effect.Effect<A>,
+): Effect.Effect<A> =>
+  Effect.gen(function*() {
+    const reached = yield* Deferred.make<void>()
+    const release = yield* Deferred.make<void>()
+    probe(Effect.gen(function*() {
+      // The NEXT open runs freely: this one is the one being given up on.
+      probe(Effect.void)
+      yield* Deferred.succeed(reached, undefined)
+      yield* Deferred.await(release)
+    }))
+    const own = yield* Scope.make()
+    const reader = yield* Effect.forkChild(
+      chat.reading(to, NOBODY).pipe(Effect.provideService(Scope.Scope, own)),
+      { startImmediately: true },
+    )
+    yield* Deferred.await(reached)
+    const during = yield* meanwhile
+    yield* Fiber.interrupt(reader)
+    yield* Scope.close(own, Exit.void)
+    yield* Deferred.succeed(release, undefined)
+    return during
+  })
+
+/**
+ * A CHAT START NOBODY WAITS FOR ANY MORE MUST END. The reader that asked for
+ * the node's chat went away mid-open, and the subprocess went with it; what
+ * the roster reads off the seat must not go on saying the chat is starting.
+ */
+test("a chat start given up on stops saying it is starting", async () => {
+  await withLaggingBinding(async ({ chat, bind, probe }) => {
+    bind("stored")
+    await run(leftWhileStarting(chat, probe, { node: "one" }, Effect.void))
+    expect(chat.live().get("one")?.status).not.toBe("booting")
+  })
+})
+
+/** ...AND THE SEAT GOES BACK: nobody is bound in it, nobody reads it, nobody
+ *  uses it, so it holds a credential for nothing. The next reader acquires a
+ *  fresh one and opens the node's chat in it. */
+test("a chat start given up on with nobody reading hands its seat back", async () => {
+  await withLaggingBinding(async ({ chat, bind, probe, tickets, returned, readNode }) => {
+    bind("stored")
+    await run(leftWhileStarting(chat, probe, { node: "one" }, Effect.void))
+    await until("the abandoned seat to close", () => !chat.live().has("one"))
+    await until("its credential to be released", () => returned() === tickets())
+
+    const panel = await run(readNode())
+    expect(panel.state().status).toBe("idle")
+    expect(panel.state().session?.id).toBe("stored")
+    expect(tickets()).toBe(2)
+  })
+})
+
+/** ...AND A PLUGIN'S DELIVERY WAKES IT, with no reader anywhere: the body is
+ *  not held in a seat that will never open, it reaches the agent. */
+test("a delivery after a chat start was given up on wakes the chat and reaches the agent", async () => {
+  await withLaggingBinding(async ({ chat, bind, probe }) => {
+    bind("stored")
+    await run(leftWhileStarting(chat, probe, { node: "one" }, Effect.void))
+    const said = join(cwd, "events.log")
+    const BODY = "a body for the chat nobody is reading"
+    await run(chat.doorFor("kolu").deliver({ agent: "alpha", session: "stored" }, () => BODY))
+    await until("the body to reach the agent", () =>
+      existsSync(said) && readFileSync(said, "utf8").split("\n").some((line) => line.startsWith("prompt") && line.includes(BODY)))
+  }, ["--record"])
+})
+
+/** ...BUT A SEAT ANOTHER READER IS ALREADY WAITING ON IS NOT VACANT. The node's
+ *  fold went away mid-open while the chat's own page, by pair, queued behind
+ *  it; that page opens the chat in the same seat, with no credential handed
+ *  back in between. */
+test("a second reader of a seat whose first gave up opens it in the same seat", async () => {
+  await withLaggingBinding(async ({ chat, bind, probe, tickets, returned }) => {
+    bind("stored")
+    const second = Scope.makeUnsafe()
+    try {
+      const panel = await run(Effect.gen(function*() {
+        const queued = yield* leftWhileStarting(chat, probe, { node: "one" }, Effect.forkChild(
+          served(chat.reading({ agent: "alpha", session: "stored" }, NOBODY)).pipe(
+            Effect.provideService(Scope.Scope, second),
+          ),
+          { startImmediately: true },
+        ))
+        return yield* Fiber.join(queued)
+      }))
+      expect(panel.state().status).toBe("idle")
+      expect(panel.state().session?.id).toBe("stored")
+      expect(tickets()).toBe(1)
+      expect(returned()).toBe(0)
+      expect(chat.live().get("one")?.status).toBe("idle")
+    } finally {
+      await run(Scope.close(second, Exit.void))
+    }
+  })
+})
+
+/**
+ * A SWITCH BETWEEN ONE AGENT'S CONVERSATIONS THAT IS GIVEN UP ON goes on
+ * underneath: the agent was told to load, and nothing can take that back
+ * (`@kolu/acp-harness`'s `loadSession` takes no signal). So the panel lets go
+ * of its hold the moment the caller does, and says what the conversation says
+ * — and when the load lands, the panel is in it and goes on publishing.
+ */
+test("a switch given up on mid-load settles in the conversation it loaded, and publishes", async () => {
+  await withLaggingBinding(async ({ chat, bind, probe }) => {
+    bind("stored")
+    const heard: Array<Change<ChatEntry>> = []
+    const watching = Scope.makeUnsafe()
+    try {
+      const panel = await run(served(chat.reading({ node: "one" }, {
+        state: () => {},
+        transcript: (change) => { heard.push(change) },
+      })).pipe(Effect.provideService(Scope.Scope, watching)))
+      expect(panel.state().session?.id).toBe("stored")
+      expect(panel.state().status).toBe("idle")
+
+      await run(Effect.gen(function*() {
+        const reached = yield* Deferred.make<void>()
+        const release = yield* Deferred.make<void>()
+        probe(Effect.gen(function*() {
+          probe(Effect.void)
+          yield* Deferred.succeed(reached, undefined)
+          yield* Deferred.await(release)
+        }))
+        const switching = yield* Effect.forkChild(panel.loadSession("alpha", "other"), { startImmediately: true })
+        yield* Deferred.await(reached)
+        yield* Fiber.interrupt(switching)
+        yield* Deferred.succeed(release, undefined)
+      }))
+      await until("the switch to land", () =>
+        panel.state().status === "idle" && panel.state().session?.id === "other")
+
+      const before = heard.length
+      await run(panel.recordRefusal("a_tool", new UsageFailure({ reason: "refused for the bench" })))
+      expect(heard.slice(before).flatMap((change) => change.upserts).some((row) => row.kind === "refusal")).toBe(true)
+    } finally {
+      await run(Scope.close(watching, Exit.void))
+    }
+  })
 })
 
 /**
