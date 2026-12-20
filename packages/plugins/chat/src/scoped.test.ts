@@ -25,11 +25,10 @@ import { volatile } from "./memory.ts"
 import { type Chat, make, type ReadingObserver, recordable } from "./scoped.ts"
 import type { PanelAddress } from "./wire/session.ts"
 import type { Change } from "@kolu/acp-harness"
-import type { ChatEntry } from "olai-plugin-chat/wire"
 import { forLocalState as sessionsIn } from "./sessions.ts"
 import { forLocalState as scopesIn } from "./scopes.ts"
 import { makePanel } from "./chat.ts"
-import type { ChatState } from "./wire.ts"
+import type { ChatEntry, ChatState } from "./wire.ts"
 
 const ACTIVATION = {}
 
@@ -1705,6 +1704,26 @@ test("a delivery after a chat start was given up on wakes the chat and reaches t
     const said = join(cwd, "events.log")
     const BODY = "a body for the chat nobody is reading"
     await run(chat.doorFor("kolu").deliver({ agent: "alpha", session: "stored" }, () => BODY))
+    await until("the body to reach the agent", () =>
+      existsSync(said) && readFileSync(said, "utf8").split("\n").some((line) => line.startsWith("prompt") && line.includes(BODY)))
+  }, ["--record"])
+})
+
+/** ...AND ONE MADE WHILE THE START WAS STILL IN FLIGHT, before the reader
+ *  left, reaches the agent too: the body waited on a seat in no conversation,
+ *  and that seat is opened for it rather than closed under it. */
+test("a delivery made while a chat starts, which is then given up on, reaches the agent", async () => {
+  await withLaggingBinding(async ({ chat, bind, probe }) => {
+    bind("stored")
+    const said = join(cwd, "events.log")
+    const BODY = "a body sent while the chat was starting"
+    await run(Effect.gen(function*() {
+      const delivering = yield* leftWhileStarting(chat, probe, { node: "one" }, Effect.forkChild(
+        chat.doorFor("kolu").deliver({ agent: "alpha", session: "stored" }, () => BODY),
+        { startImmediately: true },
+      ))
+      yield* Fiber.join(delivering)
+    }))
     await until("the body to reach the agent", () =>
       existsSync(said) && readFileSync(said, "utf8").split("\n").some((line) => line.startsWith("prompt") && line.includes(BODY)))
   }, ["--record"])

@@ -33,6 +33,30 @@ Feature: The Now page draws the chat that updates it, and a message there is ans
     And the Now chat draws no update as my message
     And there should be no page errors
 
+  Scenario: A Refresh pressed while the Now chat starts still updates Now after the page is left
+    Given the agent answers Now with "one-list"
+    And I open the app
+    When I pick "Claude Code" to update Now
+    Then Now's widgets are "list full"
+    And the agent was asked to update Now 1 time
+    When I open the outline "house.olai"
+    And I open the Chats menu of "/_olai/Now.md"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "/_olai/Now.md" stands "asleep"
+    # THE NEXT START HANGS, so the Refresh is sent to a chat that is still
+    # starting, and the page that started it is left before it has.
+    When the next conversation load will hang
+    And I open the app
+    Then the agent "/_olai/Now.md" stands "waking"
+    When I refresh Now
+    Then Now's standing says "Working…"
+    When I open the outline "house.olai"
+    And the agent is released
+    And I open the app
+    Then Now's standing says "Updated"
+    And the agent was asked to update Now 2 times
+    And there should be no page errors
+
   Scenario: With no agent picked there is no card, and the line asks for one
     When I open the app
     Then the Now agent line reads "pick"
