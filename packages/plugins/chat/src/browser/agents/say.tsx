@@ -46,10 +46,10 @@ import { chatsOf } from "./chats-order.ts"
 import { focusAgent } from "./focus.ts"
 import { agentReadings, joinConversation, type AgentReadings } from "./reading.ts"
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
-import { conversingAt, leaseChat } from "./held-chat.ts"
+import { conversingAt, heldTurns, leaseChat } from "./held-chat.ts"
 import { answerHeld, deliver } from "./deliver.ts"
 import { asleepChat, LOOK, sendable } from "./roster.ts"
-import { heldWhole, lastTwoTurns, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
+import { heldWhole, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
 export const SAY_ROW = "chat-say"
@@ -142,10 +142,7 @@ function SayQuestion(props: { readonly entry: AskEntry; readonly chat: Chat; rea
  * box has left for this step's body.
  */
 function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
-  const turns = createMemo(() => lastTwoTurns(props.chat.rows(), (key) => props.chat.entry(key)()?.kind, props.chat.earlier()), {
-    equals: (a, b) => a.earlier === b.earlier && a.keys.length === b.keys.length && a.keys.every((key, at) => key === b.keys[at]),
-    name: "say.turns",
-  })
+  const turns = heldTurns(props.chat)
   let area: HTMLDivElement | undefined
   // THE ROWS' ELEMENT TWICE: as a plain value for the follower's reads from
   // scroll events and observers, where nothing tracks, and as a signal for
