@@ -5,7 +5,7 @@ Feature: A chat left while it starts goes back to sleep
   the connection — has stopped waiting for it, and the agent being started for
   them is stopped with it. What the Chats list says afterwards has to be the
   truth: the chat is asleep, its seat is free, and opening it again starts it
-  again. Until now the row went on saying *Starting…* for ever.
+  again.
 
   Scenario: Folding a chat while it starts puts it back to sleep, and it opens again
     Given the harness keeps distinct sessions on disk

@@ -44,7 +44,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^doorsays]: The name at the top of a chat's page is a link to that row or document. A screen reader reads the chat's name, then what a click does: **Open plan beside**, or **plan is shown beside** where a pane shows it already. On a phone it says **Open plan** and opens the next tab along. `Cmd` + click opens it in a browser tab. A deleted document leaves the name as plain text.
 
-[^standings]: What a row can say about its agent. **Needs you**: it asked you something and awaits your answer. **Working…**: it is replying, with how long it has been at it. **Starting…**: it is starting, and leaving it meanwhile puts it back to **Asleep**. **Idle**: ready for your next message.
+[^standings]: What a row says about its agent. **Needs you**: it asked you something and awaits your answer. **Working…**: it is replying, and shows how long. **Starting…**: it is starting. A sleeping chat you open and leave before it starts goes back to **Asleep**. **Idle**: ready for your next message.
 
     The rest: **Not running**, the agent stopped. **Asleep**: it is saved, and opening it carries the conversation on, with the age of the last line heard. **No agent**: this row has no chat yet.
 
