@@ -4037,9 +4037,12 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * ({@link refusedOpen}, {@link wentAway}). GIVEN UP ON — interrupted, or a
      * defect, which is no more an answer from the agent than an interrupt is —
      * is {@link givenUp}.
+     *
+     * THE OPEN IS ITS OWN RETRY ({@link Retry}'s `again`): what a refusal
+     * keeps, and an open given up on over a refusal puts back, is the attempt
+     * that was asked for rather than one this file would pick.
      */
     const attempt = (
-      open: Effect.Effect<void, HarnessRefused | HarnessUnavailable>,
       retry: Retry,
       how: { readonly booting: boolean },
     ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> =>
@@ -4059,7 +4062,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // HELD ACROSS THE WHOLE OPEN, not around it: what a send has to wait
         // for is the replay, which is the last thing to happen and the thing
         // that fills the panel ({@link opening}).
-        () => opening.withPermit(open),
+        () => opening.withPermit(retry.again),
         ({ resting, before }, exit) =>
           Effect.sync(() => {
             if (Exit.isSuccess(exit)) {
@@ -4162,9 +4165,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // The pictures went with it. They exist so that a prompt in THIS
           // conversation can name them, and no prompt in the next one will.
           yield* files.discard
-          // `what` is the retry as well as the open: a refusal keeps it, and an
-          // open given up on over a refusal puts it back ({@link givenUp}).
-          yield* attempt(what, { again: what, ...(completed === undefined ? {} : { completed }) }, { booting: true })
+          yield* attempt({ again: what, ...(completed === undefined ? {} : { completed }) }, { booting: true })
             .pipe(Effect.mapError(asFailure))
           if (completed !== undefined) yield* completed
           settled()
@@ -4565,8 +4566,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // answers are theirs too — an agent that ANSWERED the open with a no
           // is running, and a boot that never reached one is not — and trying
           // again is the boot itself, which adopts and re-opens.
-          const adopting = using(chosen, { kind: "adopt", memory })
-          const outcome = yield* Effect.result(attempt(adopting, { again: adopting }, { booting: false }))
+          const outcome = yield* Effect.result(
+            attempt({ again: using(chosen, { kind: "adopt", memory }) }, { booting: false }),
+          )
           if (outcome._tag === "Failure") {
             // A warning rather than an error: the panel is already showing
             // this, and the next prompt retries the boot exactly as a crash
