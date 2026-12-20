@@ -441,12 +441,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         // budget. Re-arm them so their timers are not lost; touch only the one
         // the reader actually held.
         if (node === undefined) {
-          armIdle(slot)
+          letGo(slot)
           continue
         }
         if (slot.node !== node) continue
         slot.touched = currentMillis()
-        armIdle(slot)
+        letGo(slot)
       }
       // The record carries the new budget too, for the SIGKILL that lands
       // between the release and the next state frame.
@@ -710,6 +710,52 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       slot.timer = fiber
     }
 
+    /**
+     * A SEAT NOTHING IS IN: its panel is talking to nobody and is in no
+     * conversation — not one open, not one refused — and says so (`idle`),
+     * nothing holds it and nobody reads it.
+     *
+     * The state an open leaves behind when its caller gave up on it before an
+     * agent was bound (`./chat.ts`'s `givenUp`): the agent being started was
+     * stopped with the caller, and nothing will ever report on that open
+     * again. The idle timer does not reap such a seat — it is quiet, so a
+     * reader-less one would go after the whole budget, holding a credential
+     * and a place in the pool for nothing — and a delivery that finds it opens
+     * nothing in it (`ensureNode` opens only a fresh seat), so its body would
+     * be held until a person came along.
+     */
+    const vacant = (slot: NodeSlot): boolean =>
+      !slot.closing
+      && slot.uses === 0
+      && !read(slot)
+      && agentIn(slot.state) === null
+      && slot.state.session === null
+      && slot.state.unopened === null
+      && slot.state.status === "idle"
+
+    /**
+     * A HOLDER OR A READER HAS LET GO OF THIS SEAT — the release of a node
+     * operation ({@link working}) and of a reading ({@link released}) — and
+     * a seat left {@link vacant} by it goes, rather than waiting out its idle
+     * budget. Any other seat is re-armed as it was.
+     *
+     * THE CLOSE IS DECIDED AGAIN UNDER THE GATE, which is where a seat is
+     * claimed (`acquire`): a reader that arrived between this release and the
+     * close has taken the seat by then, and it is not closed under it. Forked
+     * through the scheduler's seam, as `reread`'s closes are, because a
+     * reading's release is synchronous; the next thing to ask for this node
+     * acquires a fresh seat and opens it.
+     */
+    const letGo = (slot: NodeSlot): void => {
+      if (!vacant(slot)) {
+        armIdle(slot)
+        return
+      }
+      fork(gate.withPermit(Effect.suspend(() =>
+        vacant(slot) ? close(slot, "scope released") : Effect.sync(() => armIdle(slot))
+      )))
+    }
+
     const room = (): Effect.Effect<void, OpFailure> => {
       if (nodes.size < capacity) return Effect.void
       const reaper = [...nodes.values()]
@@ -939,7 +985,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           use,
           (held) => Effect.sync(() => {
             held.slot.uses -= 1
-            armIdle(held.slot)
+            letGo(held.slot)
           }),
         ),
         () =>
