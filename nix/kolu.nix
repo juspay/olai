@@ -125,8 +125,8 @@
 #   * PR #2438 — the kolu libraries move to Solid 2. olai compiles their
 #     sources with its own `tsc` and runs them on its own Solid, so the pin and
 #     olai's Solid move together. The root manifest carries the Solid ranges
-#     this closure declares (`solid-js` and `@solidjs/web` ^2.0.4, `rootless`
-#     and `scheduled` ^2.0.0), which `just kolu-deps` checks.
+#     this closure declares (`solid-js` and `@solidjs/web` ^2.0.6 since #2489,
+#     `rootless` and `scheduled` ^2.0.0), which `just kolu-deps` checks.
 #     https://github.com/juspay/kolu/pull/2438
 #
 #   * PR #2473 — the surface health tracker no longer trips Solid's
