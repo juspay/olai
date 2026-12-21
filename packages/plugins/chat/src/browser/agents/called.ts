@@ -145,9 +145,8 @@ export const namesNode = (id: Accessor<string | null>, title: Accessor<string | 
     if (registry === undefined || said === null) return
     registry.says(token, said)
     // TAKEN BACK BY THE STEP THAT SAID IT: the registry outlives the page, so
-    // the retraction is a write, and an effect's returned cleanup is where a
-    // teardown may write (kolu#2489). It runs before the next answer, and as
-    // the page goes; a run that published nothing has nothing to take back.
+    // the retraction is a write. It runs before the next answer, and as the
+    // page goes; a run that published nothing has nothing to take back.
     return () => registry.says(token, null)
   })
 }

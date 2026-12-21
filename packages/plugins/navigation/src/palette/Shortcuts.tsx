@@ -78,9 +78,9 @@ export function Shortcuts(props: {
   // layer is only entered through `showModal`, and everything a sheet over the
   // whole app promises comes with it. CLOSING IS THE SAME STEP'S UNDO, when
   // the sheet shuts and when this drawing goes with it open: a modal removed
-  // from the document leaves the top layer with no `close` behind it, and
-  // handing the keyboard back fires `focusin`, whose listeners write, so it is
-  // the cleanup this effect returns and not an `onCleanup` (kolu#2489).
+  // from the document leaves the top layer with no `close` behind it. The
+  // platform hands the keyboard back inside `close()`, which fires `focusin`
+  // at once, and the listeners on it write (the layout's typing signal).
   createEffect(() => props.open, (open) => {
     if (!open || sheet === undefined) return
     const layer = sheet

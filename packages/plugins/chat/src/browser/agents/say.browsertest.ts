@@ -118,9 +118,9 @@ test("opening an aimed step asks for the conversation by the key chat's activati
 /**
  * WHAT A CLOSING STEP HANDS BACK. Words typed to a chat that is not open leave
  * its conversation's draft for the unsent words, in the undo the step's
- * settled step returns: both outlive the step, and a teardown writes only
- * there (kolu#2489). The development build's preload fails each case on any
- * diagnostic.
+ * settled step returns; both outlive the step. The `say.draft` apply runs
+ * before that settled step, so a step dropped before either ran moves
+ * nothing. The development build's preload fails each case on any diagnostic.
  */
 const withStep = (
   open: boolean,

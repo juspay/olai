@@ -1,10 +1,9 @@
 /**
  * What `createDrags` (`./pointer.ts`) does with a gesture still in flight when
  * the part that made it goes: it ends that gesture once, as a cancellation, in
- * the undo its settled step returns — the one place a part's teardown may
- * write (kolu#2489). The callers write in `onEnd` (a sweep clears its band),
- * so a write there is the case, and the development build's preload fails the
- * test on any diagnostic it raises.
+ * the undo its settled step returns. The callers write in `onEnd` (a sweep
+ * clears its band), so a write there is the case, and the development build's
+ * preload fails the test on any diagnostic it raises.
  *
  * No DOM in this leg, so the window and document a drag listens on are bare
  * `EventTarget`s, put back after each case.

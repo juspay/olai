@@ -677,13 +677,13 @@ export function Palette(props: {
       if (paletteAsking() === null) input?.focus()
     })
     // CLOSED IS A CALL TOO, made by the step that opened: `close()` takes the
-    // element out of the top layer, lifts the inertness off the page, gives
-    // the keyboard back and fires the `close` the markup listens to. It runs
-    // when the palette shuts and when this drawing goes with the palette open
-    // — a modal removed from the document leaves the top layer with no
-    // `close` behind it, so it is closed while still in the page. Handing the
-    // keyboard back fires `focusin`, whose listeners write, so this is the
-    // cleanup the effect returns and not an `onCleanup` (kolu#2489). The
+    // element out of the top layer, lifts the inertness off the page and fires
+    // the `close` the markup listens to, whose handler gives the keyboard back
+    // (`handBack`), later. `close()` itself hands nothing back: the invoker
+    // was blurred before `showModal`, so the platform has nothing to restore.
+    // It runs when the palette shuts and when this drawing goes with the
+    // palette open — a modal removed from the document leaves the top layer
+    // with no `close` behind it, so it is closed while still in the page. The
     // apply runs only when the open flag flips, so it never closes a palette
     // that stays open.
     return () => { if (modal?.open === true) modal.close() }

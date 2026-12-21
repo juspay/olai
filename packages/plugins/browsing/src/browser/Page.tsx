@@ -100,7 +100,7 @@ export function BrowserPage(props: {
     if (before !== null) URL.revokeObjectURL(before)
   }
   // The frame is this pane's own and goes with it, so the teardown only gives
-  // back the picture's URL; it writes nothing (kolu#2489).
+  // back the picture's URL.
   onCleanup(() => { if (showing !== null) URL.revokeObjectURL(showing) })
   createEffect(() => [shown(), up(), present(), visible()] as const, ([targetId, pid, open, seen], before) => {
     if (before === undefined || before[0] !== targetId || before[1] !== pid || before[2] !== open) show(null)

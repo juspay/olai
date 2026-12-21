@@ -1,9 +1,8 @@
 /**
  * A page lending its node's title to the label (`./called.ts`'s `namesNode`),
  * at the end of its life. The registry outlives the page, so taking the title
- * back is a write, made in the cleanup the publishing effect returns
- * (kolu#2489); the development build's preload fails the test on any
- * diagnostic.
+ * back is a write, made in the cleanup the publishing effect returns; the
+ * development build's preload fails the test on any diagnostic.
  */
 
 import { afterAll, expect, test } from "bun:test"

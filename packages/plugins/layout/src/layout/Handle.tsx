@@ -29,8 +29,8 @@ import { startResize } from "./resize.ts"
 export function SidebarHandle() {
   let stop: (() => void) | undefined
   // A drag cut short by the handle going still commits the width it reached
-  // (`./resize.ts`), which writes the preference: so it is the undo the
-  // settled step returns, where a teardown may write (kolu#2489).
+  // (`./resize.ts`), which writes the preference, and the preference outlives
+  // the handle.
   onSettled(() => () => stop?.())
 
   return (

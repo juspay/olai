@@ -1,9 +1,10 @@
 /**
  * What chat's attention leaves on the alerts channel's badge as its parts go
  * (`./attention.ts`). The badge is the channel's and outlives chat, so taking
- * a count off it is a write, made in the undo a settled step returns
- * (kolu#2489); the development build's preload fails the test on any
- * diagnostic.
+ * a count off it is a write. A row's count leaves the map in the cleanup its
+ * effect returns, and the list's effect wears what is left; the activation's
+ * count goes in the undo its settled step returns. The development build's
+ * preload fails the test on any diagnostic.
  *
  * No DOM in this leg: the document is hidden and unfocused (so nobody is
  * looking and every waiting question counts), and the readings are a held

@@ -3,8 +3,7 @@
  * Its queued tasks write (a blur commits an edit, a menu shuts), so every
  * task here writes a signal that outlives the part, and the development
  * build's preload fails the test on any diagnostic that raises: the last drain
- * is the undo the settled step returns, which is where a teardown may write
- * (kolu#2489).
+ * is the undo the settled step returns.
  *
  * No DOM in this leg, so the window and document it listens on are bare
  * `EventTarget`s, put back after each case.

@@ -83,6 +83,7 @@ Only if the plugin draws something. Same shape: `name` and `surface` re-exported
 
 - A plugin that has a page of its own registers `app.route` here. A page made of rows uses `defineAppRoute` and `defineAppPage`; a page of any other sort uses `defineSelfDrawnRoute` and `defineSelfDrawnPage`. Both pairs are in `olai-plugin-navigation/routes`, and [navigation.md](../plugins/navigation.md) describes what they draw.
 - The slots you may put a component in, and what each one takes, are in [slot-ownership.md](slot-ownership.md).
+- A cleanup you register with `onCleanup` only frees things: a listener, a timer, a plain map. It never sets a signal or a store, not even through a function it calls or an event it makes the browser fire. Set state that outlives your component in `onSettled` or in an effect, and undo it in the cleanup that step returns. In the development build a cleanup that sets state throws, and the scenario fails.
 
 > Setup that loads something runs in `onSettled`, and the function you hand it returns its cleanup at once. A cleanup registered after an `await` has no owner, and Solid drops it. Load over an empty slot, and check afterwards that the owner has not gone away.
 

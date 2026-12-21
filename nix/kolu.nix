@@ -218,11 +218,9 @@
 #
 #   * PR #2489 — kolu on Solid 2.0.6, so olai is too (`solid-js` and
 #     `@solidjs/web` ^2.0.6). Solid 2.0.5 and later refuse a signal or store
-#     write made from an `onCleanup`, or from anything it calls on the same
-#     stack; olai's parts write state that outlives them only in a settled step
-#     (`onSettled`, an effect's apply) or a handler on their own element, and
-#     undo it in the cleanup that step returns. kolu's `NoFn` is gone; olai
-#     never imported it. https://github.com/juspay/kolu/pull/2489
+#     write from an `onCleanup`; the rule olai's browser code follows is in
+#     `website/docs/architecture/adding-a-plugin.md`. kolu's `NoFn` is gone;
+#     olai never imported it. https://github.com/juspay/kolu/pull/2489
 #
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more

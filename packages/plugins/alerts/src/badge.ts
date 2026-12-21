@@ -77,11 +77,8 @@ const INSTALLED_MODES = ["standalone", "minimal-ui", "fullscreen"]
 export interface Badge {
   /** Carry `count` questions on the icon or the tab, or clear it with `0`. */
   readonly wear: (count: number) => void
-  /** Take the APP ICON's count down, as the channel goes. Only the icon: the
-   *  tab's mark is this activation's own state and goes with it, and its one
-   *  reader (`tab-attention`) is withdrawn first and takes the tab's mark down
-   *  itself. So this writes no signal, which is what lets a teardown call it
-   *  (kolu#2489). */
+  /** Take the APP ICON's count down, and nothing else: a platform call, no
+   *  signal written. In a tab it does nothing. */
   readonly clearIcon: () => void
 }
 

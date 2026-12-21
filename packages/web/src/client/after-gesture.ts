@@ -4,13 +4,13 @@ import { onSettled } from "solid-js"
  * move focus before that click changes the owning view's visibility.
  *
  * THE LISTENERS ARE THE SETTLED STEP'S, and so is the last drain. The queued
- * tasks write (a blur commits an edit, a menu closes), and an `onCleanup`
- * never writes (kolu#2489): the undo `onSettled` returns takes the listeners
- * down and runs what is still queued, which is what commits a blur whose
- * click took the editor down. After that undo no listener can raise `pointer`,
- * so a task handed over later takes the ordinary path below and runs on the
- * flush queued for it. A part that never settled added no listener and holds
- * no gesture; a task handed to it still runs on that same flush. */
+ * tasks write (a blur commits an edit, a menu closes): the undo `onSettled`
+ * returns takes the listeners down and runs what is still queued, which is
+ * what commits a blur whose click took the editor down. After that undo no
+ * listener can raise `pointer`, so a task handed over later takes the
+ * ordinary path below and runs on the flush queued for it. A part that never
+ * settled added no listener and holds no gesture; a task handed to it still
+ * runs on that same flush. */
 export function createAfterGesture() {
   let pointer = false
   let timer: ReturnType<typeof setTimeout> | undefined

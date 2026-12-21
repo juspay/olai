@@ -28,17 +28,12 @@ export const createAttention = (router: Router, alerts: Channel, isCurrent: Atte
   onCleanup(alerts.onPress("ask", reveal))
   const badges = new Map<string, number>()
   const wear = () => alerts.wear([...badges.values()].reduce((a, b) => a + b, 0))
-  // THE BADGE IS THE CHANNEL'S, and the channel outlives chat: taking chat's
-  // count off it is a write, so it is the undo the settled step returns, where
-  // a teardown may write (kolu#2489).
+  // THE BADGE IS THE CHANNEL'S, and the channel outlives chat, so taking
+  // chat's count off it is a write. This activation ends only when the chat
+  // plugin is withdrawn, never from inside a flush, so its settled step has
+  // run by then and this undo is what takes the count off.
   onSettled(() => () => alerts.wear(0))
   const circuits = mapArray(() => agentReadings()?.agents.rows().map(row => row.id) ?? [], id => {
-        // A ROW TAKES ITS COUNT OFF AS IT LEAVES, in the same place and for
-        // the same reason. Registered BEFORE the row's effect, so it runs
-        // whenever that effect has (one queue, in order): a row that never
-        // settled wore nothing. Not that effect's own returned cleanup, which
-        // runs on every re-run and would call the platform twice a frame.
-        onSettled(() => () => { badges.delete(id); wear() })
         const reading = () => agentReadings()?.agents.at(id)
         const currentChat = () => agentReadings()?.shownChat(id)
         /** SOMEBODY is looking (the alerts' question) and THIS document is (the
@@ -69,6 +64,10 @@ export const createAttention = (router: Router, alerts: Channel, isCurrent: Atte
             void alerts.notify({ ...noticeOf({ session: null, asking: now.waiting }, next.asked, now.title),
               tag: `olai:awaiting:${now.id}`, title: now.title })
           }
+          // THE ROW'S COUNT LEAVES THE MAP WITH THE STEP THAT PUT IT THERE: a
+          // plain map, so a re-run deleting and setting it again costs
+          // nothing. Wearing the new sum is the list's effect's, below.
+          return () => { badges.delete(id) }
         })
         /**
          * ONE LINE TO ACKNOWLEDGE, AND NOTHING ELSE: which conversation, and the
@@ -132,6 +131,8 @@ export const createAttention = (router: Router, alerts: Channel, isCurrent: Atte
           )
         })
   })
-  // Reading the map is what gives each agent its circuit; nothing else reads it.
-  createEffect(circuits, () => {})
+  // Reading the map is what gives each agent its circuit; nothing else reads
+  // it. A row that leaves has taken its count out of `badges` as its effect
+  // went, so this apply, which sees the list change, wears what is left.
+  createEffect(circuits, () => { wear() })
 }

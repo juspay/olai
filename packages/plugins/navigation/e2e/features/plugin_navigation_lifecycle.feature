@@ -94,11 +94,14 @@ Feature: Plugin changes preserve working navigation and editing
 
   # THE PALETTE'S DRAWING GOES WHILE IT IS OPEN. Navigation draws the palette
   # and the shortcuts sheet, so switching it off takes the drawing down with a
-  # modal up. The modal is closed as the drawing goes (the undo its opening
-  # effect returns, kolu#2489), so the page is not left inert under a modal
-  # nobody can see: with navigation back, the filter box takes typing. The
-  # lane that held the caret goes with navigation, so there is nowhere for the
-  # keyboard to be handed back to.
+  # modal up. What these hold is that this raises no page error and no Solid
+  # finding, and that the page takes typing once navigation is back. They
+  # cannot tell a modal that was closed from one that was only removed: both
+  # take it off the page and end its inertness. The sheet's case fails on the
+  # code before its fix (closing it fired `focusin` inside the teardown, whose
+  # listener writes); the palette's passes there too, since its `close()`
+  # hands nothing back. The lane that held the caret goes with navigation, so
+  # there is nowhere for the keyboard to be handed back to.
   @scratch:good
   Scenario: Navigation switched off with the palette open puts the palette down
     Given the vault defines a non-UI host management controller

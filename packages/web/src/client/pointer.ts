@@ -193,12 +193,10 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
  * there is one — call this in the component that will start the gestures — and
  * spent at the press.
  *
- * ENDED IN THE SETTLED STEP'S UNDO, not in an `onCleanup`: ending a gesture
- * calls its `onEnd`, and the callers write there (a sweep's band, a carried
- * row's landing, a tab's place). An `onCleanup` never writes (kolu#2489), and
- * the undo `onSettled` returns is where a part takes back what it put out. A
- * drag starts from a press, which needs the part on the page, so a part that
- * never settled has no gesture to end.
+ * ENDED IN THE SETTLED STEP'S UNDO: ending a gesture calls its `onEnd`, and
+ * the callers write there (a sweep's band, a carried row's landing, a tab's
+ * place). A drag starts from a press, which needs the part on the page, so a
+ * part that never settled has no gesture to end.
  *
  * A second press while one is in flight ENDS the first, as a cancellation. Two
  * pointers over one thing is not two gestures.

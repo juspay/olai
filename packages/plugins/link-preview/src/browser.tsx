@@ -197,8 +197,7 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
     </Popper>
   }
   function Preview() {
-    // Closing writes the target, which outlives this drawing: the undo the
-    // settled step returns, where a teardown may write (kolu#2489).
+    // Closing writes the target, which outlives this drawing.
     onSettled(() => () => close())
     createEffect(() => nav.workspace(), () => { close() }, { defer: true })
     const matched = createMemo(() => { const at = target(); return at && "route" in at ? matchPreview(slots.read(linkPreviews), at.route) : undefined })

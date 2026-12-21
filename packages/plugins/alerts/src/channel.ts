@@ -35,9 +35,8 @@ export const gateDevices = (
     },
   )
   // THE APP ICON ONLY, on the way out. The tab's mark is this activation's own
-  // state: its one reader is withdrawn first and takes the tab's mark down
-  // itself, so writing it here would be a teardown writing a signal, which an
-  // `onCleanup` never does (kolu#2489). `../badge.ts`'s `clearIcon` writes none.
+  // state and goes with it: its one reader (`tab-attention`) is withdrawn
+  // first and takes the tab's mark down in its own release.
   onCleanup(() => { active = false; devices.clearIcon() })
   return {
     notify: async (notice: Notice) => { if (active && stored.alertsOn()) await devices.notify(notice) },
