@@ -129,28 +129,28 @@ const noBadge = (cause: unknown): void => {
  *  one layer down (`../../theme/src/chrome.ts`); this is the app channel's half. */
 let worn = -1
 
-/** The platform's badging verbs, when this page badges its installed icon. */
-const appIcon = (): { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> } | undefined =>
-  channelFor("setAppBadge" in navigator, installed()) === "app" ? navigator as never : undefined
+/** Whether this page badges its installed icon rather than the tab. */
+const onApp = (): boolean => channelFor("setAppBadge" in navigator, installed()) === "app"
+
+const wear = (count: number): void => {
+  if (count === worn) return
+  worn = count
+  if (onApp()) {
+    const nav = navigator as {
+      setAppBadge?: (count?: number) => Promise<void>
+      clearAppBadge?: () => Promise<void>
+    }
+    const asked = count > 0 ? nav.setAppBadge?.(count) : nav.clearAppBadge?.()
+    void asked?.catch(noBadge)
+    return
+  }
+  tabWaiting(count > 0)
+}
 
 return {
-  wear: (count) => {
-    if (count === worn) return
-    worn = count
-    const icon = appIcon()
-    if (icon !== undefined) {
-      const asked = count > 0 ? icon.setAppBadge?.(count) : icon.clearAppBadge?.()
-      void asked?.catch(noBadge)
-      return
-    }
-    tabWaiting(count > 0)
-  },
+  wear,
   clearIcon: () => {
-    if (worn <= 0) return
-    const icon = appIcon()
-    if (icon === undefined) return
-    worn = 0
-    void icon.clearAppBadge?.()?.catch(noBadge)
+    if (worn > 0 && onApp()) wear(0)
   },
 }
 

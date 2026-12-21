@@ -17,12 +17,24 @@ test("an install on a browser with no badging API still gets the tab's mark", ()
   expect(channelFor(false, true)).toBe("tab")
 })
 
-test("each attention owner starts fresh and cleanup uses its captured badge sink", () => {
-  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
-  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+/** Run `body` with `window` and `navigator` standing as a page installed as an
+ *  app (`installed`) or open in a tab would show them, and put both back. */
+const asPage = (installed: boolean, navigator: object, body: () => void): void => {
+  const saved = [["window", Object.getOwnPropertyDescriptor(globalThis, "window")], ["navigator", Object.getOwnPropertyDescriptor(globalThis, "navigator")]] as const
   try {
-    Object.defineProperty(globalThis, "window", { configurable: true, value: { isSecureContext: true, matchMedia: () => ({ matches: false }) } })
-    Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} })
+    Object.defineProperty(globalThis, "window", { configurable: true, value: { isSecureContext: true, matchMedia: () => ({ matches: installed }) } })
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: navigator })
+    body()
+  } finally {
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+}
+
+test("each attention owner starts fresh and cleanup uses its captured badge sink", () => {
+  asPage(false, {}, () => {
     const first: boolean[] = [], second: boolean[] = []
     const oldBadge = createBadge(value => first.push(value))
     oldBadge.wear(1)
@@ -36,27 +48,15 @@ test("each attention owner starts fresh and cleanup uses its captured badge sink
     expect(second).toEqual([true])
     nextBadge.wear(0)
     expect(second).toEqual([true, false])
-  } finally {
-    for (const [key, descriptor] of [["window", savedWindow], ["navigator", savedNavigator]] as const) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
-      else Reflect.deleteProperty(globalThis, key)
-    }
-  }
+  })
 })
 
 test("clearing the icon takes an installed app's count down and never writes the tab's mark", () => {
-  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
-  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator")
-  try {
-    const asked: Array<string> = []
-    Object.defineProperty(globalThis, "window", { configurable: true, value: { isSecureContext: true, matchMedia: () => ({ matches: true }) } })
-    Object.defineProperty(globalThis, "navigator", {
-      configurable: true,
-      value: {
-        setAppBadge: (count: number) => { asked.push(`set ${count}`); return Promise.resolve() },
-        clearAppBadge: () => { asked.push("clear"); return Promise.resolve() },
-      },
-    })
+  const asked: Array<string> = []
+  asPage(true, {
+    setAppBadge: (count: number) => { asked.push(`set ${count}`); return Promise.resolve() },
+    clearAppBadge: () => { asked.push("clear"); return Promise.resolve() },
+  }, () => {
     const tab: boolean[] = []
     const badge = createBadge(value => tab.push(value))
     badge.clearIcon()
@@ -66,29 +66,15 @@ test("clearing the icon takes an installed app's count down and never writes the
     badge.clearIcon()
     expect(asked).toEqual(["set 2", "clear"])
     expect(tab).toEqual([])
-  } finally {
-    for (const [key, descriptor] of [["window", savedWindow], ["navigator", savedNavigator]] as const) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
-      else Reflect.deleteProperty(globalThis, key)
-    }
-  }
+  })
 })
 
 test("in a tab, clearing the icon leaves the tab's mark to its own reader", () => {
-  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
-  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator")
-  try {
-    Object.defineProperty(globalThis, "window", { configurable: true, value: { isSecureContext: true, matchMedia: () => ({ matches: false }) } })
-    Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} })
+  asPage(false, {}, () => {
     const tab: boolean[] = []
     const badge = createBadge(value => tab.push(value))
     badge.wear(3)
     badge.clearIcon()
     expect(tab).toEqual([true])
-  } finally {
-    for (const [key, descriptor] of [["window", savedWindow], ["navigator", savedNavigator]] as const) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
-      else Reflect.deleteProperty(globalThis, key)
-    }
-  }
+  })
 })
