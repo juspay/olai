@@ -22,7 +22,11 @@ export type Stored = { readonly alertsOn: () => boolean; readonly alertSoundOn: 
  * behind, so that is what the verbs ask. The one reactive use of the switches
  * is the effect below: turning Alerts off takes the badge down.
  */
-export const gateDevices = (choices: Choices, stored: Stored, devices: Devices): Devices => {
+export const gateDevices = (
+  choices: Choices,
+  stored: Stored,
+  devices: Devices & { readonly clearIcon: () => void },
+): Devices => {
   let active = true
   createEffect(
     () => choices.alertsOn(),
@@ -30,7 +34,11 @@ export const gateDevices = (choices: Choices, stored: Stored, devices: Devices):
       if (!on) devices.wear(0)
     },
   )
-  onCleanup(() => { active = false; devices.wear(0) })
+  // THE APP ICON ONLY, on the way out. The tab's mark is this activation's own
+  // state: its one reader is withdrawn first and takes the tab's mark down
+  // itself, so writing it here would be a teardown writing a signal, which an
+  // `onCleanup` never does (kolu#2489). `../badge.ts`'s `clearIcon` writes none.
+  onCleanup(() => { active = false; devices.clearIcon() })
   return {
     notify: async (notice: Notice) => { if (active && stored.alertsOn()) await devices.notify(notice) },
     chime: () => { if (active && stored.alertsOn() && stored.alertSoundOn()) devices.chime() },

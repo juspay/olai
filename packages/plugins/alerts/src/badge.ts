@@ -74,6 +74,17 @@ export const channelFor = (badging: boolean, installed: boolean): Channel =>
  *  names, and the other two are what a browser may give instead. */
 const INSTALLED_MODES = ["standalone", "minimal-ui", "fullscreen"]
 
+export interface Badge {
+  /** Carry `count` questions on the icon or the tab, or clear it with `0`. */
+  readonly wear: (count: number) => void
+  /** Take the APP ICON's count down, as the channel goes. Only the icon: the
+   *  tab's mark is this activation's own state and goes with it, and its one
+   *  reader (`tab-attention`) is withdrawn first and takes the tab's mark down
+   *  itself. So this writes no signal, which is what lets a teardown call it
+   *  (kolu#2489). */
+  readonly clearIcon: () => void
+}
+
 /**
  * Whether this page is running as an INSTALLED app rather than in a tab.
  *
@@ -89,7 +100,7 @@ const INSTALLED_MODES = ["standalone", "minimal-ui", "fullscreen"]
  * conversation: three `MediaQueryList` objects per call is three allocations
  * for an answer that settled when the window opened.
  */
-export const createBadge = (tabWaiting: (value: boolean) => void) => {
+export const createBadge = (tabWaiting: (value: boolean) => void): Badge => {
 let running: boolean | undefined
 
 const installed = (): boolean => {
@@ -121,21 +132,29 @@ const noBadge = (cause: unknown): void => {
  *  one layer down (`../../theme/src/chrome.ts`); this is the app channel's half. */
 let worn = -1
 
-/** Carry `count` questions on the icon, or clear it with `0`. */
-return (count: number): void => {
-  if (count === worn) return
-  worn = count
-  const badging = "setAppBadge" in navigator
-  if (channelFor(badging, installed()) === "app") {
-    const nav = navigator as {
-      setAppBadge?: (count?: number) => Promise<void>
-      clearAppBadge?: () => Promise<void>
+/** The platform's badging verbs, when this page badges its installed icon. */
+const appIcon = (): { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> } | undefined =>
+  channelFor("setAppBadge" in navigator, installed()) === "app" ? navigator as never : undefined
+
+return {
+  wear: (count) => {
+    if (count === worn) return
+    worn = count
+    const icon = appIcon()
+    if (icon !== undefined) {
+      const asked = count > 0 ? icon.setAppBadge?.(count) : icon.clearAppBadge?.()
+      void asked?.catch(noBadge)
+      return
     }
-    const asked = count > 0 ? nav.setAppBadge?.(count) : nav.clearAppBadge?.()
-    void asked?.catch(noBadge)
-    return
-  }
-  tabWaiting(count > 0)
+    tabWaiting(count > 0)
+  },
+  clearIcon: () => {
+    if (worn <= 0) return
+    const icon = appIcon()
+    if (icon === undefined) return
+    worn = 0
+    void icon.clearAppBadge?.()?.catch(noBadge)
+  },
 }
 
 }

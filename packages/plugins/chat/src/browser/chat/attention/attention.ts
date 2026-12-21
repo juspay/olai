@@ -8,7 +8,7 @@ import type { Router } from "olai-plugin-navigation/routing"
 import type { Channel } from "olai-plugin-alerts/contract"
 import { grumble } from "@olai/web/client/grumble.ts"
 import { run } from "@olai/web/client/run.ts"
-import { createEffect, createMemo, mapArray, onCleanup } from "solid-js"
+import { createEffect, createMemo, mapArray, onCleanup, onSettled } from "solid-js"
 import { agentReadings } from "../../agents/reading.ts"
 import { chatWire } from "../../wire.ts"
 import { createReveal } from "./reveal.ts"
@@ -28,9 +28,17 @@ export const createAttention = (router: Router, alerts: Channel, isCurrent: Atte
   onCleanup(alerts.onPress("ask", reveal))
   const badges = new Map<string, number>()
   const wear = () => alerts.wear([...badges.values()].reduce((a, b) => a + b, 0))
-  onCleanup(() => alerts.wear(0))
+  // THE BADGE IS THE CHANNEL'S, and the channel outlives chat: taking chat's
+  // count off it is a write, so it is the undo the settled step returns, where
+  // a teardown may write (kolu#2489).
+  onSettled(() => () => alerts.wear(0))
   const circuits = mapArray(() => agentReadings()?.agents.rows().map(row => row.id) ?? [], id => {
-        onCleanup(() => { badges.delete(id); wear() })
+        // A ROW TAKES ITS COUNT OFF AS IT LEAVES, in the same place and for
+        // the same reason. Registered BEFORE the row's effect, so it runs
+        // whenever that effect has (one queue, in order): a row that never
+        // settled wore nothing. Not that effect's own returned cleanup, which
+        // runs on every re-run and would call the platform twice a frame.
+        onSettled(() => () => { badges.delete(id); wear() })
         const reading = () => agentReadings()?.agents.at(id)
         const currentChat = () => agentReadings()?.shownChat(id)
         /** SOMEBODY is looking (the alerts' question) and THIS document is (the

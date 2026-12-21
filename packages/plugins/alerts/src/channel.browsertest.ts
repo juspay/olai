@@ -16,6 +16,7 @@ test("the channel gates devices, clears on Alerts off, and invalidates released 
     const sound = (on: boolean) => { entry.sound = on; setAlertSoundOn(on) }
     const devices = gateDevices({ alertsOn, alertSoundOn }, { alertsOn: () => entry.alerts, alertSoundOn: () => entry.sound }, {
       notify: async () => { calls.push("notify") }, chime: () => { calls.push("chime") }, wear: count => { calls.push(count) },
+      clearIcon: () => { calls.push("clear icon") },
     })
     return { dispose, alerts, sound, ...devices }
   })
@@ -33,8 +34,11 @@ test("the channel gates devices, clears on Alerts off, and invalidates released 
   flush()
   state.chime()
   expect(calls.at(-1)).toBe("chime")
+  // Withdrawn with a count worn: the icon is cleared, and nothing else.
+  state.wear(5)
+  expect(calls.at(-1)).toBe(5)
   state.dispose()
-  expect(calls.at(-1)).toBe(0)
+  expect(calls.at(-1)).toBe("clear icon")
   const end = calls.length
   state.wear(4); state.chime(); await state.notify(notice)
   expect(calls.length).toBe(end)

@@ -25,17 +25,66 @@ test("each attention owner starts fresh and cleanup uses its captured badge sink
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} })
     const first: boolean[] = [], second: boolean[] = []
     const oldBadge = createBadge(value => first.push(value))
-    oldBadge(1)
-    oldBadge(1)
+    oldBadge.wear(1)
+    oldBadge.wear(1)
     const nextBadge = createBadge(value => second.push(value))
-    nextBadge(1)
+    nextBadge.wear(1)
     // Clearing a departed attention instance must neither look up a removed
     // global settings provider nor clear the replacement instance's badge.
-    oldBadge(0)
+    oldBadge.wear(0)
     expect(first).toEqual([true, false])
     expect(second).toEqual([true])
-    nextBadge(0)
+    nextBadge.wear(0)
     expect(second).toEqual([true, false])
+  } finally {
+    for (const [key, descriptor] of [["window", savedWindow], ["navigator", savedNavigator]] as const) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test("clearing the icon takes an installed app's count down and never writes the tab's mark", () => {
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
+  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+  try {
+    const asked: Array<string> = []
+    Object.defineProperty(globalThis, "window", { configurable: true, value: { isSecureContext: true, matchMedia: () => ({ matches: true }) } })
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        setAppBadge: (count: number) => { asked.push(`set ${count}`); return Promise.resolve() },
+        clearAppBadge: () => { asked.push("clear"); return Promise.resolve() },
+      },
+    })
+    const tab: boolean[] = []
+    const badge = createBadge(value => tab.push(value))
+    badge.clearIcon()
+    expect(asked).toEqual([])
+    badge.wear(2)
+    badge.clearIcon()
+    badge.clearIcon()
+    expect(asked).toEqual(["set 2", "clear"])
+    expect(tab).toEqual([])
+  } finally {
+    for (const [key, descriptor] of [["window", savedWindow], ["navigator", savedNavigator]] as const) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test("in a tab, clearing the icon leaves the tab's mark to its own reader", () => {
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
+  const savedNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+  try {
+    Object.defineProperty(globalThis, "window", { configurable: true, value: { isSecureContext: true, matchMedia: () => ({ matches: false }) } })
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} })
+    const tab: boolean[] = []
+    const badge = createBadge(value => tab.push(value))
+    badge.wear(3)
+    badge.clearIcon()
+    expect(tab).toEqual([true])
   } finally {
     for (const [key, descriptor] of [["window", savedWindow], ["navigator", savedNavigator]] as const) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor)
