@@ -282,6 +282,21 @@ test("a list the <Show> lets go of is undefined again while the picker is shut",
   })
 })
 
+test("a drawing dropped before it settled leaves the picker holding no box", () => {
+  // The ref lands before the drawing settles. The box is a record, not state,
+  // so the drawing's own teardown forgets it, and that writes nothing Solid
+  // would report (the preload fails the test on any diagnostic).
+  withPicker(() => "", (picker, dismissal, _dispose, draw) => {
+    picker.toggle()
+    const drawing = draw()
+    drawing.bind(box())
+    drawing.drop()
+    flush()
+    expect(picker.list()).toBeUndefined()
+    expect(dismissal.root()).toBeUndefined()
+  })
+})
+
 test("BOTH ROOTS go to the dismissal: the list, and the trigger that is not in it", () => {
   // The bug this half exists against: the list is a sibling of the button rather
   // than a child of it, so a click-away told only about the list reads a press
