@@ -586,21 +586,53 @@ export const readingOfVault = (vault: ReadonlyMap<string, string>): Reading =>
  * the set keeps only the PATH of is not read (there is no text to hand over),
  * and a file no kind claims at all is not part of the set — neither is a record,
  * and neither is in any scope.
+ *
+ * A CALLER MAY BOUND IT, fixed by position rather than drawn, so a test over a
+ * growing pin has a cost that does not grow with it: the first `outlines` and
+ * `documents` in the same sorted walk, and each outline cut after its first
+ * `records` lines (one record per line in the claimed outline format).
  */
-export const vaultAt = (dir: string): ReadonlyMap<string, string> => {
+export const vaultAt = (
+  dir: string,
+  { outlines = Infinity, documents = Infinity, records = Infinity }: {
+    readonly outlines?: number
+    readonly documents?: number
+    readonly records?: number
+  } = {},
+): ReadonlyMap<string, string> => {
   const vault = new Map<string, string>()
+  let heldOutlines = 0
+  let heldDocuments = 0
   const walk = (at: string): void => {
+    if (heldOutlines >= outlines && heldDocuments >= documents) return
     // SORTED BY NAME: `readdirSync`'s order is the filesystem's, so an unsorted
     // walk made the corpus — and every seeded draw over it — differ from one
     // machine to the next for the same pinned vault.
     const entries = fs.readdirSync(path.join(dir, at), { withFileTypes: true })
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     for (const entry of entries) {
+      if (heldOutlines >= outlines && heldDocuments >= documents) return
       const file = at === "" ? entry.name : `${at}/${entry.name}`
-      if (entry.isDirectory()) walk(file)
-      else if (fileKind(TEST_CLAIMS, file) !== null && !unkept(TEST_CLAIMS, file)) {
-        vault.set(file, fs.readFileSync(path.join(dir, file), "utf8"))
+      if (entry.isDirectory()) {
+        walk(file)
+        continue
       }
+      if (fileKind(TEST_CLAIMS, file) === null || unkept(TEST_CLAIMS, file)) continue
+      const outline = bodyKind(TEST_CLAIMS, file) === null
+      if (outline) {
+        if (heldOutlines >= outlines) continue
+        heldOutlines += 1
+      } else {
+        if (heldDocuments >= documents) continue
+        heldDocuments += 1
+      }
+      const text = fs.readFileSync(path.join(dir, file), "utf8")
+      vault.set(
+        file,
+        outline && records !== Infinity
+          ? text.split("\n").slice(0, records).join("\n")
+          : text,
+      )
     }
   }
   walk("")

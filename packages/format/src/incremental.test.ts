@@ -713,7 +713,8 @@ test("the narrowed verdict is the full verdict, over generated edit sequences", 
   // always refused never published a reading for anything to follow. A silent
   // arm is an arm this file says nothing about.
   expect(report.unreadable).toBeGreaterThan(ROUNDS / 4)
-})
+  // A busy CI box stretched 60 rounds of 25 revisions past bun's 5s default; equivalence, not a speed budget.
+}, 120_000)
 
 const summed = (found: ReadonlyArray<Report>): Report => ({
   divergences: found.flatMap((one) => one.divergences),

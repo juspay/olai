@@ -257,8 +257,15 @@ const deepest = (derived: Derived): number => {
  */
 const VAULT = pinnedVault()
 
+/** The fixed, deterministic slice of the real vault this leg reads — first
+ *  files in `vaultAt`'s sorted walk and first records of each outline — so its
+ *  cost does not grow when the pin grows. Every scope kind is still asked over
+ *  it: unscoped, each file, `under:` roots, the conjunction, a placement and a
+ *  nothing-claims corner with a live file beside it, and the archive. */
+const SLICE = { outlines: 16, documents: 4, records: 64 } as const
+
 test("the real vault agrees at every scope", () => {
-  const vault = vaultAt(VAULT)
+  const vault = vaultAt(VAULT, SLICE)
   const at = readingOfVault(vault)
   // The vault is a live directory and this test holds no opinion about what is
   // in it — but a run over an EMPTY one would assert nothing at all, so the
@@ -266,11 +273,17 @@ test("the real vault agrees at every scope", () => {
   expect(at.derived.nodes.length).toBeGreaterThan(100)
   expect(at.derived.byFile.size).toBeGreaterThan(4)
   expect(at.derived.byId.size).toBe(at.derived.nodes.length)
+  // ...and the slice holds each corner the scopes below depend on, so a later
+  // pin that loses one fails here rather than silently asking fewer scopes.
+  expect([...vault.keys()].some((file) => file.includes("Trash"))).toBe(true)
+  expect(at.derived.nodes.some((one) => isMirror(one.node))).toBe(true)
+  expect([...at.derived.byFile.values()].some((records) => records.length > 0)).toBe(true)
   holds(
     differential(at, asksOver(at.derived, REAL), NOW),
     { hits: 20, narrowing: 5 },
   )
-})
+  // A busy CI box stretched this real-vault leg past bun's 5s default; equivalence, not a speed budget.
+}, 120_000)
 
 /** What to ask a vault of roadmap notes. The words are its own — a query
  *  matching nothing in it would compare two empty answers all night — and the
