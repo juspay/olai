@@ -5,12 +5,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { Clock, Effect, References } from "effect"
+import { Clock, Deferred, Effect, Fiber, References } from "effect"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { collector, findSaid, type Logged } from "@olai/log/testlib"
+import { UsageFailure } from "@olai/format"
+import type { Change } from "@kolu/acp-harness"
+import type { ChatEntry } from "olai-plugin-chat/wire"
 
 import { type Agent, type AgentEvent, make } from "@kolu/acp-client"
 import type { Leg } from "@kolu/acp/engine"
@@ -549,3 +552,64 @@ test.each([true, false])("a call that asks through a form says so on the row, as
     await Effect.runPromise(chat.stop)
   }
 }, 15_000)
+
+/**
+ * AN OPEN GIVEN UP ON WITH NOBODY BOUND ENDS, and the panel goes on publishing.
+ *
+ * The caller that asked for the conversation went away while the agent was
+ * still being started — a reader leaving is the ordinary way — and the agent
+ * went with it (`@kolu/acp-harness`'s `abandonWhen`). Nothing will ever report
+ * on that open again, so the panel says what is true without it: nobody is
+ * bound and nothing is starting. And the hold it put on its rows while the
+ * open ran comes off with it: a row minted afterwards reaches its readers.
+ *
+ * The probe holds the open where it is — a held Deferred, not a sleep — so the
+ * interrupt lands inside the bring-up.
+ */
+test("an open given up on with nobody bound leaves the panel asking, and publishing", async () => {
+  const row: Installed = {
+    id: "opencode",
+    name: "opencode",
+    adapter: { command: process.execPath, args: [FIXTURE] },
+    leg: QUEUES,
+    prompt: { kind: "first-turn" },
+  }
+  let ask: Effect.Effect<void> = Effect.void
+  const heard: Array<Change<ChatEntry>> = []
+  const chat = await Effect.runPromise(makeChat({
+    roster: () => [seated(row)],
+    cwd,
+    tools: () => null,
+    memory: volatile(),
+    probes: () => Effect.succeed([{
+      name: "held",
+      ask: Effect.suspend(() => ask).pipe(Effect.as({ server: null, missing: null })),
+    }]),
+    onState: () => {},
+    onTranscript: (change) => { heard.push(change) },
+  }))
+  try {
+    await Effect.runPromise(Effect.gen(function*() {
+      const reached = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      ask = Effect.gen(function*() {
+        ask = Effect.void
+        yield* Deferred.succeed(reached, undefined)
+        yield* Deferred.await(release)
+      })
+      const open = yield* Effect.forkChild(chat.loadSession("opencode", "stored-session"), { startImmediately: true })
+      yield* Deferred.await(reached)
+      yield* Fiber.interrupt(open)
+      yield* Deferred.succeed(release, undefined)
+    }))
+    expect(chat.state().status).toBe("idle")
+    expect(chat.state().talking).toEqual({ kind: "asking" })
+    expect(chat.state().session).toBe(null)
+
+    const before = heard.length
+    await Effect.runPromise(chat.recordRefusal("a_tool", new UsageFailure({ reason: "refused for the bench" })))
+    expect(heard.slice(before).flatMap((change) => change.upserts).some((entry) => entry.kind === "refusal")).toBe(true)
+  } finally {
+    await Effect.runPromise(chat.stop)
+  }
+})
