@@ -26,7 +26,7 @@
  * ITS WORDS ARE THE CHAT'S. What is typed is the conversation's own draft,
  * shared with the chat's own box (`../chat/message-draft.ts`'s `draftIn`).
  */
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack, type Accessor } from "solid-js"
 import type { PaletteGroup, PaletteItem, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -250,6 +250,27 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
       const readings = agentReadings()
       if (readings === undefined) return NO_CHAT
       const chat = leaseChat(() => readings, agents, key)
+      // ...AND WORDS LEFT IN A BOX AIMED AT A CHAT THAT IS NOT OPEN — asleep,
+      // or refused a seat — leave its conversation for the activation's
+      // keeping, and go to the chat's own box when it opens (`./Page.tsx`).
+      // A draft held only in the conversation's UI would go with that UI,
+      // which nothing holds while the chat is shut.
+      //
+      // THE UNDO OF THE STEP'S SETTLED STEP, not an `onCleanup`: it writes the
+      // conversation's draft and the unsent words, both of which outlive the
+      // step, and a teardown writes only there (kolu#2489). `last` is set only
+      // by the `say.draft` apply below, so a step that never settled wrote no
+      // draft and has nothing to hand back. Registered BEFORE the lease, so it
+      // has run whenever the draft's apply has (one queue, in order).
+      // `leave` untracks its own reads.
+      onSettled(() => () => {
+        const to = last
+        if (to === null) return
+        words?.leave(left, readings.ui(to).messages, to, () => {
+          const state = chat()?.state()
+          return state !== undefined && openScope(state) !== null
+        })
+      })
       // THE LEASE IS HELD WHILE THE STEP IS OPEN, drawn or not: a memo nobody
       // reads is never run, so the step reads it, and a chat that falls asleep
       // under the box still has the conversation a send wakes it through.
@@ -267,19 +288,6 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
         draftOf(readings, to).set(text)
         words?.taken(left, text)
       }, { name: "say.draft" })
-      // ...AND WORDS LEFT IN A BOX AIMED AT A CHAT THAT IS NOT OPEN — asleep,
-      // or refused a seat — leave its conversation for the activation's
-      // keeping, and go to the chat's own box when it opens (`./Page.tsx`).
-      // A draft held only in the conversation's UI would go with that UI,
-      // which nothing holds while the chat is shut.
-      onCleanup(() => untrack(() => {
-        const to = last
-        if (to === null) return
-        words?.leave(left, readings.ui(to).messages, to, () => {
-          const state = chat()?.state()
-          return state !== undefined && openScope(state) !== null
-        })
-      }))
       return chat
     },
     get submitLabel() { return `Send to ${nameOf(agents, key)}, stay here` },

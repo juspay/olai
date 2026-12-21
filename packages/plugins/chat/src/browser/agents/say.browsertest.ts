@@ -10,6 +10,8 @@ import { createRoot, createSignal, flush } from "solid-js"
 import type { PaletteGroup, PaletteItem, PaletteValue } from "olai-plugin-navigation/contract"
 
 import type { PanelAddress } from "../../wire/session.ts"
+import { createMessageMemory, draftIn } from "../chat/message-draft.ts"
+import { createUnsentWords, holdUnsentWords, rowUnsent, type UnsentWords } from "../chat/unsent.ts"
 import type { Roster } from "./answered.tsx"
 import { holdAgentReadings, type AgentReadings } from "./reading.ts"
 import type { Row, Standing } from "./roster.ts"
@@ -111,4 +113,72 @@ test("opening an aimed step asks for the conversation by the key chat's activati
     expect(asked).toEqual([{ agent: "one", session: "s-garden", current: true, kept: true }])
     expect(view.options).toBeUndefined()
   } finally { view.dispose(); release() }
+})
+
+/**
+ * WHAT A CLOSING STEP HANDS BACK. Words typed to a chat that is not open leave
+ * its conversation's draft for the unsent words, in the undo the step's
+ * settled step returns: both outlive the step, and a teardown writes only
+ * there (kolu#2489). The development build's preload fails each case on any
+ * diagnostic.
+ */
+const withStep = (
+  open: boolean,
+  run: (step: (typed: () => string) => () => void, words: UnsentWords, draft: { readonly text: () => string; readonly set: (text: string) => void }) => void,
+): void => {
+  const messages = createMessageMemory()
+  const state = { unopened: null, closed: !open, uploadScope: "invented-scope" }
+  const fake = {
+    conversation: () => ({ ui: { messages }, state: () => state }),
+    ui: () => ({ messages }),
+  } as unknown as AgentReadings
+  const words = createRoot(() => createUnsentWords())
+  const releaseWords = holdUnsentWords(words)
+  const releaseReadings = holdAgentReadings(fake)
+  flush()
+  const rows = () => [row("garden", "idle", { title: "Garden beds", engine: "one", session: "s-garden" })]
+  const step = (typed: () => string) => createRoot((dispose) => {
+    const choosing = levelOf(sayRow(rosterOf(rows))) as PaletteGroup
+    const children = typeof choosing.children === "function"
+      ? choosing.children({ typed: () => "", signal: new AbortController().signal })
+      : () => []
+    const aimed = levelOf(children()[0]!) as PaletteValue
+    aimed.open?.({ typed, signal: new AbortController().signal })
+    return dispose
+  })
+  try {
+    run(step, words, draftIn(messages, { agent: "one", session: "s-garden" }))
+  } finally { releaseReadings(); releaseWords() }
+}
+
+test("words typed to a chat that is not open are kept for it when the step closes", () => {
+  withStep(false, (step, words, draft) => {
+    const close = step(() => "water the beans")
+    flush()
+    expect(draft.text()).toBe("water the beans")
+    close()
+    flush()
+    expect(words.now(rowUnsent("garden"))).toBe("water the beans")
+    expect(draft.text()).toBe("")
+  })
+})
+
+test("an open chat keeps its draft when the step closes", () => {
+  withStep(true, (step, words, draft) => {
+    const close = step(() => "prune the roses")
+    flush()
+    close()
+    flush()
+    expect(draft.text()).toBe("prune the roses")
+    expect(words.now(rowUnsent("garden"))).toBe("")
+  })
+})
+
+test("a step opened and dropped before it settled moves nothing", () => {
+  withStep(false, (step, words, draft) => {
+    step(() => "never drawn")()
+    flush()
+    expect(draft.text()).toBe("")
+    expect(words.now(rowUnsent("garden"))).toBe("")
+  })
 })

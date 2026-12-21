@@ -247,12 +247,6 @@ export function Palette(props: {
   // (`../../../../web/src/client/dismiss.ts`).
   const dismissOnBackdrop = lightDismiss()
   const claim = claimCloseRequest()
-  // ...AND WITHDRAWAL PUTS IT DOWN. A modal removed from the document leaves
-  // the top layer with no `close` event behind it: nothing tells the app the
-  // palette is gone and nobody is handed the keyboard back. Navigation going
-  // away with the palette open is exactly that, so the element is closed
-  // while it is still in the page.
-  onCleanup(() => { if (modal?.open === true) modal.close() })
 
   /**
    * WHAT THE BOX IS DOING — one value, so "showing the list", "composing a
@@ -631,13 +625,7 @@ export function Palette(props: {
    */
   let firstOpening = true
   createEffect(paletteOpen, (open) => {
-    if (!open) {
-      // CLOSED IS A CALL TOO, and it is the only one: `close()` is what takes
-      // the element out of the top layer, lifts the inertness off the page,
-      // gives the keyboard back and fires the `close` the markup listens to.
-      if (modal?.open === true) modal.close()
-      return
-    }
+    if (!open) return
     // A REQUEST NOBODY WAS HERE FOR, first: `showAt` is carried by the verb
     // now (above), so the only request this can still find is one made while
     // nothing was drawn — layout off, the palette gone, and a door asking for
@@ -688,6 +676,17 @@ export function Palette(props: {
       // answering.
       if (paletteAsking() === null) input?.focus()
     })
+    // CLOSED IS A CALL TOO, made by the step that opened: `close()` takes the
+    // element out of the top layer, lifts the inertness off the page, gives
+    // the keyboard back and fires the `close` the markup listens to. It runs
+    // when the palette shuts and when this drawing goes with the palette open
+    // — a modal removed from the document leaves the top layer with no
+    // `close` behind it, so it is closed while still in the page. Handing the
+    // keyboard back fires `focusin`, whose listeners write, so this is the
+    // cleanup the effect returns and not an `onCleanup` (kolu#2489). The
+    // apply runs only when the open flag flips, so it never closes a palette
+    // that stays open.
+    return () => { if (modal?.open === true) modal.close() }
   }, { name: "palette.opening" })
 
   const runItem = (item: PaletteItem) => {

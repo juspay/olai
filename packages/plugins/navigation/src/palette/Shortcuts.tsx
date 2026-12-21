@@ -33,7 +33,7 @@
  * it, and the answer has to be this sheet while it is up.
  */
 import { TESTID } from "olai-plugin-navigation/testids"
-import { createEffect,For,onCleanup,Show } from "solid-js"
+import { createEffect,For,Show } from "solid-js"
 
 import { SHORTCUTS } from "@olai/web/client/keys.ts"
 import type { AppChord } from "../slots.ts"
@@ -72,21 +72,20 @@ export function Shortcuts(props: {
   // binds the element (`@olai/web/client/dismiss.ts`).
   const dismissOnBackdrop = lightDismiss()
   const claim = claimCloseRequest()
-  // Withdrawal puts the layer down: a modal removed from the document leaves
-  // the top layer with no `close` behind it, so the element is closed while it
-  // is still in the page (the palette's own note says why).
-  onCleanup(() => { if (sheet?.open === true) sheet.close() })
 
   // OPENING IS A CALL, not a class — the freeze's own shape
   // (`web/src/client/connection/Offline.tsx`), for the same reason: the top
   // layer is only entered through `showModal`, and everything a sheet over the
-  // whole app promises comes with it.
+  // whole app promises comes with it. CLOSING IS THE SAME STEP'S UNDO, when
+  // the sheet shuts and when this drawing goes with it open: a modal removed
+  // from the document leaves the top layer with no `close` behind it, and
+  // handing the keyboard back fires `focusin`, whose listeners write, so it is
+  // the cleanup this effect returns and not an `onCleanup` (kolu#2489).
   createEffect(() => props.open, (open) => {
-    if (open) {
-      if (sheet !== undefined) enterTopLayer(sheet)
-      return
-    }
-    if (sheet?.open === true) sheet.close()
+    if (!open || sheet === undefined) return
+    const layer = sheet
+    enterTopLayer(layer)
+    return () => { if (layer.open) layer.close() }
   }, { name: "shortcuts.sheet" })
 
   return (

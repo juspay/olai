@@ -91,3 +91,43 @@ Feature: Plugin changes preserve working navigation and editing
     And the repository is clean
     And the page has not reloaded
     And there should be no page errors
+
+  # THE PALETTE'S DRAWING GOES WHILE IT IS OPEN. Navigation draws the palette
+  # and the shortcuts sheet, so switching it off takes the drawing down with a
+  # modal up. The modal is closed as the drawing goes (the undo its opening
+  # effect returns, kolu#2489), so the page is not left inert under a modal
+  # nobody can see: with navigation back, the filter box takes typing. The
+  # lane that held the caret goes with navigation, so there is nowhere for the
+  # keyboard to be handed back to.
+  @scratch:good
+  Scenario: Navigation switched off with the palette open puts the palette down
+    Given the vault defines a non-UI host management controller
+    And I open the outline "house.olai"
+    And I open the plugins panel
+    And I approve the plugin "management-controller"
+    And I close the plugins panel
+    When I type "kitchen" into the filter box
+    And I press the palette shortcut
+    Then the command palette is open
+    When the non-UI controller sets plugin "navigation" off
+    Then the command palette is closed
+    When the non-UI controller sets plugin "navigation" on
+    And I type "sink" into the filter box
+    Then there should be no page errors
+
+  @scratch:good
+  Scenario: Navigation switched off with the shortcuts sheet open puts the sheet down
+    Given the vault defines a non-UI host management controller
+    And I open the outline "house.olai"
+    And I open the plugins panel
+    And I approve the plugin "management-controller"
+    And I close the plugins panel
+    When I type "kitchen" into the filter box
+    And I press the palette shortcut
+    And I pick the palette item "Keyboard shortcuts"
+    Then the shortcuts are showing
+    When the non-UI controller sets plugin "navigation" off
+    Then the shortcuts are put away
+    When the non-UI controller sets plugin "navigation" on
+    And I type "sink" into the filter box
+    Then there should be no page errors
