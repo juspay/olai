@@ -10,7 +10,7 @@
  * control is pointer-only.
  */
 import { TESTID } from "olai-plugin-layout/testids"
-import { onCleanup } from "solid-js"
+import { onSettled } from "solid-js"
 
 import { WITHIN } from "@olai/web/client/layer.ts"
 
@@ -28,7 +28,10 @@ import { startResize } from "./resize.ts"
  *  grows it. */
 export function SidebarHandle() {
   let stop: (() => void) | undefined
-  onCleanup(() => stop?.())
+  // A drag cut short by the handle going still commits the width it reached
+  // (`./resize.ts`), which writes the preference, and the preference outlives
+  // the handle.
+  onSettled(() => () => stop?.())
 
   return (
     <div

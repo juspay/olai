@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "solid-js": "^2.0.4",
-    "@solidjs/web": "^2.0.4"
+    "solid-js": "^2.0.6",
+    "@solidjs/web": "^2.0.6"
   }
 }

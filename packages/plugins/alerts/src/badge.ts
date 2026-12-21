@@ -74,6 +74,14 @@ export const channelFor = (badging: boolean, installed: boolean): Channel =>
  *  names, and the other two are what a browser may give instead. */
 const INSTALLED_MODES = ["standalone", "minimal-ui", "fullscreen"]
 
+export interface Badge {
+  /** Carry `count` questions on the icon or the tab, or clear it with `0`. */
+  readonly wear: (count: number) => void
+  /** Take the APP ICON's count down, and nothing else: a platform call, no
+   *  signal written. In a tab it does nothing. */
+  readonly clearIcon: () => void
+}
+
 /**
  * Whether this page is running as an INSTALLED app rather than in a tab.
  *
@@ -89,7 +97,7 @@ const INSTALLED_MODES = ["standalone", "minimal-ui", "fullscreen"]
  * conversation: three `MediaQueryList` objects per call is three allocations
  * for an answer that settled when the window opened.
  */
-export const createBadge = (tabWaiting: (value: boolean) => void) => {
+export const createBadge = (tabWaiting: (value: boolean) => void): Badge => {
 let running: boolean | undefined
 
 const installed = (): boolean => {
@@ -121,12 +129,13 @@ const noBadge = (cause: unknown): void => {
  *  one layer down (`../../theme/src/chrome.ts`); this is the app channel's half. */
 let worn = -1
 
-/** Carry `count` questions on the icon, or clear it with `0`. */
-return (count: number): void => {
+/** Whether this page badges its installed icon rather than the tab. */
+const onApp = (): boolean => channelFor("setAppBadge" in navigator, installed()) === "app"
+
+const wear = (count: number): void => {
   if (count === worn) return
   worn = count
-  const badging = "setAppBadge" in navigator
-  if (channelFor(badging, installed()) === "app") {
+  if (onApp()) {
     const nav = navigator as {
       setAppBadge?: (count?: number) => Promise<void>
       clearAppBadge?: () => Promise<void>
@@ -136,6 +145,13 @@ return (count: number): void => {
     return
   }
   tabWaiting(count > 0)
+}
+
+return {
+  wear,
+  clearIcon: () => {
+    if (worn > 0 && onApp()) wear(0)
+  },
 }
 
 }

@@ -130,7 +130,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^grow]: The box grows with the message, up to two fifths of the window you can see, then scrolls. Once sent, it is two lines again, or one on a phone.
 
-[^cancel]: Pressing **Cancel** stops the turn. A message waiting behind it is the agent's to keep or drop: Claude Code drops it, leaving it unanswered for you to send again. A message waiting for a turn olai started is still sent.
+[^cancel]: Pressing **Cancel** stops the turn. A message waiting behind it is the agent's to keep or drop. Claude Code drops it, which marks it *Cancelled before it ran*. A message waiting for a turn olai started is still sent.
 
 [^interrupt]: An interruption reaches the running turn and changes what the agent does next. Claude Code takes the words in at its next step, so a running command finishes first. The control stays on offer after a message has queued. A message that waited for olai's turn is marked *Queued* too.
 
@@ -138,9 +138,9 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     A tool call that runs a command shows the command's output as it arrives, then its exit code or the signal that killed it. The output stays readable after the agent closes the terminal. The closed block at the foot of this page has pictures of both.
 
-[^status]: A line under the transcript says what is happening (*working…*, *starting…* or waiting on your answer) and goes when nothing is. On a desktop chat page, the agent line says it there. *Queued* means the agent is holding your message until the turns in front of it end; the word goes by itself.
+[^status]: A line under the transcript says what is happening (*working…*, *starting…* or waiting on your answer) and goes when nothing is. A desktop chat page shows it on the agent line. *Queued* means your message waits until the turns in front of it end, then the word goes.
 
-    *Not sent* means the message or interruption was refused, or the agent was not running, or you cancelled while it was on its way. **Send again** sends it as an ordinary message. After *no answer* olai offers no button, because sending again could deliver a second copy.
+    *Not sent* means the message or interruption was refused, the agent was not running, or you cancelled it on its way. Under it and *Cancelled before it ran*, **Send again** sends it as an ordinary message. *No reply. It may not have arrived.* has no button, since a second copy could arrive.
 
 [^scroll]: A conversation opens at its newest message. **Earlier messages**, above the transcript while older ones exist, fetches the page before what is on screen, and goes once you reach the first message.
 

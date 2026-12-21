@@ -26,7 +26,7 @@
  * ITS WORDS ARE THE CHAT'S. What is typed is the conversation's own draft,
  * shared with the chat's own box (`../chat/message-draft.ts`'s `draftIn`).
  */
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack, type Accessor } from "solid-js"
 import type { PaletteGroup, PaletteItem, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
 import { DOT } from "@olai/web/client/readout.ts"
@@ -271,15 +271,20 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
       // or refused a seat — leave its conversation for the activation's
       // keeping, and go to the chat's own box when it opens (`./Page.tsx`).
       // A draft held only in the conversation's UI would go with that UI,
-      // which nothing holds while the chat is shut.
-      onCleanup(() => untrack(() => {
+      // which nothing holds while the chat is shut. That hand-back writes the
+      // conversation's draft and the unsent words, which outlive the step, so
+      // it is the undo of the step's settled step. The `say.draft` apply runs
+      // first: a step disposed between the two leaves its words in the
+      // conversation's draft, where the step and the chat's own box still read
+      // them. `leave` untracks its own reads.
+      onSettled(() => () => {
         const to = last
         if (to === null) return
         words?.leave(left, readings.ui(to).messages, to, () => {
           const state = chat()?.state()
           return state !== undefined && openScope(state) !== null
         })
-      }))
+      })
       return chat
     },
     get submitLabel() { return `Send to ${nameOf(agents, key)}, stay here` },

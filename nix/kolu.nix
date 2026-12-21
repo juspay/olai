@@ -125,8 +125,8 @@
 #   * PR #2438 — the kolu libraries move to Solid 2. olai compiles their
 #     sources with its own `tsc` and runs them on its own Solid, so the pin and
 #     olai's Solid move together. The root manifest carries the Solid ranges
-#     this closure declares (`solid-js` and `@solidjs/web` ^2.0.4, `rootless`
-#     and `scheduled` ^2.0.0), which `just kolu-deps` checks.
+#     this closure declares (`solid-js` and `@solidjs/web` ^2.0.6 since #2489,
+#     `rootless` and `scheduled` ^2.0.0), which `just kolu-deps` checks.
 #     https://github.com/juspay/kolu/pull/2438
 #
 #   * PR #2473 — the surface health tracker no longer trips Solid's
@@ -208,6 +208,19 @@
 #     draws the preview under the options (`AskControl.tsx`, which option by
 #     `askPreview.ts`).
 #     https://github.com/juspay/kolu/pull/2502
+#
+#   * PR #2503 — `Delivery` (`@kolu/acp/wire`) gains `cancelled`: a message
+#     that waited behind a turn and was ended by a cancel before the agent took
+#     it up. The harness keeps a person's words for the retry. Chat's
+#     `Entry.tsx` draws it as an ordinary bubble with *Cancelled before it ran*
+#     under it, and offers *Send again* on a person's row, as for a refusal.
+#     https://github.com/juspay/kolu/pull/2503
+#
+#   * PR #2489 — kolu on Solid 2.0.6, so olai is too (`solid-js` and
+#     `@solidjs/web` ^2.0.6). Solid 2.0.5 and later refuse a signal or store
+#     write from an `onCleanup`; the rule olai's browser code follows is in
+#     `website/docs/architecture/adding-a-plugin.md`. kolu's `NoFn` is gone;
+#     olai never imported it. https://github.com/juspay/kolu/pull/2489
 #
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more

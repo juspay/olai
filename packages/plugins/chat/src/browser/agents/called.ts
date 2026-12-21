@@ -30,7 +30,7 @@
  */
 
 import { type AgentItem, nodeChatTitle, noteTitle, type Claims } from "@olai/format"
-import { type Accessor, createEffect, createSignal, onCleanup } from "solid-js"
+import { type Accessor, createEffect, createSignal } from "solid-js"
 import { heldService } from "@olai/ui-primitives/held.ts"
 
 import { agentReadings } from "./reading.ts"
@@ -141,6 +141,12 @@ export const namesNode = (id: Accessor<string | null>, title: Accessor<string | 
     // The registry is read here, tracked, so one held after this page drew
     // still hears what the node is called.
     return { registry: titles.read(), said: node === null || said === null ? null : [node, said] as const }
-  }, ({ registry, said }) => { registry?.says(token, said) })
-  onCleanup(() => titles.read()?.says(token, null))
+  }, ({ registry, said }) => {
+    if (registry === undefined || said === null) return
+    registry.says(token, said)
+    // TAKEN BACK BY THE STEP THAT SAID IT: the registry outlives the page, so
+    // the retraction is a write. It runs before the next answer, and as the
+    // page goes; a run that published nothing has nothing to take back.
+    return () => registry.says(token, null)
+  })
 }

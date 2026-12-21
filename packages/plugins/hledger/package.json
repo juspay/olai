@@ -24,8 +24,8 @@
     "olai-plugin-ui-renderer": "workspace:*",
     "olai-plugin-vault": "workspace:*",
     "olai-plugin-markdown": "workspace:*",
-    "solid-js": "^2.0.4",
-    "@solidjs/web": "^2.0.4"
+    "solid-js": "^2.0.6",
+    "@solidjs/web": "^2.0.6"
   },
   "olai": {
     "contracts": [

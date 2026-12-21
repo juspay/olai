@@ -38,7 +38,7 @@
  * scrolling the outline behind it would be this used by accident.
  */
 
-import { onCleanup } from "solid-js"
+import { onSettled } from "solid-js"
 
 import { edgeScrolling } from "./autoscroll.ts"
 
@@ -193,6 +193,11 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
  * there is one — call this in the component that will start the gestures — and
  * spent at the press.
  *
+ * ENDED IN THE SETTLED STEP'S UNDO: ending a gesture calls its `onEnd`, and
+ * the callers write there (a sweep's band, a carried row's landing, a tab's
+ * place). A drag starts from a press, which needs the part on the page, so a
+ * part that never settled has no gesture to end.
+ *
  * A second press while one is in flight ENDS the first, as a cancellation. Two
  * pointers over one thing is not two gestures.
  */
@@ -202,7 +207,7 @@ export interface Drags {
 
 export const createDrags = (): Drags => {
   let inFlight: (() => void) | undefined
-  onCleanup(() => inFlight?.())
+  onSettled(() => () => inFlight?.())
   return {
     start: (from, gesture) => {
       inFlight?.()

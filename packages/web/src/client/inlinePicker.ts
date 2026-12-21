@@ -152,8 +152,11 @@ export interface InlinePicker<T> {
    *  than on its rows, which stay the caller's. `undefined` while shut, for a
    *  list drawn inside the `<Show>` of {@link open}: {@link listRef} clears it
    *  with the DOM. A list kept on the page and only hidden stays on the page,
-   *  and so stays here. */
-  readonly list: Accessor<HTMLElement | undefined>
+   *  and so stays here.
+   *
+   *  A PLAIN READING, not a tracked one: it answers what is on the page now,
+   *  and nothing reruns when it changes. Read it when acting, not to draw. */
+  readonly list: () => HTMLElement | undefined
   /** `ref` on the control that opens it — what a dismissal counts as inside as
    *  well as where the caret goes back to. */
   readonly setTrigger: (el: HTMLElement | undefined) => void
@@ -272,16 +275,20 @@ export const createInlinePicker = <T>(on: Opening<T>, seat?: PickerSeat<T>): Inl
   /** Two roots, because the list is a sibling of the button rather than a child
    *  of it — the header paragraph on the gestures has what that costs. */
   let trigger: HTMLElement | undefined
-  // The list's element while a drawing of it stands. Solid never calls a ref
-  // with `undefined` and refuses `onCleanup` inside a ref callback, so what
-  // says the list is gone is the scope that drew it ending — which is where
-  // {@link listRef} is called, and so where it registers the forgetting.
-  // Without it a shut picker keeps its detached box and everything that was in
-  // it, and `root()` answers a dismissal with an element that is no longer on
-  // the page.
-  const [list, setBox] = createSignal<HTMLElement | undefined>(undefined)
+  // The list's element while a drawing of it stands. A PLAIN VARIABLE, not a
+  // signal: nothing follows it reactively (the dismissal reads its root inside
+  // a pointer handler, and a caller reads `list()` when it acts), so it is a
+  // record of the element and not state anything redraws from. The ref records
+  // it; the scope that drew the list forgets it as it ends, which frees and
+  // writes nothing. Solid never calls a ref with `undefined` and refuses
+  // `onCleanup` inside a ref callback, so that scope is where {@link listRef}
+  // is called, and so where it registers the forgetting. Without it a shut
+  // picker keeps its detached box and everything that was in it, and `root()`
+  // answers a dismissal with an element that is no longer on the page.
+  let box: HTMLElement | undefined
+  const list = (): HTMLElement | undefined => box
 
-  dismissOn({ open, root: () => list(), trigger: () => trigger, dismiss: shut })
+  dismissOn({ open, root: list, trigger: () => trigger, dismiss: shut })
 
   return {
     open,
@@ -303,10 +310,10 @@ export const createInlinePicker = <T>(on: Opening<T>, seat?: PickerSeat<T>): Inl
     },
     listRef: () => {
       onCleanup(() => {
-        setBox(undefined)
+        box = undefined
       })
       return (el) => {
-        setBox(el)
+        box = el
       }
     },
   }

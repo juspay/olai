@@ -553,7 +553,11 @@ function Divider(props: {
 }) {
   const router = useRouter()
   let stop: (() => void) | undefined
-  onCleanup(() => stop?.())
+  // A drag cut short by the divider going ends as `onEnd(null)` below, which
+  // puts the panes back at the widths the drag started from and clears the
+  // live widths: writes to the workspace and to the panes' live widths, which
+  // outlive the divider, so it is the undo the settled step returns.
+  onSettled(() => () => stop?.())
 
   return (
     <div

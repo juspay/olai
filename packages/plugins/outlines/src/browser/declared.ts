@@ -183,7 +183,6 @@ export interface Declarations {
     asks?: Accessor<ReadonlyArray<string>>,
   ) => Declared
   readonly failure: Accessor<string | null>
-  readonly clear: () => void
 }
 
 export const createDeclarations = (): Declarations => {
@@ -414,10 +413,13 @@ const createDeclared = (
 }
 
 
-const clearDeclared = (): void => { ++generation; cancelGather?.(); cancelGather = undefined; gathering = null; setFailed(null) }
+/** Drop the question being gathered: plain bookkeeping and a promise settled,
+ *  whose readers run later. This is the whole teardown: `failed` is made in
+ *  this scope and goes with it. */
+const forgetGathering = (): void => { ++generation; cancelGather?.(); cancelGather = undefined; gathering = null }
 
-  onCleanup(clearDeclared)
-  return { create: createDeclared, failure: declaringFailure, clear: clearDeclared }
+  onCleanup(forgetGathering)
+  return { create: createDeclared, failure: declaringFailure }
 }
 const heldDeclarations = heldService<Declarations>()
 /** WHICH SCOPE IS IN, as a plain value beside the signal that publishes it —

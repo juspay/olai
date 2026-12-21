@@ -23,8 +23,8 @@
     "olai-plugin-layout": "workspace:*",
     "olai-plugin-navigation": "workspace:*",
     "olai-plugin-ui-renderer": "workspace:*",
-    "solid-js": "^2.0.4",
-    "@solidjs/web": "^2.0.4"
+    "solid-js": "^2.0.6",
+    "@solidjs/web": "^2.0.6"
   },
   "olai": {
     "contracts": [

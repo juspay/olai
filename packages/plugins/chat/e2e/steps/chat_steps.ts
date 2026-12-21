@@ -1414,11 +1414,15 @@ Then("the chat says the turn was cancelled", async function (this: OlaiWorld) {
 /** ... and says it ONCE, which is a claim about a press rather than about a
  *  turn. A cancel stops everything in flight, so each turn answers `cancelled`
  *  — one press, one decision, one line. Counted over the notice rows rather
- *  than over the transcript's text, since a message could contain the word. */
+ *  than over the transcript's text, since a message could contain the word,
+ *  and a message the cancel ended says *Cancelled before it ran* under it.
+ *  `hasNot` takes a locator relative to the row, as {@link myRow}'s `has`
+ *  does: the chat-rooted one matched nothing inside a row, so it left every
+ *  row in. */
 Then("the chat says it once", async function (this: OlaiWorld) {
   const cancelled = this.chat(CHAT_ENTRY)
     .filter({ hasText: "cancelled" })
-    .filter({ hasNot: this.chat(CHAT_MINE) });
+    .filter({ hasNot: this.wholeWindow().locator(CHAT_MINE) });
   assert.strictEqual(
     await cancelled.count(),
     1,

@@ -24,7 +24,7 @@ export const components = {
     const { stored, ...choices } = yield* createAlerts
     const sound = yield* Effect.acquireRelease(Effect.sync(() => createChime()), sound => Effect.sync(sound.dispose))
     const owned = yield* Effect.acquireRelease(Effect.sync(() => runWithOwner(null, () => createRoot(dispose => {
-      const devices = gateDevices(choices, stored, { notify: seam.notify, chime: sound.chime, wear: createBadge(choices.setTabWaiting) })
+      const devices = gateDevices(choices, stored, { notify: seam.notify, chime: sound.chime, ...createBadge(choices.setTabWaiting) })
       const channel: Channel = { ...choices, ...devices, consent: seam.consent, ask: seam.ask, onPress: seam.onPress }
       return { dispose, channel }
     }))), owned => Effect.sync(owned.dispose))

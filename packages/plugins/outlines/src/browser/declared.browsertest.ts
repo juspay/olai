@@ -179,6 +179,29 @@ test("a declaration retains titles without replacing resolved identities or miss
 })
 
 
+test("an owner withdrawn while its slot holds a refusal goes without writing it", async () => {
+  // The refusal is this owner's own state and goes with it: the teardown only
+  // drops the gather, and writes nothing the development build would report
+  // (the preload fails the test on any diagnostic).
+  const before = calls.length
+  const owner = createRoot(dispose => {
+    const declarations = createDeclarations()
+    return { dispose, declarations, reader: declarations.create() }
+  })
+  owner.reader.want(["refused-then-withdrawn"])
+  flush()
+  await tick()
+  calls[before]!.no(new Error("the wire went"))
+  await tick()
+  expect(owner.declarations.failure()).toContain("the wire went")
+  owner.reader.want(["gathering-when-withdrawn"])
+  flush()
+  owner.dispose()
+  flush()
+  await tick()
+  expect(calls.length).toBe(before + 1)
+})
+
 test("withdrawing the declaration owner cancels its gathered wire work", async () => {
   const before = calls.length
   const owner = createRoot(dispose => {
