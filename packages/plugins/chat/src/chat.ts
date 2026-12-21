@@ -103,7 +103,7 @@ import { type OpFailure } from "@olai/format"
 import { type AskAnswer } from "@kolu/acp/wire"
 import { BusyFailure, type NodeAgent, UsageFailure } from "@olai/format"
 import { emitter } from "@olai/log"
-import { Effect, Exit, Fiber, References, Scope, Semaphore } from "effect"
+import { Cause, Effect, Exit, Fiber, Option, References, Scope, Semaphore } from "effect"
 
 import * as AcpAgent from "@kolu/acp-client"
 import {
@@ -1023,6 +1023,14 @@ export const ownServerFor = (row: Installed, own: ToolServer): HttpServer => ({
   headers: { Authorization: `Bearer ${own.token}` },
 })
 
+/** WHAT IT WOULD TAKE TO ASK AGAIN for a conversation an agent would not open
+ *  — the open itself, and what was to follow it — as a panel holds it
+ *  (`makePanel`'s `unopened`). */
+interface Retry {
+  readonly again: Effect.Effect<void, HarnessRefused | HarnessUnavailable>
+  readonly completed?: Effect.Effect<void, OpFailure>
+}
+
 export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, never> =>
   Effect.gen(function*() {
     /**
@@ -1412,9 +1420,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * published while the copy was empty.
      *
      * HELD ACROSS THE WHOLE OPEN and dropped on every way out of one — the
-     * conversation answered, refused, or the child dying under it — which is
-     * what {@link opened} is for: a hold that outlived its open would be a
-     * panel that has stopped publishing.
+     * conversation answered, refused, the child dying under it, or the caller
+     * giving up on it — by the one bracket every open goes through
+     * ({@link attempt}): a hold that outlived its open would be a panel that
+     * has stopped publishing.
      */
     let replaying = false
     const landed = (): void => {
@@ -1451,27 +1460,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       }
       replaying = false
     }
-
-    /**
-     * ... AND THE TWO OF THEM AS ONE BRACKET AROUND AN OPEN, which is what
-     * both places that open a conversation actually want.
-     *
-     * The rule is that publishing is held from the moment an open starts until
-     * it has landed or been given up on, and that what the panel held BEFORE
-     * the attempt is what an open that did not happen leaves behind. Written
-     * out at each caller it was the same four lines twice, with the before-set
-     * remembered by hand; here the remembering and the releasing cannot come
-     * apart.
-     */
-    const replayed = <E>(open: Effect.Effect<void, E>) =>
-      Effect.gen(function*() {
-        replaying = true
-        const before = new Set(rows.keys())
-        const outcome = yield* Effect.result(open)
-        if (outcome._tag === "Failure") unopenedRows(before)
-        else landed()
-        return outcome
-      })
 
     const move = (next: Partial<ChatState>) => {
       state = { ...state, ...next, uploadScope: files.scope() }
@@ -3771,7 +3759,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * is not always a thing anybody named: a boot adopts its own, and a
      * description would be this file re-deciding that on a retry.
      */
-    let unopened: { readonly again: Effect.Effect<void, HarnessRefused | HarnessUnavailable>; readonly completed?: Effect.Effect<void, OpFailure> } | null = null
+    let unopened: Retry | null = null
 
     /**
      * WHICH CONVERSATION THE OPEN IN FLIGHT IS FOR — the id the verb asked for,
@@ -3804,12 +3792,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     const askingToSignIn = (cause: HarnessRefused): boolean =>
       cause.signIn !== "no" && (conversation?.methods.length ?? 0) > 0
 
-    const refusedOpen = (
-      failure: HarnessRefused,
-      again: Effect.Effect<void, HarnessRefused | HarnessUnavailable>,
-      completed?: Effect.Effect<void, OpFailure>,
-    ): void => {
-      unopened = { again, completed }
+    const refusedOpen = (failure: HarnessRefused, retry: Retry): void => {
+      unopened = retry
       // WHAT WAS REFUSED, as an address — which is the whole of the second
       // claim below. `talking` is the agent that answered: an open that never
       // reached one fails `unreachable` and is not this face at all.
@@ -4029,6 +4013,132 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     }
 
     /**
+     * AN OPEN, AS ONE BRACKET — what it puts up, and what takes each of those
+     * down again on EVERY way out of it.
+     *
+     * An open puts up three things: the `booting` word (the verbs that open a
+     * conversation say it; a boot does not), the hold on publishing
+     * ({@link replaying}), and — where it is a retry — the attempt it TOOK out
+     * of {@link unopened}. Written as hand code per exit, the exits nobody
+     * wrote down kept all three: an open whose caller went away (a reader
+     * leaving is the ordinary way, `./scoped.ts` opens inside the reading)
+     * left the panel saying `booting` for ever, holding every row it would
+     * ever be handed, over a subprocess that had already been stopped. So the
+     * three are put up in the acquire and taken down in the release, which
+     * Effect runs on success, failure, interrupt and defect alike.
+     *
+     * LANDED is the conversation's own account ({@link projecting} has said
+     * it) and the hold handed over whole ({@link landed}). FAILED is the
+     * attempt's rows dropped and the panel's answer to which failure it was
+     * ({@link refusedOpen}, {@link wentAway}). GIVEN UP ON — interrupted, or a
+     * defect, which is no more an answer from the agent than an interrupt is —
+     * is {@link givenUp}.
+     *
+     * THE OPEN IS ITS OWN RETRY ({@link Retry}'s `again`): what a refusal
+     * keeps, and an open given up on over a refusal puts back, is the attempt
+     * that was asked for rather than one this file would pick.
+     */
+    const attempt = (
+      retry: Retry,
+      how: { readonly booting: boolean },
+    ): Effect.Effect<void, HarnessRefused | HarnessUnavailable> =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          /**
+           * WHAT THIS OPEN IS BEING TRIED INSTEAD OF, where it is being tried
+           * instead of anything: the face a refusal left up, and the status it
+           * left behind it. Read BEFORE the panel says `booting`, because that
+           * is the first thing an open makes untrue.
+           */
+          const resting = state.unopened === null ? null : state.status
+          if (how.booting) move({ status: "booting" })
+          replaying = true
+          return { resting, before: new Set(rows.keys()) }
+        }),
+        // HELD ACROSS THE WHOLE OPEN, not around it: what a send has to wait
+        // for is the replay, which is the last thing to happen and the thing
+        // that fills the panel ({@link opening}).
+        () => opening.withPermit(retry.again),
+        ({ resting, before }, exit) =>
+          Effect.sync(() => {
+            if (Exit.isSuccess(exit)) {
+              landed()
+              return
+            }
+            const failure = Cause.findErrorOption(exit.cause)
+            if (Option.isNone(failure)) {
+              givenUp(before, resting, retry)
+              return
+            }
+            unopenedRows(before)
+            // THE AGENT SAID NO, as against there being no agent to say it —
+            // a {@link HarnessRefused} and nothing else. It is running, it
+            // just will not open this; the panel says that rather than
+            // reporting a dead process, and holds what it would take to ask
+            // again.
+            if (failure.value instanceof HarnessRefused) {
+              refusedOpen(failure.value, retry)
+            } else {
+              wentAway(failure.value.message)
+            }
+          }),
+      )
+
+    /**
+     * AN OPEN NOBODY WAITED FOR, and what it leaves — the release of
+     * {@link attempt} for the exit that is not an answer.
+     *
+     * THE HOLD COMES OFF EITHER WAY, and which way is whether an agent is
+     * bound. One that is goes on: an in-place switch cannot be taken back
+     * (`@kolu/acp-harness`'s `loadSession` takes no signal), so whatever it
+     * replays from here is published as it arrives, and what was held is
+     * handed over now. With nobody bound there is nothing left to report on
+     * the attempt, and its rows go as a refused open's do.
+     *
+     * A REFUSAL STILL ON THE FACE GETS ITS RETRY BACK. The attempt is TAKEN
+     * before it is run — `reopen` empties the slot, and every other open calls
+     * {@link opened} on its way in — so a refusal arms it again
+     * ({@link refusedOpen}) and a landing drops it for good. An open given up
+     * on does neither, and what is left is the one pair this file says must
+     * not be constructible: a face offering a retry with nothing behind it,
+     * whose button can only ever answer *no conversation is waiting to be
+     * opened*. So the attempt goes back where it was, with the status that was
+     * drawn over it. Only where the refusal is still the panel's face: an
+     * open that landed has already cleared it ({@link projecting}), and a
+     * fresh conversation that was abandoned was never a retry of anything.
+     *
+     * OTHERWISE THE STATUS IS TOLD THE TRUTH. An agent bound says what its
+     * conversation says ({@link projecting}); nobody bound is the settled
+     * no-conversation state a boot that chose nobody comes up in — the agent
+     * being started was stopped with the caller (`abandonWhen`, in
+     * {@link bindTo}), so the name, model and roster it was drawn with are
+     * about a process that is not there, and `booting` would be a word nothing
+     * is ever going to take down.
+     */
+    const givenUp = (before: ReadonlySet<string>, resting: ChatState["status"] | null, retry: Retry): void => {
+      if (talking !== null) landed()
+      else unopenedRows(before)
+      if (resting !== null && unopened === null && state.unopened !== null) {
+        unopened = retry
+        move({ status: resting })
+        return
+      }
+      if (talking !== null) {
+        projecting()
+        return
+      }
+      unopened = null
+      move({
+        status: "idle",
+        talking: { kind: "asking" },
+        model: null,
+        trouble: null,
+        signIn: null,
+        servers: [],
+      })
+    }
+
+    /**
      * Move to another conversation. The `done` frame of a cancelled turn
      * follows on its own — the agent decides how a turn ended, and a cancel
      * that raced the end of one must not claim otherwise.
@@ -4051,65 +4161,15 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // The pictures went with it. They exist so that a prompt in THIS
           // conversation can name them, and no prompt in the next one will.
           yield* files.discard
-          /**
-           * WHAT THIS OPEN IS BEING TRIED INSTEAD OF, where it is being tried
-           * instead of anything: the face a refusal left up, and the status it
-           * left behind it. Read BEFORE the panel says `booting`, because that
-           * is the first thing this verb makes untrue.
-           */
-          const resting = state.unopened === null ? null : state.status
-          move({ status: "booting" })
-          // HELD ACROSS THE WHOLE OPEN, not around it ({@link replayed}): what
-          // a send has to wait for is the replay, which is the last thing to
-          // happen and the thing that fills the panel ({@link opening}).
-          const outcome = yield* replayed(opening.withPermit(what)).pipe(
-            /**
-             * AN OPEN NOBODY WAITED FOR LEAVES THE PANEL AS IT FOUND IT.
-             *
-             * The attempt is TAKEN before it is run — `reopen` empties the
-             * slot, and every other open calls {@link opened} on its way in —
-             * so a refusal arms it again ({@link refusedOpen}) and a landing
-             * drops it for good. An open that is given up on does neither:
-             * the reader that asked for it went away (`./scoped.ts` opens one
-             * inside the reading), and what is left is the one pair this file
-             * says must not be constructible — a face offering a retry with
-             * nothing behind it, whose button can only ever answer *no
-             * conversation is waiting to be opened*.
-             *
-             * So the attempt goes back where it was, with the status that was
-             * drawn over it. Only where the refusal is still the panel's face:
-             * an open that landed has already cleared it ({@link projecting}),
-             * and a fresh conversation that was abandoned was never a retry of
-             * anything — arming one there would be the same lie read the other
-             * way round.
-             */
-            Effect.onInterrupt(() =>
-              Effect.sync(() => {
-                if (resting === null || unopened !== null || state.unopened === null) return
-                unopened = { again: what, ...(completed === undefined ? {} : { completed }) }
-                move({ status: resting })
-              })
-            ),
-          )
-          if (outcome._tag === "Failure") {
-            // THE AGENT SAID NO, as against there being no agent to say it —
-            // a {@link HarnessRefused} and nothing else. It is running, it just
-            // will not open this; the panel says that rather than reporting a
-            // dead process, and holds what it would take to ask again.
-            if (outcome.failure instanceof HarnessRefused) {
-              refusedOpen(outcome.failure, what, completed)
-            } else {
-              wentAway(outcome.failure.message)
-            }
-            return yield* Effect.fail(asFailure(outcome.failure))
-          }
+          yield* attempt({ again: what, ...(completed === undefined ? {} : { completed }) }, { booting: true })
+            .pipe(Effect.mapError(asFailure))
           if (completed !== undefined) yield* completed
           settled()
           // ... AND WHATEVER A DOORBELL HELD FOR THE CONVERSATION JUST OPENED
           // GOES IN, as its first message.
           //
           // HERE and not where the conversation reports that it is open: that
-          // report arrives from INSIDE the permit released one line above —
+          // report arrives from INSIDE the permit the open above released —
           // the open publishes it synchronously — and {@link opening} is not
           // reentrant, so a flush taken there would block the fiber already
           // holding it and the open would never complete. This is the same
@@ -4497,8 +4557,13 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // into a panel whose conversation is still being replayed — and
           // deliberately NOT the directory's permit, so a shutdown does not
           // queue behind a boot.
-          const outcome = yield* replayed(
-            opening.withPermit(using(chosen, { kind: "adopt", memory })),
+          // The same bracket as the session verbs ({@link attempt}), saying
+          // nothing while it runs: the panel is not `booting` for a boot. Its
+          // answers are theirs too — an agent that ANSWERED the open with a no
+          // is running, and a boot that never reached one is not — and trying
+          // again is the boot itself, which adopts and re-opens.
+          const outcome = yield* Effect.result(
+            attempt({ again: using(chosen, { kind: "adopt", memory }) }, { booting: false }),
           )
           if (outcome._tag === "Failure") {
             // A warning rather than an error: the panel is already showing
@@ -4507,15 +4572,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             yield* Effect.logWarning(outcome.failure.message).pipe(
               Effect.annotateLogs({ agent: chosen.id }),
             )
-            // The same distinction the session verbs make, at the other place
-            // a conversation is opened: an agent that ANSWERED the open with
-            // a no is running, and a boot that never reached one is not.
-            // Trying again is the boot itself, which adopts and re-opens.
-            if (outcome.failure instanceof HarnessRefused) {
-              refusedOpen(outcome.failure, using(chosen, { kind: "adopt", memory }))
-            } else {
-              wentAway(outcome.failure.message)
-            }
             return
           }
           settled()
