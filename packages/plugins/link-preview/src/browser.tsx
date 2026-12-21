@@ -1,6 +1,6 @@
 import { definePlugin } from "@olai/plugin-api"
 import { Effect } from "effect"
-import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, onSettled, Show } from "solid-js"
 import { Dynamic, Portal, type JSX } from "@solidjs/web"
 import { Popper } from "@kobalte/core/popper"
 import { navigation, linkPreviews, type Route, type LinkPreview } from "olai-plugin-navigation/contract"
@@ -197,7 +197,9 @@ export default definePlugin({ name, needs: [navigation, rendererSlots], apply: E
     </Popper>
   }
   function Preview() {
-    onCleanup(close)
+    // Closing writes the target, which outlives this drawing: the undo the
+    // settled step returns, where a teardown may write (kolu#2489).
+    onSettled(() => () => close())
     createEffect(() => nav.workspace(), () => { close() }, { defer: true })
     const matched = createMemo(() => { const at = target(); return at && "route" in at ? matchPreview(slots.read(linkPreviews), at.route) : undefined })
     return <RouterProvider router={nav}><Show when={target()} keyed>{at =>

@@ -414,9 +414,13 @@ const createDeclared = (
 }
 
 
-const clearDeclared = (): void => { ++generation; cancelGather?.(); cancelGather = undefined; gathering = null; setFailed(null) }
+/** Drop the question being gathered: plain bookkeeping and a promise settled,
+ *  whose readers run later. This is the whole teardown — `failed` is made in
+ *  this scope and goes with it, and an `onCleanup` never writes (kolu#2489). */
+const forgetGathering = (): void => { ++generation; cancelGather?.(); cancelGather = undefined; gathering = null }
+const clearDeclared = (): void => { forgetGathering(); setFailed(null) }
 
-  onCleanup(clearDeclared)
+  onCleanup(forgetGathering)
   return { create: createDeclared, failure: declaringFailure, clear: clearDeclared }
 }
 const heldDeclarations = heldService<Declarations>()

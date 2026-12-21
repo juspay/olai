@@ -553,7 +553,10 @@ function Divider(props: {
 }) {
   const router = useRouter()
   let stop: (() => void) | undefined
-  onCleanup(() => stop?.())
+  // A drag cut short by the divider going commits the widths it reached
+  // (`onEnd` below writes them), so it is the undo the settled step returns,
+  // where a teardown may write (kolu#2489).
+  onSettled(() => () => stop?.())
 
   return (
     <div

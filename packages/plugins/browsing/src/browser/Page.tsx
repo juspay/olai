@@ -88,8 +88,8 @@ export function BrowserPage(props: {
   const [frame, setFrame] = createSignal<{ readonly src: string; readonly meta: FrameMeta } | null>(null)
   // THE URL ON SCREEN, as a plain value beside the signal that publishes it.
   // Revoking is bookkeeping about the picture that is LEAVING, and `show` is
-  // called from a stream callback, from an effect's apply and from a cleanup —
-  // none of them a tracking scope, so a read of the signal there is a value
+  // called from a stream callback and from an effect's apply — neither of
+  // them a tracking scope, so a read of the signal there is a value
   // nothing can follow. The guard keeps its own record, the way
   // `@olai/ui-primitives`' `held.ts` keeps which hold is in.
   let showing: string | null = null
@@ -99,7 +99,9 @@ export function BrowserPage(props: {
     setFrame(next)
     if (before !== null) URL.revokeObjectURL(before)
   }
-  onCleanup(() => show(null))
+  // The frame is this pane's own and goes with it, so the teardown only gives
+  // back the picture's URL; it writes nothing (kolu#2489).
+  onCleanup(() => { if (showing !== null) URL.revokeObjectURL(showing) })
   createEffect(() => [shown(), up(), present(), visible()] as const, ([targetId, pid, open, seen], before) => {
     if (before === undefined || before[0] !== targetId || before[1] !== pid || before[2] !== open) show(null)
     if (!seen || targetId === null || pid === null || !open) return
