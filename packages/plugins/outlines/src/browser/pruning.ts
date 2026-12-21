@@ -1,6 +1,6 @@
 /** Reactive views of store rows. mapArray gives each source row one owner;
  * pruning changes membership and children, never copies its other fields. */
-import { createMemo, getOwner, runWithOwner, untrack, mapArray, type Accessor } from "solid-js"
+import { createMemo, createRoot, getOwner, runWithOwner, untrack, mapArray, type Accessor } from "solid-js"
 import { createMembership } from "@olai/ui-primitives/membership.ts"
 import { shownRecord, type Row } from "@olai/format"
 
@@ -9,13 +9,17 @@ const view = (row: Row, children: Accessor<readonly Row[]>): Row => new Proxy(ro
   get: (target, key, receiver) => key === "children" ? children() : Reflect.get(target, key, receiver),
 })
 
-/** Descendant readers are born only when a consumer asks for children. Their
- * owner is still the source row, so removal disposes even a lazily opened arm. */
+/** Descendant readers are born only when a consumer asks for children. They
+ * are born under an owner made up front, as a child of the source row's, so
+ * removal disposes even a lazily opened arm. Up front, because the first ask
+ * comes from a reader running under the row: work made on the row's own owner
+ * from there is work on an ancestor of the code that is running, which Solid's
+ * development build reports (`RUN_WITH_ANCESTOR_OWNER`). */
 const lazy = <T>(make: () => Accessor<T>): Accessor<T> => {
-  const owner = getOwner()
+  const home = createRoot(() => getOwner())
   let read: Accessor<T> | undefined
   return () => {
-    read ??= untrack(() => runWithOwner(owner, make))
+    read ??= untrack(() => runWithOwner(home, make))
     return read()
   }
 }

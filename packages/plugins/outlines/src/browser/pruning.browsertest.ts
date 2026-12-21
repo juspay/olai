@@ -45,3 +45,30 @@ test("a page of hundreds of rows is pruned, and one row revealed, through blocks
   expect(shown).toEqual(rows.filter((_, at) => at % 3 !== 0 || at === 300).map((one) => one.key))
   stop()
 })
+
+test("a filter that finds a row under another opens its arm, and the row's removal takes the arm with it", () => {
+  // The parent is shown because a child matches, which is the first ask for
+  // its children: it comes from the parent's own `shown` memo, so the arm is
+  // made from a reader running under the parent's row. Made there on the
+  // row's own owner, it is work on an ancestor of the running code, which the
+  // preload fails as `RUN_WITH_ANCESTOR_OWNER`.
+  const leaf = row("/hinge", "hinge", "the hinge")
+  const parent = row("/door", "door", "the door", [leaf])
+  const [rows, setRows] = createSignal<ReadonlyArray<Row>>([parent, row("/sill", "sill", "the sill")])
+  let shown: ReadonlyArray<string> = []
+  let under: ReadonlyArray<string> = []
+  const stop = createRoot((dispose) => {
+    const matched = createMatchedRows(rows, () => ["hinge"])
+    createEffect(() => matched().map((one) => one.key), (keys) => { shown = keys })
+    createEffect(() => matched()[0]?.children.map((one) => one.key) ?? [], (keys) => { under = keys })
+    return dispose
+  })
+  flush()
+  expect(shown).toEqual(["/door"])
+  expect(under).toEqual(["/hinge"])
+  // The parent leaves the page: its row, and the arm opened under it, go.
+  setRows([row("/sill", "sill", "the sill")])
+  flush()
+  expect(shown).toEqual([])
+  stop()
+})
