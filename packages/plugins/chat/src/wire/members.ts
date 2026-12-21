@@ -37,7 +37,8 @@
  *
  *     `resend` is the odd one and says something about the rest: every other
  *     verb acts on the conversation, and that one acts on a ROW — the `user`
- *     entry the agent would not take. It is a verb rather than a second send
+ *     entry that did not go (refused, or cancelled while it waited behind a
+ *     turn). It is a verb rather than a second send
  *     because the browser cannot rebuild that message (the row carries its
  *     pictures by name and the prompt carries their paths), so what the server
  *     kept is the only whole copy.
@@ -289,10 +290,13 @@ export const UserEntry = Schema.Struct({
    *
    * Everything typed goes to the agent the moment it is sent — busy or idle,
    * one verb — so a row only carries this when that delivery did not happen, or
-   * cannot be shown to have happened. Two values, because there are exactly two
-   * things this end can honestly know (see {@link Delivery}), and they were one
-   * flag until they were told apart: a person watching a message go quiet read
-   * the same `not sent` a refusal gives, and pressed the same button under it.
+   * cannot be shown to have happened. Three values, because there are exactly
+   * three things this end can honestly know (see {@link Delivery}): refused,
+   * cancelled before the agent took it up, and unanswered. Unanswered and
+   * refused were one flag until they were told apart (a person watching a
+   * message go quiet read the same `not sent` a refusal gives, and pressed the
+   * same button under it), and a cancelled message read as unanswered until
+   * the harness marked it.
    *
    * Absent on every row that WENT, rather than a `null` arm — the ordinary
    * message says nothing about this, the same way it says nothing about diffs.

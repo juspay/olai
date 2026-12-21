@@ -1346,14 +1346,13 @@ Feature: Talking to a node agent
     And the agent is idle
 
   @scratch:chat
-  Scenario: Cancel stops the turn, and the message waiting behind it goes with it
+  Scenario: Cancel stops the turn, and the message waiting behind it is marked cancelled
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     # THE QUEUE IS THE AGENT'S, AND SO IS WHAT A CANCEL DOES TO IT. The pinned
     # adapter answers `cancelled` for the running turn and for every message
-    # waiting behind it, and runs none of them: the words stay in the chat,
-    # unanswered, for the person to send again. Older adapters ran a waiting
-    # message after the cancel.
+    # waiting behind it, and runs none of them. The harness marks each such
+    # message `cancelled` and keeps its words, so the person can send it again.
     # `slow` rather than `hold` because this turn has to STOP when it is told
     # to, which is the thing being cancelled; `hold` waits for a scenario to
     # release it and would outlive the press.
@@ -1367,14 +1366,16 @@ Feature: Talking to a node agent
     And the chat says it once
     And the agent is idle
     # THE CLAIM: the waiting message was cancelled with the turn. It is no
-    # longer marked waiting, its words were not run, and nothing is marked
-    # undelivered: the agent had it and dropped it.
+    # longer marked waiting, its words were not run, and it says so, with its
+    # words still in the bubble.
     And my message "done order" is no longer waiting
+    And the chat shows my message "done order" as "cancelled"
+    And the strip under my message "done order" reads "Cancelled before it ran"
     And node "order" is not done
-    And no message is marked undelivered
-    # ... and the next message is answered as usual.
-    When I ask the agent "done order"
+    # ... and Send again runs those same words, and the mark comes off.
+    When I send the undelivered message again
     Then node "order" is done
+    And no message is marked undelivered
     And the agent is idle
 
   @scratch:chat

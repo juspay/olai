@@ -108,9 +108,17 @@ const FRAME_MS = SAYING_MS
  * the word "steer" or a deadline in seconds to know what to do next. The detail
  * — which method, which agent, how long — is the banner's, where the reason it
  * failed already goes.
+ *
+ * CANCELLED HAS NO EDGE: the message waited behind a turn and a cancel ended
+ * it before the agent took it up. Nothing went wrong with the words and nothing
+ * is in doubt, so the bubble is drawn as an ordinary message's (and a machine's
+ * row keeps its own quiet edge), and only the muted line under it differs.
+ *
+ * Keyed by every `Delivery`, so a fate this table has never heard of fails to
+ * compile here rather than being drawn as another's.
  */
 const FACE: Record<Delivery, {
-  readonly bubble: string
+  readonly bubble?: string
   readonly said: string
   readonly tone: string
 }> = {
@@ -118,6 +126,10 @@ const FACE: Record<Delivery, {
     bubble: "border border-dashed border-alarm bg-alarm/10",
     said: "Not sent",
     tone: "text-alarm",
+  },
+  cancelled: {
+    said: "Cancelled before it ran",
+    tone: "text-muted",
   },
   unanswered: {
     bubble: "border border-dashed border-doing bg-doing/10",
@@ -131,7 +143,8 @@ const FACE: Record<Delivery, {
  *  it", and nothing became of an ordinary message. */
 const SENT = "border border-accent/20 bg-accent/10"
 
-/** The edge a FATE puts on a bubble, or nothing where the message simply went.
+/** The edge a FATE puts on a bubble, or nothing where the message simply went
+ *  or its fate draws no edge of its own (`cancelled`).
  *  Asked separately from {@link bubbleOf} because the two faces a `user` row can
  *  take share the fate and differ on the default: a person's words fall back to
  *  {@link SENT}, a machine's to its own quiet edge ({@link ./Rang.tsx}, which is
@@ -352,13 +365,13 @@ export function Entry(props: {
                 see is the message they typed, exactly as they typed it; what
                 they want to know is what became of it.
 
-                WHICH of the two it was is the difference between an offer and
-                a lie. A refusal is certain, so the strip says so plainly and
-                puts one press under it. A silence is not: the agent may have
-                the message already, so the strip says THAT — and carries no
-                button at all, because a retry there would hand somebody a
-                duplicate they had no way to predict. Nothing retries on its
-                own either way. */}
+                WHICH it was is the difference between an offer and a lie. A
+                refusal is certain, and so is a cancel that ended the message
+                before the agent took it up: the strip says so plainly and puts
+                one press under it. A silence is not: the agent may have the
+                message already, so the strip says THAT — and carries no button
+                at all, because a retry there would hand somebody a duplicate
+                they had no way to predict. Nothing retries on its own. */}
             {/* IT HAS NOT BEEN STARTED ON YET — the agent is on something
                 else, and this is next. Deliberately NOT a fate: nothing has
                 gone wrong with it, so the bubble above is drawn exactly as an
@@ -397,7 +410,7 @@ export function Entry(props: {
                   {/* The quiet pill's shape in the transcript's own scale, and
                       that divergence says why in place, as `../pill.ts` asks of
                       every lookalike: this button sits in a line of 11px mono
-                      with `not sent` beside it, and wearing `QUIET_PILL`'s
+                      with its fate's words beside it, and wearing `QUIET_PILL`'s
                       `text-label`/`px-2 py-1` would make one control in that line
                       a size larger than the words it belongs to. */}
                   {/* ... AND NEVER ON A ROW A MACHINE SAID. The fate line
@@ -409,7 +422,7 @@ export function Entry(props: {
                       true. Nothing is lost by that, which is the half that
                       makes it safe rather than merely careful: the thing that
                       derived it rings again by itself on its next tick. */}
-                  <Show when={fate === "refused" && rang() === undefined}>
+                  <Show when={(fate === "refused" || fate === "cancelled") && rang() === undefined}>
                     <button
                       type="button"
                       class="rounded-control border border-rule px-1.5 py-0.5 text-caption text-muted hover:text-ink"

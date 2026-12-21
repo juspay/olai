@@ -194,8 +194,9 @@ export const surface = defineSurface({
         error: ChatFailure,
       },
       /**
-       * Try a message the agent would not take AGAIN — `id` is the `user`
-       * row's own key, the one carrying `delivery: "refused"`.
+       * Try a message that did not go AGAIN — `id` is the `user` row's own
+       * key, the one carrying `delivery: "refused"`, or `"cancelled"` when a
+       * cancel ended it while it waited behind a turn.
        *
        * The row is the only copy of those words, so retrying from it is the
        * only retry that can be whole: the server still holds the prompt it

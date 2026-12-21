@@ -209,6 +209,21 @@
 #     `askPreview.ts`).
 #     https://github.com/juspay/kolu/pull/2502
 #
+#   * PR #2503 — `Delivery` (`@kolu/acp/wire`) gains `cancelled`: a message
+#     that waited behind a turn and was ended by a cancel before the agent took
+#     it up. The harness keeps a person's words for the retry. Chat's
+#     `Entry.tsx` draws it as an ordinary bubble with *Cancelled before it ran*
+#     under it, and offers *Send again* on a person's row, as for a refusal.
+#     https://github.com/juspay/kolu/pull/2503
+#
+#   * PR #2489 — kolu on Solid 2.0.6, so olai is too (`solid-js` and
+#     `@solidjs/web` ^2.0.6). Solid 2.0.5 and later refuse a signal or store
+#     write made from an `onCleanup`, or from anything it calls on the same
+#     stack; olai's parts write state that outlives them only in a settled step
+#     (`onSettled`, an effect's apply) or a handler on their own element, and
+#     undo it in the cleanup that step returns. kolu's `NoFn` is gone; olai
+#     never imported it. https://github.com/juspay/kolu/pull/2489
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.
