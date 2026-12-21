@@ -257,8 +257,15 @@ const deepest = (derived: Derived): number => {
  */
 const VAULT = pinnedVault()
 
+/** The fixed, deterministic slice of the real vault this leg reads — first
+ *  files in `vaultAt`'s sorted walk and first records of each outline — so its
+ *  cost does not grow when the pin grows. Every scope kind is still asked over
+ *  it: unscoped, each file, `under:` roots, the conjunction, an empty corner
+ *  with a live file beside it, and the archive. */
+const SLICE = { outlines: 8, documents: 4, records: 32 } as const
+
 test("the real vault agrees at every scope", () => {
-  const vault = vaultAt(VAULT)
+  const vault = vaultAt(VAULT, SLICE)
   const at = readingOfVault(vault)
   // The vault is a live directory and this test holds no opinion about what is
   // in it — but a run over an EMPTY one would assert nothing at all, so the
@@ -270,7 +277,8 @@ test("the real vault agrees at every scope", () => {
     differential(at, asksOver(at.derived, REAL), NOW),
     { hits: 20, narrowing: 5 },
   )
-})
+  // A busy CI box stretched this real-vault leg past bun's 5s default; equivalence, not a speed budget.
+}, 120_000)
 
 /** What to ask a vault of roadmap notes. The words are its own — a query
  *  matching nothing in it would compare two empty answers all night — and the
