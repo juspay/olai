@@ -53,7 +53,7 @@ import {
   tablesOf as across,
 } from "./corpora.testlib.ts"
 import { derive, type Derived, type Index, READ } from "./derive.ts"
-import { FIXTURE_FILE, recordsOf, seeded, setOf } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, FIXTURE_FILE, recordsOf, seeded, setOf } from "./fixtures.testlib.ts"
 import { patch, patched } from "./patch.ts"
 import { nearestId } from "./suggest.ts"
 
@@ -200,7 +200,7 @@ test("the patched view is the derived view, for any corpus and any delta", () =>
   // 381 and 131 of 500 as this is written.
   expect(dated).toBeGreaterThan(ROUNDS / 2)
   expect(daysMoved).toBeGreaterThan(ROUNDS / 5)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 /** How many edits each chain below folds onto one carried view. */
 const DEEP = 12
@@ -257,7 +257,7 @@ test("a view patched again and again is still the derived view", () => {
   // carries forward. There is no ceiling here: the declines are the round
   // above's claim, and a chain is allowed to be luckier than a fresh corpus.
   expect(carried).toBeGreaterThan((ROUNDS / 5) * DEEP / 2)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── what the reverse indexes are for ───────────────────────────────────
 

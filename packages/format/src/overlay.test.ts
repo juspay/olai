@@ -37,7 +37,7 @@
 
 import { expect, test } from "bun:test"
 
-import { seeded } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, seeded } from "./fixtures.testlib.ts"
 import { overlay, type Read } from "./overlay.ts"
 
 /** A value that is an object, as every value this is used for is: the layer's
@@ -151,7 +151,7 @@ test("a layer answers as the map it stands for, over generated write sequences",
       held = same(held, writes, random() < 0.15 ? "whole" : "by key", others)
     }
   }
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── the corners ────────────────────────────────────────────────────────
 
@@ -198,7 +198,7 @@ test("a layer over a layer is one layer, so a read does not walk the history", (
   expect(held.get("k1")).toEqual({ what: "r37" })
   expect(held.get("k99")).toEqual({ what: "k99 as it was" })
   expect(held.has("k50")).toBe(false)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("an index read WHOLE is a map, whatever the layer would have cost", () => {
   const base = mapOf(["a", "b", "c"])
@@ -240,7 +240,7 @@ test("a layer grown past half the map flattens into one", () => {
   })
   expect(flattened.length).toBeGreaterThan(0)
   expect([...held.values()].every((value) => value.what.endsWith("changed"))).toBe(true)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a sealed overlay is spent — a write afterwards is refused, not absorbed", () => {
   // What the layer is handed at sealing is what was being written, not a copy

@@ -36,7 +36,7 @@ import type { Document } from "./document.ts"
 import { bodiedDocument } from "./read.ts"
 import { bodyKind } from "./kinds.ts"
 import { type Verdict } from "./verdict.ts"
-import { nodesOf, outlineOf, seeded } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, nodesOf, outlineOf, seeded } from "./fixtures.testlib.ts"
 import { inboxHeldIn, inboxHeldOf } from "./inbox.ts"
 import { inboxIn } from "./node.ts"
 import type { SetDelta } from "./patch.ts"
@@ -426,4 +426,4 @@ test("over generated sequences: same answers, and the walks are the path-set cha
   expect(revisions).toBe(480)
   expect(quiet).toBeGreaterThan(revisions / 4)
   expect(walked).toBeLessThan(revisions)
-})
+}, EQUIVALENCE_LIMIT_MS)

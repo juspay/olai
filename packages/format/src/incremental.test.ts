@@ -52,7 +52,7 @@ import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 import { Result } from "effect"
 
-import { seeded } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, seeded } from "./fixtures.testlib.ts"
 import {
   differing,
   edited,
@@ -718,8 +718,7 @@ test("the narrowed verdict is the full verdict, over generated edit sequences", 
   // always refused never published a reading for anything to follow. A silent
   // arm is an arm this file says nothing about.
   expect(report.unreadable).toBeGreaterThan(ROUNDS / 4)
-  // A busy CI box stretched 60 rounds of 25 revisions past bun's 5s default; equivalence, not a speed budget.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 const summed = (found: ReadonlyArray<Report>): Report => ({
   divergences: found.flatMap((one) => one.divergences),
@@ -763,9 +762,4 @@ test("the narrowed verdict is the full verdict, over the real vault", () => {
   // walking the corpus anyway — this vault is a directory that VALIDATES, so
   // nearly every revision here is one the narrowing was really asked about.
   holds(report, { narrowed: 60, whole: 0, declined: { first: 1 } })
-// This replays REAL_EDITS revisions over the pinned real vault's fixed slice
-// alongside other CI workers. It checks equivalence, not a performance budget:
-// every edited file is decoded through the parser and every revision is also
-// validated whole, which on a loaded machine is a minute rather than the twenty
-// seconds it was before decode read Markdown.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)

@@ -34,7 +34,7 @@ import { Result } from "effect"
 import type { Derived } from "./derive.ts"
 import { matching, parseFilter } from "./filter.ts"
 import { isMirror } from "./node.ts"
-import { parseOutline } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, parseOutline } from "./fixtures.testlib.ts"
 import {
   type Ask,
   asksOver,
@@ -208,8 +208,7 @@ test("a generated vault with depth in it agrees at every scope", () => {
     differential(at, asksOver(at.derived, QUERIES), NOW),
     { hits: 500, narrowing: 100 },
   )
-  // Equivalence, not a speed budget: the generated vault is sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 /** How many records are written under a placement — the shape the descent must
  *  not walk into, counted rather than assumed present. */
@@ -272,8 +271,7 @@ test("the real vault agrees at every scope", () => {
     differential(at, asksOver(at.derived, REAL), NOW),
     { hits: 20, narrowing: 5 },
   )
-  // A busy CI box stretched this real-vault leg past bun's 5s default; equivalence, not a speed budget.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 /** What to ask a vault of roadmap notes. The words are its own — a query
  *  matching nothing in it would compare two empty answers all night — and the
@@ -442,8 +440,7 @@ test("a write leaves the narrowing answering what the walk does", () => {
   // passes for the wrong reason.
   expect(moved.length).toBe(5)
   expect(new Set(moved).size).toBe(moved.length)
-  // Equivalence, not a speed budget: the generated vault is sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── and it really narrows ──────────────────────────────────────────────
 
@@ -486,7 +483,7 @@ test("a scoped query never reads the corpus", () => {
   // THE CONTROL. An unscoped query does read it, so the three above are a
   // narrowing rather than a trap nothing reaches.
   expect(() => matching(blind, asked, {})).toThrow(/read the whole corpus/)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 /** A derivation with the corpus taken out of reach — every index it holds, and
  *  a flat reading that throws rather than answering. Spreading first and

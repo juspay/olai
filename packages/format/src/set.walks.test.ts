@@ -48,7 +48,7 @@ mock.module("./paths.ts", () => ({
 const { apart, assemble, outlinePaths, withDocuments } = await import("./set.ts")
 const { outlineDocument } = await import("./document.ts")
 const { bodiedDocument } = await import("./read.ts")
-const { parseOutline } = await import("./fixtures.testlib.ts")
+const { EQUIVALENCE_LIMIT_MS, parseOutline } = await import("./fixtures.testlib.ts")
 const { verdictOf } = await import("./verdict.ts")
 
 /** A directory with the shapes an ORDER can go wrong at: nested paths, a file
@@ -132,7 +132,7 @@ test("the splice answers what re-assembling answered", () => {
   )
   // Nothing at all — the identity a plan with no files would ask for.
   expect(withDocuments(set, [])).toBe(set)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("the order is the set's own, whichever way the set was built", () => {
   const set = vault(12)
@@ -143,7 +143,7 @@ test("the order is the set's own, whichever way the set was built", () => {
   // The promise `assemble` makes, kept by a splice: path order, and the same
   // path order a client sorting for itself would produce.
   expect([...outlinePaths(grown)]).toEqual([...outlinePaths(grown)].sort(real))
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("the comparisons per write stop growing with the directory", () => {
   const small = vault(50)
@@ -178,4 +178,4 @@ test("the comparisons per write stop growing with the directory", () => {
   // ...and it really did the work: a splice that compared nothing would be a
   // splice that looked nothing up.
   expect(smallSpliced).toBeGreaterThan(0)
-})
+}, EQUIVALENCE_LIMIT_MS)

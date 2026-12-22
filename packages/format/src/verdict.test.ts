@@ -29,7 +29,7 @@ import { Result } from "effect"
 
 import { type Document, outlineDocument } from "./document.ts"
 import { type BrokenFile, type ErrorCode, implicatedBy, type OutlineError } from "./errors.ts"
-import { findingsIn, seeded, setOf, validatedOf } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, findingsIn, seeded, setOf, validatedOf } from "./fixtures.testlib.ts"
 import { isNamed } from "./references/pointing.ts"
 import { brokenIn, documentAt, nodesIn, stopping } from "./set.ts"
 import { validate } from "./validate.ts"
@@ -728,4 +728,4 @@ test("a set degrades per file, over generated broken sets", () => {
         .toEqual([round, true])
     }
   }
-})
+}, EQUIVALENCE_LIMIT_MS)

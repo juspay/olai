@@ -54,6 +54,13 @@ import { assemble, outlinesIn, type OutlineSet } from "./set.ts"
 import { type Reading, validate } from "./validate.ts"
 import { type Verdict, verdictOf } from "./verdict.ts"
 
+/** The one explicit limit for the package's equivalence tests: work over a
+ *  generated corpus, generated cases or a real vault slice checks that two ways
+ *  of computing agree, not speed. A busy CI machine has been seen to run them
+ *  ten times slower — 488 ms alone became 5018 ms, past bun's 5 s default — so
+ *  they all carry this one stated limit rather than racing the default. */
+export const EQUIVALENCE_LIMIT_MS = 120_000
+
 /** Fixture-only JSON records; production format parsing is tested in its owning row. */
 export const parseOutline = (file: string, text: string, claims: Claims, previous?: Document): Result.Result<Outline, ReadonlyArray<OutlineError>> => {
   const nodes: Located[] = []

@@ -36,7 +36,7 @@ import { expect, test } from "bun:test"
 import { Result } from "effect"
 
 import { type Document, isOutline, type Outline, outlineDocument } from "./document.ts"
-import { parseOutline } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, parseOutline } from "./fixtures.testlib.ts"
 import { assemble, type OutlineSet, withDocuments } from "./set.ts"
 import { following, type Reading, reading } from "./validate.ts"
 
@@ -145,7 +145,7 @@ test("the two doors answer the same reading of the same write", () => {
     expect([path, [...carried.derived.byId.keys()]])
       .toEqual([path, [...asChecked.derived.byId.keys()]])
   }
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("the records a write reads stop being the directory's", () => {
   const small = bothWays(50, "wing/room-0007.olai")
@@ -168,7 +168,7 @@ test("the records a write reads stop being the directory's", () => {
   // of that one read — and once whether the directory is fifty files or five
   // hundred, which is the door's promise.
   expect([small.carriedReads, large.carriedReads]).toEqual([1, 1])
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 
 test("a write with nothing left to patch onto rebuilds, on either door", () => {

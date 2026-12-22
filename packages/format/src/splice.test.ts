@@ -55,7 +55,7 @@ import { expect, test } from "bun:test"
 
 import { type Corpus, corpusOf, deltaOf, editOf } from "./corpora.testlib.ts"
 import { byCorpus, derive, type Derived } from "./derive.ts"
-import { decodedOf, recordsOf, seeded } from "./fixtures.testlib.ts"
+import { decodedOf, EQUIVALENCE_LIMIT_MS, recordsOf, seeded } from "./fixtures.testlib.ts"
 import { fileKind } from "./kinds.ts"
 import type { Located } from "./node.ts"
 import { bySibling, patched, spliced, touchedBy } from "./patch.ts"
@@ -532,13 +532,11 @@ const many = (shape: Shape): number => CASES.filter((one) => one.shape.has(shape
 
 test("a spliced key is the key the rebuild built, member for member and in order", () => {
   expect(divergences(spliced, CASES)).toEqual([])
-  // Equivalence, not a speed budget: the cases are sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 test("...and the rebuild it is compared against is what `derive` itself holds", () => {
   expect(grounded(CASES)).toEqual([])
-  // Equivalence, not a speed budget: the cases are sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 test("the run reached the corners a splice can only be wrong at", () => {
   // The bounded real vault still holds the corners this suite draws from it:
@@ -568,8 +566,7 @@ test("the run reached the corners a splice can only be wrong at", () => {
   expect(CASES.filter((one) => one.shape.has("popular") && one.shape.has("moved")).length)
     .toBeGreaterThan(100)
   expect(Math.max(...CASES.map((one) => one.members))).toBeGreaterThan(50)
-  // Equivalence, not a speed budget: the cases are sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a splice landing one position off is caught, in both directions", () => {
   // THE MUTATION PROOF. Without it the two assertions above are a suite that
@@ -585,8 +582,7 @@ test("a splice landing one position off is caught, in both directions", () => {
     // would be proving a different thing.
     expect([how, found.every((one) => one.how === "order")]).toEqual([how, true])
   }
-  // Equivalence, not a speed budget: the cases are sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a splice that puts an arrival before the members it ties with is caught", () => {
   // THE TIE RULE — the third way the one decision can be made wrong, and the
@@ -598,8 +594,7 @@ test("a splice that puts an arrival before the members it ties with is caught", 
   expect([...new Set(found.map((one) => one.what))])
     .toEqual(TIED.map((one) => one.what) as never)
   expect(found.every((one) => one.how === "order")).toBe(true)
-  // Equivalence, not a speed budget: the cases are sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 test("no key a real index produces can tie a survivor with an arrival", () => {
   // THE REASON the case above had to be written rather than found, asserted
@@ -612,8 +607,7 @@ test("no key a real index produces can tie a survivor with an arrival", () => {
   // this fails and points at the rule that has just become load-bearing,
   // instead of that rule going quietly untested for the second time.
   expect(HARVESTED.reduce((held, one) => held + one.tied, 0)).toBe(0)
-  // Equivalence, not a speed budget: the cases are sized by name.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── and the same claim at the view ─────────────────────────────────────
 
@@ -643,10 +637,7 @@ test("the patched view is the derived view over the real vault", () => {
   // The chain really compounded — every revision patched onto the one before
   // it, sixty deep.
   expect(folded).toBe(TYPED)
-  // A decode reads every text through the parser now, once, and this test
-  // decodes the whole real vault and then one of its files sixty times over —
-  // seconds, not the default's five.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 /** The two re-filed indexes and the readings carried beside the day index,
  *  compared the way each is READ: `byDay`'s keys in order, because the
