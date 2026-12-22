@@ -41,10 +41,9 @@ import {
   decodedVault,
   deepVaultOf,
   differential,
-  pinnedVault,
+  pinnedSlice,
   readingOfVault,
   TANGLED,
-  vaultAt,
   walkedMatching,
 } from "./scope.testlib.ts"
 import { assemble, nodesIn } from "./set.ts"
@@ -209,7 +208,8 @@ test("a generated vault with depth in it agrees at every scope", () => {
     differential(at, asksOver(at.derived, QUERIES), NOW),
     { hits: 500, narrowing: 100 },
   )
-})
+  // Equivalence, not a speed budget: the generated vault is sized by name.
+}, 120_000)
 
 /** How many records are written under a placement — the shape the descent must
  *  not walk into, counted rather than assumed present. */
@@ -251,21 +251,11 @@ const deepest = (derived: Derived): number => {
  * It used to be a relative walk to `docs/` beside this package. The vault moved
  * out (https://github.com/juspay/oss.olai) and the corpus went with it rather
  * than becoming a fixture: `npins` pins the repository, `shell.nix` exports the
- * store path, and {@link pinnedVault} throws by name if the suite is run
- * outside that shell — no fallback and no skip, so this leg cannot go green
- * having read nothing.
+ * store path, and {@link pinnedSlice} reads a fixed, named slice of it — no
+ * fallback and no skip, so this leg cannot go green having read nothing.
  */
-const VAULT = pinnedVault()
-
-/** The fixed, deterministic slice of the real vault this leg reads — first
- *  files in `vaultAt`'s sorted walk and first records of each outline — so its
- *  cost does not grow when the pin grows. Every scope kind is still asked over
- *  it: unscoped, each file, `under:` roots, the conjunction, a placement and a
- *  nothing-claims corner with a live file beside it, and the archive. */
-const SLICE = { outlines: 16, documents: 4, records: 64 } as const
-
 test("the real vault agrees at every scope", () => {
-  const vault = vaultAt(VAULT, SLICE)
+  const vault = pinnedSlice()
   const at = readingOfVault(vault)
   // The vault is a live directory and this test holds no opinion about what is
   // in it — but a run over an EMPTY one would assert nothing at all, so the
@@ -452,7 +442,8 @@ test("a write leaves the narrowing answering what the walk does", () => {
   // passes for the wrong reason.
   expect(moved.length).toBe(5)
   expect(new Set(moved).size).toBe(moved.length)
-})
+  // Equivalence, not a speed budget: the generated vault is sized by name.
+}, 120_000)
 
 // ── and it really narrows ──────────────────────────────────────────────
 

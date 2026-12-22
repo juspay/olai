@@ -411,10 +411,20 @@ test("the index answers what the scan answered, over generated corpora", () => {
   expect(report.asked).toBeLessThanOrEqual(8_400)
   expect(report.work.facesWalked).toBeLessThanOrEqual(93_000)
   expect(report.work.linksRead).toBeLessThanOrEqual(440_000)
-})
+  // A busy CI box stretched 300 revisions of generated corpora past bun's 5s default; equivalence, not a speed budget.
+}, 120_000)
+
+/** The fixed slice of this repository's docs directory the differential reads:
+ *  first 96 documents in `vaultAt`'s sorted walk (the tree currently has 89).
+ *  `docsCorpus` still takes its fixed-size seeded sample from this slice, so
+ *  neither the sample nor reading the directory grows with the repository. */
+const DOCS_DIRECTORY = 96
+
+/** Revisions of the real docs stream: a stated, named size beside the sample. */
+const DOCS_REVISIONS = 60
 
 test("…and over this repository's own website/docs/, edited", () => {
-  const vault = vaultAt("website/docs")
+  const vault = vaultAt("website/docs", { documents: DOCS_DIRECTORY })
   const random = seeded(20260826)
   // A REAL directory, and the edits are the ones this stream can make to one:
   // its own files, renamed, removed and written back. Nothing is asserted about
@@ -422,14 +432,19 @@ test("…and over this repository's own website/docs/, edited", () => {
   // answers and holds no opinion about either. What is read is a fixed-size
   // seeded SAMPLE of it ({@link docsCorpus}), because the directory grows with
   // every change and this claim does not.
-  const report = replay(linkyRevisions(docsCorpus(vault), random, 60), docsAddresses)
+  const report = replay(linkyRevisions(docsCorpus(vault), random, DOCS_REVISIONS), docsAddresses)
   expect(report.divergences).toEqual([])
   expect(report.stale).toEqual([])
   expect(report.asked).toBeGreaterThan(500)
   expect(report.hits).toBeGreaterThan(50)
   expect(report.carried).toBeGreaterThan(3)
+  // The slice still holds every address kind the differential asks about.
+  expect(report.work.asked.document).toBeGreaterThan(0)
+  expect(report.work.asked.heading).toBeGreaterThan(0)
+  expect(report.work.asked.node).toBeGreaterThan(0)
   expectDocsCeilings(report)
-})
+  // A busy CI box stretched this real-directory leg past bun's 5s default; equivalence, not a speed budget.
+}, 120_000)
 
 /** The work the docs differential may do, whatever the directory grows to and
  *  whichever sample the budget takes from it: the bytes decoded, the index

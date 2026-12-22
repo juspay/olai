@@ -674,3 +674,16 @@ export const pinnedVault = (): string => {
   }
   return at
 }
+
+/** The fixed, deterministic slice every real-vault leg reads — first 16
+ *  outlines and first 48 documents in `vaultAt`'s sorted walk, each outline
+ *  cut after its first 160 records. Fixed by position so the cost does not grow
+ *  when the pin grows. The sizes keep every corner the legs rely on: 48
+ *  documents holds the documents records link to, and 160 records keeps the
+ *  vault validating and its largest day key over fifty members. */
+export const REAL_VAULT_SLICE = { outlines: 16, documents: 48, records: 160 } as const
+
+/** The pinned vault read at {@link REAL_VAULT_SLICE}, so every real-vault leg
+ *  pays the same bounded size. */
+export const pinnedSlice = (): ReadonlyMap<string, string> =>
+  vaultAt(pinnedVault(), REAL_VAULT_SLICE)

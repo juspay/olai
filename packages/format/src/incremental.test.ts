@@ -48,7 +48,9 @@
  * morning.
  */
 
+import { TEST_CLAIMS } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
+import { Result } from "effect"
 
 import { seeded } from "./fixtures.testlib.ts"
 import {
@@ -59,7 +61,10 @@ import {
   type Revision,
   revisionsOf,
 } from "./incremental.testlib.ts"
-import { pinnedVault, vaultAt } from "./scope.testlib.ts"
+import { isMirror } from "./node.ts"
+import { decodedVault, pinnedSlice } from "./scope.testlib.ts"
+import { assemble } from "./set.ts"
+import { validate } from "./validate.ts"
 
 /** The gate, in one place: no divergence, and both arms of the thing under test
  *  were reached. A replay that never narrowed, or one that narrowed every time
@@ -739,17 +744,28 @@ const summed = (found: ReadonlyArray<Report>): Report => ({
 // be this repository's `docs/`; it left with the board and was pinned rather
 // than copied into a fixture, because what this leg is asked over is a
 // directory that VALIDATES and that people really grew.
+const REAL_EDITS = 120
+
 test("the narrowed verdict is the full verdict, over the real vault", () => {
-  const vault = vaultAt(pinnedVault())
+  const vault = pinnedSlice()
   expect(vault.size).toBeGreaterThan(10)
-  const report = replay(edited(vault, seeded(20260826), 120))
+  // The slice still holds every corner this leg is about: the trash file, a
+  // placement, a document a record links to, and a directory that validates.
+  expect([...vault.keys()].some((file) => file.includes("Trash"))).toBe(true)
+  expect([...vault.keys()].some((file) => file.endsWith(".md"))).toBe(true)
+  const clean = validate(TEST_CLAIMS, assemble(TEST_CLAIMS, decodedVault(vault)))
+  if (!Result.isSuccess(clean)) throw new Error("the bounded real vault does not validate")
+  expect(clean.success.set.broken).toEqual([])
+  expect(clean.success.derived.nodes.some((one) => isMirror(one.node))).toBe(true)
+  expect(clean.success.pointing.files.size).toBeGreaterThan(0)
+  const report = replay(edited(vault, seeded(20260826), REAL_EDITS))
   // 120 narrowed, 1 whole (the load, which has nothing to follow), 11 of them
   // walking the corpus anyway — this vault is a directory that VALIDATES, so
   // nearly every revision here is one the narrowing was really asked about.
   holds(report, { narrowed: 60, whole: 0, declined: { first: 1 } })
-// This replays 120 revisions over the pinned real vault alongside other CI
-// workers. It checks equivalence, not a performance budget: every edited file
-// is decoded through the parser and every revision is also validated whole,
-// which on a loaded machine is a minute rather than the twenty seconds it was
-// before decode read Markdown.
+// This replays REAL_EDITS revisions over the pinned real vault's fixed slice
+// alongside other CI workers. It checks equivalence, not a performance budget:
+// every edited file is decoded through the parser and every revision is also
+// validated whole, which on a loaded machine is a minute rather than the twenty
+// seconds it was before decode read Markdown.
 }, 120_000)
