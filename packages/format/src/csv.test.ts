@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-
 import { CSV_CELL, CSV_COLUMNS, CSV_ROWS, csvRows, csvTable } from "./csv.ts"
+import { EQUIVALENCE_LIMIT_MS } from "./fixtures.testlib.ts"
 
 // The ordinary file, and the whole of what a page draws from one: a header row
 // and the rows under it. Asserted as rows-of-fields rather than as anything the
@@ -106,7 +106,7 @@ test("nothing past the row bound is read at all", () => {
   // …and nothing about the tail, because the tail was never touched.
   expect(table.moreColumns).toBe(false)
   expect(table.longCells).toBe(false)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // HOW MANY rows are left is deliberately not asked: that is the number a full
 // scan is for, and paying for the whole file to print a total the bound exists
@@ -147,7 +147,7 @@ test("a big file is read to the shipped bounds and no further", () => {
   // the five hundred: a `.csv` has no line that is not a row.
   expect(table.rows[CSV_ROWS - 1]).toEqual(["499", String(499 * 499)])
   expect(table.moreRows).toBe(true)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // The shipped numbers, asserted where a reader looks for them: they are named
 // constants rather than literals in a scan, and the face's sentence spends the

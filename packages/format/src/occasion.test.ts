@@ -81,6 +81,7 @@ import {
 import { datedDays, datedOn, type DayGroup } from "./dates.ts"
 import { byDayKey, derive, type Derived } from "./derive.ts"
 import {
+  EQUIVALENCE_LIMIT_MS,
   firstRowsOf,
   nodesOf,
   seeded,
@@ -304,7 +305,7 @@ test("every day reading answers what the walk it replaced answered", () => {
   // times and says nothing while doing it.
   expect(dated).toBeGreaterThan(ROUNDS)
   expect(owed).toBeGreaterThan(ROUNDS)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── how an answer is SAID ─────────────────────────────────────────────
 

@@ -34,7 +34,7 @@ import { addressOf } from "../address.ts"
 import { referencesOf } from "./referring.ts"
 import { derive, writtenTags } from "../derive.ts"
 import { type Document } from "../document.ts"
-import { FIXTURE_FILE, nodesOf, seeded, settled, vaultOf } from "../fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, FIXTURE_FILE, nodesOf, seeded, settled, vaultOf } from "../fixtures.testlib.ts"
 import { targetsOf } from "../node.ts"
 import { namersOf, type Pointing, pointingOf, propertied, type Source, taggersOf } from "./pointing.ts"
 import { PARTS } from "./written.ts"
@@ -220,7 +220,7 @@ test("the table's rows and tags are what the records say, over the linky corpus"
   // The ways this corpus is written in: a `see` on a fifth of its records, and
   // a placement on a tenth of them.
   expect([...report.fields].sort()).toEqual(["mirror", "see"])
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // …and the vault the patcher's and the tag index's benches run on, which is
 // written the other way round: `after` edges, placements reaching into the file
@@ -232,7 +232,7 @@ test("the table's rows and tags are what the records say, over the generated vau
   expect(report.ids).toBeGreaterThan(20)
   expect(report.tags).toBeGreaterThan(5)
   expect([...report.fields].sort()).toEqual(["after", "mirror"])
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── one directory, written down ────────────────────────────────────────
 

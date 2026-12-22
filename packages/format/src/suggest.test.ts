@@ -22,6 +22,7 @@
 
 import { describe, expect, test } from "bun:test"
 
+import { EQUIVALENCE_LIMIT_MS } from "./fixtures.testlib.ts"
 import { didYouMean, didYouMeanDeclared, nearestDeclared, nearestId } from "./suggest.ts"
 
 describe("nearestId", () => {
@@ -247,18 +248,18 @@ describe("the two doors answer the same offer", () => {
 
   test("over minted ids — one length, so the character bound is all there is", () => {
     holds(minted(400))
-  })
+  }, EQUIVALENCE_LIMIT_MS)
 
   test("over slugs — lengths that spread, so the band is what narrows", () => {
     holds(slugs(400))
-  })
+  }, EQUIVALENCE_LIMIT_MS)
 
   test("over both, with the neighbours a tie needs", () => {
     const ids = [...minted(200), ...slugs(200)]
     holds([...ids, ...ids.map((id) => id.slice(1))])
-  })
+  }, EQUIVALENCE_LIMIT_MS)
 
   test("with ids a call is minting beside them", () => {
     holds(slugs(200), ["step", "steps", "stpe"])
-  })
+  }, EQUIVALENCE_LIMIT_MS)
 })

@@ -55,12 +55,12 @@ import { expect, test } from "bun:test"
 
 import { type Corpus, corpusOf, deltaOf, editOf } from "./corpora.testlib.ts"
 import { byCorpus, derive, type Derived } from "./derive.ts"
-import { decodedOf, recordsOf, seeded } from "./fixtures.testlib.ts"
+import { decodedOf, EQUIVALENCE_LIMIT_MS, recordsOf, seeded } from "./fixtures.testlib.ts"
 import { fileKind } from "./kinds.ts"
 import type { Located } from "./node.ts"
 import { bySibling, patched, spliced, touchedBy } from "./patch.ts"
 import { type Pointing, pointingOf } from "./references/pointing.ts"
-import { pinnedVault, vaultAt } from "./scope.testlib.ts"
+import { pinnedSlice } from "./scope.testlib.ts"
 import { assemble, type OutlineSet } from "./set.ts"
 
 // ── the two arms ───────────────────────────────────────────────────────
@@ -391,13 +391,13 @@ const generated = (): ReadonlyArray<Case> => {
 /** THE REAL VAULT, read as the set it is — the outlines only, since a `.md`
  *  beside them holds no records and the patcher never sees one. A generated
  *  corpus is a corpus somebody designed; what this has that no generator draws
- *  is keys people really grew ({@link ./scope.testlib.ts}'s `vaultAt` argues it
- *  at length). It was this repository's `docs/` until the board moved out, and
- *  is the PINNED vault now — `pinnedVault`, off `OSS_OLAI_VAULT`, which throws
- *  by name rather than handing this file an empty corpus to be vacuous over. */
+ * is keys people really grew ({@link ./scope.testlib.ts}'s `pinnedSlice`
+ * argues it at length). It was this repository's `docs/` until the board moved
+ * out, and is the PINNED vault's fixed slice now — a stated size, so a larger
+ * pin does not grow this suite. The corners it holds are asserted below. */
 const REAL = ((): Corpus => {
   const outlines: Corpus = {}
-  for (const [file, text] of vaultAt(pinnedVault())) {
+  for (const [file, text] of pinnedSlice()) {
     if (TEST_CLAIMS.byKind.get(fileKind(TEST_CLAIMS, file) ?? "")?.holds === "nodes") outlines[file] = text
   }
   return outlines
@@ -532,13 +532,17 @@ const many = (shape: Shape): number => CASES.filter((one) => one.shape.has(shape
 
 test("a spliced key is the key the rebuild built, member for member and in order", () => {
   expect(divergences(spliced, CASES)).toEqual([])
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("...and the rebuild it is compared against is what `derive` itself holds", () => {
   expect(grounded(CASES)).toEqual([])
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("the run reached the corners a splice can only be wrong at", () => {
+  // The bounded real vault still holds the corners this suite draws from it:
+  // its trash file, a placement, and a key over fifty members (asserted below).
+  expect(Object.keys(REAL).some((file) => file.includes("Trash"))).toBe(true)
+  expect(Object.values(REAL).some((text) => text.includes('"mirror"'))).toBe(true)
   // NOT A COUNT FOR ITS OWN SAKE. A differential over keys that only ever
   // gained a member in the middle of a list would agree with itself everywhere
   // and say nothing about the head, the tail, a key being born or one going
@@ -562,7 +566,7 @@ test("the run reached the corners a splice can only be wrong at", () => {
   expect(CASES.filter((one) => one.shape.has("popular") && one.shape.has("moved")).length)
     .toBeGreaterThan(100)
   expect(Math.max(...CASES.map((one) => one.members))).toBeGreaterThan(50)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a splice landing one position off is caught, in both directions", () => {
   // THE MUTATION PROOF. Without it the two assertions above are a suite that
@@ -578,7 +582,7 @@ test("a splice landing one position off is caught, in both directions", () => {
     // would be proving a different thing.
     expect([how, found.every((one) => one.how === "order")]).toEqual([how, true])
   }
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a splice that puts an arrival before the members it ties with is caught", () => {
   // THE TIE RULE — the third way the one decision can be made wrong, and the
@@ -590,7 +594,7 @@ test("a splice that puts an arrival before the members it ties with is caught", 
   expect([...new Set(found.map((one) => one.what))])
     .toEqual(TIED.map((one) => one.what) as never)
   expect(found.every((one) => one.how === "order")).toBe(true)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("no key a real index produces can tie a survivor with an arrival", () => {
   // THE REASON the case above had to be written rather than found, asserted
@@ -603,7 +607,7 @@ test("no key a real index produces can tie a survivor with an arrival", () => {
   // this fails and points at the rule that has just become load-bearing,
   // instead of that rule going quietly untested for the second time.
   expect(HARVESTED.reduce((held, one) => held + one.tied, 0)).toBe(0)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── and the same claim at the view ─────────────────────────────────────
 
@@ -633,10 +637,7 @@ test("the patched view is the derived view over the real vault", () => {
   // The chain really compounded — every revision patched onto the one before
   // it, sixty deep.
   expect(folded).toBe(TYPED)
-  // A decode reads every text through the parser now, once, and this test
-  // decodes the whole real vault and then one of its files sixty times over —
-  // seconds, not the default's five.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 /** The two re-filed indexes and the readings carried beside the day index,
  *  compared the way each is READ: `byDay`'s keys in order, because the

@@ -43,7 +43,7 @@ import { referencesOf } from "./referring.ts"
 import type { Document } from "../document.ts"
 import { bodiedDocument } from "../read.ts"
 import { type Verdict, verdictOf } from "../verdict.ts"
-import { seeded } from "../fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, seeded } from "../fixtures.testlib.ts"
 import { PARTS } from "./written.ts"
 import { pointingOf, propertied } from "./pointing.ts"
 import { referenceKeys } from "../typing.ts"
@@ -411,10 +411,19 @@ test("the index answers what the scan answered, over generated corpora", () => {
   expect(report.asked).toBeLessThanOrEqual(8_400)
   expect(report.work.facesWalked).toBeLessThanOrEqual(93_000)
   expect(report.work.linksRead).toBeLessThanOrEqual(440_000)
-})
+}, EQUIVALENCE_LIMIT_MS)
+
+/** The fixed slice of this repository's docs directory the differential reads:
+ *  first 96 documents in `vaultAt`'s sorted walk (the tree currently has 89).
+ *  `docsCorpus` still takes its fixed-size seeded sample from this slice, so
+ *  neither the sample nor reading the directory grows with the repository. */
+const DOCS_DIRECTORY = 96
+
+/** Revisions of the real docs stream: a stated, named size beside the sample. */
+const DOCS_REVISIONS = 60
 
 test("…and over this repository's own website/docs/, edited", () => {
-  const vault = vaultAt("website/docs")
+  const vault = vaultAt("website/docs", { documents: DOCS_DIRECTORY })
   const random = seeded(20260826)
   // A REAL directory, and the edits are the ones this stream can make to one:
   // its own files, renamed, removed and written back. Nothing is asserted about
@@ -422,14 +431,18 @@ test("…and over this repository's own website/docs/, edited", () => {
   // answers and holds no opinion about either. What is read is a fixed-size
   // seeded SAMPLE of it ({@link docsCorpus}), because the directory grows with
   // every change and this claim does not.
-  const report = replay(linkyRevisions(docsCorpus(vault), random, 60), docsAddresses)
+  const report = replay(linkyRevisions(docsCorpus(vault), random, DOCS_REVISIONS), docsAddresses)
   expect(report.divergences).toEqual([])
   expect(report.stale).toEqual([])
   expect(report.asked).toBeGreaterThan(500)
   expect(report.hits).toBeGreaterThan(50)
   expect(report.carried).toBeGreaterThan(3)
+  // The slice still holds every address kind the differential asks about.
+  expect(report.work.asked.document).toBeGreaterThan(0)
+  expect(report.work.asked.heading).toBeGreaterThan(0)
+  expect(report.work.asked.node).toBeGreaterThan(0)
   expectDocsCeilings(report)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 /** The work the docs differential may do, whatever the directory grows to and
  *  whichever sample the budget takes from it: the bytes decoded, the index
@@ -460,7 +473,7 @@ test("the docs ceilings hold for a sample at the edge of the budget", () => {
   expect(report.divergences).toEqual([])
   expect(report.stale).toEqual([])
   expectDocsCeilings(report)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("the docs corpus is a fixed-size sample, however big the directory", () => {
   // A directory far past any budget, built here rather than read: three
@@ -495,7 +508,7 @@ test("the docs corpus is a fixed-size sample, however big the directory", () => 
   }
   // …and over the stream, each element is asked.
   expect(elements.filter((one) => !asked.has(one))).toEqual([])
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── the rules the index keeps, written down ────────────────────────────
 

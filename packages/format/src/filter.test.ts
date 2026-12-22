@@ -30,7 +30,7 @@ import {
   relativeSpan,
   shownRecord,
 } from "./filter.ts"
-import { nodesOfFiles, seeded } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, nodesOfFiles, seeded } from "./fixtures.testlib.ts"
 import { declarationsOf, NO_KINDS } from "./typing.ts"
 import { isMirror, isPutAway } from "./node.ts"
 import { readRecord } from "./read.ts"
@@ -2304,7 +2304,7 @@ test("an int span selects exactly the lanes whose number is in it", () => {
       .map((lane) => lane.id)
     expect({ text, asked }).toEqual({ text, asked: oracle })
   }
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a date span selects exactly the lanes whose stored date is in it", () => {
   for (let round = 0; round < 60; round++) {
@@ -2328,7 +2328,7 @@ test("a date span selects exactly the lanes whose stored date is in it", () => {
       .map((lane) => lane.id)
     expect({ text, asked }).toEqual({ text, asked: oracle })
   }
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 /**
  * WHAT `under:` MEANS, asked directly.

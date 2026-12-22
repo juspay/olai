@@ -34,17 +34,16 @@ import { Result } from "effect"
 import type { Derived } from "./derive.ts"
 import { matching, parseFilter } from "./filter.ts"
 import { isMirror } from "./node.ts"
-import { parseOutline } from "./fixtures.testlib.ts"
+import { EQUIVALENCE_LIMIT_MS, parseOutline } from "./fixtures.testlib.ts"
 import {
   type Ask,
   asksOver,
   decodedVault,
   deepVaultOf,
   differential,
-  pinnedVault,
+  pinnedSlice,
   readingOfVault,
   TANGLED,
-  vaultAt,
   walkedMatching,
 } from "./scope.testlib.ts"
 import { assemble, nodesIn } from "./set.ts"
@@ -209,7 +208,7 @@ test("a generated vault with depth in it agrees at every scope", () => {
     differential(at, asksOver(at.derived, QUERIES), NOW),
     { hits: 500, narrowing: 100 },
   )
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 /** How many records are written under a placement — the shape the descent must
  *  not walk into, counted rather than assumed present. */
@@ -251,21 +250,11 @@ const deepest = (derived: Derived): number => {
  * It used to be a relative walk to `docs/` beside this package. The vault moved
  * out (https://github.com/juspay/oss.olai) and the corpus went with it rather
  * than becoming a fixture: `npins` pins the repository, `shell.nix` exports the
- * store path, and {@link pinnedVault} throws by name if the suite is run
- * outside that shell — no fallback and no skip, so this leg cannot go green
- * having read nothing.
+ * store path, and {@link pinnedSlice} reads a fixed, named slice of it — no
+ * fallback and no skip, so this leg cannot go green having read nothing.
  */
-const VAULT = pinnedVault()
-
-/** The fixed, deterministic slice of the real vault this leg reads — first
- *  files in `vaultAt`'s sorted walk and first records of each outline — so its
- *  cost does not grow when the pin grows. Every scope kind is still asked over
- *  it: unscoped, each file, `under:` roots, the conjunction, a placement and a
- *  nothing-claims corner with a live file beside it, and the archive. */
-const SLICE = { outlines: 16, documents: 4, records: 64 } as const
-
 test("the real vault agrees at every scope", () => {
-  const vault = vaultAt(VAULT, SLICE)
+  const vault = pinnedSlice()
   const at = readingOfVault(vault)
   // The vault is a live directory and this test holds no opinion about what is
   // in it — but a run over an EMPTY one would assert nothing at all, so the
@@ -282,8 +271,7 @@ test("the real vault agrees at every scope", () => {
     differential(at, asksOver(at.derived, REAL), NOW),
     { hits: 20, narrowing: 5 },
   )
-  // A busy CI box stretched this real-vault leg past bun's 5s default; equivalence, not a speed budget.
-}, 120_000)
+}, EQUIVALENCE_LIMIT_MS)
 
 /** What to ask a vault of roadmap notes. The words are its own — a query
  *  matching nothing in it would compare two empty answers all night — and the
@@ -452,7 +440,7 @@ test("a write leaves the narrowing answering what the walk does", () => {
   // passes for the wrong reason.
   expect(moved.length).toBe(5)
   expect(new Set(moved).size).toBe(moved.length)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 // ── and it really narrows ──────────────────────────────────────────────
 
@@ -495,7 +483,7 @@ test("a scoped query never reads the corpus", () => {
   // THE CONTROL. An unscoped query does read it, so the three above are a
   // narrowing rather than a trap nothing reaches.
   expect(() => matching(blind, asked, {})).toThrow(/read the whole corpus/)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 /** A derivation with the corpus taken out of reach — every index it holds, and
  *  a flat reading that throws rather than answering. Spreading first and

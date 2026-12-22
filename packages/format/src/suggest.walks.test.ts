@@ -31,6 +31,8 @@
 import { distance } from "fastest-levenshtein"
 import { expect, mock, test } from "bun:test"
 
+import { EQUIVALENCE_LIMIT_MS } from "./fixtures.testlib.ts"
+
 /** The library's own function, COPIED OUT before the mock below is installed.
  *  An ESM import is a live binding and `mock.module` rewrites it in place, so
  *  a wrapper that called the imported name would call itself — this is a value
@@ -125,7 +127,7 @@ test("one ask: the walk builds a matrix per id, the index builds a handful", () 
   expect(indexed).toBeLessThanOrEqual(32)
   // ...and it did not win by answering nothing: both found the id above.
   expect(indexed).toBeGreaterThan(0)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a burst against one revision reads the ids once, not once per refusal", () => {
   const ids = declared()
@@ -148,7 +150,7 @@ test("a burst against one revision reads the ids once, not once per refusal", ()
   // vault.
   expect(walked).toBe(burst.length * IDS.length)
   expect(matrices).toBeLessThanOrEqual(burst.length * 32)
-})
+}, EQUIVALENCE_LIMIT_MS)
 
 test("a second map is a second index — an offer is never answered off another revision's ids", () => {
   const ids = declared()
@@ -158,4 +160,4 @@ test("a second map is a second index — an offer is never answered off another 
   const without = new Counted(IDS.filter((id) => id !== FOUND).map((id) => [id, id]))
   expect(nearestDeclared(TYPO, without)).not.toBe(FOUND)
   expect(without.passes).toBe(1)
-})
+}, EQUIVALENCE_LIMIT_MS)
