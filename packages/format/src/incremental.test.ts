@@ -61,6 +61,7 @@ import {
   type Revision,
   revisionsOf,
 } from "./incremental.testlib.ts"
+import { fileKind } from "./kinds.ts"
 import { isMirror } from "./node.ts"
 import { decodedVault, pinnedSlice } from "./scope.testlib.ts"
 import { assemble } from "./set.ts"
@@ -751,7 +752,7 @@ test("the narrowed verdict is the full verdict, over the real vault", () => {
   // The slice still holds every corner this leg is about: the trash file, a
   // placement, a document a record links to, and a directory that validates.
   expect([...vault.keys()].some((file) => file.includes("Trash"))).toBe(true)
-  expect([...vault.keys()].some((file) => file.endsWith(".md"))).toBe(true)
+  expect([...vault.keys()].some((file) => fileKind(TEST_CLAIMS, file) === "markdown")).toBe(true)
   const clean = validate(TEST_CLAIMS, assemble(TEST_CLAIMS, decodedVault(vault)))
   if (!Result.isSuccess(clean)) throw new Error("the bounded real vault does not validate")
   expect(clean.success.set.broken).toEqual([])
