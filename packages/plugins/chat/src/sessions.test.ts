@@ -161,6 +161,23 @@ describe("what olai writes back", () => {
     ])
   })
 
+  test("untook reverses a take that did not go, and removes a row nothing else touched", async () => {
+    const heard = await run(forDirectory(HERE))
+    await run(heard.took(IN, true))
+    await run(heard.untook(IN, true))
+    expect(heard.at(IN)).toBeUndefined()
+    expect((await run(forDirectory(HERE))).at(IN)).toBeUndefined()
+  })
+
+  test("untook keeps the count and every other fact written before or since", async () => {
+    const heard = await run(forDirectory(HERE))
+    await run(heard.said(IN, { text: "hello", at: AT }))
+    await run(heard.took(IN, false))
+    await run(heard.took(IN, false))
+    await run(heard.untook(IN, false))
+    expect(heard.at(IN)).toEqual({ ...IN, taken: 1, said: { text: "hello", at: AT } })
+  })
+
   test("the count survives a restart and goes on from where it was — neither reset nor counted twice", async () => {
     // What paces the reminder: a serve that came back counting from zero
     // would push every reminder out by however much the conversation had

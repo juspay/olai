@@ -38,7 +38,7 @@ import { seated } from "./agents/roster.testlib.ts"
 import { makePanel as makeChat, type Panel } from "./chat.ts"
 import { volatile } from "./memory.ts"
 import { type LocalHarness, localHarness } from "./local.testlib.ts"
-import { forLocalState as sessionsIn } from "./sessions.ts"
+import { forLocalState as sessionsIn, type Sessions } from "./sessions.ts"
 import { lines, REMINDING, teachingFor } from "./teaching.ts"
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "teaching-agent.ts")
@@ -114,15 +114,17 @@ interface Seat {
 const withChat = async (
   body: (seat: Seat) => Promise<void>,
   remindEvery?: number,
+  wrapSessions?: (sessions: Sessions) => Sessions,
 ): Promise<void> => {
   const entries = new Map<string, ChatEntry>()
   let published: ChatState | null = null
+  const sessions = await run(sessionsIn(local.forDirectory(cwd)))
   const chat = await run(makeChat({
     roster: () => [seated(ROW)],
     cwd,
     tools: () => null,
     memory: volatile(),
-    overheard: await run(sessionsIn(local.forDirectory(cwd))),
+    overheard: wrapSessions === undefined ? sessions : wrapSessions(sessions),
     ...(remindEvery === undefined ? {} : { remindEvery }),
     agentAt: (to) =>
       claimed.find((one) => one.engine === to.agent && one.session === to.session) ?? null,
@@ -187,7 +189,7 @@ describe("an agent-associated session is taught, once", () => {
       // ... and the same value, verbatim, where a person can read it — in
       // this ORDER: under the message it rode, and BEFORE the agent's first
       // answer row, by CONSTRUCTION rather than by pace: the mark the notice
-      // reports on is the turn fork's first act — awaited ahead of the
+      // reports on is the send's first act — awaited ahead of the
       // `prompt` call the answer must come back across — so on this lane no
       // answer frame can exist while the notice has not landed, and no disk
       // speed is being raced here.
@@ -199,6 +201,37 @@ describe("an agent-associated session is taught, once", () => {
       // ... and it is written down, so the next boot does not say it again.
       expect(overheardIn("sess-1")?.["taught"]).toBe(true)
     })
+  }, 20_000)
+
+  test("the mark lands BEFORE the prompt leaves, so no answer can outrun its notice", async () => {
+    const gate = Promise.withResolvers<void>()
+    const reached = Promise.withResolvers<void>()
+    const slow = (sessions: Sessions): Sessions => ({
+      ...sessions,
+      took: (to, taught) =>
+        Effect.gen(function*() {
+          reached.resolve()
+          yield* Effect.promise(() => gate.promise)
+          yield* sessions.took(to, taught)
+        }),
+    })
+    await withChat(async (seat) => {
+      const sending = run(seat.chat.send("what is blocking the connector?", [], []))
+      await reached.promise
+      // Nothing has been drawn and no agent has heard a word while the mark is
+      // still being written: the prompt waits behind it.
+      expect(seat.rows()).toEqual([])
+      gate.resolve()
+      await sending
+      await settle()
+      // As a reader sees it (ordered by `seq`): the notice sits directly under
+      // the message it rode, ahead of the agent's answer.
+      const ordered = [...seat.rows()].sort((one, other) => one.seq - other.seq)
+      const kinds = ordered.map((row) => row.kind)
+      expect(kinds.indexOf("notice")).toBeGreaterThan(kinds.indexOf("user"))
+      expect(kinds.indexOf("notice")).toBeLessThan(kinds.indexOf("agent"))
+      expect(overheardIn("sess-1")?.["taught"]).toBe(true)
+    }, undefined, slow)
   }, 20_000)
 
   test("the second message says nothing — the rule this whole record exists for", async () => {

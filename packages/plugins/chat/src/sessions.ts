@@ -258,6 +258,17 @@ export interface Sessions {
    */
   readonly took: (to: Conversing, taught: boolean) => Effect.Effect<void, MemoryFailure>
   /**
+   * UNDO A {@link took} — the mark and the count of a message that was about to
+   * go and then did not: the harness refused the prompt before a turn existed,
+   * or its row was drawn as a failure before the notice was out.
+   *
+   * Reverses only what `took` did: the count comes back down, and a `taught`
+   * mark this take set comes off. Every OTHER fact on the row (a line heard
+   * meanwhile, an acknowledgement, a successor) stays as it is; a row nothing
+   * else touched is removed rather than left behind empty.
+   */
+  readonly untook: (to: Conversing, taught: boolean) => Effect.Effect<void, MemoryFailure>
+  /**
    * ... and write down that OLAI replaced this conversation with another —
    * said by the gesture that re-points a bound node at a fresh session.
    *
@@ -442,16 +453,18 @@ export const forLocalState = (local: ChatLocalState): Effect.Effect<Sessions> =>
      */
     const write = (
       to: Conversing,
-      change: (row: Overheard | undefined) => Overheard | undefined,
+      change: (row: Overheard | undefined) => Overheard | null | undefined,
     ): Effect.Effect<void, MemoryFailure> =>
       writing.withPermit(Effect.gen(function*() {
         const before = rows
         const next = change(before.find((row) => sameChat(row, to)))
         if (next === undefined) return
-        const table = capped([
-          ...before.filter((row) => !sameChat(row, to)),
-          next,
-        ])
+        const table = next === null
+          ? before.filter((row) => !sameChat(row, to))
+          : capped([
+            ...before.filter((row) => !sameChat(row, to)),
+            next,
+          ])
         yield* local.save(HEARD, { heard: table })
         rows = table
       }))
@@ -466,6 +479,19 @@ export const forLocalState = (local: ChatLocalState): Effect.Effect<Sessions> =>
           ...(taught ? { taught: true } : {}),
           taken: (row?.taken ?? 0) + 1,
         })),
+      untook: (to, taught) =>
+        write(to, (row) => {
+          if (row === undefined) return undefined
+          const { taught: kept, taken: count, ...rest } = row
+          const taken = (count ?? 0) - 1
+          const next: Overheard = {
+            ...rest,
+            ...(taken > 0 ? { taken } : {}),
+            ...(kept !== undefined && !taught ? { taught: kept } : {}),
+          }
+          const { agent: _agent, session: _session, ...marks } = next
+          return Object.keys(marks).length > 0 ? next : null
+        }),
       supersede: (to, by) =>
         write(
           to,
