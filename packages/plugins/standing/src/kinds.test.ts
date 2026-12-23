@@ -13,9 +13,11 @@ test("each kind's composed word is the plugin's name and the bare word", () => {
   for (const [word, entry] of ownKinds.built) expect([entry.kind, entry.claims]).toEqual([word, word])
 })
 
-test("a rule olai does not know, a mistyped cursor and any computer's name are kept, not refused", () => {
-  expect(kindOf("when").admits("every fortnight at noon")).toBe(true)
-  expect(kindOf("ran").admits("last tuesday")).toBe(true)
+test("a rule olai does not know and a cursor that is not an instant are refused at the write; any computer's name is taken", () => {
+  for (const rule of ["every fortnight at noon", "every day", "daily at 08:00", ""]) expect(kindOf("when").admits(rule)).toBe(false)
+  for (const rule of ["every day at 08:00", "Every Weekday at 7", "every week on mon at 09:30", "every month on day 31 at 8"]) expect(kindOf("when").admits(rule)).toBe(true)
+  for (const ran of ["last tuesday", "2026-08-10", "2026-02-30T07:00:00+00:00", ""]) expect(kindOf("ran").admits(ran)).toBe(false)
+  for (const ran of ["2026-08-10T07:00:00+02:00", "2026-08-10T07:00:00Z", "2026-08-10 07:00"]) expect(kindOf("ran").admits(ran)).toBe(true)
   expect(kindOf("on").admits("kitchen-laptop")).toBe(true)
 })
 

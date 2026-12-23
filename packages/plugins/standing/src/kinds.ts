@@ -9,14 +9,21 @@
  * | `ran` | `standing-ran` | the due instant last handled |
  * | `run` | `standing-run` | how one run stands: `running`, `done`, `failed`, `skipped` |
  *
- * THREE OF THEM ADMIT ANY TEXT, on purpose: a rule olai does not know, a
- * cursor somebody mistyped and a computer's name are each a row the plugin
- * reads and says something about (`Not a time olai knows`, "from now"), never
- * a file the validator refuses. Only `standing-run`, which olai alone writes,
- * is held to its four words.
+ * A WRITE IS HELD TO WHAT THE PLUGIN READS: a rule olai does not know, a
+ * cursor that is not an instant and a run state that is not one of its four
+ * words are refused at the write, in the kind's own sentence, so the agent
+ * that wrote `every fortnight` is told so. A file changed outside olai can
+ * still hold one, and the chip says `Not a time olai knows`. A computer's name
+ * is any text.
+ *
+ * WHICH KEY MEANS THE SWITCH, THE CURSOR AND A RUN is not a declaration's to
+ * say: `./instructions.ts` reads those three under exactly the keys
+ * `./policy.ts` reserves, so an alias declared on another key moves nothing.
  */
+import { isIsoInstant } from "@olai/format"
+
 import { name } from "./index.ts"
-import { WHEN_GRAMMAR } from "./when.ts"
+import { parseWhen, WHEN_GRAMMAR } from "./when.ts"
 
 export const WHEN_KIND = "when"
 export const ON_KIND = "on"
@@ -33,11 +40,14 @@ export const RUN_STATES = ["running", "done", "failed", "skipped"] as const
 export type RunState = (typeof RUN_STATES)[number]
 export const isRunState = (value: string): value is RunState => (RUN_STATES as ReadonlyArray<string>).includes(value)
 
+/** An instant with a time of day, as `stampOf` writes one. */
+export const isCursor = (value: string): boolean => isIsoInstant(value) && /[T ]\d{2}:\d{2}/.test(value)
+
 export const kinds = [
   {
     kind: WHEN_KIND,
     takes: `\`${WHEN_KEY}\` (when a standing instruction runs: ${WHEN_GRAMMAR})`,
-    admits: () => true,
+    admits: (value: string) => parseWhen(value) !== undefined,
   },
   {
     kind: ON_KIND,
@@ -46,8 +56,8 @@ export const kinds = [
   },
   {
     kind: RAN_KIND,
-    takes: `\`${RAN_KEY}\` (the time a standing instruction last ran)`,
-    admits: () => true,
+    takes: `\`${RAN_KEY}\` (the time a standing instruction last ran, such as \`2026-08-12T08:00:00+02:00\`)`,
+    admits: isCursor,
   },
   {
     kind: RUN_KIND,
