@@ -55,7 +55,6 @@ export const makeSwitches = (deps: SwitchDeps): Switches => ({
     if (door === undefined) return REFUSED.chatOff
     const found = deps.instruction(id)
     if (found === undefined) return REFUSED.notInstruction
-    if (found.rule === undefined) return REFUSED.invalid(found.title)
     if (found.chat !== null && !ownChat(found, deps.keeps)) return REFUSED.foreignChat(found.title)
     if (found.chat === null || found.chat.session === null) {
       const answer = yield* Effect.result(door.open({

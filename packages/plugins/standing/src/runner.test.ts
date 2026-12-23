@@ -13,7 +13,7 @@ const HERE = "kitchen-laptop"
 const ROW: AgentItem = { kind: "node", id: "bins" }
 
 const instruction = (over: Partial<Instruction> = {}): Instruction => ({
-  id: "bins", title: "Put the bins out", file: "house.olai", said: "every day at 08:00", rule: parseWhen("every day at 08:00"),
+  id: "bins", title: "Put the bins out", file: "house.olai", said: "every day at 08:00", rule: parseWhen("every day at 08:00")!,
   on: HERE, ran: local(11, 8), chat: { engine: "claude", session: "s1" }, keeps: "standing", first: undefined, runs: [],
   ...over,
 })
@@ -328,8 +328,8 @@ test("a message that waited is dropped once its row's chat stops being standing'
   expect(w.runner.runOf("bins")).toBeNull()
 })
 
-test("a run not yet started is released when its instruction is paused, moved, trashed or loses its rule; a running one ends with its turn", async () => {
-  for (const changed of [[instruction({ on: undefined })], [instruction({ on: "study-desktop" })], [], [instruction({ rule: undefined, said: "every fortnight" })]]) {
+test("a run not yet started is released when its instruction is paused, moved or trashed; a running one ends with its turn", async () => {
+  for (const changed of [[instruction({ on: undefined })], [instruction({ on: "study-desktop" })], []]) {
     const w = world(local(12, 8, 0), [instruction(), plants({ ran: local(12, 8) })])
     await w.tick()
     w.runner.revised([...changed, plants({ ran: local(12, 8) })])

@@ -126,8 +126,8 @@ export const makeRunner = (deps: RunnerDeps, turn: Pick<Turn, "state" | "start" 
     return wrote !== undefined && (one.ran === undefined || wrote > one.ran) ? { ...one, ran: wrote } : one
   }
   const scheduleFor = (one: Instruction) => scheduleOf(current(one), deps.machine, deps.now(), since(one.id), deps.zone)
-  /** On this computer, with a rule olai knows. */
-  const onHere = (one: Instruction | undefined): one is Instruction => one !== undefined && one.on === deps.machine && one.rule !== undefined
+  /** On this computer. */
+  const onHere = (one: Instruction | undefined): one is Instruction => one !== undefined && one.on === deps.machine
   /** Due now, and not a time whose claim the directory refused. */
   const dueAt = (one: Instruction): number | null => {
     const schedule = scheduleFor(one)
@@ -217,7 +217,7 @@ export const makeRunner = (deps: RunnerDeps, turn: Pick<Turn, "state" | "start" 
     const { one, due } = next
     if (due === null) wanted.splice(wanted.findIndex((ask) => ask.id === one.id), 1)
     const started = deps.now()
-    const timing = due === null || one.rule === undefined ? BY_HAND : timingOf(one.rule, cursorOf(current(one), since(one.id)), due, started, deps.zone)
+    const timing = due === null ? BY_HAND : timingOf(one.rule, cursorOf(current(one), since(one.id)), due, started, deps.zone)
     const mine: Claim = {
       ...timing, id: one.id, title: one.title, row: deps.rowId?.() ?? randomId(), started,
       engine: one.chat?.engine ?? "", session: one.chat?.session ?? "", token: deps.token?.() ?? crypto.randomUUID(),

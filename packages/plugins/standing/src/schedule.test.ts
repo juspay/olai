@@ -57,8 +57,7 @@ test("with chat absent the chip says so, and the cursor that did not move makes 
   expect(entryOf(instruction, at(true, local(11, 9)))).toEqual({ id: "bins", state: "on", switched: "here", said: "On · next Wed 08:00" })
 })
 
-test("off, on another computer, or with a rule olai does not know, it is never due", () => {
+test("off, or on another computer, it is never due", () => {
   expect(scheduleOf({ rule: daily, on: undefined, ran: local(1) }, HERE, local(12, 9), local(1))).toEqual({ state: "off" })
   expect(scheduleOf({ rule: daily, on: "study-desktop", ran: local(1) }, HERE, local(12, 9), local(1))).toEqual({ state: "elsewhere", on: "study-desktop" })
-  expect(scheduleOf({ rule: undefined, on: HERE, ran: local(1) }, HERE, local(12, 9), local(1))).toEqual({ state: "invalid" })
 })

@@ -37,8 +37,7 @@ export const entryOf = (instruction: Instruction, at: ViewOf): Entry => {
   const refused = at.unrecorded(instruction.id)
   const schedule = scheduleOf(instruction, at.machine, at.now, at.since(instruction.id), at.zone)
   const [state, said]: readonly [State, string] =
-    schedule.state === "invalid" ? ["invalid", CHIP.invalid]
-    : refused !== null ? ["unrecorded", CHIP.unrecorded(refused)]
+    refused !== null ? ["unrecorded", CHIP.unrecorded(refused)]
     : run === "sent" ? ["starting", CHIP.starting]
     : run === "running" ? ["running", CHIP.running]
     : behind !== null ? ["waiting", CHIP.waiting(behind)]

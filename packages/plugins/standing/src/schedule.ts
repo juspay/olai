@@ -24,7 +24,6 @@ export const LATE_AFTER = 60_000
 export const MISSED_CAP = 1000
 
 export type Schedule =
-  | { readonly state: "invalid" }
   | { readonly state: "off" }
   | { readonly state: "elsewhere"; readonly on: string }
   | { readonly state: "waiting"; readonly next: number }
@@ -47,7 +46,6 @@ export const scheduleOf = (
   zone?: Zone,
 ): Schedule => {
   const rule = instruction.rule
-  if (rule === undefined) return { state: "invalid" }
   if (instruction.on === undefined) return { state: "off" }
   if (instruction.on !== machine) return { state: "elsewhere", on: instruction.on }
   const next = nextAfter(rule, cursorOf(instruction, since), zone)

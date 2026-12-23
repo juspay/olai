@@ -32,7 +32,6 @@ export const CHIP = {
   off: "Off",
   starting: "Starting…",
   running: "Running…",
-  invalid: "Not a time olai knows",
   chatOff: "Chat is off",
   next: (at: number, zone?: Zone) => `On · next ${weekdayAt(at, zone)}`,
   elsewhere: (machine: string) => `On ${machine}`,
@@ -49,8 +48,6 @@ export const REFUSED = {
     `“${title}” already has a chat of its own, which can change your notes; put the instruction on a row of its own.`,
   running: "This instruction is already running.",
   notOn: "Turn it on first.",
-  invalid: (title: string) =>
-    `“${title}” has no time olai knows; write \`${WHEN_KEY}\` as ${WHEN_GRAMMAR}.`,
   notInstruction: "That row is not a standing instruction.",
 } as const
 

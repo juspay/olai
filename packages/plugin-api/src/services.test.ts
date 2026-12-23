@@ -768,7 +768,7 @@ test("core doors accept alternative providers, refuse collisions and permit repl
         name,
         needs: [Offers],
         apply: Effect.gen(function*() {
-          yield* (yield* Offers).offer(Watching, () => ({ subscribe: () => Effect.sync(() => { seen.push(name) }) }))
+          yield* (yield* Offers).offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.sync(() => { seen.push(name) }) }))
         }),
       })
     const first = yield* mountPlugin(plugins.host, offering("first-provider"))
@@ -865,7 +865,7 @@ test("a plugin that unloads takes its door with it, and its dependents go waitin
         name: "chat",
         needs: [Offers],
         apply: Effect.gen(function*() {
-          yield* (yield* Offers).offer(Watching, () => ({ subscribe: () => Effect.void }))
+          yield* (yield* Offers).offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.void }))
         }),
       }),
     )
@@ -904,7 +904,7 @@ test("a plugin that comes back stands behind its door again", async () => {
       name: "chat",
       needs: [Offers],
       apply: Effect.gen(function*() {
-        yield* (yield* Offers).offer(Watching, () => ({ subscribe: () => Effect.void }))
+        yield* (yield* Offers).offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.void }))
       }),
     })
     const first = yield* mountPlugin(plugins.host, chat)
@@ -937,7 +937,7 @@ test("offer preserves a lifecycle defect when the service already has an owner",
     let escaped: Effect.Effect<void, never, Scope.Scope> = Effect.void
     yield* mountPlugin(plugins.host, definePlugin({ name: "chat", needs: [Offers], apply: Effect.gen(function*() {
       const offers = yield* Offers
-      escaped = offers.offer(Watching, () => ({ subscribe: () => Effect.void }))
+      escaped = offers.offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.void }))
       yield* escaped
     }) }))
     // The same capability used outside the activation is a lifecycle error,

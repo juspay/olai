@@ -14,7 +14,7 @@ import { Schema } from "effect"
 export { name } from "./index.ts"
 
 /** How an instruction stands, as its chip and its menu read it. */
-export const State = Schema.Literals(["invalid", "unrecorded", "off", "elsewhere", "chat-off", "on", "starting", "running", "waiting"])
+export const State = Schema.Literals(["unrecorded", "off", "elsewhere", "chat-off", "on", "starting", "running", "waiting"])
 export type State = typeof State.Type
 
 /** Where `standing-on` points: nowhere, here, or another computer. */

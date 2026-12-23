@@ -9,7 +9,7 @@ import { parseWhen } from "./when.ts"
 const NOW = Date.parse("2026-08-12T09:00:00Z")
 const BINS: Instruction = {
   id: "bins", title: "Put the bins out", file: "house.olai", said: "every week on monday at 07:00",
-  rule: parseWhen("every week on monday at 07:00"), on: undefined, ran: undefined, chat: null, keeps: undefined, first: undefined, runs: [],
+  rule: parseWhen("every week on monday at 07:00")!, on: undefined, ran: undefined, chat: null, keeps: undefined, first: undefined, runs: [],
 }
 
 /** One press's world: a door that records what it was told and answers a
@@ -100,15 +100,12 @@ test("a row that already has standing's own chat is switched on again without a 
   expect(happened).toEqual(["write"])
 })
 
-test("chat off, a rule olai does not know, or a row that is no instruction is refused in words, writing nothing", async () => {
+test("chat off, or a row that is no instruction, is refused in words, writing nothing", async () => {
   const off = world({ chatOn: false })
   expect(await run(off.switches.turnOn("bins", "claude"))).toBe("Chat is off, so nothing can run; switch it on in Plugins.")
-  const unknown = world({ instruction: { ...BINS, said: "every fortnight", rule: undefined } })
-  const said = await run(unknown.switches.turnOn("bins", "claude"))
-  for (const rule of ["every day at 08:00", "every weekday at 08:00", "every week on monday at 08:00", "every month on day 1 at 08:00"]) expect(said).toContain(rule)
   const none = world({ instruction: undefined })
   expect(await run(none.switches.turnOn("bins", "claude"))).toBe("That row is not a standing instruction.")
-  expect([...off.happened, ...unknown.happened, ...none.happened]).toEqual([])
+  expect([...off.happened, ...none.happened]).toEqual([])
 })
 
 test("pause removes this computer from the row", async () => {

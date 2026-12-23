@@ -31,11 +31,11 @@ test("a row with standing-when is an instruction, with its rule, switch, cursor 
   expect(ownChat(one!, "standing")).toBe(true)
 })
 
-test("a rule olai does not know is still an instruction; an unreadable cursor and an empty switch read as none", () => {
+test("an unreadable cursor and an empty switch read as none", () => {
   const [one] = read({
-    "house.olai": rec("bins", "Put the bins out", { "standing-when": "every fortnight", "standing-ran": "last tuesday", "standing-on": " " }),
+    "house.olai": rec("bins", "Put the bins out", { "standing-when": "every day at 08:00", "standing-ran": "last tuesday", "standing-on": " " }),
   })
-  expect(one).toMatchObject({ said: "every fortnight", rule: undefined, ran: undefined, on: undefined, chat: null })
+  expect(one).toMatchObject({ said: "every day at 08:00", ran: undefined, on: undefined, chat: null })
 })
 
 test("a chat that is not standing's own read-only one is told apart", () => {

@@ -12,9 +12,9 @@
  * A WRITE IS HELD TO WHAT THE PLUGIN READS: a rule olai does not know, a
  * cursor that is not an instant and a run state that is not one of its four
  * words are refused at the write, in the kind's own sentence, so the agent
- * that wrote `every fortnight` is told so. A file changed outside olai can
- * still hold one, and the chip says `Not a time olai knows`. A computer's name
- * is any text.
+ * that wrote `every fortnight` is told so. A file changed outside olai to
+ * hold one is broken whole, and its page names the rule. A computer's name is
+ * any text.
  *
  * WHICH KEY MEANS THE SWITCH, THE CURSOR AND A RUN is not a declaration's to
  * say: `./instructions.ts` reads those three under exactly the keys

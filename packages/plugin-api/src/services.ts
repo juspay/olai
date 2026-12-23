@@ -1239,11 +1239,21 @@ export interface HarnessMissing {
  * unloads stops being told — which is the part a hand-rolled bus gets wrong. The
  * handler is contained here rather than at every call, because a mirror that
  * died on one event must not take a conversation's turn down with it.
+ *
+ * ## `ready` says when the conversations can be reached
+ *
+ * The provider is offered before its chat is built ({@link Deliveries}' "The
+ * chat arrives LATE"), and in that window `scopes()` is empty and `deliver`
+ * drops what it is handed. A plugin that would read an empty list as "this
+ * conversation is not here" has to know the window is over, and `ready` is
+ * that word: it completes once the chat is built, at once if it already is.
  */
 export interface Watching {
   readonly subscribe: (
     handler: (event: ConversationSeen) => Effect.Effect<void>,
   ) => Effect.Effect<void, never, Scope.Scope>
+  /** Completes once this provider's conversations can be reached. */
+  readonly ready: Effect.Effect<void>
 }
 export const Watching = serviceTag<Watching>("watching")
 
@@ -1260,6 +1270,10 @@ export const Watching = serviceTag<Watching>("watching")
  */
 export interface WatchingWatch {
   readonly seen: Stream.Stream<ConversationSeen>
+  /** Whether conversations can be reached: the reading when the stream is
+   *  run, then each change. `false` while no provider stands or the one
+   *  standing is still starting, `true` once it is {@link Watching.ready}. */
+  readonly live: Stream.Stream<boolean>
 }
 export const WatchingWatch = serviceTag<WatchingWatch>("watching-watch")
 
@@ -2496,6 +2510,12 @@ export const openPlugins = (
           : Stream.callback<ConversationSeen>((queue) =>
             mine.subscribe((event) => Effect.asVoid(Queue.offer(queue, event))))
       }),
+      live: Stream.changes(Stream.switchMap(serviceChanges(host, Watching), (door) => {
+        const mine = door === undefined ? undefined : readOffered(host, Watching, plugin, lifetime)
+        return mine === undefined
+          ? Stream.succeed(false)
+          : Stream.concat(Stream.succeed(false), Stream.as(Stream.fromEffect(mine.ready), true))
+      })),
     }))
 
     // ...AND ONE LOCAL-STATE DOOR PER PLUGIN NAME, not per activation. The write chain

@@ -129,6 +129,7 @@ const mounted = async (doubles: Doubles) => {
           notify: doubles.notify ?? (() => Effect.void),
         }))
         yield* offers.offer(Watching, () => ({
+          ready: Effect.void,
           subscribe: (handler) =>
             Effect.acquireRelease(
               Effect.sync(() => {

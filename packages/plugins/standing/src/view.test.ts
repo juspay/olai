@@ -7,7 +7,7 @@ import { parseWhen } from "./when.ts"
 const local = (day: number, hour = 0, minute = 0): number => new Date(2026, 7, day, hour, minute).getTime()
 const HERE = "kitchen-laptop"
 const BINS: Instruction = {
-  id: "bins", title: "Put the bins out", file: "house.olai", said: "every day at 08:00", rule: parseWhen("every day at 08:00"),
+  id: "bins", title: "Put the bins out", file: "house.olai", said: "every day at 08:00", rule: parseWhen("every day at 08:00")!,
   on: HERE, ran: local(12, 8), chat: { engine: "claude", session: "s1" }, keeps: "standing", first: undefined, runs: [],
 }
 const at = (over: Partial<ViewOf> = {}): ViewOf => ({

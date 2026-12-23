@@ -49,8 +49,8 @@ export interface Instruction {
   readonly file: string
   /** The rule as written. */
   readonly said: string
-  /** ...and what it says, or `undefined` for a rule olai does not know. */
-  readonly rule: When | undefined
+  /** ...and what it says. */
+  readonly rule: When
   /** The computer it is on, or `undefined` while it is off. */
   readonly on: string | undefined
   /** The due instant last handled (ms), or `undefined` when absent or
@@ -88,7 +88,10 @@ const instructionsOf = (reading: Pick<Reading, "claims" | "derived">, file: stri
     if (!isRegular(located)) continue
     const node = located.node
     const said = textDeclaredAs(declarations, node, WHEN_KEY)
-    if (said === undefined) continue
+    // The kind admits only a rule that parses, so a file holding another is
+    // broken whole and never reaches here.
+    const rule = said === undefined ? undefined : parseWhen(said)
+    if (said === undefined || rule === undefined) continue
     const children = derived.children.get(node.id) ?? []
     const runs: Array<RunRow> = []
     for (const child of children) {
@@ -104,7 +107,7 @@ const instructionsOf = (reading: Pick<Reading, "claims" | "derived">, file: stri
       title: node.title,
       file: located.file,
       said,
-      rule: parseWhen(said),
+      rule,
       on: on === undefined || on === "" ? undefined : on,
       ran: instantOf(customText(node, RAN_KEY)),
       chat: tie === undefined ? null : sessionIn(tie),

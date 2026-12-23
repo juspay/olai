@@ -518,7 +518,11 @@ export default definePlugin({
       readonly who: string
       readonly handler: (event: ConversationSeen) => Effect.Effect<void>
     }> = []
+    /** ...AND WHEN THE DELIVERY DOOR ABOVE STOPS ANSWERING EMPTY: completed
+     *  once the chat is built and started, below. */
+    const reachable = yield* Deferred.make<void>()
     yield* offers.offer(Watching, (who) => ({
+      ready: Deferred.await(reachable),
       subscribe: (handler) =>
         Effect.acquireRelease(
           Effect.sync(() => {
@@ -1517,6 +1521,7 @@ export default definePlugin({
       yield* Deferred.succeed(ready, chat)
       yield* Effect.addFinalizer(() => chat === null ? Effect.void : chat.stop)
       yield* chat.start
+      yield* Deferred.succeed(reachable, undefined)
       // ... AND THE PASS THAT TIDIES A NODE AGENT'S MEMORY, in this fork's own
       // scope: it is chat's own server half, it holds chat's own doors, and it
       // stops when that scope closes — which is what cancels a turn that is

@@ -77,15 +77,23 @@ export default definePlugin({
     const store = inMemoryStore<Standing>(NOTHING)
     let ctx: { readonly cells: { readonly standing: { readonly set: (value: Standing) => void } } } | undefined
     let said = ""
+    /** WHETHER A RUN'S CHAT CAN BE REACHED: chat stands and has started
+     *  ({@link WatchingWatch.live}). Before that the delivery door lists no
+     *  conversation, so nothing is claimed and the chip says chat is off. */
+    let live = false
     const view = (): Standing => {
       const door = chats.current()
       const at = {
-        machine, now: now(), since: runner.since, chatOn: door !== undefined,
+        machine, now: now(), since: runner.since, chatOn: live,
         run: runner.runOf, waitingFor: runner.waitingFor, unrecorded: runner.unrecorded,
       }
       return { engines: [...(door?.engines() ?? [])], instructions: runner.instructions().map((one) => entryOf(one, at)) }
     }
+    /** Set as the activation closes: the surface was withdrawn before the
+     *  run in hand is released, and its cell is not written again. */
+    let closed = false
     const paint = (): void => {
+      if (closed) return
       const value = view()
       const text = JSON.stringify(value)
       if (text === said && ctx !== undefined) return
@@ -109,7 +117,7 @@ export default definePlugin({
       machine,
       keeps: name,
       now,
-      chatOn: () => chats.current() !== undefined,
+      chatOn: () => live,
       write: (request) => Effect.catch(
         Effect.as(gate.run(request, "standing"), null),
         (failure) => Effect.as(Effect.logWarning(`standing: a run's write was refused: ${failure.reason}`), failure.reason),
@@ -134,7 +142,7 @@ export default definePlugin({
      *  could claim it: registered before the fibers are forked, so it runs
      *  after they have stopped, while the directory is still here. Where its
      *  write cannot land, the next activation's first reading repairs it. */
-    yield* Effect.addFinalizer(() => runner.stop)
+    yield* Effect.addFinalizer(() => Effect.andThen(Effect.sync(() => { closed = true }), runner.stop))
 
     const follow = followInstructions()
     yield* vault.revision((revision: Revision) => Effect.sync(() => {
@@ -152,6 +160,11 @@ export default definePlugin({
       yield* Effect.raceFirst(Effect.sleep(runner.nextWake()), Queue.take(wakes))
     })))
     yield* Effect.forkScoped(Stream.runForEach(watching.seen, turn.seen))
+    yield* Effect.forkScoped(Stream.runForEach(watching.live, (reachable) => Effect.sync(() => {
+      live = reachable
+      paint()
+      wake()
+    })))
     // CHAT GOING, COMING OR REPLACED is told the moment it happens: the first
     // value is the provider standing now, and every one after is a change.
     yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) =>

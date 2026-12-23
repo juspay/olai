@@ -29,7 +29,7 @@ A run that fails leaves a row marked **To do**, dated today, so it is on your ag
 
 A run cannot write anything but its report, and cannot start because of an event such as a new mail. To stop a run that is going, press **Cancel** in its chat.[^shell]
 
-[^rules]: The rule is forgiving about spelling: capitals and extra spaces are fine, `mon` means `monday`, and `8` or `8:30` mean `08:00` or `08:30`. The clock is 24-hour, on the computer olai runs on. A time the clock skips runs at the next minute that exists, and a time it has twice runs once. Any other value written through olai is refused, naming the four rules. In a file you edit yourself, the chip says `Not a time olai knows`.
+[^rules]: The rule is forgiving about spelling: capitals and extra spaces are fine, `mon` means `monday`, and `8` or `8:30` mean `08:00` or `08:30`. The clock is 24-hour, on the computer olai runs on. A time the clock skips runs at the next minute that exists, and a time it has twice runs once. Any other value written through olai is refused, naming the four rules. A file edited by hand to hold one shows as broken.
 
 [^on]: Pressing **Turn on** gives the row a chat of its own that can read and change nothing, then writes `standing-on` with this computer's name and `standing-ran` with the time now, so earlier times do not run. A row that already has an ordinary chat is refused, because that chat can change your notes. With several agents installed, **Turn on** asks which one.
 
@@ -39,7 +39,7 @@ A run cannot write anything but its report, and cannot start because of an event
 
 [^row]: The run's row is titled with what the agent did. Its note holds the report and `Why:` with the reason. It then says when the run was due and ran, and that it changed nothing. A time missed while olai, chat or this plugin was off, or while another run went first, runs once later; the note says how late, such as `Late by 2 h 5 min.`, and how many times it missed. Its writes are committed as your own edits are.
 
-[^chip]: The chip says `Off`, `On · next Mon 08:00`, `Running…` while the agent works, `On study-desktop` for an instruction on another computer, or `Chat is off`. `Starting…` means the message waits for the chat, which may never wake; **Pause** lets go of it. `Waiting for “Water the plants”` means another instruction's run goes first. `Could not record its run:` and a reason means the directory refused a write. It adds ` · last run failed` while the newest run failed.
+[^chip]: The chip says `Off`, `On · next Mon 08:00`, `Running…` while the agent works, `On study-desktop` for an instruction on another computer, or `Chat is off`, which it also says while chat is starting; a time due then runs once chat has started. `Starting…` means the message waits for the chat, which may never wake; **Pause** lets go of it. `Waiting for “Water the plants”` means another instruction's run goes first. `Could not record its run:` and a reason means the directory refused a write. It adds ` · last run failed` while the newest run failed.
 
 [^menu]: Pausing removes `standing-on`, and a run that has not started ends as `Failed: switched off before it started`. **Run now** runs once without moving the next time, and is refused with `Turn it on first.` while the instruction is off, or `This instruction is already running.` One run goes at a time on a computer, in the order they fell due. An instruction on another computer runs only there, and **Turn on** moves it here.
 

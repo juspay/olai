@@ -10,7 +10,7 @@ Every plugin that can reach a conversation uses one of seven services the chat p
 | `deliveries` | A way to send a message into a conversation. | kolu, odu, google, and [standing](../plugins/standing.md) through `deliveries-watch` |
 | `session-start` | What to ask this machine when a conversation opens. | kolu, odu |
 | `chat.seating` | Which rows have agents, with the engine and session of each, from one reading of the directory. | [xyne-spaces](../plugins/xyne-spaces.md) |
-| `watching` | What a plugin that mirrors a conversation is told. | xyne-spaces, and standing through `watching-watch` |
+| `watching` | What a plugin that mirrors a conversation is told, and when chat's conversations can be reached. | xyne-spaces, and standing through `watching-watch` |
 | `conversations` | Starting a chat on a node or a document, speaking into the one there, and which agents can be started. | [vault-plugins](../plugins/vault-plugins.md), standing |
 | `chat.beside` | Opening an item's chat in the pane beside the page a press came from. | vault-plugins |
 
@@ -18,7 +18,9 @@ There is no call that reads a conversation: a plugin may start one and talk to i
 
 ## While chat is not running
 
-A serve with no chat plugin leaves all seven unavailable, and the plugins panel says so on each plugin's row, naming what it is waiting for. The runtime resolves that the moment chat is back. A plugin that must keep running without chat asks core's go-betweens instead: `conversations-watch`, `deliveries-watch` and `watching-watch` answer nothing while chat is off. How a conversation is drawn and stored is on [chat's own page](../plugins/chat.md).
+A serve with no chat plugin leaves all seven unavailable, and the plugins panel says so on each plugin's row, naming what it is waiting for. The runtime resolves that the moment chat is back. A plugin that must keep running without chat asks core's go-betweens instead: `conversations-watch`, `deliveries-watch` and `watching-watch` answer nothing while chat is off.[^starting] How a conversation is drawn and stored is on [chat's own page](../plugins/chat.md).
+
+[^starting]: Chat offers its services before it has found an agent and started. Until then `deliveries` lists no conversation and drops a message it is handed. `watching` says when that time is over, and `watching-watch` passes it on, so a plugin does not mistake a chat that is still starting for one that has no conversation.
 
 <details>
 <summary>The conversations service, call by call</summary>
