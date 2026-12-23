@@ -1636,8 +1636,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * message as `UserEntry.notice` from the row's first frame. A row that
      * carries a delivery mark draws no notice (the row already says it did not
      * go); when *send again* lands, that delivery mark comes off and the notice
-     * draws again. A failed mark write therefore leaves the notice standing:
-     * the next message carries the contract again and says so again.
+     * draws again.
      *
      * THE CONVERSATION IS HANDED IN, and it is the one the LINES were built
      * for ({@link Teaching}) rather than whichever one the panel is in by the
@@ -1651,9 +1650,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *
      * Its failure is still a LOG rather than a refusal
      * ({@link ./sessions.ts}): the contract or reminder has already gone with
-     * this message, so the next message carries it again and says so again —
-     * duplicated, not delayed — and that is still not worth taking a send
-     * away from somebody over.
+     * this message and its notice stands, so the next message carries it again
+     * and says so again — duplicated, not delayed — and that is still not
+     * worth taking a send away from somebody over.
      */
     const contracted = (teach: Teaching, key: string): Effect.Effect<void> =>
       Effect.gen(function*() {
@@ -3274,8 +3273,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // session switch completes is an ordinary event with two tabs open,
           // and the contract addressed before the wait was delivered into the
           // conversation that arrived after it. Both halves went wrong at once
-          // — the notice, the row and the prompt landed in the NEW conversation
-          // carrying the OLD one's node, and the mark was written onto the old
+          // — the row and the prompt landed in the NEW conversation carrying
+          // the OLD one's node, and the mark was written onto the old
           // binding, which then spent the rest of its life believing it had
           // been taught. That is exactly what {@link Teaching} pairs the lines
           // with a conversation to prevent.
@@ -3297,11 +3296,12 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           const notice = teach === null || teach.lines.length === 0
             ? undefined
             : teach.lines.join("\n")
+          const noticeField = notice === undefined ? {} : { notice }
           const asked = {
             text: said,
             body,
             extra: {
-              ...(notice === undefined ? {} : { notice }),
+              ...noticeField,
               // The file NAMES: the tmp path is for the agent, and what a
               // reader wants off the row is which picture went with which
               // message.
@@ -3336,7 +3336,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
                       kind: "user",
                       text: body,
                       rang,
-                      ...(notice === undefined ? {} : { notice }),
+                      ...noticeField,
                     },
                     body,
                   ),

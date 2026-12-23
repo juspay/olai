@@ -7,10 +7,10 @@
  * **It says back what it was prompted with.** The keystone's whole claim is
  * that a standing instruction rides UNDER the first message a person sends
  * (`../teaching.ts`), and there is no other way to see from outside whether it
- * did: the panel's own notice row is built from the same value, so asserting
- * that alone would be one half of the pair vouching for the other. This one
- * hands the prompt back as the agent's prose, so a test reads what the agent
- * was actually given.
+ * did: the panel draws its notice from the same value, so asserting that alone
+ * would be one half of the pair vouching for the other. This one hands the
+ * prompt back as the agent's prose, so a test reads what the agent was
+ * actually given.
  *
  * **And it mints a NEW session id per `session/new`** — `sess-1`, `sess-2`, …
  * — because "taught once per SESSION, and a fresh one is untaught" is a claim
@@ -19,8 +19,8 @@
  *
  * **It can hold a turn open** for the queue/steer tests: a prompt whose text
  * is exactly `hold` is answered once `release-held-turn` exists in the
- * working directory. A prompt containing `no-turn` is answered by steering
- * with `promptRequired`; one containing `refuse-steer` makes steering fail.
+ * working directory. A steering request whose text contains `no-turn` answers
+ * `promptRequired`; one containing `refuse-steer` fails.
  */
 
 import { existsSync } from "node:fs"

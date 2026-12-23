@@ -368,10 +368,10 @@ const OPENS = ["This conversation is the node agent for"] as const;
 
 /** How many times olai has told this agent what it is.
  *
- *  COUNTED OVER THE PAGE'S TEXT rather than over notice rows, because the
- *  scripted agent SAYS THE PROMPT BACK (`@olai/tests/agent/scripted-acp.ts` echoes what
- *  it was given) — so the words appear twice per teaching, once as olai's
- *  notice and once inside the agent's echo of the message they rode under.
+ *  COUNTED OVER THE PAGE'S TEXT, because the scripted agent SAYS THE PROMPT
+ *  BACK (`@olai/tests/agent/scripted-acp.ts` echoes what it was given) — so
+ *  the words appear twice per teaching, once as olai's notice under the
+ *  message and once inside the agent's echo of the message they rode under.
  *  Halving that is what makes the count mean teachings, and it is also the
  *  assertion that BOTH halves happened: the notice a person reads, and the
  *  lines the agent was actually handed. */
@@ -421,7 +421,8 @@ Then(
   },
 );
 
-/** A refused message carries no notice: the row already says it did not go. */
+/** The chat draws no notice for a refused message: the row already says it did
+ *  not go. */
 Then("the chat draws no contract notice", async function (this: OlaiWorld) {
   await this.waitForFrame();
   assert.equal(

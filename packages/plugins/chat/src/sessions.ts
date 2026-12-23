@@ -137,14 +137,12 @@
  * a gesture, so there is nobody to tell, and every writer here is bookkeeping
  * behind something a person is watching for its own sake. They FAIL, with a
  * reason, and the caller logs it and carries on ({@link ./chat.ts}) — the cost
- * of a lost write is a contract or a reminder the next message carries
- * instead, a door line one turn stale, or a conversation drawn as unread once
- * more, and none of those is worth taking a turn away from somebody over.
- * The notice is not that report: it says what rode with the message — the
+ * of a lost write is a contract or a reminder repeated on the next message, a
+ * door line one turn stale, or a conversation drawn as unread once more, and
+ * none of those is worth taking a turn away from somebody over. The notice
+ * does not wait on that write: it says what rode with the message — the
  * contract or reminder handed to the agent under its text — and is drawn from
- * the message's first frame while the row carries no delivery mark. A failed
- * mark write therefore leaves the notice standing and costs the next message
- * carrying the contract again and saying so again.
+ * the message's first frame while the row carries no delivery mark.
  *
  * ## Not a second failure vocabulary
  *
