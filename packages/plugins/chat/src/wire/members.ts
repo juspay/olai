@@ -236,15 +236,14 @@ export const UserEntry = Schema.Struct({
   kind: Schema.Literal("user"),
   text: Schema.String,
   /**
-   * OLAI'S OWN WORDS UNDER THIS MESSAGE — the contract or reminder that rode
-   * with it, verbatim.
+   * OLAI'S OWN WORDS THAT RODE WITH THIS MESSAGE — the contract or reminder
+   * handed to the agent under its text, verbatim.
    *
-   * A field of the message rather than a row beside it because there is no
-   * `seq` between this message and the agent's next row for a sibling to
-   * take: a shared `seq` ties the two, and history pages and reconnect
-   * windows cut by count, so a tie can put the notice before its message or
-   * lose the message at a page boundary. As a field it travels with the row
-   * and needs no ordering of its own.
+   * Carried on the message's own row from its first frame; a row that carries
+   * a {@link Delivery} mark draws none (the row already says it did not go),
+   * and *send again* clears that delivery mark so the notice draws again. A
+   * replay does not bring it back: rows rebuilt from the agent's store carry
+   * none of olai's fields.
    */
   notice: Schema.optionalKey(Schema.String),
   /** The nodes this message was ABOUT — what the composer was armed with when

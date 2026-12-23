@@ -104,7 +104,7 @@
  * teaching mark — plus the turn-boundary `said`. Counting ({@link
  * Overheard.taken}) made it one write for EVERY message a person sends one:
  * the `heard` section, saved whole through chat's local document and awaited
- * before the send returns (`./chat.ts`'s `taking`, which is how the next
+ * before the send returns (`./chat.ts`'s `contracted`, which is how the next
  * send reads the count in the mirror). The section is capped at {@link ROWS}
  * small rows, so the write is small beside the turn it rides; a conversation
  * no node claims writes nothing.
@@ -140,9 +140,11 @@
  * of a lost write is a contract or a reminder the next message carries
  * instead, a door line one turn stale, or a conversation drawn as unread once
  * more, and none of those is worth taking a turn away from somebody over.
- * The teaching's caller goes one further and HOLDS THE NOTICE BACK on a failed
- * write: a notice is the report of the mark, and a pane must never read a
- * contract the record cannot keep.
+ * The notice is not that report: it says what rode with the message — the
+ * contract or reminder handed to the agent under its text — and is drawn from
+ * the message's first frame while the row carries no delivery mark. A failed
+ * mark write therefore leaves the notice standing and costs the next message
+ * carrying the contract again and saying so again.
  *
  * ## Not a second failure vocabulary
  *

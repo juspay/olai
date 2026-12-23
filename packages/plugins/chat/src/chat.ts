@@ -931,8 +931,7 @@ const silence = (agent: string): string =>
  * every test in this package is in unless it says otherwise.
  *
  * NOT the two writes that have to know the OUTCOME — the teaching's own
- * ({@link taking}, whose result decides whether {@link noticing} speaks) and
- * the last-said one ({@link saidHere}): a frame and
+ * ({@link contracted}) and the last-said one ({@link saidHere}): a frame and
  * a notice are published off the back of those, so their failures are not
  * just worth a sentence, they decide what may be shown.
  */
@@ -1356,23 +1355,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       const removes = wipe
         ? [...change.removes, ...[...rows.keys()].filter((id) => id.startsWith(OURS))]
         : change.removes
-      // OLAI'S OWN FIELD ON A USER ROW IS NOT THE HARNESS'S TO ERASE: the
-      // conversation upserts the same message again as its delivery settles
-      // (taken, sent, queued), without knowing the `notice` olai attached to
-      // it. A row this change removes is a replacement, not an update, so it
-      // keeps nothing. Untouched frames pass through without a new array.
-      let upserts = change.upserts
-      if (upserts.some((row) => row.kind === "user" && row.notice === undefined)) {
-        const removed = removes.length > 0 ? new Set(removes) : null
-        upserts = upserts.map((row) => {
-          if (row.kind !== "user" || row.notice !== undefined || removed?.has(row.id) === true) return row
-          const before = rows.get(row.id)
-          return before?.kind === "user" && before.notice !== undefined
-            ? { ...row, notice: before.notice }
-            : row
-        })
-      }
-      for (const row of upserts) rows.set(row.id, row)
+      for (const row of change.upserts) rows.set(row.id, row)
       for (const id of removes) rows.delete(id)
       for (const piece of change.appends) {
         const row = rows.get(piece.of)
@@ -1382,7 +1365,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           text: `${row.text.slice(0, piece.at)}${piece.text}`,
         })
       }
-      publish(wipe || upserts !== change.upserts ? { ...change, upserts, removes } : change)
+      publish(wipe ? { ...change, removes } : change)
     }
 
     /** How many rows olai itself has minted, for the ids it mints them under
@@ -1578,7 +1561,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * "whose contract these are" are decided in the same breath, off one read,
      * and the mark that goes to disk afterwards is written against THAT
      * conversation rather than against whichever one the panel has come to be
-     * in ({@link taking}).
+     * in ({@link contracted}).
      *
      * WHETHER THIS IS THE REMINDER'S MESSAGE comes off the same row the
      * `taught` mark does, in one read: the count on that row says which
@@ -1633,19 +1616,29 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     }
 
     /**
-     * THE MARK, WRITTEN ONLY FOR A MESSAGE THE AGENT WAS GIVEN — one write for
-     * one message: it COUNTS every node agent's message and carries the
-     * `taught` mark on the message that taught.
+     * ... and REMEMBERING that it went — one write per node agent's message:
+     * it COUNTS every message, and carries the `taught` mark on the message
+     * that taught.
      *
-     * AFTER THE PROMPT IS TAKEN, never before: a mark written first could
-     * record a session as taught if the process stopped before the prompt left.
-     * Called only once the message's own row is accepted — present, the
-     * person's, with no failure delivery — so a prompt that never reached an
-     * agent teaches nothing.
+     * AFTER THE MESSAGE, never before: a mark written first could record a
+     * session as taught if the process stopped before the prompt left. Called
+     * only once the message's own row is accepted — present, the person's,
+     * with no failure delivery — so a prompt that never reached an agent
+     * teaches nothing. A message waiting behind olai's own turn has its row
+     * accepted and is marked with nothing on the wire yet. That, and a turn
+     * that fails LATER after the agent had the words, are the honest limits of
+     * a synchronous check: the words went (or wait to go), so the contract
+     * went with them, and whether the agent finished reading is not a thing
+     * anything here can answer.
      *
-     * Its failure is still a LOG rather than a refusal ({@link ./sessions.ts}):
-     * the contract or the reminder still rides the prompt, no notice is shown
-     * for a mark the record does not hold, and the next message says it again.
+     * THE NOTICE IS NOT PART OF THIS WRITE. It says what rode with the
+     * message — the contract or reminder handed to the agent under its text,
+     * verbatim from the same lines the prompt was built from — and rides the
+     * message as `UserEntry.notice` from the row's first frame. A row that
+     * carries a delivery mark draws no notice (the row already says it did not
+     * go); when *send again* lands, that delivery mark comes off and the notice
+     * draws again. A failed mark write therefore leaves the notice standing:
+     * the next message carries the contract again and says so again.
      *
      * THE CONVERSATION IS HANDED IN, and it is the one the LINES were built
      * for ({@link Teaching}) rather than whichever one the panel is in by the
@@ -1653,47 +1646,30 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * taught" a beat after the first, and the two differ in exactly the case
      * that matters — a session swapped under a send — where it would mark a
      * conversation taught that never heard a word.
+     *
+     * THE WRITE IS AWAITED BEFORE `send` RETURNS, so the next send's
+     * `teaching()` reads `taught` in the mirror.
+     *
+     * Its failure is still a LOG rather than a refusal
+     * ({@link ./sessions.ts}), and the contract or reminder rides a LATER
+     * message instead — a telling delayed, never one duplicated — which is
+     * still not worth taking a send away from somebody over.
      */
-    const taking = (teach: Teaching): Effect.Effect<boolean> =>
+    const contracted = (teach: Teaching, key: string): Effect.Effect<void> =>
       Effect.gen(function*() {
         const overheard = options.overheard
-        if (overheard === undefined || overheard === null) return false
+        if (overheard === undefined || overheard === null) return
+        // GATE THE MARK ON THE SEND BEING UNMARKED FOR NOW: a send whose row
+        // already carries a delivery mark (a refused steer, or one the agent
+        // refused before `prompt` returned) taught nobody anything, whatever
+        // `teaching()` believed when the prompt was built.
+        const row = rows.get(key)
+        if (row === undefined || row.kind !== "user" || row.delivery !== undefined) return
         const done = yield* Effect.result(overheard.took(teach.to, teach.taught))
         if (done._tag === "Failure") {
           yield* Effect.logWarning(tookLost(teach, done.failure))
-          return false
         }
-        return true
       })
-
-    /**
-     * THE NOTICE, ATTACHED TO ITS MESSAGE — olai's own words under the row the
-     * contract or reminder rode, verbatim, and only where the mark landed.
-     *
-     * A FIELD OF THE MESSAGE rather than a row beside it, and the reason is
-     * order: there is no `seq` between this message and the agent's next row
-     * for a sibling to take, a shared `seq` ties it with its own message on
-     * every order fold (history pages and reconnect windows cut by count), and
-     * a late row would grow the transcript above a question form under a
-     * reader's pointer. As a field it arrives with the message's row, before
-     * the agent's answer is allowed out (the send holds the harness's changes
-     * while the mark is written), so no answer can outrun it.
-     *
-     * THE NOTICE IS VERBATIM and never a summary: two spellings of one
-     * instruction is a panel claiming a contract that is not the one that went
-     * out, so the row carries the same value the prompt was built from. A
-     * COUNTED MESSAGE THAT CARRIED NOTHING has no notice to say.
-     */
-    const noticing = (teach: Teaching, key: string): void => {
-      if (teach.lines.length === 0) return
-      const row = rows.get(key)
-      if (row === undefined || row.kind !== "user" || row.delivery !== undefined) return
-      fold({
-        upserts: [{ ...row, notice: teach.lines.join("\n") }],
-        removes: [],
-        appends: [],
-      })
-    }
 
     /**
      * WHAT THIS CONVERSATION'S AGENT LAST SAID, written down against the
@@ -2037,7 +2013,12 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * STOPPED rather than one that finished, and a turn that produced nothing
      * is a delivery that failed even though the agent answered.
      */
-    const applyChange = (change: HarnessChange<ChatEntry>): void => {
+    const onChange = (change: HarnessChange<ChatEntry>): void => {
+      // How much has arrived, ever. What every reader needs is not a total but
+      // a CHANGE — has anything come since I looked — and a monotonic counter
+      // answers that with no clock to read and nothing to reset
+      // ({@link cancel} is the reader).
+      heard++
       if (change.kind === "state") {
         conversation = change.state
         projecting()
@@ -2074,55 +2055,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       // would be the same fact in two places.
       if (upserts.length === 0 && removes.length === 0) return
       watched()
-    }
-
-    /**
-     * CHANGES HELD WHILE A SEND WRITES ITS TEACHING MARK — every harness change
-     * queued while held, so no answer or question row can reach the panel (or
-     * be published) before the notice that rides its message.
-     */
-    let holdingChanges: Array<HarnessChange<ChatEntry>> | null = null
-
-    const onChange = (change: HarnessChange<ChatEntry>): void => {
-      // How much has arrived, ever. What every reader needs is not a total but
-      // a CHANGE — has anything come since I looked — and a monotonic counter
-      // answers that with no clock to read and nothing to reset
-      // ({@link cancel} is the reader).
-      heard++
-      if (holdingChanges !== null) {
-        holdingChanges.push(change)
-        return
-      }
-      applyChange(change)
-    }
-
-    /**
-     * HOLD THE HARNESS'S CHANGES until released. The row a prompt creates is
-     * brought in at once ({@link reveal}), so the person's message is drawn
-     * when it is sent; the harness's later changes wait behind the teaching
-     * mark, then go out after the notice is attached to that message. The
-     * promise is scoped with `Effect.ensuring` at the one call site, so an
-     * interrupted or refused send releases them too.
-     */
-    const holdingChangesWhile = (): {
-      readonly reveal: (rowId: string) => void
-      readonly release: () => void
-    } => {
-      const queue: Array<HarnessChange<ChatEntry>> = []
-      holdingChanges = queue
-      return {
-        reveal: (rowId: string) => {
-          const at = queue.findIndex((change) =>
-            change.kind === "rows" && change.upserts.some((row) => row.id === rowId))
-          if (at < 0) return
-          for (const change of queue.splice(0, at + 1)) applyChange(change)
-        },
-        release: () => {
-          if (holdingChanges !== queue) return
-          while (queue.length > 0) applyChange(queue.shift()!)
-          holdingChanges = null
-        },
-      }
     }
     /** The roster row with that id, or `null` — the one place a name off the
      *  wire is turned into something a person may start. A browser that asks
@@ -3358,10 +3290,18 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             Context.promptWith(annotated(said, teach?.lines ?? []), context),
             attachments,
           )
+          // OLAI'S OWN LINES THAT RODE UNDER THIS MESSAGE, verbatim from the
+          // same value the body was annotated with. Handed to the conversation
+          // with the message so the row's first frame carries them: no row
+          // arrives later beside the message, under a question form.
+          const notice = teach === null || teach.lines.length === 0
+            ? undefined
+            : teach.lines.join("\n")
           const asked = {
             text: said,
             body,
             extra: {
+              ...(notice === undefined ? {} : { notice }),
               // The file NAMES: the tmp path is for the agent, and what a
               // reader wants off the row is which picture went with which
               // message.
@@ -3383,52 +3323,45 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // caps and refusals it keeps are about blocks olai never sends.
             files: [],
           }
-          // A PLUGIN'S OWN MESSAGE — a `rang` row, and a turn the person did
-          // not open. It never steers and never joins a running turn: the
-          // doorbell holds are what wait for a boundary, and the one caller
-          // here is a conversation being opened, which has no turn to join.
-          //
-          // OTHERWISE THE ROW IS THE PERSON'S, whether it starts a turn now or
-          // waits for the agent behind one: the agent runs the held message as
-          // a turn of its own, and `harness.turn()` names that row when it
-          // does. A steered row never becomes a turn.
-          //
-          // ... AND NOBODY STEERS INTO OLAI'S OWN TURN, whatever the caller
-          // asked: an update, a wake or a sleep is olai working, and a person
-          // typing mid-pass gets a turn of their own after it rather than
-          // pre-empting it.
-          const prompt = rang !== undefined
-            ? Effect.tryPromise({
-              try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
-              catch: (cause) => asFailure(cause),
-            })
-            : Effect.tryPromise({
+          const sent = yield* sending.withPermit(Effect.suspend(() => {
+            // A PLUGIN'S OWN MESSAGE — a `rang` row, and a turn the person did
+            // not open. It never steers and never joins a running turn: the
+            // doorbell holds are what wait for a boundary, and the one caller
+            // here is a conversation being opened, which has no turn to join.
+            if (rang !== undefined) {
+              return Effect.tryPromise({
+                try: () =>
+                  at.harness.hostTurn(
+                    {
+                      kind: "user",
+                      text: body,
+                      rang,
+                      ...(notice === undefined ? {} : { notice }),
+                    },
+                    body,
+                  ),
+                catch: (cause) => asFailure(cause),
+              })
+            }
+            // THE ROW IS THE PERSON'S, whether it starts a turn now or waits
+            // for the agent behind one: the agent runs the held message as a
+            // turn of its own, and `harness.turn()` names that row when it
+            // does. A steered row never becomes a turn.
+            //
+            // ... AND NOBODY STEERS INTO OLAI'S OWN TURN, whatever the caller
+            // asked: an update, a wake or a sleep is olai working, and a person
+            // typing mid-pass gets a turn of their own after it rather than
+            // pre-empting it.
+            return Effect.tryPromise({
               try: () => at.harness.prompt(asked, steer && !olaisTurn()),
               catch: (cause) => asFailure(cause),
             })
-          const sent = yield* sending.withPermit(
-            Effect.gen(function*() {
-              // The notice is noticed only after the mark is on disk; the
-              // harness's answer rows wait behind the mark so they cannot land
-              // before it, and the person's message is revealed as soon as the
-              // prompt answers.
-              const held = teach !== null && teach.lines.length > 0
-                ? holdingChangesWhile()
-                : null
-              return yield* Effect.gen(function*() {
-                const sent = yield* prompt
-                outgoing.set(sent.rowId, body)
-                held?.reveal(sent.rowId)
-                const row = rows.get(sent.rowId)
-                const landed = row !== undefined && row.kind === "user" && row.delivery === undefined
-                if (teach !== null && landed) {
-                  const marked = yield* taking(teach)
-                  if (marked) noticing(teach, sent.rowId)
-                }
-                return sent
-              }).pipe(Effect.ensuring(Effect.sync(() => { held?.release() })))
-            })
-          )
+          }))
+          outgoing.set(sent.rowId, body)
+          // ... AND THE CONTRACT IS SAID AND MARKED, both halves together and
+          // both only where the message it rode under was TAKEN
+          // ({@link contracted}).
+          if (teach !== null) yield* contracted(teach, sent.rowId)
         }))
       })
     /**
@@ -3787,7 +3720,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // assembled ({@link send}'s `annotated`), so the agent hears them when
         // this one finally goes — but if that attempt's write never landed,
         // nothing re-tries the mark here: the retell rides the NEXT message,
-        // exactly the price {@link taking}'s failed write pays, rather than
+        // exactly the price {@link contracted}'s failed write pays, rather than
         // a mark attempted under whoever the panel belongs to by then.
         const went = yield* Effect.result(
           onConversation((harness) => harness.sendAgain(id, prompt, [])),
