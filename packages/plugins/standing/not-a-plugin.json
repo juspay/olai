@@ -4,7 +4,7 @@
     "src/instructions.ts": 5,
     "src/message.ts": 10,
     "src/runner.ts": 9,
-    "src/server.ts": 3,
+    "src/server.ts": 5,
     "src/switching.ts": 4,
     "src/tools.ts": 1,
     "src/turn.ts": 4,

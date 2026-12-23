@@ -508,9 +508,12 @@ export default definePlugin({
      * the empty list, `ringing` is nothing, and `deliver` is a no-op. A doorbell
      * that rang in that window rang about a conversation that does not exist
      * yet, and holding the ring would deliver yesterday's news into today's
-     * first turn.
+     * first turn. The door says when that window ends with `ready`, the same
+     * `Deferred` the readings below wait on, declared here so it exists before
+     * the door is.
      */
-    yield* offers.offer(Deliveries, deliveryProvision(() => chat, wakes.current))
+    const ready = yield* Deferred.make<Chat.Chat>()
+    yield* offers.offer(Deliveries, deliveryProvision(() => chat, wakes.current, Effect.asVoid(Deferred.await(ready))))
 
     /** WHAT A PLUGIN THAT MIRRORS A CONVERSATION IS TOLD — a bus this row owns,
      *  contained per handler with the subscribing plugin's word on the line. */
@@ -518,11 +521,7 @@ export default definePlugin({
       readonly who: string
       readonly handler: (event: ConversationSeen) => Effect.Effect<void>
     }> = []
-    /** ...AND WHEN THE DELIVERY DOOR ABOVE STOPS ANSWERING EMPTY: completed
-     *  once the chat is built and started, below. */
-    const reachable = yield* Deferred.make<void>()
     yield* offers.offer(Watching, (who) => ({
-      ready: Deferred.await(reachable),
       subscribe: (handler) =>
         Effect.acquireRelease(
           Effect.sync(() => {
@@ -582,7 +581,6 @@ export default definePlugin({
     /** The chat, once the listener has bound and an enabled engine is installed.
      *  Until then the build waits for engine registrations on this plugin's scope. */
     let chat: Chat.Chat | null = null
-    const ready = yield* Deferred.make<Chat.Chat>()
     const streams = yield* readings(Deferred.await(ready))
     /** This sibling's own write face, the moment the runtime has minted it. */
     let mine: Ctx | null = null
@@ -1521,7 +1519,6 @@ export default definePlugin({
       yield* Deferred.succeed(ready, chat)
       yield* Effect.addFinalizer(() => chat === null ? Effect.void : chat.stop)
       yield* chat.start
-      yield* Deferred.succeed(reachable, undefined)
       // ... AND THE PASS THAT TIDIES A NODE AGENT'S MEMORY, in this fork's own
       // scope: it is chat's own server half, it holds chat's own doors, and it
       // stops when that scope closes — which is what cancels a turn that is

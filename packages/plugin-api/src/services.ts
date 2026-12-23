@@ -442,8 +442,19 @@ export const vaultEvents = (served: string) => {
  * at all and never will. Both are the same answer: `scopes()` is the empty list
  * and `deliver` is a no-op, which is the honest machine-without-the-tool state
  * and needs no failure channel on a verb that cannot fail.
+ *
+ * ...AND THE DOOR SAYS WHICH SIDE OF THAT WINDOW IT IS ON. A plugin that read
+ * the empty list as "this conversation is not here" would be wrong for as
+ * long as the chat is being built, so `reaches` answers whether the door
+ * reaches conversations yet and `reached` completes the moment it does. On a
+ * serve that never builds a chat, neither ever says yes.
  */
-export interface Deliveries extends DeliveryDoor {}
+export interface Deliveries extends DeliveryDoor {
+  /** Whether this door reaches conversations yet. */
+  readonly reaches: () => boolean
+  /** Completes once it does — at once if it already does. */
+  readonly reached: Effect.Effect<void>
+}
 export const Deliveries = serviceTag<Deliveries>("deliveries")
 
 /** A conversation that changes nothing ({@link Conversations.open}'s
@@ -657,14 +668,24 @@ export const ConversationsWatch = serviceTag<ConversationsWatch>("conversations-
  * `undefined` is the absence, read PER CALL like {@link ConversationsWatch}'s
  * door, and the consumer's word and lifetime ride through to the provider, so
  * a body held for a turn boundary that arrives after the consumer left is
- * dropped rather than said in its name. There is no `changes` here: chat
- * offers both doors, and a consumer that must know the moment it goes follows
- * {@link ConversationsWatch.changes}.
+ * dropped rather than said in its name.
+ *
+ * THE DOOR IS HANDED OUT ONLY ONCE IT REACHES CONVERSATIONS
+ * ({@link Deliveries.reaches}): a door that lists nothing and drops what it is
+ * handed while chat is still starting is the capability missing, and is
+ * answered as the absence it is. `changes` follows that answer in
+ * {@link ConversationsWatch.changes}' shape, so the moment chat can be reached
+ * is a value a consumer is told.
  */
 export interface DeliveriesWatch {
-  /** The door while a provider stands behind it, gated on the asking
-   *  activation, and `undefined` while none does. */
+  /** The door while a provider stands behind it and reaches conversations,
+   *  gated on the asking activation, and `undefined` otherwise. */
   readonly current: () => Deliveries | undefined
+  /** The door standing when the stream is run, then one value for every
+   *  change: `undefined` when the provider goes or stands without reaching
+   *  conversations yet, its door once it does. Taken in the consumer's own
+   *  scope. */
+  readonly changes: Stream.Stream<Deliveries | undefined>
 }
 export const DeliveriesWatch = serviceTag<DeliveriesWatch>("deliveries-watch")
 
@@ -1239,21 +1260,11 @@ export interface HarnessMissing {
  * unloads stops being told — which is the part a hand-rolled bus gets wrong. The
  * handler is contained here rather than at every call, because a mirror that
  * died on one event must not take a conversation's turn down with it.
- *
- * ## `ready` says when the conversations can be reached
- *
- * The provider is offered before its chat is built ({@link Deliveries}' "The
- * chat arrives LATE"), and in that window `scopes()` is empty and `deliver`
- * drops what it is handed. A plugin that would read an empty list as "this
- * conversation is not here" has to know the window is over, and `ready` is
- * that word: it completes once the chat is built, at once if it already is.
  */
 export interface Watching {
   readonly subscribe: (
     handler: (event: ConversationSeen) => Effect.Effect<void>,
   ) => Effect.Effect<void, never, Scope.Scope>
-  /** Completes once this provider's conversations can be reached. */
-  readonly ready: Effect.Effect<void>
 }
 export const Watching = serviceTag<Watching>("watching")
 
@@ -1270,10 +1281,6 @@ export const Watching = serviceTag<Watching>("watching")
  */
 export interface WatchingWatch {
   readonly seen: Stream.Stream<ConversationSeen>
-  /** Whether conversations can be reached: the reading when the stream is
-   *  run, then each change. `false` while no provider stands or the one
-   *  standing is still starting, `true` once it is {@link Watching.ready}. */
-  readonly live: Stream.Stream<boolean>
 }
 export const WatchingWatch = serviceTag<WatchingWatch>("watching-watch")
 
@@ -2494,9 +2501,24 @@ export const openPlugins = (
     // ...AND THE DELIVERY BROKER, the conversation broker's twin for a row
     // that speaks into a chat that already exists ({@link DeliveriesWatch}),
     // with the consumer's lifetime riding through for the same reason.
-    yield* provide(host, DeliveriesWatch, (plugin, lifetime) => ({
-      current: () => readOffered(host, Deliveries, plugin, lifetime),
-    }))
+    yield* provide(host, DeliveriesWatch, (plugin, lifetime) => {
+      const reaching = (): Deliveries | undefined => {
+        const door = readOffered(host, Deliveries, plugin, lifetime)
+        return door?.reaches() === true ? door : undefined
+      }
+      return {
+        current: reaching,
+        // A PROVIDER THAT STANDS BUT DOES NOT REACH YET is the absence until
+        // its `reached` completes, then its door; a duplicate absence (gone,
+        // then a new provider still starting) is one value.
+        changes: Stream.changes(Stream.switchMap(serviceChanges(host, Deliveries), (door) => {
+          const mine = door === undefined ? undefined : readOffered(host, Deliveries, plugin, lifetime)
+          if (mine === undefined) return Stream.succeed(undefined)
+          if (mine.reaches()) return Stream.succeed(mine)
+          return Stream.concat(Stream.succeed(undefined), Stream.as(Stream.fromEffect(mine.reached), mine))
+        })),
+      }
+    })
 
     // ...AND THE WATCHING BROKER, for that same reason ({@link WatchingWatch}):
     // each time the provider changes, the consumer's own subscription to the
@@ -2510,12 +2532,6 @@ export const openPlugins = (
           : Stream.callback<ConversationSeen>((queue) =>
             mine.subscribe((event) => Effect.asVoid(Queue.offer(queue, event))))
       }),
-      live: Stream.changes(Stream.switchMap(serviceChanges(host, Watching), (door) => {
-        const mine = door === undefined ? undefined : readOffered(host, Watching, plugin, lifetime)
-        return mine === undefined
-          ? Stream.succeed(false)
-          : Stream.concat(Stream.succeed(false), Stream.as(Stream.fromEffect(mine.ready), true))
-      })),
     }))
 
     // ...AND ONE LOCAL-STATE DOOR PER PLUGIN NAME, not per activation. The write chain

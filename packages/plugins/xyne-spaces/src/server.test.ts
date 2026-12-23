@@ -123,13 +123,14 @@ const mounted = async (doubles: Doubles) => {
         const offers = yield* Offers
         yield* offers.own("seating", () => ({ in: seatingIn }))
         yield* offers.offer(DeliveriesDoor, () => ({
+          reaches: () => true,
+          reached: Effect.void,
           scopes: () => [],
 
           deliver: () => Effect.void,
           notify: doubles.notify ?? (() => Effect.void),
         }))
         yield* offers.offer(Watching, () => ({
-          ready: Effect.void,
           subscribe: (handler) =>
             Effect.acquireRelease(
               Effect.sync(() => {

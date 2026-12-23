@@ -15,7 +15,9 @@
  * CHAT IS REACHED PER CALL through its brokers (`ConversationsWatch`,
  * `DeliveriesWatch`, `WatchingWatch`), so with chat off this plugin still
  * stands: its chips say chat is off, Turn on is refused in words, no cursor
- * moves, and the missed time runs once chat is back.
+ * moves, and the missed time runs once chat is back. Whether chat is here is
+ * one answer: whether `DeliveriesWatch` hands out a door, which it does only
+ * once chat reaches conversations.
  */
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
 import { inMemoryStore } from "@kolu/surface/server"
@@ -77,14 +79,12 @@ export default definePlugin({
     const store = inMemoryStore<Standing>(NOTHING)
     let ctx: { readonly cells: { readonly standing: { readonly set: (value: Standing) => void } } } | undefined
     let said = ""
-    /** WHETHER A RUN'S CHAT CAN BE REACHED: chat stands and has started
-     *  ({@link WatchingWatch.live}). Before that the delivery door lists no
-     *  conversation, so nothing is claimed and the chip says chat is off. */
-    let live = false
+    /** WHETHER A RUN'S CHAT CAN BE REACHED: a delivery door is handed out. */
+    const chatOn = (): boolean => deliveries.current() !== undefined
     const view = (): Standing => {
       const door = chats.current()
       const at = {
-        machine, now: now(), since: runner.since, chatOn: live,
+        machine, now: now(), since: runner.since, chatOn: chatOn(),
         run: runner.runOf, waitingFor: runner.waitingFor, unrecorded: runner.unrecorded,
       }
       return { engines: [...(door?.engines() ?? [])], instructions: runner.instructions().map((one) => entryOf(one, at)) }
@@ -109,7 +109,7 @@ export default definePlugin({
     const turn = makeTurn({
       keeps: name,
       door: deliveries.current,
-      chatOn: () => chats.current() !== undefined,
+      chatOn,
       changed: paint,
       ended: (ended) => runner.ended(ended),
     })
@@ -117,7 +117,7 @@ export default definePlugin({
       machine,
       keeps: name,
       now,
-      chatOn: () => live,
+      chatOn,
       write: (request) => Effect.catch(
         Effect.as(gate.run(request, "standing"), null),
         (failure) => Effect.as(Effect.logWarning(`standing: a run's write was refused: ${failure.reason}`), failure.reason),
@@ -160,14 +160,10 @@ export default definePlugin({
       yield* Effect.raceFirst(Effect.sleep(runner.nextWake()), Queue.take(wakes))
     })))
     yield* Effect.forkScoped(Stream.runForEach(watching.seen, turn.seen))
-    yield* Effect.forkScoped(Stream.runForEach(watching.live, (reachable) => Effect.sync(() => {
-      live = reachable
-      paint()
-      wake()
-    })))
-    // CHAT GOING, COMING OR REPLACED is told the moment it happens: the first
-    // value is the provider standing now, and every one after is a change.
-    yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) =>
+    // CHAT GOING, COMING, REPLACED OR STARTED is told the moment it happens:
+    // the first value is the delivery door standing now, and every one after
+    // is a change.
+    yield* Effect.forkScoped(Stream.runForEach(Stream.drop(deliveries.changes, 1), (door) =>
       Effect.andThen(turn.conversationsChanged(door !== undefined), Effect.sync(() => {
         paint()
         wake()

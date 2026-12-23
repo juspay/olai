@@ -252,7 +252,7 @@ test("Cordis disposal revokes queued work, retained recipients and fresh calls t
     await run(Effect.scoped(Effect.gen(function*() {
       const { host } = yield* openPlugins({ vars: {}, now: () => "2026-09-07T00:00:00.000Z" })
       yield* mountPlugin(host, definePlugin({ name: "chat", needs: [Offers], apply: Effect.gen(function*() {
-        yield* (yield* Offers).offer(Deliveries, deliveryProvision(() => it.chat, () => new Map([["kolu", WAKE]])))
+        yield* (yield* Offers).offer(Deliveries, deliveryProvision(() => it.chat, () => new Map([["kolu", WAKE]]), Effect.void))
       }) }))
       const doors: Deliveries[] = []
       const plugin = definePlugin({ name: "kolu", needs: [Deliveries], apply: Effect.gen(function*() {
@@ -307,7 +307,7 @@ test("delivery-only addressed notices work and expire with their consumer", asyn
     await run(Effect.scoped(Effect.gen(function*() {
       const { host } = yield* openPlugins({ vars: {}, now: () => "2026-09-07T00:00:00.000Z" })
       yield* mountPlugin(host, definePlugin({ name: "chat", needs: [Offers], apply: Effect.gen(function*() {
-        yield* (yield* Offers).offer(Deliveries, deliveryProvision(() => it.chat, () => new Map()))
+        yield* (yield* Offers).offer(Deliveries, deliveryProvision(() => it.chat, () => new Map(), Effect.void))
       }) }))
       let door!: Deliveries
       const mounted = yield* mountPlugin(host, definePlugin({ name: "agenda", needs: [Deliveries], apply: Effect.gen(function*() {

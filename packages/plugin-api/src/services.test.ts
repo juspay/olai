@@ -467,6 +467,8 @@ test("the doorbell's door is keyed by the plugin, with no way to spell another's
           yield* (yield* Offers).offer(Deliveries, (plugin) => {
             asked.push(plugin)
             return {
+              reaches: () => true,
+              reached: Effect.void,
               scopes: () => [{ agent: "a", session: "s", pick: `${plugin}.olai`, current: () => true }],
 
               deliver: () => Effect.void,
@@ -768,7 +770,7 @@ test("core doors accept alternative providers, refuse collisions and permit repl
         name,
         needs: [Offers],
         apply: Effect.gen(function*() {
-          yield* (yield* Offers).offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.sync(() => { seen.push(name) }) }))
+          yield* (yield* Offers).offer(Watching, () => ({ subscribe: () => Effect.sync(() => { seen.push(name) }) }))
         }),
       })
     const first = yield* mountPlugin(plugins.host, offering("first-provider"))
@@ -821,6 +823,8 @@ test("the door a plugin stands behind is the door its dependents are handed", as
             // STAMPED BY THE OFFERING ROW'S PROVISION with the word the registry
             // bound the CONSUMER under — the keying survives the hand-over,
             // which is the property that would be worth nothing if it did not.
+            reaches: () => true,
+            reached: Effect.void,
             scopes: () => [{ agent: "a", session: "s", pick: `${who}.olai`, current: () => true }],
 
             deliver: () => Effect.void,
@@ -865,7 +869,7 @@ test("a plugin that unloads takes its door with it, and its dependents go waitin
         name: "chat",
         needs: [Offers],
         apply: Effect.gen(function*() {
-          yield* (yield* Offers).offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.void }))
+          yield* (yield* Offers).offer(Watching, () => ({ subscribe: () => Effect.void }))
         }),
       }),
     )
@@ -904,7 +908,7 @@ test("a plugin that comes back stands behind its door again", async () => {
       name: "chat",
       needs: [Offers],
       apply: Effect.gen(function*() {
-        yield* (yield* Offers).offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.void }))
+        yield* (yield* Offers).offer(Watching, () => ({ subscribe: () => Effect.void }))
       }),
     })
     const first = yield* mountPlugin(plugins.host, chat)
@@ -937,7 +941,7 @@ test("offer preserves a lifecycle defect when the service already has an owner",
     let escaped: Effect.Effect<void, never, Scope.Scope> = Effect.void
     yield* mountPlugin(plugins.host, definePlugin({ name: "chat", needs: [Offers], apply: Effect.gen(function*() {
       const offers = yield* Offers
-      escaped = offers.offer(Watching, () => ({ ready: Effect.void, subscribe: () => Effect.void }))
+      escaped = offers.offer(Watching, () => ({ subscribe: () => Effect.void }))
       yield* escaped
     }) }))
     // The same capability used outside the activation is a lifecycle error,
@@ -1303,7 +1307,7 @@ test("the delivery broker answers nothing while chat is off, the door while it s
       apply: Effect.gen(function*() {
         yield* (yield* Offers).offer(Deliveries, (who, lifetime) => {
           asked.push({ who, here: lifetime?.current() ?? false })
-          return { scopes: () => [], deliver: () => Effect.void, notify: () => Effect.void }
+          return { reaches: () => true, reached: Effect.void, scopes: () => [], deliver: () => Effect.void, notify: () => Effect.void }
         })
       }),
     })
@@ -1312,6 +1316,45 @@ test("the delivery broker answers nothing while chat is off, the door while it s
     // The asker's own word and lifetime reached the provider.
     expect(asked.at(-1)).toEqual({ who: "asker", here: true })
     yield* first.dispose
+    expect(watch!.current()).toBeUndefined()
+  }))))
+
+/** A DOOR THAT DOES NOT REACH CONVERSATIONS YET is the capability missing: the
+ *  broker hands it out from the moment it does, and `changes` says when. */
+test("the delivery broker hands out a door only once it reaches conversations, and says so as a change", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    let watch: DeliveriesWatch | undefined
+    yield* mountPlugin(plugins.host, definePlugin({
+      name: "asker",
+      needs: [DeliveriesWatch],
+      apply: Effect.gen(function*() { watch = yield* DeliveriesWatch }),
+    }))
+    const seen = yield* Queue.unbounded<"door" | "none">()
+    yield* Effect.forkScoped(Stream.runForEach(watch!.changes, (door) => Queue.offer(seen, door === undefined ? "none" : "door")))
+    expect(yield* Queue.take(seen)).toBe("none")
+    const built = yield* Deferred.make<void>()
+    const chat = definePlugin({
+      name: "chat",
+      needs: [Offers],
+      apply: Effect.gen(function*() {
+        yield* (yield* Offers).offer(Deliveries, () => ({
+          reaches: () => Deferred.isDoneUnsafe(built),
+          reached: Deferred.await(built),
+          scopes: () => [],
+          deliver: () => Effect.void,
+          notify: () => Effect.void,
+        }))
+      }),
+    })
+    const first = yield* mountPlugin(plugins.host, chat)
+    // Standing, still starting: no door, and no second "none" either.
+    expect(watch!.current()).toBeUndefined()
+    yield* Deferred.succeed(built, undefined)
+    expect(yield* Queue.take(seen)).toBe("door")
+    expect(watch!.current()).toBeDefined()
+    yield* first.dispose
+    expect(yield* Queue.take(seen)).toBe("none")
     expect(watch!.current()).toBeUndefined()
   }))))
 
