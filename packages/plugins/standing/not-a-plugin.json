@@ -4,10 +4,10 @@
     "src/instructions.ts": 5,
     "src/message.ts": 10,
     "src/runner.ts": 9,
-    "src/server.ts": 5,
+    "src/server.ts": 4,
     "src/switching.ts": 4,
     "src/tools.ts": 1,
-    "src/turn.ts": 4,
+    "src/turn.ts": 2,
     "src/view.ts": 4,
     "src/wire.ts": 1
   },

@@ -36,12 +36,12 @@ export const ON_KEY = `${name}-${ON_KIND}`
 export const RAN_KEY = `${name}-${RAN_KIND}`
 export const RUN_KEY = `${name}-${RUN_KIND}`
 
-export const RUN_STATES = ["running", "done", "failed", "skipped"] as const
+const RUN_STATES = ["running", "done", "failed", "skipped"] as const
 export type RunState = (typeof RUN_STATES)[number]
 export const isRunState = (value: string): value is RunState => (RUN_STATES as ReadonlyArray<string>).includes(value)
 
 /** An instant with a time of day, as `stampOf` writes one. */
-export const isCursor = (value: string): boolean => isIsoInstant(value) && /[T ]\d{2}:\d{2}/.test(value)
+const isCursor = (value: string): boolean => isIsoInstant(value) && /[T ]\d{2}:\d{2}/.test(value)
 
 export const kinds = [
   {
@@ -70,6 +70,5 @@ const OWN = new Map(kinds.map((one) => {
   const word = `${name}-${one.kind}`
   return [word, { ...one, kind: word, claims: word }]
 }))
-/** The built-in declarations, for a test or a walk reading this plugin's
- *  keys off a vault the way a running serve would. */
+/** The built-in declarations, for the readings in this package. */
 export const ownKinds = { built: OWN, enabled: OWN }

@@ -40,8 +40,6 @@ export const STEP = 60_000
 
 export interface RunnerDeps {
   readonly machine: string
-  /** The plugin whose read-only chats these are: this one. */
-  readonly keeps: string
   readonly now: () => number
   readonly zone?: Zone
   /** Whether a run's chat can be reached now: a delivery door is handed out. */
@@ -145,6 +143,14 @@ export const makeRunner = (deps: RunnerDeps, turn: Pick<Turn, "state" | "start" 
       return refused === null
     })
 
+  /** A WRITE THAT CARRIED THE CURSOR TO `due`: once it lands this activation
+   *  holds `due` as the cursor; refused, `due` is not claimed again until the
+   *  directory changes. */
+  const cursorWritten = (id: string, due: number, landed: boolean): void => {
+    if (landed) remembered(id).wrote = due
+    else remembered(id).blocked = due
+  }
+
   /** THE ONE PLACE A RUN IN HAND ENDS WITH A FAILURE. */
   const fail = (mine: Claim, why: string): Effect.Effect<void> => Effect.suspend(() => {
     if (claim !== mine) return Effect.void
@@ -173,7 +179,7 @@ export const makeRunner = (deps: RunnerDeps, turn: Pick<Turn, "state" | "start" 
     if (mine === null || turn.state() !== "sent") return Effect.void
     const one = find(mine.id)
     if (!onHere(one)) return fail(mine, FAILED.released)
-    if (!ownChat(one, deps.keeps)) return fail(mine, FAILED.notOwnChat)
+    if (!ownChat(one)) return fail(mine, FAILED.notOwnChat)
     return Effect.void
   })
 
@@ -188,10 +194,8 @@ export const makeRunner = (deps: RunnerDeps, turn: Pick<Turn, "state" | "start" 
     if (at === null) return Effect.void
     if (state === "sent") return fail(mine, FAILED.notStarted)
     // RUNNING: this time is skipped, said in a row, and the cursor moves past it.
-    return Effect.map(record(one.id, rows.skipped(one, deps.rowId?.() ?? randomId(), at, mine.started, deps.now(), deps.zone)), (landed) => {
-      if (landed) remembered(one.id).wrote = at
-      else remembered(one.id).blocked = at
-    })
+    return Effect.map(record(one.id, rows.skipped(one, deps.rowId?.() ?? randomId(), at, mine.started, deps.now(), deps.zone)), (landed) =>
+      cursorWritten(one.id, at, landed))
   })
 
   /** WHAT RUNS NEXT, if anything may: the earliest due instruction on here,
@@ -226,14 +230,11 @@ export const makeRunner = (deps: RunnerDeps, turn: Pick<Turn, "state" | "start" 
     deps.changed()
     // THE ROW'S CHAT IS CHECKED AT THE CLAIM: a run is said only into this
     // plugin's own read-only chat, and only one this computer can reach.
-    const why = !ownChat(one, deps.keeps) ? FAILED.notOwnChat
+    const why = !ownChat(one) ? FAILED.notOwnChat
       : one.chat?.session == null || !turn.reachable(mine.engine, mine.session) ? FAILED.noConversation
       : null
     const landed = yield* record(one.id, why === null ? rows.claimed(one, mine, deps.zone) : rows.claimedFailed(one, mine, why, started))
-    if (due !== null) {
-      if (landed) remembered(one.id).wrote = due
-      else remembered(one.id).blocked = due
-    }
+    if (due !== null) cursorWritten(one.id, due, landed)
     if (why !== null || !landed) {
       if (claim === mine) claim = null
       deps.changed()
@@ -241,15 +242,15 @@ export const makeRunner = (deps: RunnerDeps, turn: Pick<Turn, "state" | "start" 
       return
     }
     if (claim !== mine) return
-    const refused = yield* turn.start({
+    const sent = yield* turn.start({
       id: mine.id, token: mine.token, engine: mine.engine, session: mine.session,
       message: () => runMessageOf({ ...mine, title: find(mine.id)?.title ?? mine.title }, deps.now(), deps.zone),
       wanted: () => {
         const now = find(mine.id)
-        return claim === mine && onHere(now) && ownChat(now, deps.keeps)
+        return claim === mine && onHere(now) && ownChat(now)
       },
     })
-    if (refused !== null) yield* fail(mine, FAILED.noConversation)
+    if (!sent) yield* fail(mine, FAILED.noConversation)
   })
 
   return {

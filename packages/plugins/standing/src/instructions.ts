@@ -31,12 +31,13 @@ import {
   textDeclaredAs,
 } from "@olai/format"
 
+import { name } from "./index.ts"
 import { isRunState, ON_KEY, ownKinds, RAN_KEY, type RunState, RUN_KEY, WHEN_KEY } from "./kinds.ts"
 import { parseWhen, type When } from "./when.ts"
 
 /** Chat's tie and its read-only mark, as chat writes them on a row. */
-export const SESSION_KEY = "chat-agent-session"
-export const READ_ONLY_KEY = "chat-read-only"
+const SESSION_KEY = "chat-agent-session"
+const READ_ONLY_KEY = "chat-read-only"
 
 /** One row a run left. */
 export interface RunRow {
@@ -47,10 +48,6 @@ export interface RunRow {
 export interface Instruction {
   readonly id: string
   readonly title: string
-  readonly file: string
-  /** The rule as written. */
-  readonly said: string
-  /** ...and what it says. */
   readonly rule: When
   /** The computer it is on, or `undefined` while it is off. */
   readonly on: string | undefined
@@ -76,8 +73,8 @@ const instantOf = (text: string | undefined): number | undefined => {
 }
 
 /** Whether the row's chat is this plugin's own read-only one. */
-export const ownChat = (instruction: Instruction, keeps: string): boolean =>
-  instruction.chat !== null && instruction.keeps === keeps
+export const ownChat = (instruction: Instruction): boolean =>
+  instruction.chat !== null && instruction.keeps === name
 
 /** The instructions of one file of this revision, in line order. A run's row
  *  is its instruction's child, and a child lives in its parent's file. */
@@ -106,8 +103,6 @@ const instructionsOf = (reading: Pick<Reading, "claims" | "derived">, file: stri
     found.push({
       id: node.id,
       title: node.title,
-      file: located.file,
-      said,
       rule,
       on: on === undefined || on === "" ? undefined : on,
       ran: instantOf(customText(node, RAN_KEY)),
@@ -118,12 +113,6 @@ const instructionsOf = (reading: Pick<Reading, "claims" | "derived">, file: stri
     })
   }
   return found
-}
-
-/** Every instruction in this revision, in corpus order. */
-export const instructionsIn = (reading: Pick<Reading, "claims" | "derived">): ReadonlyArray<Instruction> => {
-  const declarations = declarationsOf(reading.derived, ownKinds)
-  return [...reading.derived.byFile.keys()].flatMap((file) => instructionsOf(reading, file, declarations))
 }
 
 /** A revision as the vault door hands it: the reading, and which files it

@@ -6,13 +6,12 @@
  * conversation door (per call, `undefined` while chat is off), the latest
  * reading of the instruction, a writer and a clock.
  *
- * TURN ON refuses in words, and writes nothing, when chat is off, when the
- * rule is not one olai knows, or when the row already has a chat that is not
- * this plugin's own read-only one. A row with no chat is given one first —
- * `open`, read-only, keeping this plugin's tools — and a refusal there is the
- * press's answer, with nothing written. Only then are `standing-on` (this
- * computer) and `standing-ran` (now) written, so a time that passed while it
- * was off does not run.
+ * TURN ON refuses in words, and writes nothing, when chat is off or when the
+ * row already has a chat that is not this plugin's own read-only one. A row
+ * with no chat is given one first — `open`, read-only, keeping this plugin's
+ * tools — and a refusal there is the press's answer, with nothing written.
+ * Only then are `standing-on` (this computer) and `standing-ran` (now)
+ * written, so a time that passed while it was off does not run.
  *
  * PAUSE removes `standing-on`.
  */
@@ -20,6 +19,7 @@ import { stampOf, type WriteRequest } from "@olai/format"
 import type { Conversations } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
+import { name } from "./index.ts"
 import { type Instruction, ownChat } from "./instructions.ts"
 import { ON_KEY, RAN_KEY } from "./kinds.ts"
 import { armingOf, REFUSED, rulesFor } from "./message.ts"
@@ -29,8 +29,6 @@ export type Door = Pick<Conversations, "engines" | "open">
 export interface SwitchDeps {
   readonly machine: string
   readonly now: () => number
-  /** The plugin whose read-only chat this is: this one. */
-  readonly keeps: string
   readonly door: () => Door | undefined
   /** The instruction as the latest revision has it, or `undefined`. */
   readonly instruction: (id: string) => Instruction | undefined
@@ -55,14 +53,14 @@ export const makeSwitches = (deps: SwitchDeps): Switches => ({
     if (door === undefined) return REFUSED.chatOff
     const found = deps.instruction(id)
     if (found === undefined) return REFUSED.notInstruction
-    if (found.chat !== null && !ownChat(found, deps.keeps)) return REFUSED.foreignChat(found.title)
+    if (found.chat !== null && !ownChat(found)) return REFUSED.foreignChat(found.title)
     if (found.chat === null || found.chat.session === null) {
       const answer = yield* Effect.result(door.open({
         about: { kind: "node", id },
         engine: engine === "" ? door.engines()[0]?.id ?? "" : engine,
         say: armingOf(found.title, found.rule, deps.machine),
         teach: rulesFor(id),
-        readOnly: { keeps: deps.keeps },
+        readOnly: { keeps: name },
       }))
       const refusal = answer._tag === "Success" ? answer.success.refusal : reasonOf(answer.failure)
       if (refusal !== null) return refusal

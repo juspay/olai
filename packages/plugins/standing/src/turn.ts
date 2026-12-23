@@ -17,6 +17,7 @@ import type { AgentItem } from "@olai/format"
 import type { ConversationSeen, Deliveries } from "@olai/plugin-api/services"
 import { Effect } from "effect"
 
+import { name } from "./index.ts"
 import { OVER, type Report } from "./message.ts"
 
 export type Door = Pick<Deliveries, "scopes" | "deliver">
@@ -41,11 +42,8 @@ export type Ended =
   | { readonly kind: "chat-gone" }
 
 export interface TurnDeps {
-  /** The plugin whose message and tools these are: this one. */
-  readonly keeps: string
+  /** The delivery door, while chat reaches conversations. */
   readonly door: () => Door | undefined
-  /** Whether a run's chat can be reached now: a delivery door is handed out. */
-  readonly chatOn: () => boolean
   readonly changed: () => void
   /** How the turn in hand ended, said once. */
   readonly ended: (ended: Ended) => Effect.Effect<void>
@@ -53,16 +51,16 @@ export interface TurnDeps {
 
 export interface Turn {
   readonly state: () => "sent" | "running" | null
-  /** Find the row's conversation and say the message: `null` once it is
-   *  sent, or why it could not be (the chat has no conversation here). */
-  readonly start: (asked: Asked) => Effect.Effect<string | null>
+  /** Find the row's conversation and say the message: `false` when the chat
+   *  has no conversation here. */
+  readonly start: (asked: Asked) => Effect.Effect<boolean>
   /** Whether the row's conversation is among the recipients now. */
   readonly reachable: (engine: string, session: string) => boolean
   /** Let go of the turn in hand without an ending: its message, if it has
    *  not entered the chat, answers nothing. */
   readonly drop: () => void
   readonly seen: (event: ConversationSeen) => Effect.Effect<void>
-  /** The conversations provider went (`false`) or arrived (`true`). */
+  /** The delivery door went (`false`) or arrived (`true`). */
   readonly conversationsChanged: (present: boolean) => Effect.Effect<void>
   /** The agent's report, from the chat of `from`: accepted only for the
    *  running turn's token, from that turn's own row. */
@@ -77,7 +75,7 @@ interface InHand {
 
 export const makeTurn = (deps: TurnDeps): Turn => {
   let hand: InHand | null = null
-  let providerThere = deps.chatOn()
+  let providerThere = deps.door() !== undefined
 
   const end = (mine: InHand, ended: Ended): Effect.Effect<void> => Effect.suspend(() => {
     if (hand !== mine) return Effect.void
@@ -95,7 +93,7 @@ export const makeTurn = (deps: TurnDeps): Turn => {
     start: (asked) => Effect.suspend(() => {
       const door = deps.door()
       const to = recipient(asked.engine, asked.session)
-      if (door === undefined || to === undefined) return Effect.succeed<string | null>("no conversation")
+      if (door === undefined || to === undefined) return Effect.succeed(false)
       const mine: InHand = { asked, state: "sent", report: null }
       hand = mine
       deps.changed()
@@ -103,7 +101,7 @@ export const makeTurn = (deps: TurnDeps): Turn => {
         to,
         () => hand === mine && asked.wanted() ? asked.message() : null,
         { coalesce: `run:${asked.id}` },
-      ), null)
+      ), true)
     }),
     drop: () => {
       if (hand === null) return
@@ -116,7 +114,7 @@ export const makeTurn = (deps: TurnDeps): Turn => {
       const { asked } = mine
       if (event.kind === "delivered") {
         if (
-          mine.state === "sent" && event.from === deps.keeps && event.agent === asked.engine && event.session === asked.session
+          mine.state === "sent" && event.from === name && event.agent === asked.engine && event.session === asked.session
           && event.body.split("\n").some((line) => line.trim() === `Standing run: ${asked.token}`)
         ) {
           mine.state = "running"

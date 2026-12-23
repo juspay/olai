@@ -153,8 +153,8 @@ const dayAt = (serial: number): Day => {
 }
 const serialOf = (day: Day): number => Date.UTC(day.year, day.month - 1, day.day) / DAY
 const lastDayOf = (year: number, month: number): number => new Date(Date.UTC(year, month, 0)).getUTCDate()
-/** Monday is 0. */
-const weekdayAt = (day: Day): number => (new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay() + 6) % 7
+/** The day's weekday; Monday is 0. */
+export const dayOfWeek = (day: Day): number => (new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay() + 6) % 7
 
 /** Whether the rule runs on this day. */
 const runsOn = (rule: When, day: Day): boolean => {
@@ -162,9 +162,9 @@ const runsOn = (rule: When, day: Day): boolean => {
     case "day":
       return true
     case "weekday":
-      return weekdayAt(day) < 5
+      return dayOfWeek(day) < 5
     case "week":
-      return weekdayAt(day) === rule.weekday
+      return dayOfWeek(day) === rule.weekday
     case "month":
       return day.day === Math.min(rule.day, lastDayOf(day.year, day.month))
   }

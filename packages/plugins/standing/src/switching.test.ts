@@ -8,7 +8,7 @@ import { parseWhen } from "./when.ts"
 
 const NOW = Date.parse("2026-08-12T09:00:00Z")
 const BINS: Instruction = {
-  id: "bins", title: "Put the bins out", file: "house.olai", said: "every week on monday at 07:00",
+  id: "bins", title: "Put the bins out",
   rule: parseWhen("every week on monday at 07:00")!, on: undefined, ran: undefined, chat: null, keeps: undefined, first: undefined, runs: [],
 }
 
@@ -30,7 +30,6 @@ const world = (options: { readonly instruction?: Instruction | undefined; readon
   const switches = makeSwitches({
     machine: "kitchen-laptop",
     now: () => NOW,
-    keeps: "standing",
     door: () => (options.chatOn ?? true) ? door : undefined,
     instruction: (id) => {
       const instruction = "instruction" in options ? options.instruction : BINS

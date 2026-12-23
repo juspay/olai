@@ -4,26 +4,24 @@
  */
 import { RAN_KEY, WHEN_KEY } from "./kinds.ts"
 import { LATE_AFTER, type Timing } from "./schedule.ts"
-import { clockText, LOCAL, printWhen, type When, WHEN_GRAMMAR, type Zone } from "./when.ts"
+import { clockText, dayOfWeek, LOCAL, printWhen, type When, WHEN_GRAMMAR, type Zone } from "./when.ts"
 
 const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const
 
 /** `HH:MM` of an instant on this computer's wall clock. */
-export const clockAt = (at: number, zone: Zone = LOCAL): string => clockText(zone.wall(at))
+const clockAt = (at: number, zone: Zone = LOCAL): string => clockText(zone.wall(at))
 
 /** `Wkd HH:MM` of an instant on this computer's wall clock. */
-export const weekdayAt = (at: number, zone: Zone = LOCAL): string => {
+const weekdayAt = (at: number, zone: Zone = LOCAL): string => {
   const wall = zone.wall(at)
-  const weekday = (new Date(Date.UTC(wall.year, wall.month - 1, wall.day)).getUTCDay() + 6) % 7
-  return `${WEEKDAY[weekday]} ${clockText(wall)}`
+  return `${WEEKDAY[dayOfWeek(wall)]} ${clockText(wall)}`
 }
 
 /** `Wkd YYYY-MM-DD HH:MM` of an instant on this computer's wall clock. */
-export const dayAt = (at: number, zone: Zone = LOCAL): string => {
+const dayAt = (at: number, zone: Zone = LOCAL): string => {
   const wall = zone.wall(at)
   const date = `${wall.year}-${String(wall.month).padStart(2, "0")}-${String(wall.day).padStart(2, "0")}`
-  const [weekday, clock] = weekdayAt(at, zone).split(" ")
-  return `${weekday} ${date} ${clock}`
+  return `${WEEKDAY[dayOfWeek(wall)]} ${date} ${clockText(wall)}`
 }
 
 // ── the chip ──────────────────────────────────────────────────────────
@@ -62,7 +60,7 @@ export const rulesFor = (id: string): ReadonlyArray<string> => [
 ]
 
 /** How late, in words: `2 h 5 min`, or `5 min`. */
-export const durationOf = (ms: number): string => {
+const durationOf = (ms: number): string => {
   const minutes = Math.floor(ms / 60_000)
   const hours = Math.floor(minutes / 60)
   return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`

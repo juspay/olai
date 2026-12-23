@@ -13,7 +13,7 @@ const HERE = "kitchen-laptop"
 const ROW: AgentItem = { kind: "node", id: "bins" }
 
 const instruction = (over: Partial<Instruction> = {}): Instruction => ({
-  id: "bins", title: "Put the bins out", file: "house.olai", said: "every day at 08:00", rule: parseWhen("every day at 08:00")!,
+  id: "bins", title: "Put the bins out", rule: parseWhen("every day at 08:00")!,
   on: HERE, ran: local(11, 8), chat: { engine: "claude", session: "s1" }, keeps: "standing", first: undefined, runs: [],
   ...over,
 })
@@ -40,10 +40,9 @@ const world = (start: number, instructions: ReadonlyArray<Instruction>, options:
     ],
     deliver: (to, say, how) => Effect.sync(() => { sent.push({ say, coalesce: how?.coalesce, session: to.session }) }),
   }
-  const turn = makeTurn({ keeps: "standing", door: () => chatOn ? door : undefined, chatOn: () => chatOn, changed: () => {}, ended: (ended) => runner.ended(ended) })
+  const turn = makeTurn({ door: () => chatOn ? door : undefined, changed: () => {}, ended: (ended) => runner.ended(ended) })
   const runner = makeRunner({
     machine: HERE,
-    keeps: "standing",
     now: () => now,
     chatOn: () => chatOn,
     write: (request) => Effect.sync(() => {

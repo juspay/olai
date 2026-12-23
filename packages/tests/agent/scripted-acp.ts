@@ -1808,9 +1808,9 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // `Standing run: <token>` and the row to read. The agent reads the row, as a
   // real one would, then plays what the scenario put in the served directory:
   // `.olai-standing-answer.json` is the report to give (`{did, why, report?}`),
-  // the word "none" for a turn that ends without one, or "error" for a turn
-  // that fails; with no file it reports that it read the row. Each run is one
-  // line of `.olai-standing-runs`, so a scenario can count them; a held run
+  // or the word "none" for a turn that ends without one; with no file it
+  // reports that it read the row. Each run is one line of
+  // `.olai-standing-runs`, so a scenario can count them; a held run
   // waits for the release; `.olai-standing-ask` makes it ask one question
   // first and wait for the answer; and `.olai-standing-extra.json` names calls
   // it also tries, the refused ones written to `.olai-standing-refused.json`.
@@ -1851,10 +1851,6 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     writeFileSync(`${cwd}/.olai-standing-refused.json`, JSON.stringify({ run: token, refused }))
     const answerFile = `${cwd}/.olai-standing-answer.json`
     const played: unknown = existsSync(answerFile) ? JSON.parse(readFileSync(answerFile, "utf8")) : null
-    if (played === "error") {
-      refuse(id, -32603, "this turn cannot be run in the mode this session is in")
-      return
-    }
     if (played !== "none") {
       const answer = played !== null && typeof played === "object"
         ? played as Record<string, unknown>

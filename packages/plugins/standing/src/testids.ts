@@ -5,9 +5,9 @@
  * `standing:run-now`, outlines composing the plugin's name with its verb).
  */
 export const TESTID = {
-  /** The chip beside an instruction's title; `data-state` is `invalid`,
-   *  `unrecorded`, `off`, `elsewhere`, `chat-off`, `on`, `starting`,
-   *  `running` or `waiting`. */
+  /** The chip beside an instruction's title; `data-state` is `unrecorded`,
+   *  `off`, `elsewhere`, `chat-off`, `on`, `starting`, `running` or
+   *  `waiting`. */
   standingChip: "standing-chip",
 } as const
 

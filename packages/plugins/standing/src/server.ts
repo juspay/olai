@@ -107,15 +107,12 @@ export default definePlugin({
     const wake = () => { Queue.offerUnsafe(wakes, undefined) }
 
     const turn = makeTurn({
-      keeps: name,
       door: deliveries.current,
-      chatOn,
       changed: paint,
       ended: (ended) => runner.ended(ended),
     })
     const runner = makeRunner({
       machine,
-      keeps: name,
       now,
       chatOn,
       write: (request) => Effect.catch(
@@ -128,7 +125,6 @@ export default definePlugin({
     const switches = makeSwitches({
       machine,
       now,
-      keeps: name,
       door: chats.current,
       instruction: (id) => runner.instructions().find((one) => one.id === id),
       write: (request) => Effect.match(gate.run(request, "web"), {

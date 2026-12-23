@@ -48,7 +48,7 @@ test("with no cursor it counts from when it was first seen, so nothing is due un
 
 test("with chat absent the chip says so, and the cursor that did not move makes the same time due once it is back", () => {
   const instruction: Instruction = {
-    id: "bins", title: "Put the bins out", file: "house.olai", said: "every day at 08:00", rule: daily,
+    id: "bins", title: "Put the bins out", rule: daily,
     on: HERE, ran: local(11, 8), chat: { engine: "claude", session: "s1" }, keeps: "standing", first: undefined, runs: [],
   }
   const at = (chatOn: boolean, now: number) => ({ machine: HERE, now, since: () => local(1), chatOn, run: () => null, waitingFor: () => null, unrecorded: () => null })
