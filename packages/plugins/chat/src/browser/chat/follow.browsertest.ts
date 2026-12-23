@@ -26,12 +26,28 @@ const RealDocument = globalThis.document
 const RealWindow = globalThis.window
 const RealFrame = globalThis.requestAnimationFrame
 const RealCancel = globalThis.cancelAnimationFrame
+/** The window's listeners, so a test can press and release where the follower
+ *  hears it: a real page delivers pointer events to the window. */
+const windowListeners = new Map<string, Set<EventListener>>()
+const fireWindow = (type: string, event: Partial<PointerEvent> = {}): void => {
+  for (const listener of windowListeners.get(type) ?? []) listener(event as Event)
+}
 beforeAll(() => {
   // The rule asks whether its scroller is the document's own; here it never
   // is, so a document with a root of its own is all it needs. The window is
-  // where it hears a resize, which no row makes.
+  // where it hears a resize and a press, which no row makes.
   globalThis.document = { documentElement: {} } as unknown as Document
-  globalThis.window = { addEventListener() {}, removeEventListener() {}, scrollY: 0 } as unknown as Window & typeof globalThis
+  globalThis.window = {
+    addEventListener(type: string, listener: EventListener) {
+      const listeners = windowListeners.get(type) ?? new Set<EventListener>()
+      listeners.add(listener)
+      windowListeners.set(type, listeners)
+    },
+    removeEventListener(type: string, listener: EventListener) {
+      windowListeners.get(type)?.delete(listener)
+    },
+    scrollY: 0,
+  } as unknown as Window & typeof globalThis
   // THE FRAME OF COMING BACK ON SCREEN runs at the next microtask here, so
   // `read` lets it run as it lets the queued scroll events run.
   globalThis.requestAnimationFrame = ((callback: FrameRequestCallback) => { queueMicrotask(() => callback(0)); return 0 }) as typeof requestAnimationFrame
@@ -311,3 +327,33 @@ for (const row of TABLE) {
     }
   })
 }
+
+test("a press holds the view still while content grows, and the jump waits for its release", async () => {
+  resized.length = 0
+  let follower: Follower | undefined
+  const area = scroller()
+  const dispose = createRoot((dispose) => {
+    follower = createFollower({ scroller: () => area.element, rows: () => area.rows, content: () => area.rows, shown: () => true })
+    return dispose
+  })
+  try {
+    flush()
+    await area.read()
+    follower!.arrive()
+    await area.read()
+    const before = area.writes
+    fireWindow("pointerdown", { pointerId: 7, button: 0 })
+    // A row arrives below the reader's target: the content grows, and the
+    // follower would jump to its end. The press is still down, so it must not.
+    area.content(1500)
+    area.observed()
+    await area.read()
+    expect({ writes: area.writes - before, following: follower!.following(), atEnd: area.atEnd })
+      .toEqual({ writes: 0, following: true, atEnd: false })
+    fireWindow("pointerup", { pointerId: 7, button: 0 })
+    await area.read()
+    expect({ writes: area.writes - before, atEnd: area.atEnd }).toEqual({ writes: 1, atEnd: true })
+  } finally {
+    dispose()
+  }
+})

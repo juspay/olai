@@ -162,9 +162,10 @@ const withChat = async (
 }
 
 /** Every notice olai has put in this conversation — the visible half of the
- *  contract, and what "exactly once" is counted over. */
+ *  contract, and what "exactly once" is counted over: it rides the message it
+ *  was said under, as a field of that row. */
 const notices = (seat: Seat): ReadonlyArray<string> =>
-  seat.rows().filter((row) => row.kind === "notice").map((row) => row.text)
+  seat.rows().flatMap((row) => row.kind === "user" && row.notice !== undefined ? [row.notice] : [])
 
 /** ... and what the AGENT was handed, which is the other half and the one the
  *  notice must not be allowed to vouch for. */
@@ -186,24 +187,25 @@ describe("an agent-associated session is taught, once", () => {
       expect(said).toContain("This conversation is the node agent for “Xyne Spaces — the org OS”")
       expect(said).toContain(LAW)
 
-      // ... and the same value, verbatim, where a person can read it — in
-      // this ORDER: under the message it rode, and BEFORE the agent's first
-      // answer row, by CONSTRUCTION rather than by pace: the mark the notice
-      // reports on is the send's first act — awaited ahead of the
-      // `prompt` call the answer must come back across — so on this lane no
-      // answer frame can exist while the notice has not landed, and no disk
-      // speed is being raced here.
+      // ... and the same value, verbatim, where a person can read it: a field
+      // of the message it rode, so it arrives with that message and BEFORE the
+      // agent's first answer row, by CONSTRUCTION rather than by pace — the
+      // send holds the harness's changes while the mark is written, and
+      // attaches the notice before releasing them. No disk speed is raced here.
       expect(notices(seat)).toEqual([teachingFor(SPACES).join("\n")])
-      const kinds = seat.rows().map((row) => row.kind)
-      expect(kinds.indexOf("notice")).toBeGreaterThan(kinds.indexOf("user"))
-      expect(kinds.indexOf("notice")).toBeLessThan(kinds.indexOf("agent"))
+      const rows = seat.rows()
+      const message = rows.find((row) => row.kind === "user")
+      expect(message?.kind === "user" ? message.notice : undefined).toBe(teachingFor(SPACES).join("\n"))
+      expect(rows.filter((row) => row.kind === "notice")).toEqual([])
+      const kinds = rows.map((row) => row.kind)
+      expect(kinds.indexOf("user")).toBeLessThan(kinds.indexOf("agent"))
 
       // ... and it is written down, so the next boot does not say it again.
       expect(overheardIn("sess-1")?.["taught"]).toBe(true)
     })
   }, 20_000)
 
-  test("the mark lands BEFORE the prompt leaves, so no answer can outrun its notice", async () => {
+  test("the mark is written after the prompt is taken, and the answer waits for it", async () => {
     const gate = Promise.withResolvers<void>()
     const reached = Promise.withResolvers<void>()
     const slow = (sessions: Sessions): Sessions => ({
@@ -218,18 +220,23 @@ describe("an agent-associated session is taught, once", () => {
     await withChat(async (seat) => {
       const sending = run(seat.chat.send("what is blocking the connector?", [], []))
       await reached.promise
-      // Nothing has been drawn and no agent has heard a word while the mark is
-      // still being written: the prompt waits behind it.
-      expect(seat.rows()).toEqual([])
+      // The message went first: its row is drawn while the mark is still being
+      // written. (A mark written before the prompt would have drawn nothing.)
+      expect(seat.rows().findIndex((row) => row.kind === "user")).toBeGreaterThanOrEqual(0)
+      // The scripted agent answers what it was given; its answer is held until
+      // the mark lands and the notice is attached to the message, so no answer
+      // row can be published before it.
+      await settle(100)
+      expect(seat.rows().filter((row) => row.kind === "agent")).toEqual([])
       gate.resolve()
       await sending
       await settle()
-      // As a reader sees it (ordered by `seq`): the notice sits directly under
-      // the message it rode, ahead of the agent's answer.
-      const ordered = [...seat.rows()].sort((one, other) => one.seq - other.seq)
-      const kinds = ordered.map((row) => row.kind)
-      expect(kinds.indexOf("notice")).toBeGreaterThan(kinds.indexOf("user"))
-      expect(kinds.indexOf("notice")).toBeLessThan(kinds.indexOf("agent"))
+      const rows = seat.rows()
+      const said = rows.findIndex((row) => row.kind === "user")
+      const answered = rows.findIndex((row) => row.kind === "agent")
+      expect(rows[said]?.kind === "user" ? rows[said].notice : undefined).toBe(teachingFor(SPACES).join("\n"))
+      expect(answered).toBeGreaterThan(said)
+      expect(rows.filter((row) => row.kind === "notice")).toEqual([])
       expect(overheardIn("sess-1")?.["taught"]).toBe(true)
     }, undefined, slow)
   }, 20_000)
@@ -420,8 +427,8 @@ describe("... and reminded, every Nth message after", () => {
       expect(four).not.toContain("[olai]")
       // ... and the notice sits under the message it rode, not anywhere else.
       const rows = seat.rows()
-      const third = rows.findIndex((row) => row.kind === "user" && row.text === "three")
-      expect(rows.slice(third + 1).find((row) => row.kind === "notice")?.text).toBe(REMINDING.join("\n"))
+      const third = rows.find((row) => row.kind === "user" && row.text === "three")
+      expect(third?.kind === "user" ? third.notice : undefined).toBe(REMINDING.join("\n"))
       expect(overheardIn("sess-1")?.["taken"]).toBe(4)
     }, 3)
   }, 30_000)

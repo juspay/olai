@@ -235,6 +235,18 @@ export const UserEntry = Schema.Struct({
   ...chatEntryHead,
   kind: Schema.Literal("user"),
   text: Schema.String,
+  /**
+   * OLAI'S OWN WORDS UNDER THIS MESSAGE — the contract or reminder that rode
+   * with it, verbatim.
+   *
+   * A field of the message rather than a row beside it because there is no
+   * `seq` between this message and the agent's next row for a sibling to
+   * take: a shared `seq` ties the two, and history pages and reconnect
+   * windows cut by count, so a tie can put the notice before its message or
+   * lose the message at a page boundary. As a field it travels with the row
+   * and needs no ordering of its own.
+   */
+  notice: Schema.optionalKey(Schema.String),
   /** The nodes this message was ABOUT — what the composer was armed with when
    *  it was sent, resolved against the set at that moment.
    *

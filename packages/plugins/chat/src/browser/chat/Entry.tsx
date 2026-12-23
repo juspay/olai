@@ -317,6 +317,7 @@ export function Entry(props: {
            */
           const rang = () => user().rang
           return (
+          <>
           /* What you said sits apart from what the agent said: on the right,
               in an accent-tinted bubble. A faint `bg-rule/60` box on a
               full-width line was the only cue before, and it read as another
@@ -436,6 +437,16 @@ export function Entry(props: {
               )}
             </Show>
           </div>
+          {/* OLAI'S WORDS ABOUT THIS MESSAGE, under it and part of the same
+              row: a contract or reminder travels with the message it rode, so
+              no row arrives late beside it and no question can sit between
+              them. */}
+          <Show when={user().notice}>
+            {(notice) => (
+              <p class="mt-1 whitespace-pre-wrap text-caption text-muted">{notice()}</p>
+            )}
+          </Show>
+          </>
           )
           }}
         </Match>
