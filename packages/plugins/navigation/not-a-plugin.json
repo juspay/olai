@@ -46,7 +46,7 @@
     "src/palette/level-owner.ts": 4,
     "src/router.tsx": 18
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: the workspace and palette state currently in place (`standing()`, `standingAt`, `standingLives`); never the standing-instructions plugin.",
   "standing": {
     "src/PageView.tsx": 1,
     "src/live.ts": 19,

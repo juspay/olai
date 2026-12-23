@@ -38,7 +38,7 @@
     "src/git/git.ts": 1,
     "src/testids.ts": 1
   },
-  "//standing": "The English word (a standing value or reading), and the `standing` writer word the ledger classifies a commit by (`commitDoor`, the Commit panel's words for who wrote it).",
+  "//standing": "`standing`: the repository's current state (`Standing`, `standing(root)`), and the `standing` writer word the ledger classifies a commit by (`commitDoor`, the Commit panel's words for who wrote it).",
   "standing": {
     "src/browser/commit/said.ts": 2,
     "src/git/git.ts": 10,

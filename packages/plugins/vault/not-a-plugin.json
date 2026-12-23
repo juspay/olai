@@ -38,7 +38,7 @@
     "src/browser/directory.ts": 6,
     "src/browser/errors/Banner.tsx": 1
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: whether the served directory is reading, loaded or never loaded (`Standing`, `served.standing()`); never the standing-instructions plugin.",
   "standing": {
     "src/browser.tsx": 1,
     "src/browser/Status.tsx": 2,

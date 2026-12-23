@@ -37,7 +37,7 @@
     "src/browser/routes.ts": 3,
     "src/server.ts": 2
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: whether an agenda row is late, today or ahead (`felt.standing`); never the standing-instructions plugin.",
   "standing": {
     "src/agenda-part.ts": 1,
     "src/attention.ts": 1,

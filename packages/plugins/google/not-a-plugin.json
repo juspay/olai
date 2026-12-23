@@ -96,7 +96,7 @@
     "src/server.ts": 10,
     "src/settings.ts": 2
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: a mail thread as it stands now (`Standing`, `standing(context, thread)`), read before a label is changed; never the standing-instructions plugin.",
   "standing": {
     "src/mail/mailbox.ts": 4,
     "src/mail/writes.ts": 6

@@ -62,7 +62,7 @@
     "src/standing.ts": 10,
     "src/tools.ts": 4
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: the reading a write is planned against (`standing`, `standingBefore`, `stillStanding`) and the standing-cache module of that name; never the standing-instructions plugin.",
   "standing": {
     "src/codec.ts": 2,
     "src/index.ts": 2,

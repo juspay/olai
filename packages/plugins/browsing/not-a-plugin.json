@@ -35,7 +35,7 @@
     "src/server.ts": 2,
     "src/surface.check.ts": 1
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: how the shared browser stands (its `Standing` state, `browserStanding`), drawn in its header and page; never the standing-instructions plugin.",
   "standing": {
     "src/browser.tsx": 3,
     "src/browser/Header.tsx": 6,

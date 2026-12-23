@@ -126,7 +126,7 @@
     "src/validate.ts": 3,
     "src/writing.ts": 6
   },
-  "//standing": "The English word (a standing rule or reading), and the `standing` writer word: which part of olai signed a commit is the format's vocabulary, as `sleep` is, whatever plugin writes under it.",
+  "//standing": "`standing`: a date's current weekday in the calendar arithmetic, a set's last good reading (`standingBefore`), and the `standing` writer word, which names who signed a commit as `sleep` does; never the standing-instructions plugin.",
   "standing": {
     "src/calendar.ts": 3,
     "src/committing.ts": 1,

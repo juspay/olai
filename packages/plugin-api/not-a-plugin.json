@@ -26,7 +26,7 @@
   "now": {
     "src/services.ts": 6
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: whether a registered receiver is still in place (`standing(receiver)`); never the standing-instructions plugin.",
   "standing": {
     "src/carry.ts": 2,
     "src/runtime.ts": 1

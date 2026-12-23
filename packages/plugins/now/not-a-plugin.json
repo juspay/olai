@@ -21,7 +21,7 @@
   "markdown": {
     "src/server.ts": 2
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`STANDING`: the standing lines of the Now agent's teaching, and the `now-standing` test id of the line that says how the page stands; never the standing-instructions plugin.",
   "standing": {
     "src/message.ts": 3,
     "src/testids.ts": 1

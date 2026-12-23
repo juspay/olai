@@ -9,7 +9,7 @@
     "src/store.ts": 5,
     "src/vintage.ts": 3
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: the store's last good reading and stamps (`standing`), and work outstanding; never the standing-instructions plugin.",
   "standing": {
     "src/codec.ts": 1,
     "src/store.ts": 6,

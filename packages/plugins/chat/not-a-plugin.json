@@ -144,7 +144,7 @@
     "src/testids.ts": 4,
     "src/watching.ts": 3
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: how an agent or a conversation stands (`Standing`, `AgentStanding`, `standings`, the row aside `Standing.tsx`), the standing prompt and the stores' standing values; never the standing-instructions plugin.",
   "standing": {
     "src/agents/roster.ts": 25,
     "src/attention.ts": 3,

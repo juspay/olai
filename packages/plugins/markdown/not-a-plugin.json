@@ -36,7 +36,7 @@
     "src/browser/document/documents.tsx": 3,
     "src/tools.ts": 3
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: a phrase in a tool's description; never the standing-instructions plugin.",
   "standing": {
     "src/tools.ts": 1
   }

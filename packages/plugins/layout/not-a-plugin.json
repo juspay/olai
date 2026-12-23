@@ -35,7 +35,7 @@
     "src/pane/Panes.tsx": 7,
     "src/viewport.ts": 7
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: the pane box and scroll position currently in place; never the standing-instructions plugin.",
   "standing": {
     "src/pane/Panes.tsx": 5
   }

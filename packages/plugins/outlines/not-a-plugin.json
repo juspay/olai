@@ -86,7 +86,7 @@
     "src/browser/menu/chunk.ts": 1,
     "src/tools.ts": 7
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: the outline page's state currently in place (`page.standing`, `standingPref`, `heldStanding`); never the standing-instructions plugin.",
   "standing": {
     "src/browser/PageView.tsx": 3,
     "src/browser/declared.ts": 9,

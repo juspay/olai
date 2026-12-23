@@ -10,7 +10,7 @@
     "src/timeline/model.ts": 1,
     "src/timeline/spine.ts": 11
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: whether a widget line is late, today or ahead (`Standing`, `felt.standing`); never the standing-instructions plugin.",
   "standing": {
     "src/day/model.ts": 1,
     "src/solid/Spine.tsx": 2,

@@ -17,7 +17,7 @@
   "now": {
     "src/store.ts": 3
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: whether a chat row needs you (`row.standing`), which paints a tab's dot; never the standing-instructions plugin.",
   "standing": {
     "src/attention.ts": 1,
     "src/desks.ts": 1

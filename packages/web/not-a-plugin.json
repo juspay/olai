@@ -34,7 +34,7 @@
     "src/client/uptime.ts": 4,
     "src/client/wire.ts": 2
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: whether a receiver or a dial is still in place; never the standing-instructions plugin.",
   "standing": {
     "src/client/carry.ts": 2,
     "src/client/connection/diary.ts": 8,

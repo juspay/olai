@@ -3,7 +3,7 @@
   "now": {
     "src/host.ts": 4
   },
-  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "//standing": "`standing`: the provider value currently in place, held so a change can be told from no change; never the standing-instructions plugin.",
   "standing": {
     "src/host.ts": 4,
     "src/index.ts": 1,
