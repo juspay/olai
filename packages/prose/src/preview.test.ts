@@ -93,7 +93,105 @@ describe("arbitrary lines", () => {
     }
   })
 
-  test("takes linear time on a line built to be slow", () => {
+  /** THE WORK ONE CALL DOES, counted rather than timed.
+   *
+   * A wall clock measures the machine beside the code. This counts the
+   * string reads the shortcut and its wikilink reader do: every character
+   * read or copied, every range sliced, every search scanned, and the
+   * characters built by replacing, splitting, trimming and repeating. The
+   * input is an instrumented string-like object for the index reads in
+   * `withoutCodeSpans`; the String methods count the masked copy and the
+   * reader's own primitives. */
+  const workOf = (line: string): number => {
+    let visits = 0
+    const charCodeAt = String.prototype.charCodeAt
+    const slice = String.prototype.slice
+    const indexOf = String.prototype.indexOf
+    const includes = String.prototype.includes
+    const replaceAll = String.prototype.replaceAll
+    const split = String.prototype.split
+    const trim = String.prototype.trim
+    const repeat = String.prototype.repeat
+    const scanned = (text: string, at: number, needle: string, from: number): number =>
+      at === -1
+        ? Math.max(0, text.length - from)
+        : Math.max(0, at - from + needle.length)
+
+    String.prototype.charCodeAt = function (this: string, at: number): number {
+      visits++
+      return charCodeAt.call(this, at)
+    } as typeof String.prototype.charCodeAt
+    String.prototype.slice = function (this: string, start?: number, end?: number): string {
+      const out = slice.call(this, start, end)
+      visits += out.length
+      return out
+    } as typeof String.prototype.slice
+    String.prototype.indexOf = function (this: string, needle: string, from?: number): number {
+      const at = indexOf.call(this, needle, from)
+      visits += scanned(this, at, needle, from ?? 0)
+      return at
+    } as typeof String.prototype.indexOf
+    String.prototype.includes = function (this: string, needle: string, from?: number): boolean {
+      const at = indexOf.call(this, needle, from)
+      visits += scanned(this, at, needle, from ?? 0)
+      return includes.call(this, needle, from)
+    } as typeof String.prototype.includes
+    String.prototype.replaceAll = function (
+      this: string,
+      searchValue: string | RegExp,
+      replaceValue: string | ((substring: string, ...args: string[]) => string),
+    ): string {
+      const out = replaceAll.call(this, searchValue as never, replaceValue as never)
+      visits += this.length + out.length
+      return out
+    } as typeof String.prototype.replaceAll
+    String.prototype.split = function (
+      this: string,
+      separator?: string | RegExp,
+      limit?: number,
+    ): string[] {
+      const out = split.call(this, separator as never, limit)
+      visits += this.length + out.length
+      return out
+    } as typeof String.prototype.split
+    String.prototype.trim = function (this: string): string {
+      visits += this.length
+      return trim.call(this)
+    } as typeof String.prototype.trim
+    String.prototype.repeat = function (this: string, count: number): string {
+      const out = repeat.call(this, count)
+      visits += out.length
+      return out
+    } as typeof String.prototype.repeat
+
+    try {
+      const target = new String(line)
+      const tracked = new Proxy(target, {
+        get(object, property, receiver) {
+          if (property === "length") return object.length
+          if (typeof property === "string" && /^\d+$/.test(property)) {
+            visits++
+            return object[Number(property)]
+          }
+          const value = Reflect.get(object, property, receiver)
+          return typeof value === "function" ? value.bind(object) : value
+        },
+      })
+      wikilinksShown(tracked as unknown as string)
+      return visits
+    } finally {
+      String.prototype.charCodeAt = charCodeAt
+      String.prototype.slice = slice
+      String.prototype.indexOf = indexOf
+      String.prototype.includes = includes
+      String.prototype.replaceAll = replaceAll
+      String.prototype.split = split
+      String.prototype.trim = trim
+      String.prototype.repeat = repeat
+    }
+  }
+
+  test("does a linear amount of work on a line built to be slow", () => {
     const shapes = [
       (n: number) => "[[".repeat(n),
       (n: number) => "[[a".repeat(n),
@@ -104,18 +202,13 @@ describe("arbitrary lines", () => {
       (n: number) => "![[a]]".repeat(n),
     ]
     for (const shape of shapes) {
-      const time = (n: number): number => {
-        const text = shape(n)
-        const started = performance.now()
-        for (let round = 0; round < 3; round++) wikilinksShown(text)
-        return performance.now() - started
-      }
-      time(5_000)
-      const small = Math.max(time(20_000), 1)
-      const large = time(160_000)
-      // Eight times the text: linear work is about eight times the time, and
-      // quadratic work would be sixty-four.
-      expect(large / small).toBeLessThan(30)
+      const small = workOf(shape(20_000))
+      const large = workOf(shape(160_000))
+      // Eight times the text: linear work is about eight times the visits,
+      // and quadratic work would be sixty-four. Counted visits do not move
+      // with machine load.
+      expect(small).toBeGreaterThan(0)
+      expect(large).toBeLessThan(small * 12)
     }
   })
 })

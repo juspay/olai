@@ -25,6 +25,7 @@ import { type NodeAgents } from "@olai/format"
 import { readingOf, setOf } from "@olai/format/testlib"
 
 import { SESSION_TYPE } from "../kinds.ts"
+import { failureFactsOfRow, startFailureLines } from "../browser/chat/start-failure.ts"
 import { joined, roster } from "./agents.ts"
 
 const AGENTS: NodeAgents = [
@@ -115,6 +116,28 @@ test("two node sessions are live at once, each with its own standing and questio
   expect(rows.map((row) => [row.standing, row.waiting])).toEqual([
     ["working", 0],
     ["needs-you", 2],
+  ])
+})
+
+test("a failed start and its held message travel on the roster row", () => {
+  const REASON = "the agent's program could not be downloaded"
+  const live = new Map([
+    ["odu", {
+      status: "gone" as const,
+      asking: 0,
+      failedStart: true,
+      trouble: REASON,
+      heldMessages: 1,
+    }],
+  ])
+  const row = joined(AGENTS, [], live)[1]!
+  expect(row.failedStart).toBe(true)
+  expect(row.trouble).toBe(REASON)
+  expect(row.heldMessages).toBe(1)
+  expect(row.standing).toBe("unbound")
+  expect(startFailureLines(failureFactsOfRow(row), "unbound")).toEqual([
+    `The chat didn't start: ${REASON}. Start an agent to try again.`,
+    "A message is waiting to be sent to it.",
   ])
 })
 

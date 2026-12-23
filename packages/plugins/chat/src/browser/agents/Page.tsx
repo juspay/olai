@@ -7,6 +7,8 @@ import { runAsync } from "@olai/web/client/run.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
 import { type Chat } from "../chat/state.ts"
+import { StartFailureNotice } from "../chat/StartFailure.tsx"
+import { failedStartOf, failureFactsOfRow } from "../chat/start-failure.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
 import { AroundRows } from "../chat/Around.tsx"
 import { draftKeyOf, keepMessage } from "../chat/message-draft.ts"
@@ -246,6 +248,7 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
 function PlainComposer(props: { readonly node: string; readonly page: PageSession }) {
   const pane = usePane()
   const agents = useAgents()
+  const failure = () => failureFactsOfRow(agents.at(props.node))
   /** WHAT THE BOX IS ABOUT, and its own equality: the answer is an object and
    *  the page's reading hands back a fresh one on every frame of the outline,
    *  so a memo over it stops nothing by default — the box's name, its note and
@@ -266,8 +269,10 @@ function PlainComposer(props: { readonly node: string; readonly page: PageSessio
   // what reaches the page's bottom and clears the bars is the band it stands in.
   return <Show when={metadata()}>{node =>
     <div class={FOOT}>
+      <StartFailureNotice state={failure} where="unbound" class="border-t border-rule px-3 pt-2" />
       <AskBox name={node().title} draft={props.page.draft} setDraft={props.page.setDraft}
-        starting={props.page.starting} failure={props.page.failure}
+        starting={props.page.starting}
+        failure={() => failedStartOf(failure()) === null ? props.page.failure() : null}
         send={engine => void props.page.start(engine)}
         fixed={agents.at(props.node)?.engine}
         note={<>Sending starts an agent here · Memory: {memoryOf(node())}</>}

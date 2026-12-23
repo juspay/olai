@@ -448,17 +448,27 @@ export const joined = (
     const heard = agent.session === null
       ? undefined
       : overheard.find((row) => row.agent === agent.engine && row.session === agent.session)
+    const running = live.get(agent.id)
     return {
       ...agent,
-      standing: standingOf(agent, live.get(agent.id)),
-      ...(live.get(agent.id)?.since === undefined ? {} : { since: live.get(agent.id)!.since }),
+      standing: standingOf(agent, running),
+      ...(running?.since === undefined ? {} : { since: running.since }),
       // A PASS'S OWN QUESTION IS NOT SOMEBODY'S TO ANSWER, so it is not counted
       // here — and this one line is the whole of what keeps a sleep from waking a
       // person. The four faces that alert (the chime, the OS notification, the
       // badge and the count beside Chats) all derive from this count or from the
       // standing below, which is why nothing else had to learn about the mark.
-      waiting: live.get(agent.id)?.sleep === true ? 0 : live.get(agent.id)?.asking ?? 0,
-      ...(live.get(agent.id)?.unopened === true ? { unopened: true } : {}),
+      waiting: running?.sleep === true ? 0 : running?.asking ?? 0,
+      ...(running?.unopened === true ? { unopened: true } : {}),
+      ...(running?.failedStart === true
+        ? {
+          failedStart: true,
+          ...(running.trouble == null ? {} : { trouble: running.trouble }),
+          ...(running.heldMessages !== undefined && running.heldMessages > 0
+            ? { heldMessages: running.heldMessages }
+            : {}),
+        }
+        : {}),
       // The one fact olai writes back that a face draws, `null`-on-the-wire
       // where the record carries an absent key: the wire is a decoded value a
       // browser reads per frame, and an optional key there would be one more

@@ -81,6 +81,8 @@ import { useConversationUI } from "./ui.tsx"
 import { railOf, sameRail } from "./rail.ts"
 import { createPrevious } from "./previous.ts"
 import { Refusal } from "./Refusal.tsx"
+import { StartFailureNotice } from "./StartFailure.tsx"
+import { failedStartOf } from "./start-failure.ts"
 import { Row } from "./Row.tsx"
 import { facedAt } from "./speakers.ts"
 import type { Faced } from "./Speaker.tsx"
@@ -649,7 +651,8 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
           )}
         </Show>
 
-        <Show when={props.chat.state().trouble}>
+        <StartFailureNotice state={() => props.chat.state()} where="bound" class="mt-2" />
+        <Show when={failedStartOf(props.chat.state()) === null && props.chat.state().trouble}>
           {(trouble) => (
             <p class="mt-2 text-label text-alarm" data-testid={TESTID.chatTrouble}>
               {trouble()}

@@ -1632,6 +1632,25 @@ export const ChatState = Schema.Struct({
    *  failed, an agent that died mid-turn. `null` once a turn succeeds. */
   trouble: Schema.NullOr(Schema.String),
   /**
+   * WHETHER {@link trouble} IS A CHAT THAT DID NOT START, rather than a turn
+   * that later went wrong.
+   *
+   * A start that failed leaves the seat alive (its credential and any held
+   * delivery stay on it), and every reader of that chat must say so when they
+   * open it — including a reader that arrives after the failure, through the
+   * kept reading of a bound pair or the unbound node's reading. The flag is
+   * cleared when a conversation actually enters ({@link ChatState.session}),
+   * so a later successful start removes the notice.
+   */
+  failedStart: Schema.Boolean,
+  /**
+   * HOW MANY PLUGIN MESSAGES THE SCHEDULER IS HOLDING FOR THIS CHAT because a
+   * start that would have opened it failed. Read beside {@link failedStart}
+   * for the second line of the notice — the body has not been sent and is not
+   * going to be until the chat opens.
+   */
+  heldMessages: Schema.Int,
+  /**
    * THE AGENT BEING DOWNLOADED OR CHECKED before a conversation opens on it,
    * or `null`: which agent, and its {@link FetchStep}. Set while the panel
    * waits on `Harnesses.ensure`. A failure clears it and lands on
@@ -1761,6 +1780,8 @@ export const CHAT_OFF: ChatState = {
   asking: 0,
   watching: [],
   trouble: null,
+  failedStart: false,
+  heldMessages: 0,
   fetching: null,
   // NO PASS IS RUNNING: a page that has not been told anything is not watching
   // a machine turn, and the panel that would start one is on the server.
