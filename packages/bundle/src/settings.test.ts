@@ -67,22 +67,26 @@ test("the audit refuses numeric and nullable fields without a string spelling", 
  * THE WHOLE STANDING RESERVATION SET, exactly — the words no agent face may
  * write, whatever row is composed: a person's enablement choice, a person's
  * approval of code that runs, the key that says WHICH conversation an item
- * is having, and a standing instruction's switch and run record.
+ * is having, the mark that holds a conversation to reading, and a standing
+ * instruction's switch and run record.
  *
  * Chat's is spelled as a literal in its policy module, because that module is
  * in the host's permanent entry closure and may import nothing; the word is
  * held against the assembled vocabulary below rather than against a second
  * copy of the literal.
  */
-test("the agent write reservation set is enablement, definition approval, a chat's seat and a standing instruction's switch and record", async () => {
+test("the agent write reservation set is enablement, definition approval, a chat's seat and read-only mark, and a standing instruction's switch and record", async () => {
   const { WRITE_RESERVATIONS } = await import("./policy.ts")
   expect(WRITE_RESERVATIONS.map(({ key, file }) => ({ key, file })).sort((a, b) => a.key.localeCompare(b.key))).toEqual([
     { key: "approved", file: undefined }, { key: "chat-agent-session", file: undefined },
+    { key: "chat-read-only", file: undefined },
     { key: "on", file: "settings.olai" },
     { key: "standing-on", file: undefined }, { key: "standing-ran", file: undefined }, { key: "standing-run", file: undefined },
   ])
   const declared = [...(await Effect.runPromise(declaredKinds)).keys()]
   expect(declared).toContain("chat-agent-session")
+  // The read-only mark the policy reserves is the word chat's kind claims.
+  expect(declared).toContain("chat-read-only")
   // Each standing key the policy reserves is the word its kind claims.
   for (const key of ["standing-on", "standing-ran", "standing-run"]) expect(declared).toContain(key)
   // ...AND `chat-opens` IS NOT A DECLARED KIND ANY MORE: the switch is gone,

@@ -62,4 +62,17 @@ const SESSION_TYPE = "chat-agent-session"
 export const SEATS =
   "it is what ties a conversation to a node or a note, and that is a person's own gesture"
 
-export const writeReservations = [{ key: SESSION_TYPE, says: SEATS }]
+/**
+ * ...AND THE MARK THAT A CONVERSATION CHANGES NOTHING, for the same reason one
+ * key over. A read-only chat is held to reading by `chat-read-only` on its
+ * item, and an agent on any door that could remove it would lift the limit a
+ * plugin opened that chat under: the next turn of that chat, olai's own
+ * unattended ones included, could change anything. The per-session ticket
+ * refuses it to chat's own sessions with this same clause (`./server.ts`);
+ * this is the standing half, for every other agent face.
+ */
+const READ_ONLY_TYPE = "chat-read-only"
+export const RESTRICTION =
+  "it is what makes this conversation one whose changes are yours to start, so a session that rewrote it would be lifting its own restriction"
+
+export const writeReservations = [{ key: SESSION_TYPE, says: SEATS }, { key: READ_ONLY_TYPE, says: RESTRICTION }]

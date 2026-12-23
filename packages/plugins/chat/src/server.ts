@@ -136,7 +136,7 @@ import { kinds } from "./kinds.ts"
 // below carries, and the one the STANDING reservation on that key spends
 // (`./policy.ts`, enforced at every agent face whether or not this row is
 // composed). One word, one answer.
-import { SEATS } from "./policy.ts"
+import { RESTRICTION, SEATS } from "./policy.ts"
 import { roster as agentsRoster, type RosterReading } from "./server/agents.ts"
 import { closeAgent, type Binding, NO_SLEEP_ON_A_NOTE, restricted, retie, setSleeping, startAgentSession } from "./server/binding.ts"
 import { restrictionIn } from "./binding.ts"
@@ -209,18 +209,15 @@ const MEMO =
 const SLEEPING_MARK =
   "it is whether olai may tidy this chat on its own, which is a person's choice at the chat's own controls"
 
-/**
- * ...AND WHY IT MAY NOT TAKE ITS OWN RESTRICTION OFF, which is the fourth.
- *
- * A read-only conversation is one a plugin opened to READ something and report
- * on it (`@olai/plugin-api`'s `Conversations.open`), and the key saying so is
- * what every door on this session is judged against. A session that could
- * rewrite it would be a restricted chat deciding it is not one — and because
- * the key is on the ITEM, it would stay unrestricted for every later start
- * too.
- */
-const RESTRICTION =
-  "it is what makes this conversation one whose changes are yours to start, so a session that rewrote it would be lifting its own restriction"
+// ...AND WHY IT MAY NOT TAKE ITS OWN RESTRICTION OFF, which is the fourth:
+// `RESTRICTION`, from `./policy.ts`. A read-only conversation is one a plugin
+// opened to READ something and report on it (`@olai/plugin-api`'s
+// `Conversations.open`), and the key saying so is what every door on this
+// session is judged against. A session that could rewrite it would be a
+// restricted chat deciding it is not one — and because the key is on the
+// ITEM, it would stay unrestricted for every later start too. The policy
+// reserves the default key for every agent face; the ticket adds the keys this
+// vault declares the kind on.
 
 export default definePlugin({
   name,
