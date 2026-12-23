@@ -3076,8 +3076,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // on. Overtaken by a later gesture while it waited, it gives its
             // copy back and opens nothing ({@link gesture}).
             const claim = claimed(row, yield* restore(readiedOr(row)))
-            if (advancesGesture && gesture !== mine) return yield* claim.release
-            return yield* restore(changeSession(usingReady(row, opens, claim.take), completed)).pipe(
+            if (gesture !== mine) return yield* claim.release
+            return yield* restore(changeSession(usingReady(row, opens, claim.take), completed, mine)).pipe(
               Effect.ensuring(claim.release),
             )
           })
@@ -3995,8 +3995,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * agent answered while its own header says the agent is gone — the same
      * shape of lie this PR exists to end, one state later.
      *
-     * Three callers and one rule: the two verbs that open a conversation, and
-     * the process exiting on its own.
+     * ONE CALLER: the release of an open attempt whose open failed with
+     * something other than the agent's refusal ({@link attempt}). An agent
+     * that dies while a conversation is already open never reaches this — its
+     * process exit is a harness state frame, and `failedStart` stays false.
      */
     const wentAway = (why: string): void => {
       opened()
@@ -4164,9 +4166,11 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     const changeSession = (
       what: Effect.Effect<void, HarnessRefused | HarnessUnavailable>,
       completed?: Effect.Effect<void, OpFailure>,
+      gestureAt?: number,
     ): Effect.Effect<void, OpFailure> =>
       switching.withPermit(
         Effect.gen(function*() {
+          if (gestureAt !== undefined && gesture !== gestureAt) return
           if (conversation?.busySince != null) {
             return yield* new BusyFailure({
               reason: "a turn is running; cancel it before switching conversations",
@@ -4387,15 +4391,16 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           return at !== null && at.row.id === agentId && at.harness.alive()
             ? Effect.gen(function*() {
               // A person's own pick supersedes a download in flight; an
-              // automatic open does not.
-              if (advancesGesture) gesture += 1
+              // automatic open does not advance the counter, and still yields
+              // to a person's later gesture before it opens.
+              const mine = advancesGesture ? ++gesture : gesture
               yield* changeSession(Effect.suspend(() => {
                 attempting = id
                 return Effect.tryPromise({
                   try: () => at.harness.loadSession(id),
                   catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
                 })
-              }))
+              }), undefined, mine)
             })
             : openWith(agentId, { kind: "resume", id }, undefined, advancesGesture)
         }),

@@ -11,13 +11,12 @@
  * the second half of the same fact — the message is still on the seat.
  */
 import { type Accessor, createMemo, For, Show } from "solid-js"
-import type { ChatState } from "olai-plugin-chat/wire"
 import { TESTID } from "../../testids.ts"
-import { startFailureLines } from "./start-failure.ts"
+import { type StartFailureFacts, startFailureLines } from "./start-failure.ts"
 
 
 export function StartFailureNotice(props: {
-  readonly state: Accessor<ChatState>
+  readonly state: Accessor<StartFailureFacts>
   readonly where: "bound" | "unbound"
   readonly class?: string
 }) {

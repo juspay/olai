@@ -9,10 +9,13 @@ import { QUEUES } from "@kolu/acp-client/testlib"
 import type { Installed } from "./agents/roster.ts"
 import { seated } from "./agents/roster.testlib.ts"
 import { startFailureLines } from "./browser/chat/start-failure.ts"
+import { makePanel } from "./chat.ts"
+import { volatile } from "./memory.ts"
 import { make, type ReadingObserver } from "./scoped.ts"
 import { agentIn, type ChatState } from "./wire.ts"
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "doorbell-agent.ts")
+const LIFECYCLE = join(import.meta.dirname, "fixtures", "lifecycle-agent.ts")
 const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect)
 
 const until = async (what: string, ready: () => boolean, ms = 8_000): Promise<void> => {
@@ -40,6 +43,7 @@ const bench = async (options: {
     id: string,
     progress: (step: unknown) => void,
   ) => Effect.Effect<{ readonly row: Installed; readonly version: string | null }, string>
+  readonly onConversationState?: (state: ChatState) => void
 } = {}) => {
   const cwd = mkdtempSync(join(tmpdir(), "olai-start-faults-"))
   let node: NodeAgent = options.node ?? {
@@ -71,6 +75,7 @@ const bench = async (options: {
     },
     onState: () => {},
     onTranscript: () => {},
+    onConversationState: state => options.onConversationState?.(state),
   }))
   await run(chat.start)
   return {
@@ -86,6 +91,264 @@ const bench = async (options: {
 
 const countBody = (chat: Awaited<ReturnType<typeof bench>>["chat"], body: string): number =>
   [...chat.entries().values()].filter(row => row.kind === "user" && row.text.includes(body)).length
+
+test("an automatic delivery's download, overtaken by a person, opens nothing", async () => {
+  const alphaStarted = await run(Deferred.make<void>())
+  const alphaDone = await run(Deferred.make<void>())
+  const betaReady = await run(Deferred.make<void>())
+  const states: Array<ChatState> = []
+  const it = await bench({
+    onConversationState: state => { states.push(state) },
+    prepare: id => id === "alpha"
+      ? Effect.gen(function*() {
+        yield* Deferred.succeed(alphaStarted, undefined)
+        yield* Deferred.await(alphaDone)
+        return { row: installed(id), version: "1.0" }
+      })
+      : id === "beta"
+      ? Effect.gen(function*() {
+        yield* Deferred.succeed(betaReady, undefined)
+        return { row: installed(id), version: null }
+      })
+      : Effect.succeed({ row: installed(id), version: null }),
+  })
+  const { chat } = it
+  try {
+    const automatic = Effect.runFork(
+      chat.doorFor("kolu").deliver({ agent: "alpha", session: "stored" }, () => "automatic body"),
+    )
+    await run(Deferred.await(alphaStarted))
+    const starting = Effect.runFork(chat.startAgentSession("one", "beta"))
+    await run(Deferred.await(betaReady))
+    await run(Deferred.succeed(alphaDone, undefined))
+    await run(Fiber.join(automatic))
+    const result = await run(Fiber.join(starting))
+    expect(result?.agent).toBe("beta")
+    expect(agentIn(chat.state())?.id).toBe("beta")
+    const opened = states.filter(state => state.session !== null).map(state => agentIn(state)?.id)
+    expect(opened).not.toContain("alpha")
+    expect(opened).toContain("beta")
+  } finally {
+    await run(Deferred.succeed(alphaDone, undefined))
+    await it.close()
+  }
+})
+
+test("an automatic page reading's download, overtaken by a person, opens nothing", async () => {
+  const alphaStarted = await run(Deferred.make<void>())
+  const alphaDone = await run(Deferred.make<void>())
+  const betaReady = await run(Deferred.make<void>())
+  const states: Array<ChatState> = []
+  const it = await bench({
+    onConversationState: state => { states.push(state) },
+    prepare: id => id === "alpha"
+      ? Effect.gen(function*() {
+        yield* Deferred.succeed(alphaStarted, undefined)
+        yield* Deferred.await(alphaDone)
+        return { row: installed(id), version: "1.0" }
+      })
+      : id === "beta"
+      ? Effect.gen(function*() {
+        yield* Deferred.succeed(betaReady, undefined)
+        return { row: installed(id), version: null }
+      })
+      : Effect.succeed({ row: installed(id), version: null }),
+  })
+  const { chat } = it
+  const scope = Scope.makeUnsafe()
+  try {
+    const reading = Effect.runFork(chat.reading(
+      { agent: "alpha", session: "stored", current: true },
+      { state: () => {}, transcript: () => {} },
+    ).pipe(Effect.provideService(Scope.Scope, scope)))
+    await run(Deferred.await(alphaStarted))
+    const starting = Effect.runFork(chat.startAgentSession("one", "beta"))
+    await run(Deferred.await(betaReady))
+    await run(Deferred.succeed(alphaDone, undefined))
+    await run(Fiber.join(reading))
+    const result = await run(Fiber.join(starting))
+    expect(result?.agent).toBe("beta")
+    expect(agentIn(chat.state())?.id).toBe("beta")
+    const opened = states.filter(state => state.session !== null).map(state => agentIn(state)?.id)
+    expect(opened).not.toContain("alpha")
+    expect(opened).toContain("beta")
+  } finally {
+    await run(Deferred.succeed(alphaDone, undefined))
+    await run(Scope.close(scope, Exit.void))
+    await it.close()
+  }
+})
+
+test("an automatic live-harness loadSession, overtaken by a person, opens nothing", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "olai-start-faults-"))
+  const holdLoad: Installed = {
+    ...installed("alpha"),
+    adapter: { command: process.execPath, args: [FIXTURE, "--hold-load"] },
+  }
+  const panel = await run(makePanel({
+    roster: () => [seated(holdLoad), seated(installed("beta"))],
+    cwd,
+    tools: () => null,
+    memory: volatile(),
+    onState: () => {},
+    onTranscript: () => {},
+  }))
+  try {
+    await run(panel.chooseAgent("alpha"))
+    expect(agentIn(panel.state())?.id).toBe("alpha")
+    const held = Effect.runFork(panel.loadSession("alpha", "held"))
+    await until("the held load to be in flight", () => panel.state().status === "booting")
+    const automatic = Effect.runFork(panel.loadSession("alpha", "other", false))
+    await run(Effect.sleep("30 millis"))
+    const starting = Effect.runFork(panel.newSession("beta"))
+    await run(Effect.sleep("30 millis"))
+    await run(Fiber.interrupt(held))
+    await run(Fiber.join(starting).pipe(Effect.timeout("5 seconds")))
+    expect(agentIn(panel.state())?.id).toBe("beta")
+    expect(panel.state().session?.id).not.toBe("held")
+    await run(Fiber.interrupt(automatic))
+  } finally {
+    await run(panel.stop)
+    rmSync(cwd, { recursive: true, force: true })
+  }
+})
+
+test("a reading of an unbound node holds a seat until its scope closes", async () => {
+  let prepares = 0
+  const it = await bench({
+    node: {
+      kind: "node", id: "one", file: "Work.olai", title: "one",
+      engine: "alpha", session: null, memory: 2,
+    },
+    prepare: id => {
+      prepares += 1
+      return Effect.succeed({ row: installed(id), version: null })
+    },
+  })
+  const { chat } = it
+  const scope = Scope.makeUnsafe()
+  try {
+    const panel = await run(chat.reading({ node: "one" }, {
+      state: () => {},
+      transcript: () => {},
+    }).pipe(Effect.provideService(Scope.Scope, scope)))
+    expect(panel).not.toBeNull()
+    expect(prepares).toBe(0)
+    expect(it.tickets()).toBe(1)
+    expect(it.returned()).toBe(0)
+    expect(chat.live().has("one")).toBe(true)
+    await run(Scope.close(scope, Exit.void))
+    await until("the unbound reading's seat to close", () => it.returned() === 1)
+    expect(chat.live().has("one")).toBe(false)
+  } finally {
+    await run(Scope.close(scope, Exit.void))
+    await it.close()
+  }
+})
+
+test("a failed start keeps the held delivery, and a later start delivers it once", async () => {
+  const downloadStarted = await run(Deferred.make<void>())
+  const downloadDone = await run(Deferred.make<void>())
+  const REASON = "the chosen agent could not be downloaded"
+  let failing = true
+  const it = await bench({
+    prepare: id => id === "beta"
+      ? Effect.gen(function*() {
+        yield* Deferred.succeed(downloadStarted, undefined)
+        yield* Deferred.await(downloadDone)
+        if (failing) return yield* Effect.fail(REASON)
+        return { row: installed(id), version: "1.0" }
+      })
+      : Effect.succeed({ row: installed(id), version: null }),
+  })
+  const { chat } = it
+  const BODY = "held through a failed start"
+  try {
+    const outcome = run(Effect.result(chat.startAgentSession("one", "beta")))
+    await run(Deferred.await(downloadStarted))
+    await run(chat.doorFor("kolu").deliver({ agent: "alpha", session: "stored" }, () => BODY))
+    expect(chat.live().get("one")?.heldMessages).toBe(1)
+    await run(Deferred.succeed(downloadDone, undefined))
+    const failed = await outcome
+    expect(failed._tag).toBe("Failure")
+    expect(chat.state().failedStart).toBe(true)
+    expect(chat.state().heldMessages).toBe(1)
+    expect(countBody(chat, BODY)).toBe(0)
+
+    failing = false
+    const started = await run(chat.startAgentSession("one", "beta"))
+    expect(started?.agent).toBe("beta")
+    await until("the held body after the later start", () => countBody(chat, BODY) > 0)
+    expect(countBody(chat, BODY)).toBe(1)
+    expect(chat.state().heldMessages).toBe(0)
+  } finally {
+    await run(Deferred.succeed(downloadDone, undefined))
+    await it.close()
+  }
+})
+
+test("a delivery held behind a superseded start reaches the second gesture's chat once", async () => {
+  const downloadStarted = await run(Deferred.make<void>())
+  const downloadDone = await run(Deferred.make<void>())
+  const it = await bench({
+    prepare: id => id === "beta"
+      ? Effect.gen(function*() {
+        yield* Deferred.succeed(downloadStarted, undefined)
+        yield* Deferred.await(downloadDone)
+        return { row: installed(id), version: "1.0" }
+      })
+      : Effect.succeed({ row: installed(id), version: null }),
+  })
+  const { chat } = it
+  const BODY = "held behind the superseded start"
+  try {
+    const first = Effect.runFork(chat.startAgentSession("one", "beta"))
+    await run(Deferred.await(downloadStarted))
+    const second = await run(chat.startAgentSession("one", "gamma"))
+    expect(second?.agent).toBe("gamma")
+    await run(chat.doorFor("kolu").deliver({ agent: "alpha", session: "stored" }, () => BODY))
+    expect(chat.state().heldMessages).toBe(1)
+    expect(countBody(chat, BODY)).toBe(0)
+    await run(Deferred.succeed(downloadDone, undefined))
+    expect(await run(Fiber.join(first))).toBeNull()
+    await until("the held body in the second chat", () => countBody(chat, BODY) > 0)
+    expect(countBody(chat, BODY)).toBe(1)
+    expect(chat.state().heldMessages).toBe(0)
+    expect(agentIn(chat.state())?.id).toBe("gamma")
+  } finally {
+    await run(Deferred.succeed(downloadDone, undefined))
+    await it.close()
+  }
+})
+
+test("an agent dying mid-conversation does not set failedStart", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "olai-start-faults-"))
+  const row: Installed = {
+    id: "opencode",
+    name: "opencode",
+    adapter: { command: process.execPath, args: [LIFECYCLE] },
+    leg: QUEUES,
+    prompt: { kind: "first-turn" },
+  }
+  const panel = await run(makePanel({
+    roster: () => [seated(row)],
+    cwd,
+    tools: () => null,
+    memory: volatile(),
+    onState: () => {},
+    onTranscript: () => {},
+  }))
+  try {
+    await run(panel.chooseAgent("opencode"))
+    expect(panel.state().session).not.toBeNull()
+    await run(Effect.result(panel.send("crash", [], [])))
+    await until("the crashed agent's gone state", () => panel.state().status === "gone")
+    expect(panel.state().failedStart).toBe(false)
+  } finally {
+    await run(panel.stop)
+    rmSync(cwd, { recursive: true, force: true })
+  }
+})
 
 test("a delivery during a person's download waits and lands in the chosen chat once", async () => {
   const downloadStarted = await run(Deferred.make<void>())

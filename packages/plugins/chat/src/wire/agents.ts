@@ -140,6 +140,10 @@ export const NodeAgentRow = Schema.Struct({
   standing: AgentStanding,
   /** A live node panel holds an opening refusal, even without a session id. */
   unopened: Schema.optionalKey(Schema.Boolean),
+  /** A failed start's reason and held count, for the unbound plain composer. */
+  failedStart: Schema.optionalKey(Schema.Boolean),
+  trouble: Schema.optionalKey(Schema.String),
+  heldMessages: Schema.optionalKey(Schema.Int),
   since: Schema.optionalKey(Schema.String),
   waiting: Schema.Int,
   /**

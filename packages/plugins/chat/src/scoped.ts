@@ -60,6 +60,10 @@ export interface LiveSession {
   readonly status: ReturnType<Panel["state"]>["status"]
   readonly asking: number
   readonly unopened?: boolean
+  /** A failed start's reason and held count, for the unbound plain composer. */
+  readonly failedStart?: boolean
+  readonly trouble?: string | null
+  readonly heldMessages?: number
   /**
    * THE TURN IN FLIGHT IS OLAI'S OWN — a pass over this node agent's own
    * memory, not anybody's question to answer ({@link
@@ -1093,6 +1097,28 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         }
       })
 
+    /** A start that was overtaken (or finished) flushes only the deliveries
+     *  waiting for its chat, never the wake holds for another pair. */
+    const flushAwaitingStart = (slot: NodeSlot): Effect.Effect<void> =>
+      Effect.gen(function*() {
+        const held = pending.get(slot.node)
+        if (held === undefined) return
+        const awaiting = held.filter(delivery => delivery.awaitingStart === true)
+        if (awaiting.length === 0) return
+        const state = slot.panel.state()
+        const agent = agentIn(state)?.id
+        const session = state.session?.id
+        if (agent === undefined || session === undefined) return
+        const keep = held.filter(delivery => delivery.awaitingStart !== true)
+        if (keep.length === 0) pending.delete(slot.node)
+        else pending.set(slot.node, keep)
+        publishHeld(slot.node)
+        for (const delivery of awaiting) {
+          yield* slot.panel.doorFor(delivery.plugin)
+            .deliver({ agent, session }, delivery.say, delivery.options)
+        }
+      })
+
     const ensureNode = (
       node: string,
       open: (panel: Panel) => Effect.Effect<void, OpFailure>,
@@ -1685,6 +1711,9 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           since: slot.since,
           asking: slot.state.asking,
           unopened: slot.state.unopened !== null,
+          failedStart: slot.state.failedStart,
+          trouble: slot.state.trouble,
+          heldMessages: slot.state.heldMessages,
           // ... AND WHOSE TURN IT IS, which is the one thing on this reading
           // that is about olai rather than about the agent.
           sleep: slot.state.sleep,
@@ -1799,6 +1828,8 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           }))
           : working(node, undefined, ({ slot }) => Effect.suspend(() => {
             slot.starting += 1
+            let overtaken = false
+            let opened = false
             // THE PROGRAM BEFORE THIS SEAT'S OWN PERMIT, for the reason the
             // panel takes its permits late (`./chat.ts`'s `using`): a download
             // is minutes, and `opening` is what this node's next gesture
@@ -1806,8 +1837,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             // node waited out the first agent's download. A readying that a
             // later gesture overtook opens nothing: the agent picked last is
             // the one this node talks to.
-            return Effect.flatMap(slot.panel.preparing(agent), (newest) => !newest ? Effect.succeed(null) :
-              slot.opening.withPermit(Effect.gen(function*() {
+            return Effect.flatMap(slot.panel.preparing(agent), (newest) => {
+              if (!newest) {
+                overtaken = true
+                return Effect.succeed(null)
+              }
+              return slot.opening.withPermit(Effect.gen(function*() {
               activate(slot)
               options.onConversationClosed?.(slot.state)
               // WHAT THIS FRESH START REPLACES — and it is not always a
@@ -1893,10 +1928,15 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
                 }
                 return yield* result.failure
               }
-              const session = slot.panel.state().session!
-              return { agent, session: session.id }
-            }))).pipe(Effect.ensuring(Effect.sync(() => {
+                const session = slot.panel.state().session!
+                opened = true
+                return { agent, session: session.id }
+              }))
+            }).pipe(Effect.ensuring(Effect.suspend(() => {
               slot.starting = Math.max(0, slot.starting - 1)
+              return slot.starting === 0 && (overtaken || opened)
+                ? flushAwaitingStart(slot)
+                : Effect.void
             })))
           })),
       // THE FOREGROUND PANEL'S, because that is whose open it would be: a

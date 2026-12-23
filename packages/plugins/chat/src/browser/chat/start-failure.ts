@@ -1,12 +1,24 @@
-import type { ChatState } from "olai-plugin-chat/wire"
+import type { ChatState, NodeAgentRow } from "olai-plugin-chat/wire"
+
+export type StartFailureFacts = Pick<ChatState, "failedStart" | "trouble" | "heldMessages">
 
 /** The reason a chat did not start, or `null` when the state is not that. */
 export const failedStartOf = (
-  state: Pick<ChatState, "failedStart" | "trouble">,
+  state: StartFailureFacts,
 ): string | null => state.failedStart && state.trouble !== null ? state.trouble : null
 
+/** The roster row carries the same three facts for an unbound node's composer,
+ *  already drawn there and with no reading of its own. */
+export const failureFactsOfRow = (
+  row: Pick<NodeAgentRow, "failedStart" | "trouble" | "heldMessages"> | undefined,
+): StartFailureFacts => ({
+  failedStart: row?.failedStart === true,
+  trouble: row?.trouble ?? null,
+  heldMessages: row?.heldMessages ?? 0,
+})
+
 export const startFailureLines = (
-  state: Pick<ChatState, "failedStart" | "trouble" | "heldMessages">,
+  state: StartFailureFacts,
   where: "bound" | "unbound",
 ): ReadonlyArray<string> => {
   const reason = failedStartOf(state)
