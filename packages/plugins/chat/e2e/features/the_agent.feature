@@ -1876,6 +1876,7 @@ Feature: Talking to a node agent
     And the node agent's fold is ready
     When I ask the agent "ask previews"
     Then the chat shows a question
+    And the transcript is scrolled to the newest line
     When I tab from "oak" to "birch" in the question
     And I press inside the preview of "birch" in two halves
     Then the question shows the preview of "birch", reading:
