@@ -1,4 +1,4 @@
-import { declarationsOf, textDeclaredAs } from "@olai/format"
+import { declarationsOf, isRegular, textDeclaredAs } from "@olai/format"
 import { readingOf, setOf } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
@@ -35,9 +35,10 @@ test("a vault reads each key under its kind with nothing declared", () => {
     "house.olai": `{"id":"bins","ord":"a0","title":"Put the bins out","custom":{"standing-when":"every week on monday at 07:00","standing-on":"kitchen-laptop"}}`,
   })).derived
   const declarations = declarationsOf(derived, ownKinds)
-  const node = derived.byId.get("bins")!.node as Parameters<typeof textDeclaredAs>[1]
-  expect(textDeclaredAs(declarations, node, WHEN_KEY)).toBe("every week on monday at 07:00")
-  expect(textDeclaredAs(declarations, node, ON_KEY)).toBe("kitchen-laptop")
+  const located = derived.byId.get("bins")
+  if (located === undefined || !isRegular(located)) throw new Error("the row did not read as a regular row")
+  expect(textDeclaredAs(declarations, located.node, WHEN_KEY)).toBe("every week on monday at 07:00")
+  expect(textDeclaredAs(declarations, located.node, ON_KEY)).toBe("kitchen-laptop")
 })
 
 test("the policy reserves exactly the three keys olai and a person write, each with its own clause", () => {

@@ -9,12 +9,12 @@ A standing instruction is a row of an outline that says what to do and when. Thi
 | `standing-ran` | the time it last ran |
 | `standing-run` | on a row a run leaves: `running`, `done`, `failed` or `skipped` |
 
-olai does not run an instruction yet.[^now]
+Press **Turn on** in the row's `•••` menu to switch it on for this computer, and **Pause** to switch it off. A chip beside the row's title says how it stands, such as `On · next Mon 08:00`. olai does not run an instruction yet.[^now]
 
 ## Who may write each property
 
 Anyone may write `standing-when`, agents included. An agent's write of `standing-on`, `standing-ran` or `standing-run` is refused, with a sentence saying who writes that key.[^fence]
 
-[^now]: The plugin teaches olai the four properties and nothing more. A value of `standing-when` that is none of the four rules is kept as you wrote it.
+[^now]: Pressing **Turn on** gives the row a chat of its own that can read your notes and change nothing, then writes `standing-on` and `standing-ran`. A value of `standing-when` that is none of the four rules is kept as you wrote it, and the chip says `Not a time olai knows`.
 
 [^fence]: `standing-on` is written by a person's press on the row. `standing-ran` and `standing-run` are written by olai's own run. The refusal applies to writes through olai; an agent with file tools of its own on the same computer is outside it.
