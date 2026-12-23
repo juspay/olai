@@ -89,8 +89,8 @@ export default definePlugin({
       }
       return { engines: [...(door?.engines() ?? [])], instructions: runner.instructions().map((one) => entryOf(one, at)) }
     }
-    /** Set as the activation closes: the surface was withdrawn before the
-     *  run in hand is released, and its cell is not written again. */
+    /** Set just before the surface is withdrawn, by the finalizer registered
+     *  beside it: from then on its cell is not written again. */
     let closed = false
     const paint = (): void => {
       if (closed) return
@@ -142,7 +142,7 @@ export default definePlugin({
      *  could claim it: registered before the fibers are forked, so it runs
      *  after they have stopped, while the directory is still here. Where its
      *  write cannot land, the next activation's first reading repairs it. */
-    yield* Effect.addFinalizer(() => Effect.andThen(Effect.sync(() => { closed = true }), runner.stop))
+    yield* Effect.addFinalizer(() => runner.stop)
 
     const follow = followInstructions()
     yield* vault.revision((revision: Revision) => Effect.sync(() => {
@@ -189,5 +189,9 @@ export default definePlugin({
         paint()
       },
     })
+    /** THE HOLD ON THE CELL ENDS WITH THE SURFACE: registered right after it,
+     *  so it runs just before the surface is withdrawn, while the timer, the
+     *  followers and the revision listener may still be running. */
+    yield* Effect.addFinalizer(() => Effect.sync(() => { closed = true }))
   }),
 })
