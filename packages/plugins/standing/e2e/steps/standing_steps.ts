@@ -5,15 +5,19 @@
  * The stand-in agent plays a run from files in the served directory
  * (`packages/tests/agent/scripted-acp.ts`'s standing branch): the report it
  * gives, calls it also tries, a hold, and a line per run so a step can count
- * them. A time is made due the way a person would: by writing the
- * instruction's `standing-ran` back to an earlier midnight in the file, under
- * `every day at 00:00`.
+ * them.
+ *
+ * NO STEP DEPENDS ON THE HOUR IT RUNS AT. A scenario writes its rule from the
+ * clock, half a day from now, so the latest time is always hours past and the
+ * next always hours ahead; a time is made due the way a person would, by
+ * writing the instruction's `standing-ran` back by whole days from the latest
+ * time; and a row's date is checked to lie inside the scenario's own span.
  */
 import * as assert from "node:assert";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stampOf } from "@olai/format";
-import { Given, Then, When } from "@olai/tests/harness/runner.ts";
+import { Before, Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { attr, HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
@@ -42,14 +46,28 @@ const withProps = (row: Row, props: Record<string, string | null>): Row => {
   return { ...row, custom };
 };
 
-/** Midnight on this computer, `days` days ago. */
-const midnightAgo = (days: number): Date => {
-  const at = new Date();
-  at.setHours(0, 0, 0, 0);
-  at.setDate(at.getDate() - days);
-  return at;
+/** THE SCENARIO'S OWN CLOCK: when it started, and the instant its rule next
+ *  runs, half a day after the rule was written. */
+const clocks = new WeakMap<OlaiWorld, { readonly start: number; next?: Date }>();
+Before({ tags: "@scratch:standing" }, function (this: OlaiWorld) {
+  clocks.set(this, { start: Date.now() });
+});
+const clockOf = (world: OlaiWorld) => {
+  const held = clocks.get(world);
+  assert.ok(held !== undefined, "this scenario is not tagged @scratch:standing");
+  return held;
 };
-const today = (): string => stampOf(new Date()).slice(0, 10);
+const nextOf = (world: OlaiWorld): Date => {
+  const next = clockOf(world).next;
+  assert.ok(next !== undefined, "no rule was written half a day from now in this scenario");
+  return next;
+};
+const pad = (value: number): string => String(value).padStart(2, "0");
+const daysBefore = (at: Date, days: number): Date => {
+  const moved = new Date(at);
+  moved.setDate(moved.getDate() - days);
+  return moved;
+};
 
 /** The rows a run left under an instruction, newest first: its children that
  *  carry `standing-run`, in sibling order. */
@@ -74,10 +92,25 @@ Given("{string} in {string} is switched on for the computer {string}", function 
   rewrite(this, file, id, (row) => withProps(row, { "standing-on": machine }));
 });
 
-/** THE TIME MADE DUE: the cursor written back to a midnight before today, so
- *  `every day at 00:00` has today's midnight to run, late. */
-When("I write in {string} that {string} last ran {int} day(s) ago", function (this: OlaiWorld, file: string, id: string, days: number) {
-  rewrite(this, file, id, (row) => withProps(row, { "standing-ran": stampOf(midnightAgo(days)) }));
+/** THE RULE, FROM THE CLOCK: `every day at` the wall time half a day from
+ *  now, so its latest time is about twelve hours past and its next about
+ *  twelve hours ahead, whatever the hour the scenario runs at. */
+Given("{string} in {string} runs every day half a day from now", function (this: OlaiWorld, id: string, file: string) {
+  const next = new Date(Date.now() + 12 * 3_600_000);
+  next.setSeconds(0, 0);
+  clockOf(this).next = next;
+  rewrite(this, file, id, (row) => withProps(row, { "standing-when": `every day at ${pad(next.getHours())}:${pad(next.getMinutes())}` }));
+});
+
+/** THE TIME MADE DUE: the cursor written back by whole days from the latest
+ *  time, so that time runs, late, and the days between were missed. */
+When("I write in {string} that {string} last ran {int} day(s) before its latest time", function (this: OlaiWorld, file: string, id: string, days: number) {
+  const latest = daysBefore(nextOf(this), 1);
+  rewrite(this, file, id, (row) => withProps(row, { "standing-ran": stampOf(daysBefore(latest, days)) }));
+});
+
+When("I remove {string} from {string} in {string} on disk", function (this: OlaiWorld, key: string, id: string, file: string) {
+  rewrite(this, file, id, (row) => withProps(row, { [key]: null }));
 });
 
 When("I retitle {string} in {string} to {string} on disk", function (this: OlaiWorld, id: string, file: string, title: string) {
@@ -135,15 +168,45 @@ Then("the newest run under {string} in {string} has a note saying {string}", fun
   assert.ok(note.includes(words), `the newest run's note does not say "${words}": ${JSON.stringify(note)}`);
 });
 
-Then("the newest run under {string} in {string} is a to-do dated today", function (this: OlaiWorld, id: string, file: string) {
+/** A DATE INSIDE THE SCENARIO: between its start and this check. A stamp
+ *  keeps whole seconds, so the start is read down to its second. */
+const datedWithin = (world: OlaiWorld, row: Row | undefined): void => {
+  const at = Date.parse(String(row?.["date"] ?? ""));
+  const start = Math.floor(clockOf(world).start / 1000) * 1000;
+  assert.ok(at >= start && at <= Date.now(), `the newest run is dated ${JSON.stringify(row?.["date"])}, outside this scenario`);
+};
+
+Then("the newest run under {string} in {string} is a to-do dated within this scenario", function (this: OlaiWorld, id: string, file: string) {
   const row = runsUnder(this, file, id)[0];
   assert.strictEqual(row?.["todo"], true, `the newest run is not a to-do: ${JSON.stringify(row)}`);
-  assert.strictEqual(String(row?.["date"] ?? "").slice(0, 10), today());
+  datedWithin(this, row);
 });
 
-Then("the newest run under {string} in {string} is dated today", function (this: OlaiWorld, id: string, file: string) {
-  const row = runsUnder(this, file, id)[0];
-  assert.strictEqual(String(row?.["date"] ?? "").slice(0, 10), today(), `the newest run is dated ${JSON.stringify(row?.["date"])}`);
+Then("the newest run under {string} in {string} is dated within this scenario", function (this: OlaiWorld, id: string, file: string) {
+  datedWithin(this, runsUnder(this, file, id)[0]);
+});
+
+/** The row's chat is on this agent (`chat-agent-session`'s engine). */
+Then("the row {string} in {string} has its chat on {string}", async function (this: OlaiWorld, id: string, file: string, engine: string) {
+  let seen: string | undefined;
+  await this.waitUntil(async () => {
+    seen = rowsOf(this, file).find((row) => row.id === id)?.custom?.["chat-agent-session"];
+    return seen?.split(":")[0] === engine;
+  }, `${id}'s chat to be on ${engine}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; its chat is ${JSON.stringify(seen)}`);
+  });
+});
+
+/** WHAT THE PAGE IN FRONT SAYS, read as a person reads it: the broken-file
+ *  page names the rule a value broke. */
+Then("the page in front says {string}", async function (this: OlaiWorld, words: string) {
+  let seen = "";
+  await this.waitUntil(async () => {
+    seen = await this.frontLane().innerText();
+    return seen.includes(words);
+  }, `the page in front to say ${words}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it says ${JSON.stringify(seen.slice(0, 400))}`);
+  });
 });
 
 /** A served file exactly as the fixture holds it. */
@@ -176,15 +239,33 @@ Then("the standing chip of {string} says {string}", async function (this: OlaiWo
   await chipSays(this, id, words);
 });
 
-/** ON, AND NEXT AT TOMORROW'S MIDNIGHT: what `every day at 00:00` says once
- *  switched on, on this computer's wall clock — and, after a failure, that
- *  its last run failed. */
-const atMidnight = (): string => `On · next ${WEEKDAY[midnightAgo(-1).getDay()]} 00:00`;
-Then("the standing chip of {string} says it runs next at midnight", async function (this: OlaiWorld, id: string) {
-  await chipSays(this, id, atMidnight());
+/** The chip's state (`data-state`), for a rule whose words the scenario did
+ *  not write from the clock. */
+Then("the standing chip of {string} is {word}", async function (this: OlaiWorld, id: string, state: string) {
+  const chip = chipOf(this, id);
+  let seen: string | null = null;
+  await this.waitUntil(async () => {
+    seen = await chip.isVisible() ? await chip.getAttribute("data-state") : null;
+    return seen === state;
+  }, `the standing chip of ${id} to be ${state}`, HYDRATION_TIMEOUT).catch((error: unknown) => {
+    throw new Error(`${String(error)}; it is ${JSON.stringify(seen)}`);
+  });
 });
-Then("the standing chip of {string} says it runs next at midnight and its last run failed", async function (this: OlaiWorld, id: string) {
-  await chipSays(this, id, `${atMidnight()} · last run failed`);
+
+/** ON, AND NEXT HALF A DAY FROM WHEN THE RULE WAS WRITTEN, on this
+ *  computer's wall clock — and, after a failure, that its last run failed. */
+const atNext = (world: OlaiWorld): string => {
+  const next = nextOf(world);
+  return `On · next ${WEEKDAY[next.getDay()]} ${pad(next.getHours())}:${pad(next.getMinutes())}`;
+};
+Then("the standing chip of {string} says it runs next half a day from now", async function (this: OlaiWorld, id: string) {
+  await chipSays(this, id, atNext(this));
+});
+Then("the standing chip of {string} says it runs next half a day from now and its last run failed", async function (this: OlaiWorld, id: string) {
+  await chipSays(this, id, `${atNext(this)} · last run failed`);
+});
+Then("the standing chip of {string} says it waits for {string}", async function (this: OlaiWorld, id: string, title: string) {
+  await chipSays(this, id, `Waiting for “${title}”`);
 });
 
 Then("the row {string} has no standing chip", async function (this: OlaiWorld, id: string) {
@@ -215,6 +296,10 @@ When("the standing agent ends its runs without a report", function (this: OlaiWo
 
 When("the standing agent also tries {string}", function (this: OlaiWorld, calls: string) {
   this.writeServed(".olai-standing-extra.json", calls);
+});
+
+When("the standing agent asks a question before it reports", function (this: OlaiWorld) {
+  this.writeServed(".olai-standing-ask", "");
 });
 
 When("the standing agent holds its next run", function (this: OlaiWorld) {

@@ -298,7 +298,7 @@ One outline and one note, for the Now page's features under `packages/plugins/no
 
 ## `standing/` — a garden and some chores, with one standing instruction
 
-One outline and one note, for the standing instructions' features under `packages/plugins/standing/e2e/`. `plants` is an instruction (`standing-when: every day at 00:00`) that starts off, with no chat; a scenario turns it on, then writes its `standing-ran` back to an earlier midnight to make a time due, as a person editing the file would. `pantry-list` and `chores` are ordinary rows a scenario makes into instructions. `pantry.md` is the note a run tries and fails to edit. Scenarios here are `@scratch:standing`, because olai, an agent and the scenario all write.
+One outline, one note and one declarations file, for the standing instructions' features under `packages/plugins/standing/e2e/`. `plants` is an instruction that starts off, with no chat. A scenario first writes its rule from the clock, half a day from now, then turns it on and writes its `standing-ran` back by whole days to make a time due, as a person editing the file would, so nothing depends on the hour it runs at. `pantry-list` and `chores` are ordinary rows a scenario makes into instructions. `pantry.md` is the note a run tries and fails to edit, and `_olai/Properties.olai` is where an agent tries to declare aliases. Scenarios here are `@scratch:standing`, because olai, an agent and the scenario all write.
 
 ## `now-plugin/` — a plugin the vault defines, with a list of its own on Now
 

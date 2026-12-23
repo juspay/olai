@@ -1811,8 +1811,9 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // the word "none" for a turn that ends without one, or "error" for a turn
   // that fails; with no file it reports that it read the row. Each run is one
   // line of `.olai-standing-runs`, so a scenario can count them; a held run
-  // waits for the release; and `.olai-standing-extra.json` names calls it
-  // also tries, the refused ones written to `.olai-standing-refused.json`.
+  // waits for the release; `.olai-standing-ask` makes it ask one question
+  // first and wait for the answer; and `.olai-standing-extra.json` names calls
+  // it also tries, the refused ones written to `.olai-standing-refused.json`.
   const standingRun = /^Standing run: (\S+)$/m.exec(text)
   if (standingRun) {
     const token = standingRun[1]!
@@ -1822,6 +1823,20 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     if (existsSync(`${cwd}/${MARKER.holdStanding}`)) {
       rmSync(`${cwd}/${MARKER.holdStanding}`, { force: true })
       await released(() => void 0, () => cancelled)
+      if (endedCancelled(id)) return
+    }
+    if (existsSync(`${cwd}/.olai-standing-ask`) && canElicit()) {
+      rmSync(`${cwd}/.olai-standing-ask`, { force: true })
+      await request("elicitation/create", {
+        mode: "form",
+        sessionId,
+        toolCallId: `call-${++nextMcpId}`,
+        message: "Should the tomatoes count as watered by the rain?",
+        requestedSchema: {
+          type: "object",
+          properties: { question_0: { type: "string", title: "Rain", oneOf: [{ const: "yes", title: "yes" }, { const: "no", title: "no" }] } },
+        },
+      })
       if (endedCancelled(id)) return
     }
     const extraFile = `${cwd}/.olai-standing-extra.json`

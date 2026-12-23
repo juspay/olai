@@ -5,12 +5,13 @@ Feature: A standing run reads and changes nothing
   files stay as they were.
 
   Scenario: A run's edit of a document and its new row are both refused
-    Given the standing agent also tries "[{\"tool\":\"markdown_edit\",\"args\":{\"file\":\"pantry.md\",\"old\":\"rice\",\"new\":\"basmati rice\"}},{\"tool\":\"outlines_add\",\"args\":{\"parent\":\"garden\",\"title\":\"buy compost\"}}]"
+    Given "plants" in "house.olai" runs every day half a day from now
+    And the standing agent also tries "[{\"tool\":\"markdown_edit\",\"args\":{\"file\":\"pantry.md\",\"old\":\"rice\",\"new\":\"basmati rice\"}},{\"tool\":\"outlines_add\",\"args\":{\"parent\":\"garden\",\"title\":\"buy compost\"}}]"
     When I open the app
     And I open the outline "house.olai"
     And I open the node menu of "plants"
     And I choose "Turn on" from the node menu
-    Then the standing chip of "plants" says it runs next at midnight
+    Then the standing chip of "plants" says it runs next half a day from now
     When I open the node menu of "plants"
     And I choose "Run now" from the node menu
     Then the standing agent was asked 1 time

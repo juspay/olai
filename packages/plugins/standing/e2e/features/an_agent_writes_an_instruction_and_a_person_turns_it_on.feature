@@ -22,7 +22,7 @@ Feature: An agent writes a standing instruction, and only a person turns it on
     When I close the agent fold
     And I open the node menu of "compost"
     And I choose "Turn on" from the node menu
-    Then the standing chip of "compost" says it runs next at midnight
+    Then the standing chip of "compost" is on
     And the row "compost" in "house.olai" carries "standing-on" as "cucumber"
     And the row "compost" in "house.olai" carries "chat-read-only" as "standing"
     When I unfold node agent "compost"
@@ -30,15 +30,19 @@ Feature: An agent writes a standing instruction, and only a person turns it on
     And the agent's answer mentions "Standing instruction switched on: “say whether the compost needs turning”, every day at 00:00, on cucumber."
     And there should be no page errors
 
-  Scenario: A row whose rule olai does not know says so, and Turn on names the four rules
-    Given "pantry-list" in "house.olai" is a standing instruction "every fortnight"
+  Scenario: A rule olai does not know is refused with the four rules, whether an agent writes it or a person
     When I open the app
     And I open the outline "house.olai"
-    Then the standing chip of "pantry-list" says "Not a time olai knows"
-    When I open the node menu of "pantry-list"
-    And I choose "Turn on" from the node menu
-    Then the node menu of "pantry-list" says "“list what the pantry is low on” has no time olai knows; write `standing-when` as `every day at 08:00`, `every weekday at 08:00`, `every week on monday at 08:00` or `every month on day 1 at 08:00`."
-    And the row "pantry-list" in "house.olai" carries no "standing-on"
+    And a terminal agent is connected to the served directory
+    And the terminal agent tries "outlines_prop" with:
+      """
+      {"id":"pantry-list","key":"standing-when","value":"every fortnight"}
+      """
+    Then the terminal refusal says "every day at 08:00`, `every weekday at 08:00`, `every week on monday at 08:00` or `every month on day 1 at 08:00`"
+    And the row "pantry-list" has no standing chip
+    Given "pantry-list" in "house.olai" is a standing instruction "every fortnight"
+    Then the page in front says "got \"every fortnight\""
+    And the page in front says "every month on day 1 at 08:00"
     And there should be no page errors
 
   Scenario: A row that already has an ordinary chat is refused, because that chat can change notes
