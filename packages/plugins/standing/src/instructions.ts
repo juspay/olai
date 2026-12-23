@@ -3,7 +3,8 @@
  * `standing-when`, with what the plugin needs to know about it.
  *
  * An instruction is a regular row, not in the Trash and not in `_olai/`, with
- * a `standing-when` olai knows or does not. Its run rows are its children that
+ * a `standing-when`; its kind admits only a rule that parses, so every one
+ * read here has a rule olai knows. Its run rows are its children that
  * carry `standing-run`, newest first: a run adds its row as the instruction's
  * first child, so sibling order is the order they ran in, newest at the top.
  *

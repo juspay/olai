@@ -4,9 +4,9 @@
  *
  * The runner hands it a run to start and is told, once, how the turn ended:
  * with the agent's report, without one, or because chat went. It owns the
- * token, the delivery, the `delivered` event that makes a turn RUNNING, the
- * report tool's check, and chat coming and going; nothing here knows about
- * rows, cursors or the queue (`./runner.ts`).
+ * delivery of the token the runner minted, the `delivered` event that makes a
+ * turn RUNNING, the report tool's check, and chat coming and going; nothing
+ * here knows about rows, cursors or the queue (`./runner.ts`).
  *
  * At most one turn is in hand. Its message is composed when it enters the
  * chat and dropped if the run is no longer wanted by then (`wanted`), and it
@@ -44,7 +44,7 @@ export interface TurnDeps {
   /** The plugin whose message and tools these are: this one. */
   readonly keeps: string
   readonly door: () => Door | undefined
-  /** Whether a conversations provider stands now. */
+  /** Whether a run's chat can be reached now: a delivery door is handed out. */
   readonly chatOn: () => boolean
   readonly changed: () => void
   /** How the turn in hand ended, said once. */

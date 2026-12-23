@@ -3,9 +3,8 @@
  * composed from the reading, this computer, the clock and the run in hand.
  *
  * Pure. The order of the chip's states is the order a person needs them: a
- * rule olai does not know says so first; a write the directory refused says
- * so until one lands; a run in hand says it is starting or running; one held
- * behind another's run names it; another computer's instruction names that
+ * write the directory refused says so first, until one lands; a run in hand
+ * says it is starting or running; one held behind another's run names it; another computer's instruction names that
  * computer; chat being off says so; and only then off, or on with its next
  * time. ` · last run failed` follows while the newest run row is `failed`.
  */

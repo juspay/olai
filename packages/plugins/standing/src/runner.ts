@@ -44,7 +44,7 @@ export interface RunnerDeps {
   readonly keeps: string
   readonly now: () => number
   readonly zone?: Zone
-  /** Whether a conversations provider stands now. */
+  /** Whether a run's chat can be reached now: a delivery door is handed out. */
   readonly chatOn: () => boolean
   /** One write, as this plugin: the directory's refusal in words, or `null`. */
   readonly write: (request: WriteRequest) => Effect.Effect<string | null>
