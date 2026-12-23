@@ -4,7 +4,7 @@ Hand a conversation a row, a file, a quote or a picture, say something to a chat
 
 ## What an agent may touch
 
-olai gives an agent no access to your files, only a fixed set of tools.[^tools] Every write it makes is checked the way your own edits are.[^validator] It can still edit files by itself,[^own] and can ask you a question.[^ask] **Tools**, above the conversation, lists its tool servers.[^servers]
+olai gives an agent no access to your files, only a fixed set of tools.[^tools] Every write it makes is checked the way your own edits are.[^validator] It can still edit files by itself,[^own] and can ask you a question.[^ask] **Tools**, above the conversation, lists its tool servers.[^servers] A [standing instruction](plugins/standing.md) runs an agent at a time you choose.
 
 ## Hand it a row, a file or a quote
 
@@ -34,7 +34,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^validator]: A write by an agent is checked by the same validator that checks your own edits. A write it refuses comes back as the validator's own messages, each attached to the line it is about. A write that is allowed but worth a second look comes back with advice instead of a refusal.
 
-[^own]: A coding agent edits files on its own authority, anywhere in the directory it was started in, and olai neither grants that nor hides it. An agent that edits an outline file by hand writes the `.olai` format with no validator in front of it. So ask the agent for the change you want rather than for a file edit, and it goes through the tools above.
+[^own]: A coding agent edits files on its own authority, anywhere in the directory it was started in, and olai neither grants that nor hides it. An agent that edits an outline file by hand writes the `.olai` format with no validator in front of it. Ask for the change, not a file edit, so it goes through the tools above.
 
 [^ask]: An agent can ask you a question. The question arrives as a form in the conversation and never times out. Dismissing the form is an answer: the agent is told that you would not say.
 
@@ -72,7 +72,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^progress]: The **attaching…** message carries the share of the bytes the server has acknowledged. A picture shows itself in the strip above the box; any other file shows its name and size. Several files in one drop attach in the order you dropped them, and a file olai will not take is named where you dropped it while the rest of the drop goes on attaching.
 
-[^temp]: The attached file is written to a temporary directory of that conversation's own, which is never inside the directory olai serves, so nothing you attach here can be committed with your outlines. The bytes are deleted when you start a new conversation or stop the server.
+[^temp]: The attached file is written to a temporary directory of that conversation's own, outside the directory olai serves, so nothing you attach can be committed with your outlines. The bytes are deleted when you start a new conversation or stop the server.
 
 <details>
 <summary>Say something to a chat without opening it</summary>

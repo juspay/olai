@@ -163,6 +163,8 @@ The declaration is what turns the behaviour on. A key declared `kolu-terminal` g
 
 Chat contributes three types. `chat-agent-session` puts a conversation on a row or a document. `chat-agent-slept` is the moment olai last tidied that agent's memory, and `chat-agent-sleep` is your `on` or `off` answer to whether olai may tidy it on a schedule ([chat.md](chat.md)).
 
+Standing instructions contribute four types: `standing-when` is when a row runs, `standing-on` the computer it runs on, `standing-ran` when it last ran, and `standing-run` how one run ended ([standing.md](plugins/standing.md)).
+
 A plugin you switch on declares its own key for you, so a row carrying `kolu-terminal 303dc985` works without olai writing anything into your directory. The key a plugin claims is always the type's own word, which carries the plugin's name in it, so a key you call `terminal` is never taken over by switching a plugin on.
 
 Your own declaration always wins. Declare the type on a shorter key to move the behaviour there, and declare the key `text` to take the behaviour away. A value under a type whose plugin this server is not running is read exactly as an undeclared key is, so a URL written under a type nothing provides is still a link.
