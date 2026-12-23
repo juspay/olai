@@ -4,10 +4,10 @@
  * read-only chat keeps it because this plugin is the keeper.
  */
 import { UsageFailure } from "@olai/format"
-import { calls, type Tool } from "@olai/ops"
+import { type CalledFrom, calls, type Tool } from "@olai/ops"
 import { Effect, Schema } from "effect"
 
-import type { Runner } from "./runner.ts"
+import type { Turn } from "./turn.ts"
 
 const Line = (max: number, what: string) =>
   Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max), Schema.isPattern(/^[^\n]*$/)).annotate({ description: what })
@@ -23,15 +23,17 @@ export const Reported = Schema.Struct({
   })),
 })
 
-export const reportTool = (runner: Pick<Runner, "report">): Tool =>
+/** Accepted only from the run's own chat: a token read by anything else that
+ *  watches conversations is refused in the same words as a run that is over. */
+export const reportTool = (turn: Pick<Turn, "report">): Tool =>
   calls(
     "report",
     "Report a standing run",
-    "End a standing instruction's run: say what you did and why, and what the person should read. Call it once, with the run token from the message; a second call replaces the first. Refused for a run that is over.",
+    "End a standing instruction's run: say what you did and why, and what the person should read. Call it once, with the run token from the message; a second call replaces the first. Refused for a run that is over, and from any chat but the run's own.",
     Reported,
     true,
-    (_client: unknown, args: typeof Reported.Type) => Effect.suspend(() => {
-      const refused = runner.report(args.run, {
+    (_client: unknown, args: typeof Reported.Type, caller: CalledFrom | null) => Effect.suspend(() => {
+      const refused = turn.report(args.run, caller?.about ?? null, {
         did: args.did,
         why: args.why,
         ...(args.report === undefined ? {} : { report: args.report }),

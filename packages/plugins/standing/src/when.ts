@@ -197,9 +197,11 @@ export const latestAtOrBefore = (rule: When, at: number, zone: Zone = LOCAL): nu
   throw new Error(`no time of ${printWhen(rule)} at or before ${new Date(at).toISOString()}`)
 }
 
-/** How many times the rule ran strictly between `after` and `before`. */
-export const countBetween = (rule: When, after: number, before: number, zone: Zone = LOCAL): number => {
+/** How many times the rule ran strictly between `after` and `before`, counted
+ *  up to `cap`: a cursor centuries back costs no more than `cap` steps, and
+ *  the caller says "or more". */
+export const countBetween = (rule: When, after: number, before: number, zone: Zone = LOCAL, cap = Number.POSITIVE_INFINITY): number => {
   let count = 0
-  for (let at = nextAfter(rule, after, zone); at < before; at = nextAfter(rule, at, zone)) count++
+  for (let at = nextAfter(rule, after, zone); at < before && count < cap; at = nextAfter(rule, at, zone)) count++
   return count
 }

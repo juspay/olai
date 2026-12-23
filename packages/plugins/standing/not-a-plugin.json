@@ -2,10 +2,12 @@
   "//chat": "A standing instruction runs in its row's chat: the words to the person and to the agent, chat's two keys it reads (`chat-agent-session`, `chat-read-only`), and whether chat is on.",
   "chat": {
     "src/instructions.ts": 5,
-    "src/message.ts": 9,
-    "src/runner.ts": 14,
-    "src/server.ts": 2,
+    "src/message.ts": 10,
+    "src/runner.ts": 9,
+    "src/server.ts": 3,
     "src/switching.ts": 4,
+    "src/tools.ts": 1,
+    "src/turn.ts": 4,
     "src/view.ts": 4,
     "src/wire.ts": 1
   },
@@ -17,8 +19,9 @@
   "now": {
     "src/browser.tsx": 2,
     "src/message.ts": 5,
-    "src/runner.ts": 12,
-    "src/schedule.ts": 5,
+    "src/rows.ts": 6,
+    "src/runner.ts": 16,
+    "src/schedule.ts": 4,
     "src/server.ts": 6,
     "src/switching.ts": 2,
     "src/view.ts": 2

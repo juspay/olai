@@ -3,6 +3,7 @@
  * to the agent (the first message, the teaching, the charter).
  */
 import { RAN_KEY, WHEN_KEY } from "./kinds.ts"
+import { LATE_AFTER, type Timing } from "./schedule.ts"
 import { clockText, LOCAL, printWhen, type When, WHEN_GRAMMAR, type Zone } from "./when.ts"
 
 const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const
@@ -36,6 +37,8 @@ export const CHIP = {
   next: (at: number, zone?: Zone) => `On · next ${weekdayAt(at, zone)}`,
   elsewhere: (machine: string) => `On ${machine}`,
   failed: " · last run failed",
+  waiting: (title: string) => `Waiting for “${title}”`,
+  unrecorded: (reason: string) => `Could not record its run: ${reason}`,
 } as const
 
 // ── what a press is refused with ──────────────────────────────────────
@@ -61,18 +64,19 @@ export const rulesFor = (id: string): ReadonlyArray<string> => [
   "Finish by calling standing_report once: run, did (one sentence), why (one sentence), report (what the person should read).",
 ]
 
-/** When a run was due, or that a person asked for it. */
-export interface Timing {
-  /** The occurrence it runs for, or `null` for a run a person asked for. */
-  readonly due: number | null
-  readonly late: boolean
-  readonly missed: number
+/** How late, in words: `2 h 5 min`, or `5 min`. */
+export const durationOf = (ms: number): string => {
+  const minutes = Math.floor(ms / 60_000)
+  const hours = Math.floor(minutes / 60)
+  return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`
 }
 
 /** The sentences a late run carries, each with its leading space. */
 const lateness = (timing: Timing): string =>
-  (timing.late ? " Late: olai was not running at the due time." : "") +
-  (timing.missed > 0 ? ` ${timing.missed} earlier ${timing.missed === 1 ? "time was" : "times were"} missed.` : "")
+  (timing.lateBy > LATE_AFTER ? ` Late by ${durationOf(timing.lateBy)}.` : "") +
+  (timing.missed === 0 ? ""
+  : timing.missed === 1 && !timing.capped ? " 1 earlier time was missed."
+  : ` ${timing.missed}${timing.capped ? " or more" : ""} earlier times were missed.`)
 
 /** Each run's message, composed when it enters the chat. */
 export const runMessageOf = (run: Timing & { readonly id: string; readonly title: string; readonly token: string; readonly started: number }, now: number, zone?: Zone): string => [
@@ -111,9 +115,12 @@ export const TITLE = {
 export const FAILED = {
   noReport: "ended without a report",
   noConversation: "its chat has no conversation on this computer",
+  notOwnChat: "its chat is no longer the read-only one olai opened; turn it on again",
   notStarted: "did not start before its next time",
-  chatGone: "chat was switched off while it ran",
-  stopped: "olai stopped while it ran",
+  released: "switched off before it started",
+  chatGone: "chat stopped while it ran",
+  pluginStopped: "standing instructions stopped while it ran",
+  stillRunning: "it was still running when standing instructions started again",
 } as const
 
 /** The sentence the third failure in a row ends its note with. */

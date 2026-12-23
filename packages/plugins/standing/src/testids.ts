@@ -6,7 +6,8 @@
  */
 export const TESTID = {
   /** The chip beside an instruction's title; `data-state` is `invalid`,
-   *  `off`, `elsewhere`, `chat-off`, `on`, `starting` or `running`. */
+   *  `unrecorded`, `off`, `elsewhere`, `chat-off`, `on`, `starting`,
+   *  `running` or `waiting`. */
   standingChip: "standing-chip",
 } as const
 

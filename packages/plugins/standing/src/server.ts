@@ -19,7 +19,6 @@
  */
 import type { ImplementSurfaceDeps } from "@kolu/surface/server"
 import { inMemoryStore } from "@kolu/surface/server"
-import type { Reading } from "@olai/format"
 import { pressMemory } from "@olai/plugin-api/presses"
 import {
   Clock,
@@ -35,10 +34,11 @@ import {
 } from "@olai/plugin-api/services"
 import { Effect, Queue, Stream } from "effect"
 
-import { instructionsIn } from "./instructions.ts"
+import { followInstructions, type Revision } from "./instructions.ts"
 import { kinds } from "./kinds.ts"
 import { CHARTER } from "./message.ts"
 import { makeRunner } from "./runner.ts"
+import { makeTurn } from "./turn.ts"
 import { makeSwitches } from "./switching.ts"
 import { reportTool } from "./tools.ts"
 import { entryOf } from "./view.ts"
@@ -72,16 +72,24 @@ export default definePlugin({
     const scope = yield* Effect.scope
 
     /** THE CELL'S TWO WRITERS, one at a time: the store until the surface is
-     *  published, the published cell after. */
+     *  published, the published cell after. Set only when what it says
+     *  changed. */
     const store = inMemoryStore<Standing>(NOTHING)
     let ctx: { readonly cells: { readonly standing: { readonly set: (value: Standing) => void } } } | undefined
+    let said = ""
     const view = (): Standing => {
       const door = chats.current()
-      const at = { machine, now: now(), since: runner.since, chatOn: door !== undefined, run: runner.runOf }
+      const at = {
+        machine, now: now(), since: runner.since, chatOn: door !== undefined,
+        run: runner.runOf, waitingFor: runner.waitingFor, unrecorded: runner.unrecorded,
+      }
       return { engines: [...(door?.engines() ?? [])], instructions: runner.instructions().map((one) => entryOf(one, at)) }
     }
     const paint = (): void => {
       const value = view()
+      const text = JSON.stringify(value)
+      if (text === said && ctx !== undefined) return
+      said = text
       if (ctx === undefined) store.set(value)
       else ctx.cells.standing.set(value)
     }
@@ -90,19 +98,25 @@ export default definePlugin({
     const wakes = yield* Queue.sliding<void>(1)
     const wake = () => { Queue.offerUnsafe(wakes, undefined) }
 
+    const turn = makeTurn({
+      keeps: name,
+      door: deliveries.current,
+      chatOn: () => chats.current() !== undefined,
+      changed: paint,
+      ended: (ended) => runner.ended(ended),
+    })
     const runner = makeRunner({
       machine,
       keeps: name,
       now,
       chatOn: () => chats.current() !== undefined,
-      door: deliveries.current,
       write: (request) => Effect.catch(
-        Effect.as(gate.run(request, "standing"), true),
-        (failure) => Effect.as(Effect.logWarning(`standing: a run's write was refused: ${failure.reason}`), false),
+        Effect.as(gate.run(request, "standing"), null),
+        (failure) => Effect.as(Effect.logWarning(`standing: a run's write was refused: ${failure.reason}`), failure.reason),
       ),
       changed: paint,
       wake,
-    })
+    }, turn)
     const switches = makeSwitches({
       machine,
       now,
@@ -116,8 +130,16 @@ export default definePlugin({
     })
     const pressed = pressMemory<string | null>(PRESSES_KEPT, (work) => Effect.asVoid(Effect.forkIn(work, scope)))
 
-    yield* vault.revision((revision: { readonly value: Reading }) => Effect.sync(() => {
-      runner.revised(instructionsIn(revision.value))
+    /** THE RUN IN HAND IS RELEASED WITH THE ACTIVATION, in the same step that
+     *  could claim it: registered before the fibers are forked, so it runs
+     *  after they have stopped, while the directory is still here. Where its
+     *  write cannot land, the next activation's first reading repairs it. */
+    yield* Effect.addFinalizer(() => runner.stop)
+
+    const follow = followInstructions()
+    yield* vault.revision((revision: Revision) => Effect.sync(() => {
+      const next = follow(revision)
+      if (next !== null) runner.revised(next)
       wake()
     }))
 
@@ -129,16 +151,20 @@ export default definePlugin({
       yield* runner.tick
       yield* Effect.raceFirst(Effect.sleep(runner.nextWake()), Queue.take(wakes))
     })))
-    yield* Effect.forkScoped(Stream.runForEach(watching.seen, runner.seen))
+    yield* Effect.forkScoped(Stream.runForEach(watching.seen, turn.seen))
     // CHAT GOING, COMING OR REPLACED is told the moment it happens: the first
     // value is the provider standing now, and every one after is a change.
-    yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) => runner.conversationsChanged(door !== undefined)))
+    yield* Effect.forkScoped(Stream.runForEach(Stream.drop(chats.changes, 1), (door) =>
+      Effect.andThen(turn.conversationsChanged(door !== undefined), Effect.sync(() => {
+        paint()
+        wake()
+      }))))
 
     yield* (yield* Surfaces).register({
       surface,
       faces,
       charter: CHARTER,
-      tools: [reportTool(runner)],
+      tools: [reportTool(turn)],
       deps: {
         cells: { standing: { store } },
         procedures: {
