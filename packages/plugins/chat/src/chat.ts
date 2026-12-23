@@ -930,10 +930,9 @@ const silence = (agent: string): string =>
  * `undefined` is a chat composed with no record at all, which is the state
  * every test in this package is in unless it says otherwise.
  *
- * NOT the two writes that have to know the OUTCOME — the teaching's own
- * ({@link contracted}) and the last-said one ({@link saidHere}): a frame and
- * a notice are published off the back of those, so their failures are not
- * just worth a sentence, they decide what may be shown.
+ * NOT the one write that has to know the OUTCOME — the last-said one
+ * ({@link saidHere}): a frame is published off the back of it, so its failure
+ * is not just worth a sentence, it decides whether that frame goes out.
  */
 const noting = (
   write: Effect.Effect<void, AcpAgent.MemoryFailure> | undefined,
@@ -1651,9 +1650,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * `teaching()` reads `taught` in the mirror.
      *
      * Its failure is still a LOG rather than a refusal
-     * ({@link ./sessions.ts}), and the contract or reminder rides a LATER
-     * message instead — a telling delayed, never one duplicated — which is
-     * still not worth taking a send away from somebody over.
+     * ({@link ./sessions.ts}): the contract or reminder has already gone with
+     * this message, so the next message carries it again and says so again —
+     * duplicated, not delayed — and that is still not worth taking a send
+     * away from somebody over.
      */
     const contracted = (teach: Teaching, key: string): Effect.Effect<void> =>
       Effect.gen(function*() {

@@ -267,7 +267,7 @@ describe("an agent-associated session is taught, once", () => {
     }, undefined, readOnly)
   }, 20_000)
 
-  test("a refused steer writes no mark and draws no notice", async () => {
+  test("a refused steer writes no mark and its row still carries the notice", async () => {
     await withChat(async (seat) => {
       claimed = []
       await run(seat.chat.send("hold", [], []))
@@ -276,13 +276,13 @@ describe("an agent-associated session is taught, once", () => {
 
       const row = seat.rows().find((one) => one.kind === "user" && one.text === "refuse-steer")
       expect(row?.kind === "user" ? row.delivery : undefined).toBe("refused")
-      expect(notices(seat)).toEqual([])
+      expect(row?.kind === "user" ? row.notice : undefined).toBe(CONTRACT)
       expect(overheardIn("sess-1")?.["taught"]).toBeUndefined()
       expect(overheardIn("sess-1")?.["taken"]).toBeUndefined()
     })
   }, 20_000)
 
-  test("a message refused after its turn was stopped writes no mark and draws no notice", async () => {
+  test("a message refused after its turn was stopped writes no mark and its row still carries the notice", async () => {
     await withChat(async (seat) => {
       claimed = []
       await run(seat.chat.send("hold", [], []))
@@ -292,7 +292,7 @@ describe("an agent-associated session is taught, once", () => {
 
       const row = seat.rows().find((one) => one.kind === "user" && one.text === "no-turn")
       expect(row?.kind === "user" ? row.delivery : undefined).toBe("refused")
-      expect(notices(seat)).toEqual([])
+      expect(row?.kind === "user" ? row.notice : undefined).toBe(CONTRACT)
       expect(overheardIn("sess-1")?.["taught"]).toBeUndefined()
       expect(overheardIn("sess-1")?.["taken"]).toBeUndefined()
     })
