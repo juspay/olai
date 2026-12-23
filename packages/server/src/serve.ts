@@ -156,9 +156,12 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
     // empty until the catalogs have been described. Two readings on two clocks
     // is exactly the defect that made a definition's word stick at whatever it
     // was when it mounted (`@olai/bundle`'s `reportBundle`).
+    const machine = hostnameReading();
+    const theMachine = machine.value;
     const plugins = yield* openPlugins({
         vars: options.vars ?? process.env,
         now: () => new Date().toISOString(),
+        machine: theMachine,
         tools: toolsReady,
       advertisedFor: (server, tool) => readAdvertised?.(server, tool) ?? null,
       ticketFor: (...args) => issueTicket?.(...args) ?? null,
@@ -223,8 +226,6 @@ const serving = (options: ServeOptions, logging: Effect.Success<typeof liveLevel
     // bundle mid-assembly (`@olai/effect-cordis`'s `settled` argues the loop).
     yield* settled(plugins.host, built);
     report = yield* reportBundle(plugins.host, loading.names());
-    const machine = hostnameReading();
-    const theMachine = machine.value;
     const startedAt = new Date(Date.now() - process.uptime() * 1000).toISOString();
     const wired = yield* bind({
         hostname: theMachine,

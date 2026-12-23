@@ -171,6 +171,12 @@
   name: olai-plugin-antigravity/server
   section: Agents
   label: Antigravity CLI
+# Not an engine: a row of an outline that runs at a time a person chose, in a
+# chat of its own. After the engines, so the picker's order is theirs alone.
+- id: standing
+  name: olai-plugin-standing/server
+  section: Agents
+  label: Standing instructions
 # ...AND THE TENANTS: olai's judgement about somebody else's appliance.
 - id: kolu
   name: olai-plugin-kolu/server

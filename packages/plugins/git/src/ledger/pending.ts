@@ -381,6 +381,11 @@ export const commitDoor = (writer: Writer): string => {
     // refused). The button is then the one door on it that a person has.
     case "sleep":
       return COMMIT_BUTTON
+    // `standing` is a standing instruction's run, which writes its own row
+    // and cursor and commits nothing itself: a person releases it, as they
+    // do a sleep's that did not commit, with the button.
+    case "standing":
+      return COMMIT_BUTTON
   }
 }
 

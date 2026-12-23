@@ -45,5 +45,9 @@
     "src/diary.ts": 2,
     "src/listener.ts": 1,
     "src/main.ts": 2
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/runtime.ts": 4
   }
 }

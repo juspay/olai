@@ -95,5 +95,10 @@
     "src/now.ts": 14,
     "src/server.ts": 10,
     "src/settings.ts": 2
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/mail/mailbox.ts": 4,
+    "src/mail/writes.ts": 6
   }
 }

@@ -7788,6 +7788,7 @@
   "olai-plugin-search" = copyPathToStore ./packages/plugins/search;
   "olai-plugin-settings" = copyPathToStore ./packages/plugins/settings;
   "olai-plugin-sidebar" = copyPathToStore ./packages/plugins/sidebar;
+  "olai-plugin-standing" = copyPathToStore ./packages/plugins/standing;
   "olai-plugin-tabs" = copyPathToStore ./packages/plugins/tabs;
   "olai-plugin-test-counter" = copyPathToStore ./packages/plugins/test-counter;
   "olai-plugin-test-layout" = copyPathToStore ./packages/plugins/test-layout;

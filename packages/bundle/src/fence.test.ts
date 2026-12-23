@@ -1322,8 +1322,8 @@ describe("a plugin stays in its directory, outside the source graph too", () => 
   const ALLOWED: Record<string, ReadonlyArray<string> | string> = {
     "// nix/kolu.nix": "the framework's surface pin shares the tenant's word kolu; the pin note spells `KOLU_ACP_AGENT` because that rename is what the bump did, and the knob happens to be the claude row's; the bare word is the SEED `@kolu/acp-claude`, a kolu package this file hydrates — the Claude row imports it, and a seed list that left it to another package's closure is the hazard this file argues against twenty lines up",
     "nix/kolu.nix": ["claude", "claude#knob", "kolu", "mcp"],
-    "// justfile": "kolu-deps names the framework pin; git/odu are tool names, files is a plugin word",
-    justfile: ["git", "kolu", "odu", "files"],
+    "// justfile": "kolu-deps names the framework pin; git/odu are tool names, files is a plugin word; `standing` is the ops package's standing-cache bench, not the standing-instructions plugin",
+    justfile: ["git", "standing", "kolu", "odu", "files"],
     "// default.nix": "kolu is the framework pin; pins is the bundle's fold vocabulary; the comments enumerate the wrapper-baked knobs (OLAI_ACP_*, OLAI_ODU_BIN) so the wrap text explains itself",
     "default.nix": ["claude#knob", "codex#knob", "pi#knob", "kolu", "odu#knob"],
     "// flake.nix": "the flake folds plugin Nix halves as flake outputs through the fold (kolu is the npins source name); the e2e shell names nixpkgs' `playwright-mcp` for the browsing row's live scenarios",

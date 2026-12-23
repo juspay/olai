@@ -125,5 +125,16 @@
     "src/typing.ts": 4,
     "src/validate.ts": 3,
     "src/writing.ts": 6
+  },
+  "//standing": "The English word (a standing rule or reading), and the `standing` writer word: which part of olai signed a commit is the format's vocabulary, as `sleep` is, whatever plugin writes under it.",
+  "standing": {
+    "src/calendar.ts": 3,
+    "src/committing.ts": 1,
+    "src/derive.ts": 2,
+    "src/filter.ts": 3,
+    "src/index.ts": 1,
+    "src/set.ts": 2,
+    "src/typing.ts": 1,
+    "src/verdict.ts": 2
   }
 }

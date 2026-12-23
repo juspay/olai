@@ -20,5 +20,10 @@
   "//markdown": "The note's tie is read with `@olai/format`'s `markdownIn`.",
   "markdown": {
     "src/server.ts": 2
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/message.ts": 3,
+    "src/testids.ts": 1
   }
 }

@@ -292,16 +292,19 @@ export const sameGit: (a: GitState, b: GitState) => boolean = Schema
  *  writers olai has is a statement about olai. The plumbing hands back the
  *  trailer it read, verbatim, and the ledger classifies it against this list.
  *
- *  THERE ARE SEVEN, and they come in two parts. SIX are words olai writes
+ *  THERE ARE EIGHT, and they come in two parts. SEVEN are words olai writes
  *  today. `move` records the chat server's one-time move of a chat
  *  from a row onto the note it was about — nobody pressed anything, and that
  *  commit is the one a person may want to revert. `sleep` records the
  *  server's own pass over a node agent's subtree — a machine turn nobody asked
  *  for, kept apart from `auto` because the commit IS the feature (it is the
  *  thing a person reverts), while `auto` records whatever happened to be
- *  waiting. The rest retain their existing meanings.
+ *  waiting. `standing` records a standing instruction's own run: the row each
+ *  run adds under its instruction and the instruction's cursor, written at a
+ *  time a person chose earlier with nobody pressing anything then. The rest
+ *  retain their existing meanings.
  *
- *  THE SEVENTH, `filer`, is a word nothing writes any more: it recorded the
+ *  THE EIGHTH, `filer`, is a word nothing writes any more: it recorded the
  *  server that filed conversations into the Inbox, and that server and that
  *  container are both gone. It stays because the trailer is READ back as well
  *  as written, and an installed olai has already signed commits with it.
@@ -343,6 +346,7 @@ export const Writer = Schema.Literals([
   "auto",
   "move",
   "sleep",
+  "standing",
   // Read-only vocabulary: see above. Last in the list because nothing
   // produces it, and the order here is the order a reader meets them in.
   "filer",

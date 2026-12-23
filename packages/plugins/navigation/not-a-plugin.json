@@ -45,5 +45,17 @@
     "src/palette/Palette.tsx": 1,
     "src/palette/level-owner.ts": 4,
     "src/router.tsx": 18
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/PageView.tsx": 1,
+    "src/live.ts": 19,
+    "src/pages.ts": 1,
+    "src/palette/level-owner.ts": 10,
+    "src/palette/levels.ts": 1,
+    "src/palette/state.ts": 7,
+    "src/pane/state.ts": 5,
+    "src/reveal.ts": 1,
+    "src/router.tsx": 10
   }
 }

@@ -61,5 +61,13 @@
     "src/sorted.ts": 2,
     "src/standing.ts": 10,
     "src/tools.ts": 4
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/codec.ts": 2,
+    "src/index.ts": 2,
+    "src/ops.ts": 2,
+    "src/plan.ts": 8,
+    "src/standing.ts": 4
   }
 }

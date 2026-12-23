@@ -620,6 +620,9 @@ export const WHO: Readonly<Record<Writer, string>> = {
   // the thing that happened rather than for the process that did it: this is a
   // line in a person's history they did not write and may want to undo.
   sleep: "olai put a node agent's memory in order",
+  // A standing instruction's run, at the time a person chose when they turned
+  // it on: the row it left and the instruction's cursor.
+  standing: "a standing instruction ran",
   // Past tense, and deliberately: nothing writes this trailer any more, so the
   // only way a person reads this line is off an OLD commit an earlier olai
   // made when it filed conversations into Inbox › Chats. "olai files" would

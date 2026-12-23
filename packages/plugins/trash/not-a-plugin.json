@@ -24,5 +24,9 @@
   },
   "vault": {
     "src/server.ts": 4
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/tools.ts": 1
   }
 }

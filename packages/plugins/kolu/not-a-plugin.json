@@ -63,5 +63,10 @@
     "src/client/watch.ts": 2,
     "src/doorbell.ts": 30,
     "src/server.ts": 5
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/doorbell.ts": 22,
+    "src/server.ts": 13
   }
 }

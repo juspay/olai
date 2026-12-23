@@ -26,6 +26,7 @@ import {
   Deliveries,
   LocalState,
   Ledger,
+  Machine,
   SERVICE_KEYS,
   definePlugin,
   Kinds,
@@ -1231,6 +1232,24 @@ test("the configuration broker follows a reader through absence, a revision and 
     // what makes the absence safe for a follower that keeps its last value.
     yield* mountPlugin(plugins.host, reader(row("off")))
     expect((yield* Queue.take(seen))?.rows.get("git")?.config.commit).toBe("off")
+  }))))
+
+test("every plugin is told the computer's name the root was given, and a root given none says localhost", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const told: Array<string> = []
+    const asker = (name: string) => definePlugin({
+      name,
+      needs: [Machine],
+      apply: Effect.gen(function*() {
+        told.push((yield* Machine).name)
+      }),
+    })
+    const named = yield* runtime({ machine: "kitchen-laptop" })
+    yield* mountPlugin(named.host, asker("first"))
+    yield* mountPlugin(named.host, asker("second"))
+    const bare = yield* runtime()
+    yield* mountPlugin(bare.host, asker("third"))
+    expect(told).toEqual(["kitchen-laptop", "kitchen-laptop", "localhost"])
   }))))
 
 test("the conversation broker says chat going and coming, each as its own value", () =>

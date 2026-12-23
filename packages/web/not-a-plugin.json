@@ -33,5 +33,13 @@
     "src/client/stamped.ts": 6,
     "src/client/uptime.ts": 4,
     "src/client/wire.ts": 2
+  },
+  "//standing": "The English word (a standing rule, value, prompt or reading, and `standing()`, the runner that keeps one scope open), never the standing-instructions plugin.",
+  "standing": {
+    "src/client/carry.ts": 2,
+    "src/client/connection/diary.ts": 8,
+    "src/client/inlinePicker.ts": 5,
+    "src/host/management.ts": 2,
+    "src/host/runtime.ts": 2
   }
 }

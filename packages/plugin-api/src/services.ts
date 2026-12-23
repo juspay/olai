@@ -226,6 +226,15 @@ export interface Clock {
 }
 export const Clock = serviceTag<Clock>("clock")
 
+/** THE NAME OF THE COMPUTER THIS SERVE RUNS ON — the word the app puts after
+ *  "olai" in its tab, read once by the composition root, so a plugin that
+ *  writes which computer does something writes the same word a person reads.
+ *  A plain value: it does not move under a running serve. */
+export interface Machine {
+  readonly name: string
+}
+export const Machine = serviceTag<Machine>("machine")
+
 /**
  * THE DIRECTORY THIS SERVE IS ABOUT, and the two doors its revisions ring.
  *
@@ -2068,6 +2077,10 @@ export interface PluginsConfig {
   readonly vars: Record<string, string | undefined>
   /** ISO-8601, now. */
   readonly now: () => string
+  /** This computer's name ({@link Machine}). OPTIONAL, and absent means a root
+   *  with no computer of its own to name (every bench here): the name is
+   *  `localhost`. */
+  readonly machine?: string
   /** One plugin's machine-local record, by name — minted ONCE per plugin, which
    *  is what orders its writes. Where a machine keeps olai's own files is not a
    *  plugin's business. */
@@ -2158,6 +2171,7 @@ export const openPlugins = (
       dial: config.dials?.[plugin],
     }))
     yield* provide(host, Clock, () => ({ now: config.now }))
+    yield* provide(host, Machine, () => ({ name: config.machine ?? "localhost" }))
     /**
      * THE DOORS THAT CORE DOES NOT PROVIDE, which is the whole
      * of this phase and reads here as an absence.
@@ -2671,6 +2685,7 @@ export const SERVICES = [
   VaultSettings,
   Env,
   Clock,
+  Machine,
   Vault,
   Deliveries,
   Kinds,

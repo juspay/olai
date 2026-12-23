@@ -44,6 +44,7 @@
     "olai-plugin-codex": "workspace:*",
     "olai-plugin-kolu": "workspace:*",
     "olai-plugin-now": "workspace:*",
+    "olai-plugin-standing": "workspace:*",
     "olai-plugin-journal": "workspace:*",
     "olai-plugin-google": "workspace:*",
     "olai-plugin-odu": "workspace:*",
