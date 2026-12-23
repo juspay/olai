@@ -38,7 +38,6 @@ import { Effect, Queue, Stream } from "effect"
 
 import { followInstructions, type Revision } from "./instructions.ts"
 import { kinds } from "./kinds.ts"
-import { CHARTER } from "./message.ts"
 import { makeRunner } from "./runner.ts"
 import { makeTurn } from "./turn.ts"
 import { makeSwitches } from "./switching.ts"
@@ -168,7 +167,6 @@ export default definePlugin({
     yield* (yield* Surfaces).register({
       surface,
       faces,
-      charter: CHARTER,
       tools: [reportTool(turn)],
       deps: {
         cells: { standing: { store } },

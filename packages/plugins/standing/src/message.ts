@@ -1,10 +1,9 @@
 /**
  * EVERY WORD THE STANDING PLUGIN SAYS — to the person (a chip, a refusal) and
- * to the agent (the first message, the teaching, the charter).
+ * to the agent (the first message and the teaching).
  */
-import { RAN_KEY, WHEN_KEY } from "./kinds.ts"
 import { LATE_AFTER, type Timing } from "./schedule.ts"
-import { clockText, dayOfWeek, LOCAL, printWhen, type When, WHEN_GRAMMAR, type Zone } from "./when.ts"
+import { clockText, dayOfWeek, LOCAL, printWhen, type When, type Zone } from "./when.ts"
 
 const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const
 
@@ -128,8 +127,3 @@ export const OVER = "That run is over; nothing was recorded."
 export const armingOf = (title: string, rule: When, machine: string): string =>
   `Standing instruction switched on: “${title}”, ${printWhen(rule)}, on ${machine}. From olai's standing instructions. ` +
   "Tell the person who is here, in two or three sentences, what you will do at each run and anything in the instruction that reading alone cannot do."
-
-/** The paragraph every agent reads: how to write one. */
-export const CHARTER =
-  `A standing instruction is a row that olai runs at a time: write a row whose title and note say what to do, and set its \`${WHEN_KEY}\` property to one of ${WHEN_GRAMMAR}. ` +
-  `Then tell the person to press Turn on in the row's menu: only a person can switch one on, and \`standing-on\`, \`${RAN_KEY}\` and \`standing-run\` are not yours to write.`
