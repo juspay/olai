@@ -1,7 +1,7 @@
 import { readingOf, setOf } from "@olai/format/testlib"
 import { expect, test } from "bun:test"
 
-import { instructionsIn, ownChat } from "./instructions.ts"
+import { followInstructions, instructionsIn, ownChat } from "./instructions.ts"
 
 const rec = (id: string, title: string, fields: Record<string, string> = {}, extra: Record<string, unknown> = {}): string =>
   JSON.stringify({ id, ord: "a0", title, ...extra, ...(Object.keys(fields).length === 0 ? {} : { custom: fields }) })
@@ -61,6 +61,44 @@ test("run rows are the children carrying standing-run, newest first, and other c
   })
   expect(one!.runs).toEqual([{ id: "r3", state: "failed" }, { id: "r2", state: "done" }])
   expect(one!.first).toBe("r3")
+})
+
+test("a switch, a cursor or a run under any key but the reserved one is not believed: no declared alias, no other spelling", () => {
+  const [one] = read({
+    "_olai/Properties.olai": [
+      rec("p-switch", "switch", { type: "standing-on" }),
+      rec("p-cursor", "cursor", { type: "standing-ran" }),
+      rec("p-state", "state", { type: "standing-run" }),
+    ].join("\n"),
+    "house.olai": [
+      rec("plants", "Say which plants need water", {
+        "standing-when": "every day at 8",
+        switch: "kitchen-laptop",
+        "Standing-On": "kitchen-laptop",
+        cursor: "2026-08-10T00:00:00+00:00",
+        "STANDING-RAN": "2026-08-10T00:00:00+00:00",
+      }),
+      rec("forged", "Bins are out", { state: "done", "Standing-Run": "failed" }, { parent: "plants", ord: "a1" }),
+    ].join("\n"),
+  })
+  expect(one).toMatchObject({ id: "plants", on: undefined, ran: undefined, runs: [], first: "forged" })
+})
+
+test("a revision re-reads only the files it names, keeps the rest, and says nothing moved when no instruction did", () => {
+  const follow = followInstructions()
+  const house = rec("bins", "Put the bins out", { "standing-when": "every day at 8" })
+  const first = readingOf(setOf({ "house.olai": house, "garden.olai": rec("plants", "Water", { "standing-when": "every day at 9" }), "notes.olai": rec("n", "A note") }))
+  expect(follow({ value: first, changed: ["garden.olai", "house.olai", "notes.olai"], removed: [] })?.map((one) => one.id)).toEqual(["plants", "bins"])
+  // A FILE WITH NO INSTRUCTION CHANGED: nothing moved for this plugin.
+  const second = readingOf(setOf({ "house.olai": house, "garden.olai": rec("plants", "Water", { "standing-when": "every day at 9" }), "notes.olai": rec("n", "A longer note") }))
+  expect(follow({ value: second, changed: ["notes.olai"], removed: [] })).toBeNull()
+  // ONE FILE NAMED: only it is read again; the other file's instruction is
+  // kept as it was, even though this reading would say otherwise.
+  const third = readingOf(setOf({ "house.olai": rec("bins", "Bins tonight", { "standing-when": "every day at 8" }), "garden.olai": rec("plants", "Water twice", { "standing-when": "every day at 9" }) }))
+  expect(follow({ value: third, changed: ["house.olai"], removed: ["notes.olai"] })?.map((one) => one.title)).toEqual(["Water", "Bins tonight"])
+  // A FILE GONE takes its instructions with it.
+  const fourth = readingOf(setOf({ "house.olai": rec("bins", "Bins tonight", { "standing-when": "every day at 8" }) }))
+  expect(follow({ value: fourth, changed: [], removed: ["garden.olai"] })?.map((one) => one.id)).toEqual(["bins"])
 })
 
 test("an instruction in the Trash or in _olai/ is none", () => {

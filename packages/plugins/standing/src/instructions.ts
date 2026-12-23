@@ -7,10 +7,13 @@
  * carry `standing-run`, newest first: a run adds its row as the instruction's
  * first child, so sibling order is the order they ran in, newest at the top.
  *
- * The plugin's own four keys are read by their KIND (`textDeclaredAs`), so a
- * vault that keeps them under words of its own is read the same way. The row's
- * chat is chat's two keys, read as chat writes them (`chat-agent-session`,
- * `chat-read-only`), because they are the facts this plugin refuses a press on.
+ * `standing-when` is read by its KIND (`textDeclaredAs`), so a vault may keep
+ * its rule under a word of its own. The switch, the cursor and a run's state
+ * are read under EXACTLY the keys `./policy.ts` reserves, with no declaration
+ * and no other spelling meaning them: an agent that declared an alias, or
+ * wrote `Standing-On`, would otherwise switch an instruction on through a key
+ * the write door does not reserve. The row's chat is chat's two keys, read as
+ * chat writes them (`chat-agent-session`, `chat-read-only`).
  *
  * Pure over the reading.
  */
@@ -21,6 +24,7 @@ import {
   inOlaiDir,
   isRegular,
   isTrashed,
+  type PropDeclarations,
   type Reading,
   sessionIn,
   textDeclaredAs,
@@ -74,26 +78,26 @@ const instantOf = (text: string | undefined): number | undefined => {
 export const ownChat = (instruction: Instruction, keeps: string): boolean =>
   instruction.chat !== null && instruction.keeps === keeps
 
-/** Every instruction in this revision, in corpus order. */
-export const instructionsIn = (reading: Pick<Reading, "claims" | "derived">): ReadonlyArray<Instruction> => {
+/** The instructions of one file of this revision, in line order. A run's row
+ *  is its instruction's child, and a child lives in its parent's file. */
+const instructionsOf = (reading: Pick<Reading, "claims" | "derived">, file: string, declarations: PropDeclarations): ReadonlyArray<Instruction> => {
   const derived: Derived = reading.derived
-  const declarations = declarationsOf(derived, ownKinds)
+  if (isTrashed(reading.claims, file) || inOlaiDir(file)) return []
   const found: Array<Instruction> = []
-  for (const located of derived.nodes) {
+  for (const located of derived.byFile.get(file) ?? []) {
     if (!isRegular(located)) continue
     const node = located.node
     const said = textDeclaredAs(declarations, node, WHEN_KEY)
     if (said === undefined) continue
-    if (isTrashed(reading.claims, located.file) || inOlaiDir(located.file)) continue
     const children = derived.children.get(node.id) ?? []
     const runs: Array<RunRow> = []
     for (const child of children) {
       if (!isRegular(child)) continue
-      const state = textDeclaredAs(declarations, child.node, RUN_KEY)
+      const state = customText(child.node, RUN_KEY)
       if (state !== undefined && isRunState(state)) runs.push({ id: child.node.id, state })
     }
     const tie = customText(node, SESSION_KEY)
-    const on = textDeclaredAs(declarations, node, ON_KEY)?.trim()
+    const on = customText(node, ON_KEY)?.trim()
     const keeps = customText(node, READ_ONLY_KEY)?.trim()
     found.push({
       id: node.id,
@@ -102,7 +106,7 @@ export const instructionsIn = (reading: Pick<Reading, "claims" | "derived">): Re
       said,
       rule: parseWhen(said),
       on: on === undefined || on === "" ? undefined : on,
-      ran: instantOf(textDeclaredAs(declarations, node, RAN_KEY)),
+      ran: instantOf(customText(node, RAN_KEY)),
       chat: tie === undefined ? null : sessionIn(tie),
       keeps: keeps === undefined || keeps === "" ? undefined : keeps,
       first: children[0]?.node.id,
@@ -110,4 +114,48 @@ export const instructionsIn = (reading: Pick<Reading, "claims" | "derived">): Re
     })
   }
   return found
+}
+
+/** Every instruction in this revision, in corpus order. */
+export const instructionsIn = (reading: Pick<Reading, "claims" | "derived">): ReadonlyArray<Instruction> => {
+  const declarations = declarationsOf(reading.derived, ownKinds)
+  return [...reading.derived.byFile.keys()].flatMap((file) => instructionsOf(reading, file, declarations))
+}
+
+/** A revision as the vault door hands it: the reading, and which files it
+ *  re-read or dropped since the last one (`@olai/store`'s `Snapshot`). */
+export interface Revision {
+  readonly value: Pick<Reading, "claims" | "derived">
+  readonly changed: ReadonlyArray<string>
+  readonly removed: ReadonlyArray<string>
+}
+
+/**
+ * THE INSTRUCTIONS, FOLLOWED REVISION BY REVISION — each file's held until a
+ * revision names it, so a change to one outline re-reads that outline alone.
+ * A change under `_olai/` (where a vault declares its keys and names its
+ * Trash) re-reads every file. One per activation; `null` while nothing moved
+ * for this plugin.
+ */
+export const followInstructions = () => {
+  let held: Map<string, ReadonlyArray<Instruction>> | null = null
+  return (revision: Revision): ReadonlyArray<Instruction> | null => {
+    const { value } = revision
+    const whole = held === null || [...revision.changed, ...revision.removed].some(inOlaiDir)
+    const declarations = declarationsOf(value.derived, ownKinds)
+    let moved = whole
+    const next = new Map(whole ? [] : held ?? [])
+    for (const file of revision.removed) if (next.delete(file)) moved = true
+    for (const file of whole ? value.derived.byFile.keys() : revision.changed) {
+      const found = instructionsOf(value, file, declarations)
+      if (found.length > 0) {
+        next.set(file, found)
+        moved = true
+      } else if (next.delete(file)) moved = true
+    }
+    if (!moved) return null
+    // CORPUS ORDER, which is path order: the order the chips are listed in.
+    held = new Map([...next].sort(([one], [two]) => one < two ? -1 : one > two ? 1 : 0))
+    return [...held.values()].flat()
+  }
 }
