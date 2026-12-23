@@ -45,8 +45,9 @@ export const listTool = (list: () => ReadonlyArray<Listed>): Tool =>
     "list",
     "List standing instructions",
     "List the standing instructions here: each one's id, title, rule, what its chip says and how its newest run stands.\n\n"
-      + "A STANDING INSTRUCTION is a row olai runs at a time: its title and note say what to do, and its "
-      + `\`${WHEN_KEY}\` property says when, as one of ${WHEN_GRAMMAR}. To make one, write the row and set \`${WHEN_KEY}\`. `
+      + "A STANDING INSTRUCTION is a row of its own, without a chat, that olai runs at a time: its title and note say what to do, and its "
+      + `\`${WHEN_KEY}\` property says when, as one of ${WHEN_GRAMMAR}; the time, weekday and day are yours to choose. `
+      + `To make one, write the row and set \`${WHEN_KEY}\`. `
       + "It stays off until the person presses Turn on in the row's menu, which no agent can do: "
       + `\`${ON_KEY}\`, \`${RAN_KEY}\` and \`${RUN_KEY}\` are not yours to write. Tell the person to press it. `
       + "Each run happens in the row's own chat, which can read and change nothing.",
