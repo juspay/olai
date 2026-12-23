@@ -841,7 +841,7 @@ export const createChat = (conv: PanelAddress, options: {
     if (disposed) return Promise.resolve({ why: DID_NOT_OPEN })
     if (current.unopened !== null && !keeps) return Promise.resolve({ why: current.unopened.why })
     if (current.unopened === null && ("session" in conv ? current.session?.id === conv.session : current.session !== null) && current.uploadScope !== null) return Promise.resolve({ scope: current.uploadScope })
-    if (current.closed === true || current.unopened !== null) askOpen()
+    if (current.closed === true || current.unopened !== null || current.failedStart) askOpen()
     const { promise, resolve } = Promise.withResolvers<Lifetime>()
     awaiting.push(resolve)
     return promise

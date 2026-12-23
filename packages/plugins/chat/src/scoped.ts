@@ -60,6 +60,10 @@ export interface LiveSession {
   readonly status: ReturnType<Panel["state"]>["status"]
   readonly asking: number
   readonly unopened?: boolean
+  /** A failed start's reason and held count, for the unbound plain composer. */
+  readonly failedStart?: boolean
+  readonly trouble?: string | null
+  readonly heldMessages?: number
   /**
    * THE TURN IN FLIGHT IS OLAI'S OWN — a pass over this node agent's own
    * memory, not anybody's question to answer ({@link
@@ -263,6 +267,10 @@ export interface Options extends Omit<PanelOptions, "memory"> {
 
 interface NodeSlot {
   uses: number
+  /** A person's start on this seat is downloading or opening. Automatic
+   *  openers (a delivery, a page's reading, a boot reopen) must not open a
+   *  competing conversation while it is. */
+  starting: number
   /** Mute intermediate frames during a fresh-start transaction, including a
    * failed one. This is not routing history: superseded records only successful
    * replacements and remains meaningful after notification delivery resumes. */
@@ -321,6 +329,9 @@ interface PendingDelivery {
    *  body is olai's own turn, which the panel reads when it finally hands it
    *  over (`@olai/plugin-api`'s `Deliveries.deliver`). */
   readonly options?: { readonly coalesce?: string; readonly sleep?: true }
+  /** Held because a person's start was in flight; when it lands, the body
+   *  goes to the chat that start opened rather than the pair it replaced. */
+  readonly awaitingStart?: true
 }
 
 const empty: Change<ChatEntry> = { upserts: [], removes: [], appends: [] }
@@ -452,6 +463,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       if (node !== undefined) persistLive()
     }
     const pending = new Map<string, Array<PendingDelivery>>()
+    const publishHeld = (node: string): void => {
+      const count = pending.get(node)?.length ?? 0
+      for (const slot of nodes.values()) {
+        if (!slot.history && slot.node === node) slot.panel.heldChanged(count)
+      }
+    }
     /**
      * THE CONVERSATIONS A PREVIOUS PROCESS LEFT LIVE, by node id and the
      * instant each was touched — waiting, one at a time, for the pass that
@@ -933,6 +950,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           ).pipe(Effect.provideService(Scope.Scope, scope), Effect.annotateLogs({ node }))
           slot = {
             uses: 1,
+            starting: 0,
             mutingReaders: false,
             shown: panel.state(),
             superseded: new Set(),
@@ -954,6 +972,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             timer: null,
           }
           nodes.set(key, slot)
+          if ((pending.get(node)?.length ?? 0) > 0) panel.heldChanged(pending.get(node)!.length)
           liveMoved()
           return { slot, fresh: true }
         }), (exit) => Exit.isSuccess(exit) ? Effect.void : Scope.close(scope, Exit.void))
@@ -1050,6 +1069,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       if (replace < 0) held.push(delivery)
       else held[replace] = delivery
       pending.set(node, held)
+      publishHeld(node)
     }
 
     const flush = (slot: NodeSlot): Effect.Effect<void> =>
@@ -1057,10 +1077,45 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         const held = pending.get(slot.node)
         if (held === undefined) return
         pending.delete(slot.node)
+        publishHeld(slot.node)
         for (const delivery of held) {
+          if (delivery.awaitingStart === true) {
+            const state = slot.panel.state()
+            const agent = agentIn(state)?.id
+            const session = state.session?.id
+            if (agent === undefined || session === undefined) {
+              hold(slot.node, delivery)
+              continue
+            }
+            yield* slot.panel.doorFor(delivery.plugin)
+              .deliver({ agent, session }, delivery.say, delivery.options)
+            continue
+          }
           if (nodeFor(delivery.to.agent, delivery.to.session)?.id !== slot.node) continue
           yield* slot.panel.doorFor(delivery.plugin)
             .deliver(delivery.to, delivery.say, delivery.options)
+        }
+      })
+
+    /** A start that was overtaken (or finished) flushes only the deliveries
+     *  waiting for its chat, never the wake holds for another pair. */
+    const flushAwaitingStart = (slot: NodeSlot): Effect.Effect<void> =>
+      Effect.gen(function*() {
+        const held = pending.get(slot.node)
+        if (held === undefined) return
+        const awaiting = held.filter(delivery => delivery.awaitingStart === true)
+        if (awaiting.length === 0) return
+        const state = slot.panel.state()
+        const agent = agentIn(state)?.id
+        const session = state.session?.id
+        if (agent === undefined || session === undefined) return
+        const keep = held.filter(delivery => delivery.awaitingStart !== true)
+        if (keep.length === 0) pending.delete(slot.node)
+        else pending.set(slot.node, keep)
+        publishHeld(slot.node)
+        for (const delivery of awaiting) {
+          yield* slot.panel.doorFor(delivery.plugin)
+            .deliver({ agent, session }, delivery.say, delivery.options)
         }
       })
 
@@ -1068,7 +1123,8 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       node: string,
       open: (panel: Panel) => Effect.Effect<void, OpFailure>,
       foreground: boolean,
-    ): Effect.Effect<NodeSlot, OpFailure> =>
+      whileStarting?: () => Effect.Effect<void>,
+    ): Effect.Effect<{ readonly slot: NodeSlot; readonly waiting: boolean }, OpFailure> =>
       working(node, undefined, ({ slot }) =>
         Effect.gen(function*() {
           if (foreground) activate(slot)
@@ -1084,11 +1140,16 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           // found mid-open, whose open was then given up on, is in none: opened
           // here, the body waiting on it is delivered rather than held in a
           // seat nothing will ever open.
-          yield* slot.opening.withPermit(Effect.suspend(() =>
-            inNoConversation(slot.state) ? open(slot.panel) : Effect.void
-          ))
-          yield* flush(slot)
-          return slot
+          const waiting = yield* slot.opening.withPermit(Effect.gen(function*() {
+            if (slot.starting > 0) {
+              if (whileStarting !== undefined) yield* whileStarting()
+              return true
+            }
+            if (inNoConversation(slot.state)) yield* open(slot.panel)
+            yield* flush(slot)
+            return false
+          }))
+          return { slot, waiting }
         }))
 
     const foreground = <A>(use: (panel: Panel) => Effect.Effect<A, OpFailure>) =>
@@ -1182,7 +1243,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           continue
         }
         const opened = yield* Effect.result(
-          ensureNode(node, (panel) => panel.loadSession(bound.engine, session), false),
+          ensureNode(node, (panel) => panel.loadSession(bound.engine, session, false), false),
         )
         if (opened._tag === "Failure") {
           yield* Effect.logWarning(
@@ -1204,6 +1265,8 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           continue
         }
         restore.delete(node)
+        const { slot: reopened, waiting } = opened.success
+        if (waiting) continue
         // ... AND THE REMAINING BUDGET: the recorded instant, not the one the
         // open just stamped. `onState` does not move `touched` for a frame
         // between two quiet states of the same conversation, so the idle frame
@@ -1211,8 +1274,8 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
         // the budget this line just restored. Real activity — a status,
         // session, question or watcher change — still can, which is what a live
         // conversation is entitled to.
-        opened.success.touched = touched
-        armIdle(opened.success)
+        reopened.touched = touched
+        armIdle(reopened)
       }
       persistLive()
     }))
@@ -1225,6 +1288,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           && row.agent === one.to.agent && row.session === one.to.session))
         if (keep.length === 0) pending.delete(key)
         else pending.set(key, keep)
+        publishHeld(key)
       }
     }
 
@@ -1244,6 +1308,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             !(one.plugin === plugin && one.to.agent === to.agent && one.to.session === to.session))
           if (keep.length === 0) pending.delete(node)
           else pending.set(node, keep)
+          publishHeld(node)
         }
         return Effect.forEach(
           [...nodes.values()].map((slot) => slot.panel).concat(root),
@@ -1293,12 +1358,23 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           if (node === null) return root.doorFor(plugin).deliver(to, authorized, how)
           return Effect.catch(Effect.gen(function*() {
             if (!allowed()) return
-            const slot = yield* ensureNode(
+            const outcome = yield* ensureNode(
               node.id,
-              (panel) => panel.loadSession(to.agent, to.session),
+              (panel) => panel.loadSession(to.agent, to.session, false),
               false,
+              () => Effect.gen(function*() {
+                // A person's start is in flight: capture the authorized body
+                // while that target still names this node, then wait for the
+                // chat the start opens. The deliver asks again at the boundary
+                // when nothing is changing under it; here the recipient is.
+                const body = authorized()
+                if (body !== null) hold(node.id, {
+                  plugin, to, say: () => body, options: how, awaitingStart: true,
+                })
+              }),
             )
-            yield* slot.panel.doorFor(plugin).deliver(to, authorized, how)
+            if (outcome.waiting) return
+            yield* outcome.slot.panel.doorFor(plugin).deliver(to, authorized, how)
           }),
             (failure) => Effect.suspend(() => {
               if (!allowed()) return Effect.void
@@ -1418,10 +1494,10 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             // pair-addressed doors read the same record for the same race:
             // a visit through `superseded` ({@link inNodeConversation}), a
             // follower through `lagging`, below.
-            if (state.unopened === null && binding !== null && bound?.session != null
+            if (slot.starting === 0 && state.unopened === null && binding !== null && bound?.session != null
               && !slot.lagging.has(binding)
               && (state.session === null || state.session.id !== bound.session || agentIn(state)?.id !== bound.engine || state.status === "gone")) {
-              yield* Effect.catch(slot.panel.loadSession(bound.engine, bound.session), () => Effect.void)
+              yield* Effect.catch(slot.panel.loadSession(bound.engine, bound.session, false), () => Effect.void)
             }
             observer.state(slot.panel.state())
             observer.transcript(whole(slot.panel))
@@ -1455,21 +1531,25 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
          * to a ninth.
          */
         if (kept) {
-          const live = [...nodes.values()].find((slot) => !slot.closing && !slot.history
-            && agentIn(slot.panel.state())?.id === to.agent && slot.panel.state().session?.id === to.session)
+          const bound = nodeFor(to.agent, to.session)
+          const live = [...nodes.values()].find((slot) => !slot.closing && !slot.history && (
+            (agentIn(slot.panel.state())?.id === to.agent && slot.panel.state().session?.id === to.session)
+            || (bound !== null && slot.node === bound.id && slot.state.failedStart)
+          ))
           if (live === undefined) return null
           observer.state(live.panel.state())
           observer.transcript(whole(live.panel))
           return live.panel
         }
-        const into = (slot: NodeSlot, fresh = false) => Effect.gen(function*() {
+        const into = (slot: NodeSlot, fresh = false, advancesGesture = false) => Effect.gen(function*() {
           const state = slot.panel.state()
-          const loads = state.session?.id !== to.session || agentIn(state)?.id !== to.agent || state.status === "gone"
+          const loads = (advancesGesture || slot.starting === 0)
+            && (state.session?.id !== to.session || agentIn(state)?.id !== to.agent || state.status === "gone")
           if (loads) {
             // An agent's refusal is conversation state, not a broken wire.
             // Keep the reader so Unopened can show it and retry explicitly.
             slot.openingFor = to
-            yield* Effect.catch(slot.panel.loadSession(to.agent, to.session), () => Effect.void).pipe(
+            yield* Effect.catch(slot.panel.loadSession(to.agent, to.session, advancesGesture), () => Effect.void).pipe(
               Effect.ensuring(Effect.sync(() => { slot.openingFor = null })),
             )
           }
@@ -1527,7 +1607,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           return panel
         }
         readerNodes.set(observer, place.node.id)
-        return yield* inNodeConversation(place, to, (slot) => into(slot))
+        return yield* inNodeConversation(place, to, (slot) => into(slot, false, true))
       })
 
     /**
@@ -1631,6 +1711,9 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           since: slot.since,
           asking: slot.state.asking,
           unopened: slot.state.unopened !== null,
+          failedStart: slot.state.failedStart,
+          trouble: slot.state.trouble,
+          heldMessages: slot.state.heldMessages,
           // ... AND WHOSE TURN IT IS, which is the one thing on this reading
           // that is about olai rather than about the agent.
           sleep: slot.state.sleep,
@@ -1665,7 +1748,9 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           if (to !== null && returned.has(to.agent) && read(slot)) {
             yield* Effect.catch(
               working(slot.node, slot.history ? to : undefined, ({ slot }) =>
-                slot.opening.withPermit(slot.panel.loadSession(to.agent, to.session))),
+                slot.opening.withPermit(slot.starting > 0
+                  ? Effect.void
+                  : slot.panel.loadSession(to.agent, to.session, false))),
               failure => Effect.logWarning(`the returning engine could not reopen its held conversation: ${failure.message}`),
             )
           }
@@ -1741,7 +1826,10 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
           ? Effect.fail(new UsageFailure({
             reason: `node ${node} is no longer available for an agent session`,
           }))
-          : working(node, undefined, ({ slot }) =>
+          : working(node, undefined, ({ slot }) => Effect.suspend(() => {
+            slot.starting += 1
+            let overtaken = false
+            let opened = false
             // THE PROGRAM BEFORE THIS SEAT'S OWN PERMIT, for the reason the
             // panel takes its permits late (`./chat.ts`'s `using`): a download
             // is minutes, and `opening` is what this node's next gesture
@@ -1749,8 +1837,12 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
             // node waited out the first agent's download. A readying that a
             // later gesture overtook opens nothing: the agent picked last is
             // the one this node talks to.
-            Effect.flatMap(slot.panel.preparing(agent), (newest) => !newest ? Effect.succeed(null) :
-              slot.opening.withPermit(Effect.gen(function*() {
+            return Effect.flatMap(slot.panel.preparing(agent), (newest) => {
+              if (!newest) {
+                overtaken = true
+                return Effect.succeed(null)
+              }
+              return slot.opening.withPermit(Effect.gen(function*() {
               activate(slot)
               options.onConversationClosed?.(slot.state)
               // WHAT THIS FRESH START REPLACES — and it is not always a
@@ -1836,9 +1928,17 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
                 }
                 return yield* result.failure
               }
-              const session = slot.panel.state().session!
-              return { agent, session: session.id }
-            })))),
+                const session = slot.panel.state().session!
+                opened = true
+                return { agent, session: session.id }
+              }))
+            }).pipe(Effect.ensuring(Effect.suspend(() => {
+              slot.starting = Math.max(0, slot.starting - 1)
+              return slot.starting === 0 && (overtaken || opened)
+                ? flushAwaitingStart(slot)
+                : Effect.void
+            })))
+          })),
       // THE FOREGROUND PANEL'S, because that is whose open it would be: a
       // node's seat readies its own before taking its permit
       // ({@link startAgentSession}).
@@ -1900,6 +2000,7 @@ export const make = (options: Options): Effect.Effect<Chat, never, never> =>
       }),
       refreshWakes,
       recordRefusal: (tool, failure) => panelOf().recordRefusal(tool, failure),
+      heldChanged: (count) => root.heldChanged(count),
       start,
       stop: stopWithReason("shutdown"),
       stopWithReason,

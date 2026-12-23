@@ -42,7 +42,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps.ts";
-import { CHATS_ROSTER as ROSTER, CHATS_ROW as ROW, openAsleep, revealChat } from "../chats_rows.ts";
+import { CHATS_ROSTER as ROSTER, CHATS_ROW as ROW, openAsleep } from "../chats_rows.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 
 const DOOR = selector(PLUGIN_TESTID.agentDoor);
@@ -54,13 +54,13 @@ const CHAT_INPUT = selector(PLUGIN_TESTID.chatInput);
 const rowFor = (world: OlaiWorld, node: string) =>
   world.wholeWindow().locator(`${ROSTER} ${ROW}${attr("data-agent", world.nodeId(node))}`);
 /**
- * ONE ROW'S READING, WAITED FOR WHEREVER THE LIST KEEPS THAT ROW.
+ * ONE ROW'S READING, waited for where the list draws it — WITHOUT CLICKING.
  *
- * **Chats** draws the chats holding a seat; the rest are under the folded
- * **Asleep** line (`./node_agent_sidebar_steps.ts`'s `revealChat`). A chat
- * put to sleep mid-scenario crosses from one to the other, so the fold is
- * opened inside the wait rather than before it — a row read once at the start
- * would be a row that has left by the time the answer arrives.
+ * A row under the shut **Asleep** fold is not in the DOM (`Agents.tsx`), and
+ * whether that fold is open is the person's state, not this wait's to
+ * change. A step whose claim is about a row the list keeps under that fold
+ * opens it itself (`openAsleep`); a step about a seated row waits for the row
+ * to arrive as the chat takes its seat.
  */
 const untilRow = async (
   world: OlaiWorld,
@@ -69,14 +69,9 @@ const untilRow = async (
   said: string,
 ): Promise<Locator> => {
   const row = rowFor(world, node);
-  await world.waitUntil(async () => {
-    if (await row.count() === 0) { await openAsleep(world); return false; }
-    return await reading(row);
-  }, said);
+  await world.waitUntil(async () => await row.count() > 0 && await reading(row), said);
   return row;
 };
-const seatOf = async (world: OlaiWorld, node: string): Promise<Locator> =>
-  untilRow(world, node, async (row) => await row.isVisible(), `the Chats row for ${node} to be drawn`);
 
 /** ... and one door, by the same id — which is the point of them sharing it. */
 const doorFor = (world: OlaiWorld, node: string) =>
@@ -86,7 +81,14 @@ Then(
   "the agents roster lists {string}",
   async function (this: OlaiWorld, node: string) {
     await this.showSidebar();
-    await (await seatOf(this, node)).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    const row = rowFor(this, node);
+    // A roster row may be asleep or unbound, under the **Asleep** fold: this
+    // step speaks about the roster's membership, so it opens that fold itself.
+    await this.waitUntil(async () => {
+      await openAsleep(this);
+      return await row.count() > 0;
+    }, `the Chats row for ${node} to be drawn`);
+    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   },
 );
 
@@ -128,12 +130,20 @@ Then(
 
 export const agentStands = async (world: OlaiWorld, node: string, standing: string): Promise<void> => {
   await world.showSidebar();
-  // A ROW CAN LEAVE BETWEEN THE COUNT AND THE READ: a chat falling asleep
-  // moves under the **Asleep** fold, and a read that waited out the whole
-  // action timeout for the row it was handed would outlast this step's own
-  // wait. Asked again on the next look instead.
-  await untilRow(world, node, async (row) => await row.getAttribute("data-standing", { timeout: 500 }).catch(() => null) === standing,
-    `the agent ${node} to stand ${standing}`);
+  const reading = async (row: Locator) =>
+    await row.getAttribute("data-standing", { timeout: 500 }).catch(() => null) === standing;
+  // ASLEEP AND UNBOUND ARE THE ROWS **Chats** KEEPS UNDER THE ASLEEP FOLD:
+  // this step opens that fold explicitly for those two, rather than leaving
+  // it to a wait that would also open it for a seated row in transit.
+  if (standing === "asleep" || standing === "unbound") {
+    const row = rowFor(world, node);
+    await world.waitUntil(async () => {
+      await openAsleep(world);
+      return await row.count() > 0 && await reading(row);
+    }, `the agent ${node} to stand ${standing}`);
+    return;
+  }
+  await untilRow(world, node, reading, `the agent ${node} to stand ${standing}`);
 };
 
 Then(
@@ -147,7 +157,11 @@ Then(
   "the agent {string} is named {string}",
   async function (this: OlaiWorld, node: string, name: string) {
     await this.showSidebar();
-    const row = await seatOf(this, node);
+    const row = rowFor(this, node);
+    await this.waitUntil(async () => {
+      await openAsleep(this);
+      return await row.count() > 0;
+    }, `the Chats row for ${node} to be drawn`);
     await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
     assert.match((await row.innerText()).replaceAll("\n", " "), new RegExp(name));
   },
@@ -231,8 +245,16 @@ Then(
 
 When("I press the agent {string}", async function (this: OlaiWorld, node: string) {
   await this.showSidebar();
+  const row = rowFor(this, node);
+  // The Chats list keeps a sleeping or unbound chat under the Asleep fold;
+  // this gesture addresses that row wherever the list keeps it, so it opens
+  // the fold explicitly rather than hiding the press in a wait helper.
+  await this.waitUntil(async () => {
+    await openAsleep(this);
+    return await row.count() > 0 && await row.isVisible();
+  }, `the Chats row for ${node} to be drawn`);
   this.activeAgent = node;
-  await this.press(await seatOf(this, node));
+  await this.press(row);
 });
 When("I press the agent {string} in its outline", async function (this: OlaiWorld, node: string) {
   this.activeAgent = node;
@@ -293,8 +315,13 @@ Then(
  *  which is what a scenario can count that a reader can see. */
 Then("the Chats row {string} wears no dot", async function (this: OlaiWorld, node: string) {
   await this.showSidebar();
-  await untilRow(this, node, async (row) => await row.getByRole("img").count() === 0,
-    `the Chats row for ${node} to draw no standing mark`);
+  const row = rowFor(this, node);
+  // A row with no seat (asleep or unbound) lives under the Asleep fold; this
+  // step opens that fold explicitly to read it.
+  await this.waitUntil(async () => {
+    await openAsleep(this);
+    return await row.count() > 0 && await row.getByRole("img").count() === 0;
+  }, `the Chats row for ${node} to draw no standing mark`);
 });
 
 /** ...AND A SEATED ONE WEARS ITS OWN. Named rather than coloured: the dot

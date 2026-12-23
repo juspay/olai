@@ -22,7 +22,7 @@ A conversation's buttons are **Fresh start**, **Close**, **Put to sleep**, **Sle
 
 The first message carries an instruction from olai.[^preamble] On a row, the note under it says what to do and the rows under it are its only memory.[^memory] A document is the whole memory of its own chat.[^about] Every twentieth message repeats the rule.[^remind] A row's chat you have marked tidies its own rows when left alone.[^tidy]
 
-[^start]: Where only one agent is available it starts at once; where several are, they offer their names in a small menu. The row's menu carries the same entry, for the keyboard and for a long press on a phone. A successful start opens the conversation, records on the row which chat it has, and unfolds it. If the start fails, the reason stays on the row and no chat is recorded on it.
+[^start]: One agent starts at once; several offer names in a menu, and the row's menu has the same entry for keyboard and a phone's long press. A successful start opens the chat, records it on the row and unfolds it. A failed start keeps the reason on the row and records no chat; opening it later says **The chat didn't start:** with the reason and what to try, and names a waiting message.
 
 [^line]: The line sits at the top of a document (a `.md` file), under its path. No other page has one: not an outline, a day, the Agenda, the Trash, or a file olai only shows such as a `.csv` or a picture. With a chat there it carries the agent's mark, how the chat stands, **Chat about this page** and **Open beside ›**. It reads nothing, so opening a document never wakes its agent.
 
