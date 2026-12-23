@@ -1961,6 +1961,31 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     respond(id, { stopReason: "end_turn" })
     return
   }
+  // A STANDING INSTRUCTION FROM WHAT THE AGENT IS OFFERED, not from the
+  // scenario: the person says what to do and when, and the agent finds the
+  // tool whose description is about standing instructions, reads off it which
+  // property carries the rule, writes the row with that property, then calls
+  // that tool to list the instructions. Nothing here names the property.
+  const standingAsked = /^make a standing instruction under (\S+) titled (.+) that runs (.+)$/.exec(spoken)
+  if (standingAsked) {
+    const offered = (await callMcp("tools/list", {}))["tools"] as ReadonlyArray<{ readonly name?: unknown; readonly description?: unknown }> | undefined
+    const teaches = (tool: { readonly description?: unknown }) =>
+      typeof tool.description === "string" && /standing instruction/i.test(tool.description)
+        ? /`([^`]+)` property says when/.exec(tool.description)?.[1]
+        : undefined
+    const teacher = (offered ?? []).find((tool) => teaches(tool) !== undefined)
+    const key = teacher === undefined ? undefined : teaches(teacher)
+    if (teacher === undefined || key === undefined) {
+      say("nothing I was offered says how to write a standing instruction")
+      respond(id, { stopReason: "end_turn" })
+      return
+    }
+    const added = await useTool("outlines_add", { parent: standingAsked[1], title: standingAsked[2], props: { [key]: standingAsked[3] } })
+    const listed = await useTool(String(teacher.name), {})
+    say("```json\n" + JSON.stringify({ added: added["structuredContent"] ?? added, listed: listed["structuredContent"] ?? listed }) + "\n```")
+    respond(id, { stopReason: "end_turn" })
+    return
+  }
   // WHICH COPY OF ITS PROGRAM THIS ADAPTER DRIVES — what a fetched-agent
   // scenario asks to tell one stand-in copy from the next. The engine's own fake
   // sets `OLAI_FAKE_COPY` from the program it was handed (codex's reads it off

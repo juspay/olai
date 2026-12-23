@@ -41,7 +41,7 @@ import { kinds } from "./kinds.ts"
 import { makeRunner } from "./runner.ts"
 import { makeTurn } from "./turn.ts"
 import { makeSwitches } from "./switching.ts"
-import { reportTool } from "./tools.ts"
+import { listedOf, listTool, reportTool } from "./tools.ts"
 import { entryOf } from "./view.ts"
 import { faces, name, NOTHING, type Standing, surface } from "./wire.ts"
 
@@ -80,13 +80,20 @@ export default definePlugin({
     let said = ""
     /** WHETHER A RUN'S CHAT CAN BE REACHED: a delivery door is handed out. */
     const chatOn = (): boolean => deliveries.current() !== undefined
+    /** What a chip is composed from, now. */
+    const atNow = () => ({
+      machine, now: now(), since: runner.since, chatOn: chatOn(),
+      run: runner.runOf, waitingFor: runner.waitingFor, unrecorded: runner.unrecorded,
+    })
     const view = (): Standing => {
       const door = chats.current()
-      const at = {
-        machine, now: now(), since: runner.since, chatOn: chatOn(),
-        run: runner.runOf, waitingFor: runner.waitingFor, unrecorded: runner.unrecorded,
-      }
+      const at = atNow()
       return { engines: [...(door?.engines() ?? [])], instructions: runner.instructions().map((one) => entryOf(one, at)) }
+    }
+    /** `standing_list`'s answer: each instruction with its chip's words. */
+    const listed = () => {
+      const at = atNow()
+      return runner.instructions().map((one) => listedOf(one, entryOf(one, at).said))
     }
     /** Set just before the surface is withdrawn, by the finalizer registered
      *  beside it: from then on its cell is not written again. */
@@ -167,7 +174,7 @@ export default definePlugin({
     yield* (yield* Surfaces).register({
       surface,
       faces,
-      tools: [reportTool(turn)],
+      tools: [listTool(listed), reportTool(turn)],
       deps: {
         cells: { standing: { store } },
         procedures: {

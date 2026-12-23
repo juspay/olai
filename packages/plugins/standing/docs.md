@@ -4,7 +4,7 @@ A standing instruction is a row that says what to do and when. At that time olai
 
 ## Write one and turn it on
 
-1. Write a row whose title and note say what to do. An agent may write it for you.
+1. Write a row whose title and note say what to do. An agent may write it for you.[^agent]
 2. Give the row the property `standing-when`, with one of the rules below.[^rules]
 3. Press **Turn on** in the row's `•••` menu.[^on]
 
@@ -29,13 +29,15 @@ A run that fails leaves a row marked **To do**, dated today, so it is on your ag
 
 A run cannot write anything but its report, and cannot start because of an event such as a new mail. To stop a run that is going, press **Cancel** in its chat.[^shell]
 
+[^agent]: Tell any chat what to do and when. Its agent learns how to write the row from `standing_list`, a tool that lists your instructions with their chips and changes nothing. The agent cannot turn one on, so it asks you to.
+
 [^rules]: The rule is forgiving about spelling: capitals and extra spaces are fine, `mon` means `monday`, and `8` or `8:30` mean `08:00` or `08:30`. The clock is 24-hour, on the computer olai runs on. A time the clock skips runs at the next minute that exists, and a time it has twice runs once. Any other value written through olai is refused, naming the four rules. A file edited by hand to hold one shows as broken.
 
 [^on]: Pressing **Turn on** gives the row a chat of its own that can read and change nothing, then writes `standing-on` with this computer's name and `standing-ran` with the time now, so earlier times do not run. A row that already has an ordinary chat is refused, because that chat can change your notes. With several agents installed, **Turn on** asks which one.
 
 [^month]: A month without that day, such as the 31st in September, runs on its last day.
 
-[^reads]: The run's chat can read the directory and call `standing_report`, the tool it ends with. Any other tool that changes something is refused, so an edit of a document or a new row fails and the files stay as they were.
+[^reads]: The run's chat can read the directory, list the instructions with `standing_list`, and call `standing_report`, the tool it ends with. Any other tool that changes something is refused, so an edit of a document or a new row fails and the files stay as they were.
 
 [^row]: The run's row is titled with what the agent did. Its note holds the report and `Why:` with the reason. It then says when the run was due and ran, and that it changed nothing. A time missed while olai, chat or this plugin was off, or while another run went first, runs once later; the note says how late, such as `Late by 2 h 5 min.`, and how many times it missed. Its writes are committed as your own edits are.
 

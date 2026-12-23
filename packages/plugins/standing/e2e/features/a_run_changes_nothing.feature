@@ -1,12 +1,12 @@
 @scratch:standing
 Feature: A standing run reads and changes nothing
   The run's chat keeps only standing's own report tool among the tools that
-  change things. An edit of a document and a new row are each refused, and the
-  files stay as they were.
+  change things. Listing the instructions is allowed; an edit of a document and
+  a new row are each refused, and the files stay as they were.
 
-  Scenario: A run's edit of a document and its new row are both refused
+  Scenario: A run may list the instructions, and its edit of a document and its new row are both refused
     Given "plants" in "house.olai" runs every day half a day from now
-    And the standing agent also tries "[{\"tool\":\"markdown_edit\",\"args\":{\"file\":\"pantry.md\",\"old\":\"rice\",\"new\":\"basmati rice\"}},{\"tool\":\"outlines_add\",\"args\":{\"parent\":\"garden\",\"title\":\"buy compost\"}}]"
+    And the standing agent also tries "[{\"tool\":\"standing_list\"},{\"tool\":\"markdown_edit\",\"args\":{\"file\":\"pantry.md\",\"old\":\"rice\",\"new\":\"basmati rice\"}},{\"tool\":\"outlines_add\",\"args\":{\"parent\":\"garden\",\"title\":\"buy compost\"}}]"
     When I open the app
     And I open the outline "house.olai"
     And I open the node menu of "plants"

@@ -1,9 +1,10 @@
 @scratch:standing
 Feature: An agent writes a standing instruction, and only a person turns it on
-  Any agent may write a row with `standing-when`. Its write of `standing-on` is
-  refused with the reason, and the chip says the instruction is off. A person's
-  Turn on gives the row a chat of its own, whose first message is standing's,
-  and writes this computer's name into the file.
+  Any agent may write a row with `standing-when`, and `standing_list`'s
+  description tells it how. Its write of `standing-on` is refused with the
+  reason, and the chip says the instruction is off. A person's Turn on gives
+  the row a chat of its own, whose first message is standing's, and writes
+  this computer's name into the file.
 
   Scenario: An instruction an agent wrote stays off until a person presses Turn on
     When I open the app
@@ -28,6 +29,17 @@ Feature: An agent writes a standing instruction, and only a person turns it on
     When I unfold node agent "compost"
     Then the chat of "compost" opens with standing's message
     And the agent's answer mentions "Standing instruction switched on: “say whether the compost needs turning”, every day at 00:00, on cucumber."
+    And there should be no page errors
+
+  Scenario: An agent told only what to do and when writes the instruction from what standing_list teaches
+    When I open the app
+    And I open the outline "house.olai"
+    And I open the "claude" agent on node "chores"
+    And the node agent's fold is ready
+    And I ask the agent "hello"
+    Then the agent's answer mentions "you said: hello"
+    When I ask the agent "make a standing instruction under chores titled say whether the compost needs turning that runs every weekday at 08:00"
+    Then the agent's answer mentions "\"title\":\"say whether the compost needs turning\",\"rule\":\"every weekday at 08:00\",\"chip\":\"Off\",\"lastRun\":null"
     And there should be no page errors
 
   Scenario: A rule olai does not know is refused with the four rules, whether an agent writes it or a person
