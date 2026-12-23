@@ -643,8 +643,12 @@ export interface Panel {
   /** Move to one of the stored conversations — WITH the agent whose it is,
    *  because the list spans every installed agent and a session id means
    *  nothing to the wrong one. Opening another agent's conversation switches
-   *  this panel to that agent, the way {@link Panel.newSession} does. */
-  readonly loadSession: (agent: string, id: string) => Effect.Effect<void, OpFailure>
+   *  this panel to that agent, the way {@link Panel.newSession} does.
+   *
+   *  `advancesGesture` is `false` for an open nobody asked for (a delivery
+   *  waking a seat, a page's reading, a boot reopen): those must not supersede
+   *  a person's start whose download is in flight. */
+  readonly loadSession: (agent: string, id: string, advancesGesture?: boolean) => Effect.Effect<void, OpFailure>
   /** Try the refused OPEN again — the one `ChatState.unopened` is about. It
    *  takes no argument because the attempt is kept here, beside the reason:
    *  a boot picks its own conversation, so a caller naming one would be asking
@@ -765,6 +769,8 @@ export interface Panel {
     tool: string,
     failure: OpFailure,
   ) => Effect.Effect<void>
+  /** How many plugin messages the scheduler is holding for this chat. */
+  readonly heldChanged: (count: number) => void
   /** Boot the agent in the background. A failure is not fatal: the panel shows
    *  it and the next prompt tries again, exactly as a crash does. */
   readonly start: Effect.Effect<void>
@@ -1992,6 +1998,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       if (entered) dismissed = false
       move({
         ...(entered ? { unopened: null, trouble: null } : {}),
+        // A CONVERSATION THAT HAS ENTERED HAS STARTED, so the notice a
+        // failed start left behind comes down with the refusal it replaced.
+        ...(to !== null && state.failedStart ? { failedStart: false, trouble: null } : {}),
         // `off` is the one face this does not touch: a serve whose last engine
         // was switched off has no conversation to report, and the sentence it
         // is showing is about the roster rather than about an agent.
@@ -2537,6 +2546,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           talking: bound(picked),
           model: null,
           trouble: null,
+          failedStart: false,
           // ... AND A SIGN-IN ROW ABOUT SOMEBODY ELSE GOES WITH IT. The attempt
           // it drew was the outgoing agent's, and that agent has just been
           // stopped — so a row left up would offer buttons on behalf of a
@@ -3052,6 +3062,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       id: string,
       opens: Opening,
       completed?: Effect.Effect<void, OpFailure>,
+      advancesGesture = true,
     ): Effect.Effect<void, OpFailure> =>
       withRow(id, (row) =>
         // MASKED BUT FOR THE WAITS, so the copy readied for this open is
@@ -3059,13 +3070,13 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // did not hand it to a bring-up ({@link claimed}).
         Effect.uninterruptibleMask((restore) =>
           Effect.gen(function*() {
-            const mine = ++gesture
+            const mine = advancesGesture ? ++gesture : gesture
             // THE PROGRAM FIRST, AND OUTSIDE EVERY PERMIT — a download is
             // minutes, and {@link switching} is what the next press queues
             // on. Overtaken by a later gesture while it waited, it gives its
             // copy back and opens nothing ({@link gesture}).
             const claim = claimed(row, yield* restore(readiedOr(row)))
-            if (gesture !== mine) return yield* claim.release
+            if (advancesGesture && gesture !== mine) return yield* claim.release
             return yield* restore(changeSession(usingReady(row, opens, claim.take), completed)).pipe(
               Effect.ensuring(claim.release),
             )
@@ -3815,6 +3826,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       // where that is true.
       move({
         status: "idle",
+        failedStart: false,
         // ... AND THE ONE CLASSIFICATION A FACE MAY BRANCH ON, where the agent
         // answered a `session/load` with ACP's `-32002` (`@kolu/acp-client`'s
         // `agent.ts`'s `missingOf`). `why` is still the agent's own sentence
@@ -4000,6 +4012,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       move({
         status: "gone",
         trouble: why,
+        failedStart: true,
         unopened: null,
         servers: [],
         // ... AND A SIGN-IN GOES WITH THE PROCESS IT WAS ABOUT. The agent
@@ -4133,6 +4146,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         talking: { kind: "asking" },
         model: null,
         trouble: null,
+        failedStart: false,
         signIn: null,
         servers: [],
       })
@@ -4362,7 +4376,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       // conversation. `openWith` is what {@link Panel.newSession} already goes
       // through, so the switch, the stale-tab refusal and the permit are the
       // same ones — the only thing that differs is what is opened at the end.
-      loadSession: (agentId: string, id: string) =>
+      loadSession: (agentId: string, id: string, advancesGesture = true) =>
         Effect.suspend(() => {
           const at = talking
           // THE SAME PROCESS, where it is the same agent and it is still there:
@@ -4371,14 +4385,19 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // would pay a handshake for a switch. Another agent's conversation is
           // another subprocess by construction, which is what `openWith` is.
           return at !== null && at.row.id === agentId && at.harness.alive()
-            ? changeSession(Effect.suspend(() => {
-              attempting = id
-              return Effect.tryPromise({
-                try: () => at.harness.loadSession(id),
-                catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
-              })
-            }))
-            : openWith(agentId, { kind: "resume", id })
+            ? Effect.gen(function*() {
+              // A person's own pick supersedes a download in flight; an
+              // automatic open does not.
+              if (advancesGesture) gesture += 1
+              yield* changeSession(Effect.suspend(() => {
+                attempting = id
+                return Effect.tryPromise({
+                  try: () => at.harness.loadSession(id),
+                  catch: (cause) => cause as HarnessRefused | HarnessUnavailable,
+                })
+              }))
+            })
+            : openWith(agentId, { kind: "resume", id }, undefined, advancesGesture)
         }),
       /**
        * The refused OPEN, tried again — whichever it was.
@@ -4413,6 +4432,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           )
         }
         unopened = null
+        gesture += 1
         return changeSession(waiting.again, waiting.completed)
       }),
       // ... WEARING THE SUPERSESSIONS OLAI ITSELF MADE ({@link
@@ -4529,6 +4549,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         Effect.sync(() => {
           ours({ kind: "refusal", text: `\`${tool}\` was refused`, refusal: failure })
         }),
+      heldChanged: (count) => {
+        if (state.heldMessages !== count) move({ heldMessages: count })
+      },
       start: Effect.gen(function*() {
         // Eager, on the server's own start, because the panel is meant to show
         // your last conversation before anybody types into it. The listener is

@@ -6,7 +6,9 @@ import { useShown } from "olai-plugin-navigation/routing"
 import { runAsync } from "@olai/web/client/run.ts"
 import { TESTID } from "../../testids.ts"
 import type { Conversing } from "../../sessions.ts"
-import { type Chat } from "../chat/state.ts"
+import { createChatState, type Chat } from "../chat/state.ts"
+import { StartFailureNotice } from "../chat/StartFailure.tsx"
+import { failedStartOf } from "../chat/start-failure.ts"
 import { ConversationUIProvider } from "../chat/ui.tsx"
 import { AroundRows } from "../chat/Around.tsx"
 import { draftKeyOf, keepMessage } from "../chat/message-draft.ts"
@@ -244,6 +246,7 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
 }
 
 function PlainComposer(props: { readonly node: string; readonly page: PageSession }) {
+  const { state } = createChatState({ node: props.node })
   const pane = usePane()
   const agents = useAgents()
   /** WHAT THE BOX IS ABOUT, and its own equality: the answer is an object and
@@ -266,8 +269,10 @@ function PlainComposer(props: { readonly node: string; readonly page: PageSessio
   // what reaches the page's bottom and clears the bars is the band it stands in.
   return <Show when={metadata()}>{node =>
     <div class={FOOT}>
+      <StartFailureNotice state={state} where="unbound" class="border-t border-rule px-3 pt-2" />
       <AskBox name={node().title} draft={props.page.draft} setDraft={props.page.setDraft}
-        starting={props.page.starting} failure={props.page.failure}
+        starting={props.page.starting}
+        failure={() => failedStartOf(state()) === null ? props.page.failure() : null}
         send={engine => void props.page.start(engine)}
         fixed={agents.at(props.node)?.engine}
         note={<>Sending starts an agent here · Memory: {memoryOf(node())}</>}
