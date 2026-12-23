@@ -73,6 +73,7 @@ A service is something olai hands a plugin, such as the served directory or the 
 | `Tools` | the tools this running olai advertises to agents |
 | `Env` | the process environment variables, and the test stand-in this plugin was given |
 | `Clock` | the time, as an ISO-8601 string |
+| `Machine` | the name of the computer this olai runs on, as its tab shows it |
 | `Identity` | the trusted header names, and who a request is from |
 | `Served` | the directory a transport is serving, and its write gate |
 | `VaultViews` | register a ledger or a matcher with the store |
