@@ -17,6 +17,6 @@ Feature: A standing run reads and changes nothing
     Then the standing agent was asked 1 time
     And the standing agent's newest run was refused "markdown_edit, outlines_add"
     And the runs under "plants" in "house.olai" are "done"
-    And the served file "pantry.md" is as the fixture has it
+    And the served file "pantry.md" is as the scenario found it
     And "house.olai" holds only the rows "garden, tomatoes, shed, plants, chores, bins, recycling, pantry-list" besides its runs
     And there should be no page errors

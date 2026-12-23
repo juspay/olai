@@ -14,7 +14,7 @@
  * time; and a row's date is checked to lie inside the scenario's own span.
  */
 import * as assert from "node:assert";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stampOf } from "@olai/format";
 import { Before, Given, Then, When } from "@olai/tests/harness/runner.ts";
@@ -49,8 +49,16 @@ const withProps = (row: Row, props: Record<string, string | null>): Row => {
 /** THE SCENARIO'S OWN CLOCK: when it started, and the instant its rule next
  *  runs, half a day after the rule was written. */
 const clocks = new WeakMap<OlaiWorld, { readonly start: number; next?: Date }>();
+/** THE SERVED FILES AS THE SCENARIO FOUND THEM: the top level of its scratch
+ *  copy of the fixture, read before any step, so a step can say a file was
+ *  left alone without reaching past the harness for the tracked original. */
+const found = new WeakMap<OlaiWorld, ReadonlyMap<string, string>>();
 Before({ tags: "@scratch:standing" }, function (this: OlaiWorld) {
   clocks.set(this, { start: Date.now() });
+  const scratch = this.scratch();
+  found.set(this, new Map(readdirSync(scratch, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => [entry.name, readFileSync(join(scratch, entry.name), "utf8")])));
 });
 const clockOf = (world: OlaiWorld) => {
   const held = clocks.get(world);
@@ -209,10 +217,11 @@ Then("the page in front says {string}", async function (this: OlaiWorld, words: 
   });
 });
 
-/** A served file exactly as the fixture holds it. */
-Then("the served file {string} is as the fixture has it", function (this: OlaiWorld, file: string) {
-  const fixture = readFileSync(join(import.meta.dirname, "../../../../tests/fixtures/standing", file), "utf8");
-  assert.strictEqual(readFileSync(join(this.scratch(), file), "utf8"), fixture);
+/** A served file exactly as the scenario found it. */
+Then("the served file {string} is as the scenario found it", function (this: OlaiWorld, file: string) {
+  const before = found.get(this)?.get(file);
+  assert.ok(before !== undefined, `${file} was not among the served files when the scenario began`);
+  assert.strictEqual(readFileSync(join(this.scratch(), file), "utf8"), before);
 });
 
 /** The rows of an outline, apart from the runs any instruction left. */
