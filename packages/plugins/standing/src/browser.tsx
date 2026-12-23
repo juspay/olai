@@ -65,9 +65,11 @@ export default definePlugin({
 
     yield* slots.register("outline.row.placement", ON_KIND, { inRows: false })
     yield* slots.register("outline.row.placement", RAN_KIND, { inRows: false })
+    // EACH FACT READ AS A STRING: the cell is replaced whole on every change,
+    // so an entry object is new every time while its words are not.
     yield* slots.register("outline.row.aside", (props) => (
-      <Show when={entryOf(props.node)}>
-        {(entry) => <span class={QUIET_PILL} data-testid={TESTID.standingChip} data-state={entry().state}>{entry().said}</span>}
+      <Show when={entryOf(props.node)?.said}>
+        {(said) => <span class={QUIET_PILL} data-testid={TESTID.standingChip} data-state={entryOf(props.node)?.state}>{said()}</span>}
       </Show>
     ))
     yield* slots.register("outline.row.action", (node): ReadonlyArray<RowAction> => {

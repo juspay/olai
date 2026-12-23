@@ -149,6 +149,10 @@ export const MARKER = {
    *  until released: the stretch in which an update is running and the page
    *  still stands on the last one. One arming holds one update. */
   holdNow: ".agent-hold-now",
+  /** Make the next STANDING RUN stop once it is asked, before it reports,
+   *  until released: the stretch in which a standing instruction's run is
+   *  going and the timer may reach its next time. One arming holds one run. */
+  holdStanding: ".agent-hold-standing",
   /** Make the next handshake ADVERTISE NOTHING — no queue, no steering. A
    *  property of the machine rather than of anything the client says, like the
    *  stored sessions and the refusals beside it, and the one way a scenario can

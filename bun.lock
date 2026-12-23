@@ -1060,6 +1060,7 @@
         "solid-js": "^2.0.6",
       },
       "devDependencies": {
+        "@olai/tests": "workspace:*",
         "olai-plugin-outlines": "workspace:*",
       },
     },

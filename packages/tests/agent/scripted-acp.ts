@@ -1804,6 +1804,53 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   const [verb, ...rest] = commandWords(text)
   const argument = rest.join(" ")
 
+  // A STANDING RUN — a message a standing instruction's run delivers, carrying
+  // `Standing run: <token>` and the row to read. The agent reads the row, as a
+  // real one would, then plays what the scenario put in the served directory:
+  // `.olai-standing-answer.json` is the report to give (`{did, why, report?}`),
+  // the word "none" for a turn that ends without one, or "error" for a turn
+  // that fails; with no file it reports that it read the row. Each run is one
+  // line of `.olai-standing-runs`, so a scenario can count them; a held run
+  // waits for the release; and `.olai-standing-extra.json` names calls it
+  // also tries, the refused ones written to `.olai-standing-refused.json`.
+  const standingRun = /^Standing run: (\S+)$/m.exec(text)
+  if (standingRun) {
+    const token = standingRun[1]!
+    appendFileSync(`${cwd}/.olai-standing-runs`, `${token}\n`)
+    const row = /^Read row `([^`]+)`/m.exec(text)?.[1]
+    const read = row === undefined ? null : await useTool("outlines_read", { id: row })
+    if (existsSync(`${cwd}/${MARKER.holdStanding}`)) {
+      rmSync(`${cwd}/${MARKER.holdStanding}`, { force: true })
+      await released(() => void 0, () => cancelled)
+      if (endedCancelled(id)) return
+    }
+    const extraFile = `${cwd}/.olai-standing-extra.json`
+    const refused: string[] = []
+    if (existsSync(extraFile)) {
+      const extra = JSON.parse(readFileSync(extraFile, "utf8")) as ReadonlyArray<{ readonly tool: string; readonly args?: Record<string, unknown> }>
+      for (const one of extra) {
+        const result = await useTool(one.tool, one.args ?? {})
+        if (result["isError"] === true) refused.push(one.tool)
+      }
+    }
+    writeFileSync(`${cwd}/.olai-standing-refused.json`, JSON.stringify({ run: token, refused }))
+    const answerFile = `${cwd}/.olai-standing-answer.json`
+    const played: unknown = existsSync(answerFile) ? JSON.parse(readFileSync(answerFile, "utf8")) : null
+    if (played === "error") {
+      refuse(id, -32603, "this turn cannot be run in the mode this session is in")
+      return
+    }
+    if (played !== "none") {
+      const answer = played !== null && typeof played === "object"
+        ? played as Record<string, unknown>
+        : { did: "Read the instruction", why: read?.["isError"] === true ? "Its row could not be read." : "It was due." }
+      const result = await useTool("standing_report", { run: token, ...answer })
+      say(result["isError"] === true ? `Report refused: ${JSON.stringify(result["content"])}` : "Reported.")
+    } else say("Nothing to report.")
+    respond(id, { stopReason: "end_turn" })
+    return
+  }
+
   // A NOW UPDATE — a message the Now page sends, opening `Run: <token>`. The
   // agent plays back the recorded answer the scenario put at
   // `.olai-now-answer.json` in the vault: a list of widget calls naming items

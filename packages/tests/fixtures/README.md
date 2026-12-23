@@ -296,6 +296,10 @@ accident.
 
 One outline and one note, for the Now page's features under `packages/plugins/now/e2e/`. `worktop` is a `todo` dated `2026-08-09`, so it is late on every day this suite runs; the other two kitchen rows are undated until a scenario writes today's date onto one, which is how a row comes to be due today. `demo` is done and never owed. `cabinets.md` is a note a chat can belong to. Scenarios here are `@scratch:now`, because an agent and a person both write.
 
+## `standing/` — a garden and some chores, with one standing instruction
+
+One outline and one note, for the standing instructions' features under `packages/plugins/standing/e2e/`. `plants` is an instruction (`standing-when: every day at 00:00`) that starts off, with no chat; a scenario turns it on, then writes its `standing-ran` back to an earlier midnight to make a time due, as a person editing the file would. `pantry-list` and `chores` are ordinary rows a scenario makes into instructions. `pantry.md` is the note a run tries and fails to edit. Scenarios here are `@scratch:standing`, because olai, an agent and the scenario all write.
+
 ## `now-plugin/` — a plugin the vault defines, with a list of its own on Now
 
 `house.olai` is `now/`'s outline, so `worktop` is late on every day this suite

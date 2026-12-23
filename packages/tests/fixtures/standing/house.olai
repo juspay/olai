@@ -1,0 +1,8 @@
+{"id":"garden","ord":"a0","title":"garden"}
+{"id":"tomatoes","parent":"garden","ord":"a0","title":"water the tomatoes","todo":true}
+{"id":"shed","parent":"garden","ord":"a1","title":"oil the shed hinges","todo":true}
+{"id":"plants","parent":"garden","ord":"a2","title":"say which plants need water today","desc":"Read the garden rows and the pantry note, then say which plants to water before dark.","custom":{"standing-when":"every day at 00:00"}}
+{"id":"chores","ord":"a1","title":"weekly chores"}
+{"id":"bins","parent":"chores","ord":"a0","title":"bins go out on Tuesday night"}
+{"id":"recycling","parent":"chores","ord":"a1","title":"recycling is every other week"}
+{"id":"pantry-list","parent":"chores","ord":"a2","title":"list what the pantry is low on"}
