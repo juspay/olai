@@ -142,40 +142,16 @@ export const createFollower = (at: FollowAt): Follower => {
   /** How far the view's bottom is above the end of what it scrolls: nought at
    *  the end, below nought past it (a bounce). */
   const short = (host: HTMLElement): number => host.scrollHeight - host.scrollTop - host.clientHeight
-  /** WHETHER A PRIMARY POINTER IS DOWN, and whether a jump waited for it: a
-   *  view that moves while a press is in flight moves the control out from
-   *  under that pointer, so the jump is deferred until the press is over. */
-  const pressed = new Set<number>()
-  let owed = false
   /** TO THE END EXACTLY, not merely "near enough": a follower left within
    *  {@link NEAR} of the end has the last line under whatever is pinned below
    *  it. Not written when the view is already there or past it — under a
-   *  pixel short is the browser's rounding of a fractional layout, nor while a
-   *  primary pointer is down. */
+   *  pixel short is the browser's rounding of a fractional layout. */
   const jump = (on: boolean): void => {
     if (!on) return
-    if (pressed.size > 0) {
-      owed = true
-      return
-    }
     const host = scrollerNow()
     if (host === undefined) return
     if (short(host) >= 1) host.scrollTop = host.scrollHeight
     measure(host)
-  }
-  const pointerDown = (event: PointerEvent): void => {
-    if (event.button === 0) pressed.add(event.pointerId)
-  }
-  const pointerUp = (event: PointerEvent): void => {
-    if (!pressed.delete(event.pointerId) || pressed.size > 0) return
-    if (owed) {
-      owed = false
-      if (following) jump(shownNow())
-    }
-  }
-  const windowBlurred = (): void => {
-    pressed.clear()
-    owed = false
   }
   const scrolled = (): void => {
     if (!shownNow()) return
@@ -269,18 +245,10 @@ export const createFollower = (at: FollowAt): Follower => {
     if (following) jump(true)
   }
   window.addEventListener("resize", resized)
-  window.addEventListener("pointerdown", pointerDown, true)
-  window.addEventListener("pointerup", pointerUp, true)
-  window.addEventListener("pointercancel", pointerUp, true)
-  window.addEventListener("blur", windowBlurred)
   onCleanup(() => {
     grown.disconnect()
     listening?.removeEventListener("scroll", onScroll)
     window.removeEventListener("resize", resized)
-    window.removeEventListener("pointerdown", pointerDown, true)
-    window.removeEventListener("pointerup", pointerUp, true)
-    window.removeEventListener("pointercancel", pointerUp, true)
-    window.removeEventListener("blur", windowBlurred)
   })
   return {
     following: published,
