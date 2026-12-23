@@ -24,6 +24,7 @@ import {
   Conversations,
   ConversationsWatch,
   Deliveries,
+  DeliveriesWatch,
   LocalState,
   Ledger,
   Machine,
@@ -1281,6 +1282,37 @@ test("the conversation broker says chat going and coming, each as its own value"
     yield* mountPlugin(plugins.host, chat)
     expect(yield* Queue.take(seen)).toBe("none")
     expect(yield* Queue.take(seen)).toBe("door")
+  }))))
+
+test("the delivery broker answers nothing while chat is off, the door while it stands, and gates it on the asker", () =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    const plugins = yield* runtime()
+    let watch: DeliveriesWatch | undefined
+    const asker = yield* mountPlugin(plugins.host, definePlugin({
+      name: "asker",
+      needs: [DeliveriesWatch],
+      apply: Effect.gen(function*() { watch = yield* DeliveriesWatch }),
+    }))
+    // No chat at all: an answer, not a wait — the asker is running.
+    expect((yield* rowOf(asker))[0]).toBe("running")
+    expect(watch!.current()).toBeUndefined()
+    const asked: Array<{ readonly who: string; readonly here: boolean }> = []
+    const chat = definePlugin({
+      name: "chat",
+      needs: [Offers],
+      apply: Effect.gen(function*() {
+        yield* (yield* Offers).offer(Deliveries, (who, lifetime) => {
+          asked.push({ who, here: lifetime?.current() ?? false })
+          return { scopes: () => [], deliver: () => Effect.void, notify: () => Effect.void }
+        })
+      }),
+    })
+    const first = yield* mountPlugin(plugins.host, chat)
+    expect(watch!.current()).toBeDefined()
+    // The asker's own word and lifetime reached the provider.
+    expect(asked.at(-1)).toEqual({ who: "asker", here: true })
+    yield* first.dispose
+    expect(watch!.current()).toBeUndefined()
   }))))
 
 /**

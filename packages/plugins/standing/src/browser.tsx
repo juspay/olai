@@ -84,6 +84,7 @@ export default definePlugin({
       if (entry.switched !== "off") {
         actions.push({ id: "pause", label: "Pause", writes: true, run: () => pressed((press) => client()?.procedures.instruction.pause({ id: node, press })) })
       }
+      actions.push({ id: "run-now", label: "Run now", writes: true, run: () => pressed((press) => client()?.procedures.instruction.runNow({ id: node, press })) })
       return actions
     })
   }),

@@ -61,6 +61,67 @@ export const rulesFor = (id: string): ReadonlyArray<string> => [
   "Finish by calling standing_report once: run, did (one sentence), why (one sentence), report (what the person should read).",
 ]
 
+/** When a run was due, or that a person asked for it. */
+export interface Timing {
+  /** The occurrence it runs for, or `null` for a run a person asked for. */
+  readonly due: number | null
+  readonly late: boolean
+  readonly missed: number
+}
+
+/** The sentences a late run carries, each with its leading space. */
+const lateness = (timing: Timing): string =>
+  (timing.late ? " Late: olai was not running at the due time." : "") +
+  (timing.missed > 0 ? ` ${timing.missed} earlier ${timing.missed === 1 ? "time was" : "times were"} missed.` : "")
+
+/** Each run's message, composed when it enters the chat. */
+export const runMessageOf = (run: Timing & { readonly id: string; readonly title: string; readonly token: string; readonly started: number }, now: number, zone?: Zone): string => [
+  run.due === null
+    ? `Standing run of “${run.title}”: asked for by hand at ${dayAt(run.started, zone)}, now ${clockAt(now, zone)}.`
+    : `Standing run of “${run.title}”: due ${dayAt(run.due, zone)}, now ${clockAt(now, zone)}.${lateness(run)}`,
+  `Standing run: ${run.token}`,
+  ...rulesFor(run.id),
+].join("\n")
+
+/** What the agent reported, as a run's row keeps it. */
+export interface Report {
+  readonly did: string
+  readonly why: string
+  readonly report?: string
+}
+
+/** A finished run's note: what it found, why, and when it ran. */
+export const noteOf = (report: Report, run: Timing & { readonly started: number }, ended: number, zone?: Zone): string => [
+  ...(report.report === undefined || report.report.trim() === "" ? [] : [report.report]),
+  `Why: ${report.why}`,
+  (run.due === null ? "Asked for by hand" : `Due ${weekdayAt(run.due, zone)}`) +
+    `, ran ${clockAt(run.started, zone)} to ${clockAt(ended, zone)}.${lateness(run)}`,
+  "Changed nothing: this chat only reads.",
+].join("\n\n")
+
+/** The titles a run's row carries. */
+export const TITLE = {
+  running: (started: number, zone?: Zone) => `Running since ${clockAt(started, zone)}`,
+  failed: (why: string) => `Failed: ${why}`,
+  skipped: (due: number, since: number, zone?: Zone) =>
+    `Skipped ${clockAt(due, zone)}: the run from ${clockAt(since, zone)} was still going`,
+} as const
+
+/** Why a run failed, in the words its row's title carries after `Failed: `. */
+export const FAILED = {
+  noReport: "ended without a report",
+  noConversation: "its chat has no conversation on this computer",
+  notStarted: "did not start before its next time",
+  chatGone: "chat was switched off while it ran",
+  stopped: "olai stopped while it ran",
+} as const
+
+/** The sentence the third failure in a row ends its note with. */
+export const PAUSED = "Paused after 3 failed runs. Turn it on again when it is fixed."
+
+/** The answer a report gets when its run is not the one running. */
+export const OVER = "That run is over; nothing was recorded."
+
 /** The chat's first message, when a person turns the instruction on. */
 export const armingOf = (title: string, rule: When, machine: string): string =>
   `Standing instruction switched on: “${title}”, ${printWhen(rule)}, on ${machine}. From olai's standing instructions. ` +

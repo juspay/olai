@@ -649,6 +649,26 @@ export interface ConversationsWatch {
 export const ConversationsWatch = serviceTag<ConversationsWatch>("conversations-watch")
 
 /**
+ * ...AND THE SAME BROKER OVER {@link Deliveries}, for a row that speaks into
+ * conversations as one optional half of what it does: naming `Deliveries`
+ * directly would take the row out of the roster while chat is off, and with
+ * it whatever the row draws and records that has nothing to say to a chat.
+ *
+ * `undefined` is the absence, read PER CALL like {@link ConversationsWatch}'s
+ * door, and the consumer's word and lifetime ride through to the provider, so
+ * a body held for a turn boundary that arrives after the consumer left is
+ * dropped rather than said in its name. There is no `changes` here: chat
+ * offers both doors, and a consumer that must know the moment it goes follows
+ * {@link ConversationsWatch.changes}.
+ */
+export interface DeliveriesWatch {
+  /** The door while a provider stands behind it, gated on the asking
+   *  activation, and `undefined` while none does. */
+  readonly current: () => Deliveries | undefined
+}
+export const DeliveriesWatch = serviceTag<DeliveriesWatch>("deliveries-watch")
+
+/**
  * WHAT THE PLUGINS TEACH THE VAULT'S VOCABULARY — a table the format takes as
  * data and never imports.
  *
@@ -2457,6 +2477,13 @@ export const openPlugins = (
         door === undefined ? undefined : readOffered(host, Conversations, plugin, lifetime)),
     }))
 
+    // ...AND THE DELIVERY BROKER, the conversation broker's twin for a row
+    // that speaks into a chat that already exists ({@link DeliveriesWatch}),
+    // with the consumer's lifetime riding through for the same reason.
+    yield* provide(host, DeliveriesWatch, (plugin, lifetime) => ({
+      current: () => readOffered(host, Deliveries, plugin, lifetime),
+    }))
+
     // ...AND THE WATCHING BROKER, for that same reason ({@link WatchingWatch}):
     // each time the provider changes, the consumer's own subscription to the
     // new one is taken in the stream's scope, so it ends with the stream or
@@ -2680,6 +2707,7 @@ export const SERVICES = [
   Served,
   ConfigurationWatch,
   ConversationsWatch,
+  DeliveriesWatch,
   WatchingWatch,
   VaultViews,
   VaultSettings,

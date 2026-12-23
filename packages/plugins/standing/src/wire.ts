@@ -4,8 +4,9 @@
  *
  * One cell, `standing`: the agents this computer can start, and every
  * instruction's state in the words its chip says, composed on the server
- * because the times in them are this computer's wall clock. Procedures, each
- * one press: Turn on and Pause, each answering a refusal in words or `null`.
+ * because the times in them are this computer's wall clock. Three procedures,
+ * each one press: Turn on, Pause and Run now, each answering a refusal in
+ * words or `null`.
  */
 import { defineSurface } from "@kolu/surface/define"
 import { Schema } from "effect"
@@ -53,6 +54,9 @@ export const surface = defineSurface({
       turnOn: { input: Schema.Struct({ id: Schema.String, engine: Schema.String, press: Schema.String }), output: Refused },
       /** Switch it off; `press` as for `turnOn`. */
       pause: { input: Schema.Struct({ id: Schema.String, press: Schema.String }), output: Refused },
+      /** Run it once as soon as nothing else is running, leaving its cursor
+       *  where it is; `press` as for `turnOn`. */
+      runNow: { input: Schema.Struct({ id: Schema.String, press: Schema.String }), output: Refused },
     },
   },
 })
@@ -63,5 +67,6 @@ export const faces = {
     standing: "resource",
     "instruction.turnOn": "tool",
     "instruction.pause": "tool",
+    "instruction.runNow": "tool",
   },
 } as const

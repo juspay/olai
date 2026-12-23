@@ -1051,6 +1051,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@olai/format": "workspace:*",
+        "@olai/ops": "workspace:*",
         "@olai/plugin-api": "workspace:*",
         "@olai/ui-primitives": "workspace:*",
         "@olai/web": "workspace:*",

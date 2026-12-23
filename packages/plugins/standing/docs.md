@@ -9,7 +9,7 @@ A standing instruction is a row of an outline that says what to do and when. Thi
 | `standing-ran` | the time it last ran |
 | `standing-run` | on a row a run leaves: `running`, `done`, `failed` or `skipped` |
 
-Press **Turn on** in the row's `•••` menu to switch it on for this computer, and **Pause** to switch it off. A chip beside the row's title says how it stands, such as `On · next Mon 08:00`. olai does not run an instruction yet.[^now]
+Press **Turn on** in the row's `•••` menu to switch it on for this computer, and **Pause** to switch it off. A chip beside the row's title says how it stands, such as `On · next Mon 08:00`. At each time, olai asks the row's chat to do what the row says and writes a row under it with the answer.[^now]
 
 ## Who may write each property
 

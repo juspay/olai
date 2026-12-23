@@ -2,14 +2,22 @@
   "//chat": "A standing instruction runs in its row's chat: the words to the person and to the agent, chat's two keys it reads (`chat-agent-session`, `chat-read-only`), and whether chat is on.",
   "chat": {
     "src/instructions.ts": 5,
-    "src/message.ts": 5,
-    "src/server.ts": 1,
+    "src/message.ts": 9,
+    "src/runner.ts": 14,
+    "src/server.ts": 2,
     "src/switching.ts": 4,
     "src/view.ts": 4,
     "src/wire.ts": 1
   },
-  "//now": "The time word (a clock reading, `now()`), never the Now plugin.",
+  "//markdown": "The word Markdown in `standing_report`'s description: what a run's note may hold, never the markdown plugin.",
+  "markdown": {
+    "src/tools.ts": 1
+  },
+  "//now": "The time word (a clock reading, `now()`) and the row menu's **Run now**, never the Now plugin.",
   "now": {
+    "src/browser.tsx": 2,
+    "src/message.ts": 5,
+    "src/runner.ts": 12,
     "src/schedule.ts": 5,
     "src/server.ts": 6,
     "src/switching.ts": 2,
