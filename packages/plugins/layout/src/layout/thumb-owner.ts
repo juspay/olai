@@ -16,6 +16,18 @@
  * `thumbBar`). Heard on the document's `focusin` and `focusout`, which bubble
  * from every field however it is drawn, and read off `activeElement` after
  * each, so a focus moving from one field to the next is never a gap.
+ *
+ * A PRESS THAT TAKES THE CARET AWAY is answered once the press is over. The
+ * focus leaves the field on the button's way DOWN, and the browser asks what
+ * is under the pointer again on its way UP, sending the click to whatever the
+ * two have in common: a bar that came back between the two had a tap just
+ * above the foot of the screen (a thumb's resting place, and where a chat's
+ * newest line is drawn) land on the bar and click nothing. So from a
+ * `mousedown` until the task after its `mouseup`, the reading only ever says
+ * typing; the move away from a field is published once the press, and the
+ * click it makes, have run. A press INTO a field is published at once, as
+ * ever. The listeners and the pending task are the activation's, withdrawn
+ * with it.
  */
 import { publishThumb, publishTyping } from "./live.ts"
 
@@ -49,15 +61,42 @@ export const trackTyping = (): (() => void) => {
   // `focusout` fires while the focus is still leaving, so the answer is read
   // a microtask later, once `activeElement` says where it went.
   let alive = true
-  const read = () => { if (alive) publishTyping(takesText(document.activeElement)) }
+  /** A press is down, or up with its click still to run. */
+  let pressing = false
+  let over: ReturnType<typeof setTimeout> | undefined
+  const read = () => {
+    if (!alive) return
+    const typing = takesText(document.activeElement)
+    if (pressing && !typing) return
+    publishTyping(typing)
+  }
   const later = () => queueMicrotask(read)
+  const down = () => {
+    clearTimeout(over)
+    pressing = true
+  }
+  // THE TASK AFTER THE BUTTON COMES UP: the click a press makes is dispatched
+  // in the same task as its `mouseup`, so by the next task it has run, or
+  // never will.
+  const up = () => {
+    clearTimeout(over)
+    over = setTimeout(() => {
+      pressing = false
+      read()
+    })
+  }
   read()
   document.addEventListener("focusin", read)
   document.addEventListener("focusout", later)
+  document.addEventListener("mousedown", down, true)
+  document.addEventListener("mouseup", up, true)
   return () => {
     alive = false
+    clearTimeout(over)
     document.removeEventListener("focusin", read)
     document.removeEventListener("focusout", later)
+    document.removeEventListener("mousedown", down, true)
+    document.removeEventListener("mouseup", up, true)
     publishTyping(false)
   }
 }

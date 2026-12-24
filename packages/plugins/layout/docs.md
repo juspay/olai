@@ -73,6 +73,8 @@ A page that fails while being drawn shows **Something went wrong on this page**,
 
 [^nobar]: The bar of buttons is left off while a page that asks for that is in front, and a chat's own page asks. It is left off too while a finger types in a field, because the keyboard is up. The room every page keeps for the bar goes with it, and both come back ([the chat on a phone](../chat-on-a-phone.md)).
 
+    A tap that takes the finger out of a field brings them back once the tap is over, so the tap lands on what it touched even where the bar returns.
+
 [^fault]: The whole frame is drawn inside a fault boundary, which catches an error instead of letting it blank the window. The page also offers a **Reload** button and a **Go home** link. The technical error text sits word for word inside a closed **Details** block, for you to copy into a bug report.
 
 <details>
