@@ -225,7 +225,7 @@ import { nativeActivity } from "./native-activity.ts"
  */
 
 import { spawn } from "node:child_process"
-import { appendFileSync, writeFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs"
+import { appendFileSync, closeSync, openSync, writeFileSync, writeSync, existsSync, readFileSync, rmSync, statSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { basename, join } from "node:path"
 
@@ -666,15 +666,25 @@ const holdsLoad = (): boolean => existsSync(`${cwd}/${MARKER.holdLoad}`)
 
 /** THE CONVERSATION THIS DIRECTORY KEEPS, when a scenario armed
  *  {@link MARKER.oneConversation}: minted by the first `session/new` and
- *  answered by every one after it. `null` when not armed. */
+ *  answered by every one after it. `null` when not armed. Read and written
+ *  through one open file, so what is written is the file that was read. */
 const keptConversation = (): string | null => {
-  const file = join(cwd, MARKER.oneConversation)
-  if (!existsSync(file)) return null
-  const kept = readFileSync(file, "utf8")
-  if (kept !== "") return kept
-  const minted = newSessionId()
-  writeFileSync(file, minted)
-  return minted
+  let fd: number
+  try {
+    fd = openSync(join(cwd, MARKER.oneConversation), "r+")
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null
+    throw cause
+  }
+  try {
+    const kept = readFileSync(fd, "utf8")
+    if (kept !== "") return kept
+    const minted = newSessionId()
+    writeSync(fd, minted)
+    return minted
+  } finally {
+    closeSync(fd)
+  }
 }
 
 /**
