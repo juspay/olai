@@ -282,6 +282,29 @@ Then("the row {string} has no standing chip", async function (this: OlaiWorld, i
   await this.waitUntil(async () => (await this.node(id).first().locator(STANDING_CHIP).count()) === 0, `${id} to have no standing chip`);
 });
 
+/** THE FIRST TURN OF A CHAT STANDING KEEPS, folded to one line: a kept chat
+ *  draws a plugin's message and the agent's answer to it behind one line whose
+ *  face is the message's first line (chat's `ranges.ts`). */
+const turnLine = (world: OlaiWorld) => world.chat(selector(PLUGIN_TESTID.chatRange)).first();
+
+Then("the chat of {string} folds standing's message and the answer to a line saying {string}", async function (this: OlaiWorld, id: string, words: string) {
+  const line = turnLine(this);
+  let seen = "";
+  await this.waitUntil(async () => {
+    seen = (await line.count()) > 0 ? await line.innerText() : "";
+    return seen.includes(words);
+  }, `the chat of ${id} to fold its first turn to a line saying ${words}`, HYDRATION_TIMEOUT).catch((error: unknown) => {
+    throw new Error(`${String(error)}; its line says ${JSON.stringify(seen)}`);
+  });
+  assert.strictEqual(await line.getAttribute("data-open"), "false", `the chat of ${id} drew its first turn open`);
+});
+
+When("I open the folded line in the chat of {string}", async function (this: OlaiWorld, id: string) {
+  const line = turnLine(this);
+  await this.press(line.getByRole("button"));
+  await this.waitUntil(async () => (await line.getAttribute("data-open")) === "true", `the folded line in the chat of ${id} to open`);
+});
+
 /** THE CHAT'S FIRST MESSAGE IS STANDING'S: a row the plugin rang, in the
  *  row's own chat. */
 Then("the chat of {string} opens with standing's message", async function (this: OlaiWorld, id: string) {

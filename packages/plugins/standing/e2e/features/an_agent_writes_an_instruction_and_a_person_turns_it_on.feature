@@ -27,6 +27,8 @@ Feature: An agent writes a standing instruction, and only a person turns it on
     And the row "compost" in "house.olai" carries "standing-on" as "cucumber"
     And the row "compost" in "house.olai" carries "chat-read-only" as "standing"
     When I unfold node agent "compost"
+    Then the chat of "compost" folds standing's message and the answer to a line saying "Standing instruction switched on: “say whether the compost needs turning”"
+    When I open the folded line in the chat of "compost"
     Then the chat of "compost" opens with standing's message
     And the agent's answer mentions "Standing instruction switched on: “say whether the compost needs turning”, every day at 00:00, on cucumber."
     And there should be no page errors
