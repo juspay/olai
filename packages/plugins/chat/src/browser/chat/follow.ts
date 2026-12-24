@@ -102,13 +102,14 @@ export interface Follower {
   readonly hold: (change: () => void) => void
 }
 
-/** THE FOLLOWER OF THE ROWS DRAWN UNDER IT, for a row whose own press asks
- *  it to hold the view still ({@link Follower.hold}). Opened by each host that
- *  follows its rows (`./Transcript.tsx`, `../agents/say.tsx`); `null` under one
- *  that does not, where there is nothing to hold. */
-const FollowerContext = createContext<Follower | null>(null)
-export const FollowerProvider = FollowerContext
-export const useFollower = (): Follower | null => useContext(FollowerContext)
+/** HOW A ROW'S OWN PRESS CHANGES ITS SIZE, the one thing a row asks of its
+ *  view's follower ({@link Follower.hold}). Opened with the follower's `hold`
+ *  by each host that follows its rows (`./Transcript.tsx`,
+ *  `../agents/say.tsx`); under one that does not there is no view to hold, and
+ *  the change is simply made. */
+const HoldContext = createContext<Follower["hold"]>((change) => change())
+export const HoldProvider = HoldContext
+export const useHold = (): Follower["hold"] => useContext(HoldContext)
 
 export const createFollower = (at: FollowAt): Follower => {
   /** THE ANSWER, as a fact the handlers read and write at once — a signal's
@@ -209,9 +210,7 @@ export const createFollower = (at: FollowAt): Follower => {
     // A HAND, going up: it lets go at once.
     follow(false)
   }
-  const grown = new ResizeObserver(() => {
-    if (following) jump(shownNow())
-  })
+  const grown = new ResizeObserver(() => { if (following) jump(shownNow()) })
 
   // ── BINDING: the listener, the watched sizes, and the frame of coming back.
   //

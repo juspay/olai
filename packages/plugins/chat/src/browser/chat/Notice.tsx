@@ -35,7 +35,7 @@ import { TARGET } from "@olai/ui-primitives/touch.ts"
 
 import { TESTID } from "../../testids.ts"
 import { useAbout } from "./Around.tsx"
-import { useFollower } from "./follow.ts"
+import { useHold } from "./follow.ts"
 import { noticeKey } from "./folds.ts"
 import { useConversationUI } from "./ui.tsx"
 
@@ -46,7 +46,7 @@ export function Notice(props: {
   readonly words: string
 }) {
   const { isUnfolded, toggleFold } = useConversationUI().folds
-  const follower = useFollower()
+  const hold = useHold()
   /** What the chat belongs to, a node or a note, as its host says
    *  (`./Around.tsx`). */
   const about = useAbout()
@@ -58,11 +58,7 @@ export function Notice(props: {
         class={`flex items-center gap-1 rounded-control text-left text-caption text-muted hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent ${TARGET} md:min-h-0`}
         data-testid={TESTID.chatNotice}
         aria-expanded={open() ? "true" : "false"}
-        onClick={() => {
-          const change = () => toggleFold(noticeKey(props.entry))
-          if (follower === null) change()
-          else follower.hold(change)
-        }}
+        onClick={() => hold(() => toggleFold(noticeKey(props.entry)))}
       >
         <span aria-hidden="true">{open() ? "▾" : "▸"}</span>
         <span>olai told the agent how to use this {about() === "note" ? "note" : "node"}</span>

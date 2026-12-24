@@ -38,7 +38,7 @@ import { draftIn } from "../chat/message-draft.ts"
 import { Entry } from "../chat/Entry.tsx"
 import { openScope, type Chat } from "../chat/state.ts"
 import { AroundRows } from "../chat/Around.tsx"
-import { createFollower, FollowerProvider } from "../chat/follow.ts"
+import { createFollower, HoldProvider } from "../chat/follow.ts"
 import { READING_AREA } from "../chat/reading-area.ts"
 import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
@@ -150,7 +150,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   let rows: HTMLElement | undefined
   const [inner, setInner] = createSignal<HTMLElement>()
   const follower = createFollower({ scroller: () => area, rows: () => rows, content: inner, shown: () => true })
-  return <FollowerProvider value={follower}>
+  return <HoldProvider value={follower.hold}>
     {/* NO FLOOR: the area takes what the box has left and gives all of it
         in a short window, so its padding is the rows', not its own. */}
     <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 px-4`}
@@ -169,7 +169,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
         }}</For>
       </div>
     </div>
-  </FollowerProvider>
+  </HoldProvider>
 }
 
 /**

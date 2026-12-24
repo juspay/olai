@@ -75,7 +75,7 @@ import { reveals } from "../agents/reveals.ts"
 import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
-import { createFollower, FollowerProvider } from "./follow.ts"
+import { createFollower, HoldProvider } from "./follow.ts"
 import { READING_AREA } from "./reading-area.ts"
 import { useConversationUI } from "./ui.tsx"
 import { railOf, sameRail } from "./rail.ts"
@@ -596,11 +596,11 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
           whose HEIGHT can be observed: the pane's own size never changes, and
           it is the content inside it that grows.
 
-          THE ROWS KNOW THEIR FOLLOWER, for the one press that asks it to hold
-          the view still (`./Notice.tsx`). Around this one element and not
-          around the rows: a provider resolves its children, and handed the
+          THE ROWS KNOW THEIR FOLLOWER'S HOLD, for the one press that asks it
+          to hold the view still (`./Notice.tsx`). Around this one element and
+          not around the rows: a provider resolves its children, and handed the
           list it subscribed to every row's own output. */}
-      <FollowerProvider value={follower}>
+      <HoldProvider value={follower.hold}>
       <div class="min-w-0" ref={content}>
         {/* THE EARLIER MESSAGES, pulled by hand: the rows this view did not
             draw on mount, and below them the rows the server still has
@@ -690,7 +690,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
         </Show>
 
       </div>
-      </FollowerProvider>
+      </HoldProvider>
     </div>
   )
 }
