@@ -46,7 +46,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^quote]: A finished line of the conversation shows a grip at its left edge when you hover or focus it. On a line taller than the screen, the grip stays at the top of what you can see. Drag the grip onto any conversation to insert the line's words at the cursor, as a Markdown quote. A line still arriving has no grip.
 
-    The agent's answers and your own messages carry their text. A tool call carries its title and detail, or its reply when it has none, and changed lines carry their path and the lines themselves.
+    The agent's answers and your messages carry their text. A tool call carries its title and detail, or its reply when it has none, and a set of changed lines carries its path and the lines.
 
 [^touch]: With a finger, hold the row, conversation line or file still for a moment, then carry it. Moving before the hold scrolls the page instead. `Escape` cancels a carry.
 

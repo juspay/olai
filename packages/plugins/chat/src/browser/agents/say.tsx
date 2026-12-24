@@ -39,7 +39,6 @@ import { Entry } from "../chat/Entry.tsx"
 import { openScope, type Chat } from "../chat/state.ts"
 import { AroundRows } from "../chat/Around.tsx"
 import { createFollower, FollowerProvider } from "../chat/follow.ts"
-import type { AgentItem } from "@olai/format"
 import { READING_AREA } from "../chat/reading-area.ts"
 import { navigation, palette } from "../navigation.ts"
 import type { Roster } from "./answered.tsx"
@@ -142,7 +141,7 @@ function SayQuestion(props: { readonly entry: AskEntry; readonly chat: Chat; rea
  * labels stay inside it, and it states no height: it takes what the palette's
  * box has left for this step's body.
  */
-function Turns(props: { readonly chat: Chat; readonly open: () => void; readonly about: AgentItem["kind"] | undefined }) {
+function Turns(props: { readonly chat: Chat; readonly open: () => void }) {
   const turns = heldTurns(props.chat)
   let area: HTMLDivElement | undefined
   // THE ROWS' ELEMENT TWICE: as a plain value for the follower's reads from
@@ -151,9 +150,7 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void; readonly
   let rows: HTMLElement | undefined
   const [inner, setInner] = createSignal<HTMLElement>()
   const follower = createFollower({ scroller: () => area, rows: () => rows, content: inner, shown: () => true })
-  // WHAT THE TRANSCRIPT'S ROWS READ FROM AROUND THEM, opened as every host of
-  // them opens it (`../chat/Around.tsx`).
-  return <AroundRows chat={props.chat}><FollowerProvider value={follower}>
+  return <FollowerProvider value={follower}>
     {/* NO FLOOR: the area takes what the box has left and gives all of it
         in a short window, so its padding is the rows', not its own. */}
     <div ref={(element) => { area = element }} class={`${READING_AREA} min-h-0 px-4`}
@@ -166,13 +163,13 @@ function Turns(props: { readonly chat: Chat; readonly open: () => void; readonly
           const entry = props.chat.entry(key)
           return <Show when={entry()}>{(row) =>
             <Show when={liveAsk(row())}
-              fallback={<Entry entry={row()} chat={props.chat} about={props.about} />}>
+              fallback={<Entry entry={row()} chat={props.chat} />}>
               {(asked) => <SayQuestion entry={asked()} chat={props.chat} open={props.open} />}
             </Show>}</Show>
         }}</For>
       </div>
     </div>
-  </FollowerProvider></AroundRows>
+  </FollowerProvider>
 }
 
 /**
@@ -199,7 +196,12 @@ function SayBody(props: { readonly agents: Roster; readonly at: string; readonly
     equals: (a, b) => a.meaning === b.meaning && a.chat === b.chat && a.before === b.before && a.after === b.after && a.loud === b.loud,
   })
   return <div class="flex min-h-0 flex-1 flex-col border-t border-rule" data-testid={TESTID.chatSay} data-chat={props.at}>
-    <Show when={chat()} keyed>{(held) => <Turns chat={held} open={() => openChat(props.agents, props.at)} about={props.agents.at(props.at)?.kind} />}</Show>
+    {/* WHAT THE TRANSCRIPT'S ROWS READ FROM AROUND THEM, opened as every host
+        of them opens it (`../chat/Around.tsx`), with what the chat belongs to
+        off its roster row. */}
+    <Show when={chat()} keyed>{(held) => <AroundRows chat={held} about={props.agents.at(props.at)?.kind}>
+      <Turns chat={held} open={() => openChat(props.agents, props.at)} />
+    </AroundRows>}</Show>
     {/* ANNOUNCED WHEN IT CHANGES (`role="status"`, polite): a reader who
         cannot see the line still hears that the chat started working, fell
         asleep or asked something. The loud lines are loud by more than a

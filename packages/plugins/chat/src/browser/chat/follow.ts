@@ -91,17 +91,19 @@ export interface Follower {
    *  screen. */
   readonly arrive: () => void
   /** A person's own press that is about to make a row taller or shorter where
-   *  they are reading it (`./Notice.tsx`): they have left the newest words,
-   *  as a hand moving up leaves them, and nothing is moved — so what grows or
-   *  shrinks under the press does not pull the row they pressed up or down.
-   *  Not for words arriving, nor for the other folds. */
-  readonly leave: () => void
+   *  they are reading it (`./Notice.tsx`). The view is HELD STILL for the one
+   *  change of size the press causes, so what grows or shrinks under the press
+   *  does not pull the row they pressed up or down. After that change,
+   *  following is what the view's place says: at its end, following; short of
+   *  it, not, as after a hand's move up. Not for words arriving, nor for the
+   *  other folds. */
+  readonly hold: () => void
 }
 
 /** THE FOLLOWER OF THE ROWS DRAWN UNDER IT, for a row whose own press asks
- *  it to let go ({@link Follower.leave}). Opened by each host that follows
- *  its rows (`./Transcript.tsx`, `../agents/say.tsx`); `null` under one that
- *  does not, where there is nothing to let go of. */
+ *  it to hold the view still ({@link Follower.hold}). Opened by each host that
+ *  follows its rows (`./Transcript.tsx`, `../agents/say.tsx`); `null` under one
+ *  that does not, where there is nothing to hold. */
 const FollowerContext = createContext<Follower | null>(null)
 export const FollowerProvider = FollowerContext
 export const useFollower = (): Follower | null => useContext(FollowerContext)
@@ -167,11 +169,18 @@ export const createFollower = (at: FollowAt): Follower => {
     if (short(host) >= 1) host.scrollTop = host.scrollHeight
     measure(host)
   }
+  /** A PRESS IS HOLDING THE VIEW for the change of size it causes
+   *  ({@link Follower.hold}): set by the press, spent by the first change the
+   *  observer hears after it. Nothing else reads or writes it. */
+  let held = false
   const scrolled = (): void => {
     if (!shownNow()) return
     const host = scrollerNow()
     if (host === undefined) return
     const moved = measure(host)
+    // HELD: the browser's own moves while the pressed row changes size are
+    // measured and nothing more; the change itself settles it, below.
+    if (held) return
     if (!following) {
       // COMING BACK: a move down that lands near the end follows again. Only
       // down — a hand still going up through the last stretch is leaving,
@@ -205,7 +214,20 @@ export const createFollower = (at: FollowAt): Follower => {
     // A HAND, going up: it lets go at once.
     follow(false)
   }
-  const grown = new ResizeObserver(() => { if (following) jump(shownNow()) })
+  const grown = new ResizeObserver(() => {
+    if (held) {
+      // THE PRESSED ROW HAS CHANGED SIZE, and the view stood still for it.
+      // Following is now what the view's place says, as it is after any
+      // move: at its end, following; short of it, not.
+      held = false
+      const host = scrollerNow()
+      if (host === undefined) return
+      measure(host)
+      follow(short(host) < 1)
+      return
+    }
+    if (following) jump(shownNow())
+  })
 
   // ── BINDING: the listener, the watched sizes, and the frame of coming back.
   //
@@ -267,6 +289,6 @@ export const createFollower = (at: FollowAt): Follower => {
   return {
     following: published,
     arrive: () => { follow(true); jump(shownNow()) },
-    leave: () => follow(false),
+    hold: () => { held = true },
   }
 }

@@ -13,7 +13,7 @@ import { AroundRows } from "../chat/Around.tsx"
 import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
 import { unfolded } from "./folding.ts"
-import { type AgentItem, itemOf } from "@olai/format"
+import { itemOf } from "@olai/format"
 import { ChatBeside, useBeside } from "./ChatBeside.tsx"
 import { type Chat } from "../chat/state.ts"
 import { TESTID } from "../../testids.ts"
@@ -65,8 +65,8 @@ export function Fold(props: { readonly node: string; readonly record?: string })
     return <Show when={conversation()}>{current =>
     <section style={{ display: open() ? undefined : "none" }} class="my-2 rounded-surface border border-rule bg-panel shadow-raised" data-testid={TESTID.agentFold} data-agent={props.node} data-chat={id} aria-label={agents.at(id)?.title}>
       <AgentLine chat={current()} node={id} />
-      <Show when={conversation()} keyed>{chat => <AroundRows chat={chat}>
-        <Conversation chat={chat} node={id} about={agents.at(id)?.kind} />
+      <Show when={conversation()} keyed>{chat => <AroundRows chat={chat} about={agents.at(id)?.kind}>
+        <Conversation chat={chat} node={id} />
       </AroundRows>}</Show>
     </section>
     }</Show>
@@ -112,7 +112,7 @@ function Latest(props: { readonly chat: Chat }) {
  * `bar` is a chat page on a desktop (`./ChatPage.tsx`): the agent line, with
  * its strips as chips, is pinned on the composer as the page's status bar, in
  * the Busy strip's place — it says the same *Working…*, beside the controls. */
-export function Conversation(props: { readonly chat: Chat; readonly page?: boolean; readonly bar?: boolean; readonly node: string; readonly about: AgentItem["kind"] | undefined }) {
+export function Conversation(props: { readonly chat: Chat; readonly page?: boolean; readonly bar?: boolean; readonly node: string }) {
   let box: HTMLDivElement | undefined
   let insert: ((text: Insertion) => void) | undefined
   const [carrying, setCarrying] = createSignal<string | null>(null)
@@ -163,7 +163,7 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
         (`../chat/Fetching.tsx`). */}
     <Fetching chat={props.chat} />
     <Show when={props.chat.state().unopened} fallback={<DropTarget ref={element => { box = element }} carrying={carrying()} onFiles={files => void holding.take(files)}>
-      <Preview chat={props.chat} page={props.page} about={props.about} /><Transcript chat={props.chat} page={props.page} node={props.node} about={props.about} />
+      <Preview chat={props.chat} page={props.page} /><Transcript chat={props.chat} page={props.page} node={props.node} />
       <div class={{ [FOOT]: props.page === true, "relative shrink-0": props.page !== true }}>
         <Latest chat={props.chat} />
         {/* A PAGE'S FOOT BELOW `md` SAYS IT ON ONE LINE: the strip and the

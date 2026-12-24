@@ -76,7 +76,6 @@ import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
 import { createFollower, FollowerProvider } from "./follow.ts"
-import type { AgentItem } from "@olai/format"
 import { READING_AREA } from "./reading-area.ts"
 import { useConversationUI } from "./ui.tsx"
 import { railOf, sameRail } from "./rail.ts"
@@ -126,7 +125,7 @@ interface Newest {
   readonly value: unknown
 }
 
-export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string; readonly about: AgentItem["kind"] | undefined }) {
+export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
    *  already honoured — a plain mark beside the count, so answering a request
    *  is not a write back into what the request was read from.
@@ -563,7 +562,6 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             lane={lane()}
             rail={working()}
             speaker={speaker()}
-            about={props.about}
           />
         )}
       </Show>
@@ -596,7 +594,13 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
     >
       {/* A wrapper with no styling of its own, purely so there is something
           whose HEIGHT can be observed: the pane's own size never changes, and
-          it is the content inside it that grows. */}
+          it is the content inside it that grows.
+
+          THE ROWS KNOW THEIR FOLLOWER, for the one press that asks it to hold
+          the view still (`./Notice.tsx`). Around this one element and not
+          around the rows: a provider resolves its children, and handed the
+          list it subscribed to every row's own output. */}
+      <FollowerProvider value={follower}>
       <div class="min-w-0" ref={content}>
         {/* THE EARLIER MESSAGES, pulled by hand: the rows this view did not
             draw on mount, and below them the rows the server still has
@@ -630,10 +634,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             ahead of time, is hundreds of subscribers to one signal. The chunk
             is preloaded with the shell (`@olai/markdown-ui`'s `chunk.ts`), so
             the wait is about a frame; a renderer that never comes stops being
-            waited for, and the rows are drawn as source. The rows know their
-            follower, for the one press that asks it to let go
-            (`./Notice.tsx`). */}
-        <FollowerProvider value={follower}>
+            waited for, and the rows are drawn as source. */}
         <Show when={!markdownWaiting()}>
         <For each={drawnRows()}>
           {(key, index) => {
@@ -647,7 +648,6 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
           }}
         </For>
         </Show>
-        </FollowerProvider>
 
         <Show when={props.chat.refused()}>
           {(failure) => (
@@ -690,6 +690,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
         </Show>
 
       </div>
+      </FollowerProvider>
     </div>
   )
 }

@@ -32,6 +32,27 @@ Feature: The updates between the person's messages are one line
     And the Now chat draws no update as my message
     And there should be no page errors
 
+  # THE FIRST UPDATE CARRIED OLAI'S NOTE to the agent, as a person's first
+  # message to a note's chat does: once the update line shows its row, one
+  # folded line under the plugin's message, saying it is about a note. The
+  # update's own fold and olai's line open and shut apart.
+  Scenario: Olai's line under the first update opens and shuts apart from the update's own fold
+    When I open the app
+    And I pick "Claude Code" to update Now
+    Then the Now chat draws 1 update
+    When I press the Now chat's update line
+    Then olai's line under the first update says "olai told the agent how to use this note"
+    And the first update is shut and olai's line under it is shut
+    When I press the first update's own fold
+    Then the first update is open and olai's line under it is shut
+    When I press olai's line under the first update
+    Then the first update is open and olai's line under it is open
+    When I press the first update's own fold
+    Then the first update is shut and olai's line under it is open
+    When I press olai's line under the first update
+    Then the first update is shut and olai's line under it is shut
+    And there should be no page errors
+
   Scenario: An open range stays open under the update that lands next
     When I open the app
     And I pick "Claude Code" to update Now

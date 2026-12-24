@@ -20,6 +20,7 @@ import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import { attr, PALETTE, PALETTE_INPUT, PALETTE_ITEM, POLL_TIMEOUT, HYDRATION_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { readNote } from "../notice.ts";
 
 const fresh = selector(PLUGIN_TESTID.chatNew);
 const OPTION = attr("data-testid", "palette-option");
@@ -265,16 +266,10 @@ Then("node {string} has no chat children", function(this: OlaiWorld, name: strin
 Then("the node {string} has no children", function(this: OlaiWorld, name: string) {
   assert.equal(servedRows(this).filter(({ node }) => node.parent === this.nodeId(name)).length, 0);
 });
-/** WHAT RODE THE FIRST MESSAGE, read where a person reads it: olai's note,
- *  folded to one line under the message (`Notice.tsx`) and pressed open. */
+/** WHAT RODE THE FIRST MESSAGE, read where a person reads it: olai's note
+ *  under the message (`../notice.ts`), folded again after. */
 Then("the new chat receives the ordinary node contract", async function(this: OlaiWorld) {
-  const message = this.chatRoot().locator(`${selector(PLUGIN_TESTID.chatEntry)}${attr("data-kind", "user")}`).first();
-  const line = message.locator(selector(PLUGIN_TESTID.chatNotice));
-  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  if (await line.getAttribute("aria-expanded") !== "true") await this.press(line);
-  const note = message.locator(selector(PLUGIN_TESTID.chatNoticeSaid));
-  await note.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  const text = await note.innerText();
+  const text = await readNote(this, this.chatRoot().locator(`${selector(PLUGIN_TESTID.chatEntry)}${attr("data-kind", "user")}`).first());
   assert.ok(text.includes("This conversation is the node agent for"), `the first message's note is not the node contract: ${JSON.stringify(text)}`);
   assert.ok(!text.includes("This conversation has been ASSIGNED to the node agent"), `the first message's note is the assigned contract: ${JSON.stringify(text)}`);
 });

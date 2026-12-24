@@ -245,24 +245,53 @@ Feature: A node with an `agent-session` property IS an agent
     And olai's line under my message says "olai told the agent how to use this node" and is closed
     And the contract's words are drawn nowhere but in the agent's answer
 
+  # IN PLACE, AND STILL FOLLOWING WHERE NOTHING WENT OFF SCREEN. A press on the
+  # line holds the view still for the change it makes; after it the view
+  # follows the newest words again if their end is still on screen, so a
+  # conversation that fits before and after never offers the way back.
   @scratch:chat
-  Scenario: Olai's line opens and shuts in place in a conversation that fits
+  Scenario: Olai's line opens and shuts in place in a fold that fits it, and never offers the way back
     Given I open the outline "house.olai"
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "name kitchen"
     Then the agent is idle
+    And the conversation fits in its window
     When I press olai's line under my message
     Then olai's line stayed where it was pressed
     And olai's note stands open under its line, in 4 lines from olai
+    And the conversation fits in its window
+    And the way back to the newest words is not offered
     When I press olai's line under my message
     Then olai's line stayed where it was pressed
     And olai's note under my message is folded again
+    And the way back to the newest words is not offered
 
-  # IN PLACE WHILE FOLLOWING. A view following the newest words pulls up a
-  # row that grows above them, so the press lets go of the following, as a
-  # scroll up does, and the way back to the newest words shows. A tall
-  # message with a short answer puts the line on screen at the end.
+  @scratch:chat
+  Scenario: On a chat's page with room to spare, olai's line opens in place and the next answer is still followed
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "name kitchen"
+    Then the agent is idle
+    When I open the address "/chat/kitchen"
+    Then the chat page conversation is ready
+    And the conversation fits in its window
+    When I press olai's line under my message
+    Then olai's line stayed where it was pressed
+    And olai's note stands open under its line, in 4 lines from olai
+    And the conversation fits in its window
+    And the way back to the newest words is not offered
+    When I ask the agent "name order"
+    Then the agent is idle
+    And the agent's newest answer ends on screen
+    And the way back to the newest words is not offered
+
+  # IN PLACE WHILE FOLLOWING, WHEN THE NOTE PUSHES THE END OFF SCREEN. The
+  # view stays where it was pressed, so the newest words are now below it and
+  # the way back to them shows. Shut again, the end is back on screen: the way
+  # back goes and the next answer is followed. A tall message with a short
+  # answer puts the line on screen at the end.
   @scratch:chat
   Scenario: Olai's line opens in place while the conversation follows its newest words
     Given I open the outline "house.olai"
@@ -301,6 +330,12 @@ Feature: A node with an `agent-session` property IS an agent
     When I press olai's line under my message
     Then olai's line stayed where it was pressed
     And olai's note under my message is folded again
+    And the way back to the newest words is not offered
+    And the fold's conversation is at its end
+    When I ask the agent "name order"
+    Then the agent is idle
+    And the fold's conversation is at its end
+    And the agent's newest answer ends on screen
 
   @scratch:chat
   Scenario: Olai's line opens with Enter and shuts with Space, and keeps the keyboard

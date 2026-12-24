@@ -31,6 +31,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
 import { revealChat } from "../chats_rows.ts";
+import { readNote } from "../notice.ts";
 import {
   ASK_INPUT,
   ASK_SEND,
@@ -229,18 +230,10 @@ When("I ask from the chat page {string}", async function (this: OlaiWorld, text:
   await door.locator(ASK_SEND).click();
 });
 
-/** OLAI'S NOTE UNDER THE FIRST MESSAGE, read where a person reads it: folded
- *  to one line under the message (`Notice.tsx`), so the line is pressed open
- *  when it is shut, and the words are the ones under it. */
-const firstNote = async (world: OlaiWorld): Promise<string> => {
-  const message = page(world).locator(`${selector(TESTID.chatEntry)}${attr("data-kind", "user")}`).first();
-  const line = message.locator(selector(TESTID.chatNotice));
-  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  if (await line.getAttribute("aria-expanded") !== "true") await world.press(line);
-  const note = message.locator(selector(TESTID.chatNoticeSaid));
-  await note.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  return await note.innerText();
-};
+/** OLAI'S NOTE UNDER THE FIRST MESSAGE, read where a person reads it
+ *  (`../notice.ts`), and folded again after. */
+const firstNote = (world: OlaiWorld): Promise<string> =>
+  readNote(world, page(world).locator(`${selector(TESTID.chatEntry)}${attr("data-kind", "user")}`).first());
 
 /** WHICH NOTE THE AGENT WAS TOLD IT BELONGS TO, read where a person reads it:
  *  in the transcript, under their own words. The sentence is the server's

@@ -240,7 +240,7 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
     // and touches nothing that is not its own.
     <div class="mt-6 [&:not(:last-child)]:[--page-foot:0px]" data-testid={TESTID.agentPageFoot} data-agent={props.node}>
       <Show when={owner().chat()} keyed fallback={<PlainComposer node={props.node} page={owner()} />}>{chat =>
-        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} about={agents.at(props.node)?.kind} /></AroundRows>
+        <AroundRows chat={chat} about={agents.at(props.node)?.kind}><Conversation chat={chat} node={props.node} page bar={props.bar} /></AroundRows>
       }</Show>
     </div>
   }</Show>

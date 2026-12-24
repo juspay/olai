@@ -22,15 +22,19 @@
  * whether anybody opened this.
  *
  * IN PLACE WHILE FOLLOWING. A view following the newest words pulls a row that
- * grows above them up the screen, so a press here first tells the follower the
- * reader has left (`./follow.ts`'s `leave`), as a scroll up would, and the way
- * back to the newest words shows. The line stays where it was pressed.
+ * grows above them up the screen, so a press here first asks the follower to
+ * hold the view still for the change it causes (`./follow.ts`'s `hold`). The
+ * line stays where it was pressed; after it, the view follows again if its end
+ * is still on screen, and offers the way back if the note pushed it off.
+ *
+ * WHAT THE CHAT BELONGS TO is the host's to say (`./Around.tsx`), off the
+ * roster row, and never read from the note's words.
  */
-import type { AgentItem } from "@olai/format"
 import { Show } from "solid-js"
 import { TARGET } from "@olai/ui-primitives/touch.ts"
 
 import { TESTID } from "../../testids.ts"
+import { useAbout } from "./Around.tsx"
 import { useFollower } from "./follow.ts"
 import { noticeKey } from "./folds.ts"
 import { useConversationUI } from "./ui.tsx"
@@ -40,12 +44,12 @@ export function Notice(props: {
   readonly entry: string
   /** The note, exactly as olai sent it. */
   readonly words: string
-  /** What the chat belongs to, off its roster row: a node, or a note (a
-   *  document). */
-  readonly about: AgentItem["kind"] | undefined
 }) {
   const { isUnfolded, toggleFold } = useConversationUI().folds
   const follower = useFollower()
+  /** What the chat belongs to, a node or a note, as its host says
+   *  (`./Around.tsx`). */
+  const about = useAbout()
   const open = () => isUnfolded(noticeKey(props.entry))
   return (
     <div class="mt-1">
@@ -55,12 +59,12 @@ export function Notice(props: {
         data-testid={TESTID.chatNotice}
         aria-expanded={open() ? "true" : "false"}
         onClick={() => {
-          follower?.leave()
+          follower?.hold()
           toggleFold(noticeKey(props.entry))
         }}
       >
         <span aria-hidden="true">{open() ? "▾" : "▸"}</span>
-        <span>olai told the agent how to use this {props.about === "note" ? "note" : "node"}</span>
+        <span>olai told the agent how to use this {about() === "note" ? "note" : "node"}</span>
       </button>
       <Show when={open()}>
         <p class="mt-1 whitespace-pre-wrap text-caption text-muted" data-testid={TESTID.chatNoticeSaid}>{props.words}</p>

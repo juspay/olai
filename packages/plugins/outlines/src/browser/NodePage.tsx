@@ -23,6 +23,7 @@ import { RowForms, useRowForms } from "./date/memory.tsx"
 import { isOverdue, type Row, type Zoomed } from "@olai/format"
 import { createMemo, createSignal, Show } from "solid-js"
 import { createHeight } from "@olai/web/client/height.ts"
+import { PAGE_HEAD } from "olai-plugin-layout/clearance"
 
 import { Backlinks } from "./backlinks/Backlinks.tsx"
 import { blockedIds } from "./blocked.ts"
@@ -113,9 +114,10 @@ function Zoom(props: {
    * HOW MUCH THIS PAGE PINS AT ITS TOP (`olai-plugin-layout/clearance`'s
    * `PAGE_HEAD`), published on the page's own element around the head and
    * everything that scrolls under it: from `md` the whole head, below it the
-   * name line that stays when the head has scrolled away. Two measures, and
-   * a `md:` class picks the one that is pinned at this width. The observers
-   * are this page's and go with its elements.
+   * name line that stays when the head has scrolled away. Two measures, a
+   * `md:` class picks the one that is pinned at this width into the page's
+   * own `--node-pinned`, and the contract's property is written from it by
+   * its one name. The observers are this page's and go with its elements.
    */
   const [head, setHead] = createSignal<HTMLElement>()
   const [name, setName] = createSignal<HTMLElement>()
@@ -138,8 +140,12 @@ function Zoom(props: {
             zoomed page as they do in a tree. The heading still carries
             zoom-title: that is what a scenario waits on for the route. */}
         <div
-          class="grow [--page-head:var(--node-pinned-name,0px)] md:[--page-head:var(--node-pinned-head,0px)]"
-          style={{ "--node-pinned-head": `${headHeight() ?? 0}px`, "--node-pinned-name": `${nameHeight() ?? 0}px` }}
+          class="grow [--node-pinned:var(--node-pinned-name)] md:[--node-pinned:var(--node-pinned-head)]"
+          style={{
+            "--node-pinned-head": `${headHeight() ?? 0}px`,
+            "--node-pinned-name": `${nameHeight() ?? 0}px`,
+            [PAGE_HEAD]: "var(--node-pinned)",
+          }}
           data-testid={TESTID.node}
           data-node-id={props.zoomed.shows.node.id}
           data-status={props.zoomed.status}
@@ -156,9 +162,10 @@ function Zoom(props: {
               What a phone keeps pinned is the node's NAME, on one line. It is
               a zero-height sticky slot at the head's own layer, BEFORE the
               head: the opaque head paints over it while it is on screen and
-              uncovers it as it scrolls away. No observer and no measurement —
-              the stacking order is the whole mechanism, so the line follows
-              the chrome's height whatever the layout publishes. */}
+              uncovers it as it scrolls away. The stacking order is the whole
+              mechanism of the pin, so the line follows the chrome's height
+              whatever the layout publishes; the line is measured only to say
+              how much it pins (`PAGE_HEAD`, above). */}
           <div class={`sticky top-[var(--height-chrome)] ${LAYER.page} h-0 md:hidden`} aria-hidden="true">
             <p ref={setName} class="m-0 truncate border-b border-rule bg-paper py-2 font-sans text-body font-semibold" data-testid={TESTID.zoomPinnedTitle}>
               <NodeTitle title={props.zoomed.shows.node.title} from={props.zoomed.shows.file} links={false} />
