@@ -8,10 +8,7 @@
  * holds its conversation, and the two gestures that make and remake it. None
  * of that existed when `panel-live.ts` was written, and none of it has met the
  * real adapter: every scenario in
- * `packages/plugins/chat/e2e/features/node_agents.feature` drives the SCRIPTED agent, whose
- * `session/new` answers `fake-session-1` every time — so the one thing those
- * scenarios cannot assert is a node that changes which conversation it names,
- * which is exactly what *Fresh start* is.
+ * `packages/plugins/chat/e2e/features/node_agents.feature` drives the SCRIPTED agent.
  *
  * ## THE TRAP is the last section, and it is why this file exists
  *

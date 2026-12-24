@@ -145,6 +145,12 @@ export const MARKER = {
   /** ... and the next session OPEN, whichever verb asked for it: the window
    *  between picking an agent and having a conversation. */
   holdOpen: ".agent-hold-open",
+  /** Make this agent KEEP ONE CONVERSATION in the directory: the first
+   *  `session/new` mints it and writes its id here, and every later one, in
+   *  this process or the next, answers with that id. An agent may answer a
+   *  fresh start with the conversation it already had; without this a new
+   *  conversation is a new one every time. */
+  oneConversation: ".agent-one-conversation",
   /** Make the next NOW UPDATE stop once it is asked, before it sends a widget,
    *  until released: the stretch in which an update is running and the page
    *  still stands on the last one. One arming holds one update. */

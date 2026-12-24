@@ -225,13 +225,14 @@ import { nativeActivity } from "./native-activity.ts"
  */
 
 import { spawn } from "node:child_process"
-import { appendFileSync, writeFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs"
+import { appendFileSync, closeSync, openSync, writeFileSync, writeSync, existsSync, readFileSync, rmSync, statSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { basename, join } from "node:path"
 
 import { readMessages } from "../support/ndjson.ts"
 import { emitter, MARKER, RELEASE, released as releasedIn, SLEEP_STAMP, speaking } from "../support/scripted.ts"
 import { sessionStore } from "./session-store.ts"
+import { newSessionId } from "./session-id.ts"
 import { commandLine, commandWords } from "./command.ts"
 
 const OUT = process.stdout
@@ -662,6 +663,29 @@ const refusesToOpen = (verb: "new" | "load"): boolean =>
  * stretch in which a second open can be started against the first.
  */
 const holdsLoad = (): boolean => existsSync(`${cwd}/${MARKER.holdLoad}`)
+
+/** THE CONVERSATION THIS DIRECTORY KEEPS, when a scenario armed
+ *  {@link MARKER.oneConversation}: minted by the first `session/new` and
+ *  answered by every one after it. `null` when not armed. Read and written
+ *  through one open file, so what is written is the file that was read. */
+const keptConversation = (): string | null => {
+  let fd: number
+  try {
+    fd = openSync(join(cwd, MARKER.oneConversation), "r+")
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null
+    throw cause
+  }
+  try {
+    const kept = readFileSync(fd, "utf8")
+    if (kept !== "") return kept
+    const minted = newSessionId()
+    writeSync(fd, minted)
+    return minted
+  } finally {
+    closeSync(fd)
+  }
+}
 
 /**
  * Whether the next `session/new` WAITS — armed by `.agent-hold-open`, released
@@ -4376,7 +4400,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         return
       }
       openSession(params, "session/new")
-      sessionId = sessionStore(cwd).enabled ? sessionStore(cwd).newId() : "fake-session-1"
+      sessionId = keptConversation() ?? newSessionId()
       // A fresh conversation is on whatever the picker says it is picking, and
       // what it is picking is the pin.
       reasoning = "medium"; mode = "code"; fast = false

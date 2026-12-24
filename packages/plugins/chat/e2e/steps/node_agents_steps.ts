@@ -22,6 +22,7 @@
 import assert from "node:assert/strict";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isNewSessionId, newSessionId } from "@olai/tests/agent/session-id.ts";
 import { sessionStore } from "@olai/tests/agent/session-store.ts";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 
@@ -37,7 +38,7 @@ import { pressed } from "@olai/tests/harness/settling.ts";
 import { attr } from "@olai/tests/harness/selectors.ts";
 import { NOTE_REMINDER, REMINDER } from "../../src/teaching.ts";
 
-import { oneLine, POLL_TIMEOUT, PROP_EDIT, PROP_EDIT_KEY, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
+import { HYDRATION_TIMEOUT, nodeSelector, oneLine, POLL_TIMEOUT, PROP, PROP_EDIT, PROP_EDIT_KEY, PROP_VALUE, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
@@ -1122,7 +1123,7 @@ Then("the Unassigned row and list are absent", async function (this: OlaiWorld) 
 When("a terminal stores a conversation titled {string}", function (this: OlaiWorld, title: string) {
   const store = sessionStore(this.scratch());
   assert.ok(store.enabled, "the scenario must enable distinct disk sessions");
-  store.prompt(store.newId(), title);
+  store.prompt(newSessionId(), title);
 });
 
 Then("node {string} still binds remembered conversation {string} in {string}", async function(this: OlaiWorld, node: string, name: string, file: string) {
@@ -1158,6 +1159,56 @@ When("the engine finds the chat remembered as {string} again", function (this: O
   assert.ok(id, `no conversation remembered as ${name}`);
   rmSync(join(this.scratch(), `.agent-missing-${id}`), { force: true });
 });
+
+/** THE CONVERSATION ON SCREEN, once it is a new one: the id the agent minted
+ *  for it, read where the panel says which conversation it is in. A new id is
+ *  the agent's to mint, so nobody can write it down in advance — what a step
+ *  can hold the page to is that it is new, and that everything naming it
+ *  names this one. */
+const newConversationOnScreen = async (world: OlaiWorld): Promise<string> => {
+  const panel = world.chat(selector(PLUGIN_TESTID.chatPanel));
+  const seen = { id: "" };
+  await world.waitUntil(async () => {
+    seen.id = await panel.getAttribute("data-session-id") ?? "";
+    return isNewSessionId(seen.id);
+  }, "the conversation on screen to be a new one", HYDRATION_TIMEOUT);
+  return seen.id;
+};
+
+Then("the open conversation is a new one", async function (this: OlaiWorld) {
+  await newConversationOnScreen(this);
+});
+
+/** THE BINDING NAMES THE CONVERSATION ON SCREEN: both halves, the engine and
+ *  the new id that conversation was opened as. */
+Then(
+  "the vault node {string} has property {string} naming the open {string} conversation",
+  async function (this: OlaiWorld, name: string, key: string, engine: string) {
+    const value = `${engine}:${await newConversationOnScreen(this)}`;
+    const file = await this.node(name).getAttribute("data-file");
+    assert.ok(file);
+    await this.waitUntil(async () => {
+      const node = this.servedNodes(file).find(row => row.id === this.nodeId(name));
+      return (node?.custom as Record<string, unknown> | undefined)?.[key] === value;
+    }, `the stored property ${key} on ${name} to equal ${value}`);
+  },
+);
+
+/** ...AND THE NODE'S DRAWER SAYS SO, on the page a person reads it on. */
+Then(
+  "the node {string} shows the property {string} naming the open {string} conversation",
+  async function (this: OlaiWorld, id: string, key: string, engine: string) {
+    const value = `${engine}:${await newConversationOnScreen(this)}`;
+    const found = this.frontLane().locator(`${nodeSelector(this.nodeId(id))} ${PROP}${attr("data-key", key)} ${PROP_VALUE}`);
+    await found.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    let drawn = "";
+    await this.waitUntil(async () => {
+      drawn = oneLine(await found.innerText());
+      return drawn === value;
+    }, `\`${key}\` on ${JSON.stringify(id)} to hold ${JSON.stringify(value)}`)
+      .catch(() => assert.fail(`\`${key}\` on ${JSON.stringify(id)} draws ${JSON.stringify(drawn)}, not ${JSON.stringify(value)}`));
+  },
+);
 
 /** THE PROPERTY MOVED, asserted as a change rather than as a value: a fresh
  *  start mints an id nobody can write down in advance, and what the trap's way

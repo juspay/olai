@@ -50,7 +50,7 @@ Feature: A node with an `agent-session` property IS an agent
     When I hover the agent start pill on "lane-fresh"
     Then the agent start pill on "lane-fresh" is visible
     When I press the agent start pill on "lane-fresh"
-    Then the vault node "lane-fresh" has property "agent-session" holding "claude:fake-session-1"
+    Then the vault node "lane-fresh" has property "agent-session" naming the open "claude" conversation
     And node agent "lane-fresh" is unfolded
     And the agent start pill on "lane-fresh" is absent
 
@@ -105,17 +105,11 @@ Feature: A node with an `agent-session` property IS an agent
     # One press, and the node IS one: the property carries both halves, and the
     # roster — which is that query — has a row it did not have, wearing a door
     # that says which engine.
-    Then the vault node "lane-fresh" has property "agent-session" holding "claude:fake-session-1"
+    Then the vault node "lane-fresh" has property "agent-session" naming the open "claude" conversation
     And the agents roster holds 10 agents
     And the agents roster lists "lane-fresh"
     And the header names the agent "claude"
-    #
-    # WHAT IS NOT ASSERTED HERE is the standing, and the reason is the scripted
-    # agent rather than the panel: it answers every `session/new` with one id,
-    # so a node bound in this serve names the conversation the fixture's
-    # pre-bound row already names, and which of the two the panel reports as
-    # `bound` is the first-node-wins rule doing its job. That the panel follows
-    # a binding is asserted where nothing collides — the keystone below.
+    And the agent "lane-fresh" stands "idle"
 
   @scratch:lanes
   Scenario: ... and on a node that already names an engine, it uses that one
@@ -130,7 +124,7 @@ Feature: A node with an `agent-session` property IS an agent
     # The property now carries both halves, which is the durable half of the
     # answer: this survives the restart, because it is in the file — and its
     # engine is the one the node already named rather than one picked for it.
-    Then the vault node "door-implement" has property "agent-session" holding "claude:fake-session-1"
+    Then the vault node "door-implement" has property "agent-session" naming the open "claude" conversation
     # ... and the door says so without being told twice: it read `no session
     # bound` a moment ago, and the row is the query.
     And the header names the agent "claude"
@@ -166,7 +160,7 @@ Feature: A node with an `agent-session` property IS an agent
     And I choose "Start an agent" from the node menu
     # The two acts in their order, unchanged: the conversation, then the
     # property that names it.
-    Then the vault node "lane-fresh" has property "agent-session" holding "claude:fake-session-1"
+    Then the vault node "lane-fresh" has property "agent-session" naming the open "claude" conversation
     And the agent "lane-fresh" stands "idle"
     # THE CLAIM. Nothing was re-opened, so nothing was refused — and the panel
     # is in a conversation rather than on the third body explaining why it is
@@ -190,9 +184,9 @@ Feature: A node with an `agent-session` property IS an agent
   Scenario: An agent-associated session is taught its contract, once
     # The rule the whole record exists for. The binding is a FIXTURE FACT
     # rather than a step — `door-live` carries `agent-session:
-    # claude:fake-session-1`, and that session is the one the scripted agent
-    # answers `session/new` with every time, so this directory arrives at olai
-    # already bound, which is the shape a person's is in when they open it.
+    # claude:fake-session-1`, a conversation the scripted agent opens when
+    # asked to, so this directory arrives at olai already bound, which is the
+    # shape a person's is in when they open it.
     Given I open the outline "lanes.olai"
     And I press the agent "door-live"
     And the node agent's fold is ready
@@ -231,8 +225,7 @@ Feature: A node with an `agent-session` property IS an agent
   # of contract under a one-line question, most of the first row of every
   # node's chat. So it is one grey line, folded, and a press opens it in place.
   # The words are not on the page while it is folded, and what the agent is
-  # told is the same whether anybody opens it. Each scenario has its own
-  # server, so its first message is the one taught.
+  # told is the same whether anybody opens it.
 
   @scratch:chat
   Scenario: Olai's note under a first message is one folded line
@@ -776,7 +769,7 @@ Feature: A node with an `agent-session` property IS an agent
     Then the panel shows no such refusal
     And the agent "door-live" stands "idle"
     When I return to the conversation's outline
-    Then the vault node "door-live" has property "agent-session" holding "claude:fake-session-1"
+    Then the vault node "door-live" has property "agent-session" naming a chat other than "claude:fake-session-1"
 
   @scratch:lanes
   Scenario: A chat that is not on this machine says so, and one press lands in a working one
