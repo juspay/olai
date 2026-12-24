@@ -51,6 +51,7 @@
  *   anything      `agy says: <text>`
  */
 
+import { randomUUID } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -99,7 +100,6 @@ const STORED = process.env.OLAI_FAKE_ANTIGRAVITY_STORED ?? "";
 const STORED_SESSION = "fake-agy-stored";
 
 let sessionId = "";
-let opened = 0;
 let nextCall = 0;
 let mcp: { url: string; headers: Record<string, string>; name: string } | null = null;
 
@@ -325,7 +325,9 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           headers: Object.fromEntries(headers.map((header) => [header.name, header.value])),
         };
       }
-      sessionId = `fake-agy-session-${++opened}`;
+      // NEW EVERY TIME, as a real agent's is: every chat runs a process of
+      // its own, and olai remembers what it told a conversation by its id.
+      sessionId = `fake-agy-session-${randomUUID()}`;
       // Every session opens in the ordinary mode, so `auto` is olai's doing.
       values["mode"] = "standard";
       respond(id, { sessionId, ...opening() });

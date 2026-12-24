@@ -233,10 +233,8 @@ Feature: A transcript row carries its source words
   # it still on screen, and leaves with the row's end.
   #
   # The first message to a node's chat carries olai's note under it, which
-  # drawn open is what made a one-line message that tall. Its own server, so
-  # this conversation is the first one taught. Dragged twice: with the note's
-  # line folded, and with it open.
-  @own-scratch
+  # drawn open is what made a one-line message that tall. Dragged twice: with
+  # the note's line folded, and with it open.
   Scenario: A first message with olai's note under it is dragged across panes by its grip, folded and open
     When I ask the agent "A taught sentence across panes"
     Then the agent is idle

@@ -232,6 +232,7 @@ import { basename, join } from "node:path"
 import { readMessages } from "../support/ndjson.ts"
 import { emitter, MARKER, RELEASE, released as releasedIn, SLEEP_STAMP, speaking } from "../support/scripted.ts"
 import { sessionStore } from "./session-store.ts"
+import { newSessionId } from "./session-id.ts"
 import { commandLine, commandWords } from "./command.ts"
 
 const OUT = process.stdout
@@ -662,6 +663,19 @@ const refusesToOpen = (verb: "new" | "load"): boolean =>
  * stretch in which a second open can be started against the first.
  */
 const holdsLoad = (): boolean => existsSync(`${cwd}/${MARKER.holdLoad}`)
+
+/** THE CONVERSATION THIS DIRECTORY KEEPS, when a scenario armed
+ *  {@link MARKER.oneConversation}: minted by the first `session/new` and
+ *  answered by every one after it. `null` when not armed. */
+const keptConversation = (): string | null => {
+  const file = join(cwd, MARKER.oneConversation)
+  if (!existsSync(file)) return null
+  const kept = readFileSync(file, "utf8")
+  if (kept !== "") return kept
+  const minted = newSessionId()
+  writeFileSync(file, minted)
+  return minted
+}
 
 /**
  * Whether the next `session/new` WAITS — armed by `.agent-hold-open`, released
@@ -4293,7 +4307,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         return
       }
       openSession(params, "session/new")
-      sessionId = sessionStore(cwd).enabled ? sessionStore(cwd).newId() : "fake-session-1"
+      sessionId = keptConversation() ?? newSessionId()
       // A fresh conversation is on whatever the picker says it is picking, and
       // what it is picking is the pin.
       reasoning = "medium"; mode = "code"; fast = false

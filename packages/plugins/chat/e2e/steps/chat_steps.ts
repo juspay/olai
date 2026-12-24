@@ -928,6 +928,12 @@ When("the next agent boot will hang", function (this: OlaiWorld) {
   fs.writeFileSync(path.join(this.scratch(), MARKER.holdOpen), "");
 });
 
+/** An agent that answers every new conversation with the one this directory
+ *  already has ({@link MARKER.oneConversation}), armed before the first. */
+Given("the agent keeps one conversation in this directory", function (this: OlaiWorld) {
+  fs.writeFileSync(path.join(this.scratch(), MARKER.oneConversation), "");
+});
+
 /** ...and it stops refusing, so `try again` has something to succeed at. */
 When(
   "the agent will {word} a conversation again",
