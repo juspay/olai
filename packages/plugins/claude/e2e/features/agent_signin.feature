@@ -303,7 +303,8 @@ Feature: Signing in to Claude from inside olai
     Then the panel offers no sign-in
     And the panel shows no such refusal
     And the agent is idle
-    And the open conversation has session id "fake-session-1"
-    When I use the original browser tab
+    And the open conversation is a new one
+    When I remember this conversation as "signed in"
+    And I use the original browser tab
     Then the panel offers no sign-in
-    And the open conversation has session id "fake-session-1"
+    And the panel is in the remembered conversation "signed in"

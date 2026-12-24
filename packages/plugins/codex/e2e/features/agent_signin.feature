@@ -220,8 +220,7 @@ Feature: Signing in to Codex from inside olai
     Then the panel offers no sign-in
     And the panel shows no such refusal
     And the agent is idle
-    And the open conversation has session id "fake-session-1"
-    And the vault node "lane-fresh" has property "agent-session" holding "codex:fake-session-1"
+    And the vault node "lane-fresh" has property "agent-session" naming the open "codex" conversation
 
   @signin
   Scenario: An auth-refused fresh start retries new instead of resuming a stored chat

@@ -71,6 +71,7 @@
  */
 
 import { announced, wrapped, type CallToolResult } from "olai-plugin-pi/testlib";
+import { randomUUID } from "node:crypto";
 import { existsSync, realpathSync, rmSync } from "node:fs";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
@@ -368,7 +369,9 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       headers: Object.fromEntries(headers.map((header) => [header.name, header.value])),
     };
   }
-      sessionId = `pi_new_${++openCalls}`;
+      // NEW EVERY TIME, as a real agent's is: every chat runs a process of
+      // its own, and olai remembers what it told a conversation by its id.
+      sessionId = `pi_new_${randomUUID()}`;
       respond(id, {
         sessionId,
         configOptions: configOptions(),
@@ -506,8 +509,6 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       return;
   }
 };
-
-let openCalls = 0;
 
 readMessages<Record<string, unknown>>(process.stdin, (message) => {
   void handle(message);

@@ -92,12 +92,7 @@ Feature: The outline and the chat point at each other
     # would get a question with no subject in it.
     When I drop row "order" into the conversation
     Then the composer is armed with "order"
-    When I rewrite "house.olai" as:
-      """
-      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home","custom":{"chat-agent-session":"claude:fake-session-1"}}
-      {"id":"demo","parent":"kitchen","ord":"a0","title":"take out the old counters","done":"2026-08-03"}
-      {"id":"install","parent":"kitchen","ord":"a2","title":"install the cabinets","doing":"2026-08-02"}
-      """
+    When another writer removes the node "order" from "house.olai"
     Then the node "order" is not shown
     When I ask the agent "context"
     Then the chat shows a refusal
@@ -193,15 +188,10 @@ Feature: The outline and the chat point at each other
     Then the node "install" is focused
     When I ask the agent "done order"
     Then the agent's answer names the node "order"
-    When I rewrite "house.olai" as:
-      """
-      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home","custom":{"chat-agent-session":"claude:fake-session-1"}}
-      {"id":"demo","parent":"kitchen","ord":"a0","title":"take out the old counters","done":"2026-08-03"}
-      {"id":"install","parent":"kitchen","ord":"a2","title":"install the cabinets","doing":"2026-08-02"}
-      """
+    When another writer removes the node "order" from "house.olai"
     Then the node "order" is not shown
     # The write rows are recomputed from the live ops trail, so it is the
-    # ANSWER's own mark that survives the rewrite: the id in its backticks
+    # ANSWER's own mark that survives the removal: the id in its backticks
     # keeps saying "the set declared it once", and pressing it is the act
     # that must now say nothing.
     When I press the node "order" in the answer

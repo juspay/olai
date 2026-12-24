@@ -12,7 +12,7 @@ Feature: A node's page holds its memory and conversation
     And the node page conversation is ready for "install"
     And the chat input reads "keep this cabinet draft"
     And the agent page puts its line before properties and memory before conversation
-    And the node "install" shows the property "chat-agent-session" holding "claude:fake-session-1"
+    And the node "install" shows the property "chat-agent-session" naming the open "claude" conversation
     When I send the chat message
     Then the agent has answered "keep this cabinet draft" exactly once
     And there should be no page errors
@@ -24,7 +24,7 @@ Feature: A node's page holds its memory and conversation
     Then the node page conversation is ready for "install"
     And the agent is idle
     And "house.olai" holds a node marked done titled "pick the hinges"
-    And the node "install" shows the property "chat-agent-session" holding "claude:fake-session-1"
+    And the node "install" shows the property "chat-agent-session" naming the open "claude" conversation
     And there should be no page errors
 
     Examples:
@@ -67,12 +67,13 @@ Feature: A node's page holds its memory and conversation
     And the chat input reads ""
     And there should be no page errors
 
-  # An agent may answer a fresh start with the conversation it already had,
-  # as this one does unless it keeps distinct sessions. The row already names
-  # that conversation, so the start is refused as changing nothing, and the
-  # message waits in the box, sent once when it is sent again.
+  # An agent may answer a fresh start with the conversation it already had.
+  # The row already names that conversation, so the start is refused as
+  # changing nothing, and the message waits in the box, sent once when it is
+  # sent again.
   Scenario: A message sent while Fresh start opens is answered once when the agent keeps its conversation
-    Given I open the plain node composer for "install"
+    Given the agent keeps one conversation in this directory
+    And I open the plain node composer for "install"
     When I send "hello" from the plain node composer
     Then the node page conversation is ready for "install"
     And the agent is idle
@@ -181,7 +182,7 @@ Feature: A node's page holds its memory and conversation
     Then the node page conversation is ready for "install"
     And the header names the agent "codex"
     And the agent has answered "page engine choice" exactly once
-    And the node "install" shows the property "chat-agent-session" holding "codex:fake-session-1"
+    And the node "install" shows the property "chat-agent-session" naming the open "codex" conversation
 
   Scenario: A page transcript grows beyond a fold's height and the pane follows its newest line
     Given I open the plain node composer for "install"
