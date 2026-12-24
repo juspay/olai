@@ -1297,6 +1297,31 @@ let nextMcpId = 0
  *  one. */
 let lastSpawn: string | null = null
 
+/**
+ * WHAT A STANDING RUN MAY SEND, spelled here rather than read from a file. A
+ * scenario names a report or a call in the served directory, and the run sends
+ * this file's own copy of the one it named ({@link spelledHere}), so nothing a
+ * file holds goes out in a request to olai. A name this list does not hold is
+ * said in the chat and sends nothing, and a scenario that wants another adds it
+ * here.
+ */
+const STANDING_REPORTS: ReadonlyArray<Readonly<Record<string, string>>> = [
+  { did: "Watered the tomatoes", why: "The rain missed them." },
+  { did: "Water the tomatoes tonight", why: "The tomatoes row is still open." },
+  { did: "Water the tomatoes tonight", why: "The tomatoes row is still open.", report: "Only the tomatoes need water today." },
+  { did: "Skipped the tomatoes", why: "You said the rain watered them." },
+]
+const STANDING_CALLS: ReadonlyArray<{ readonly tool: string; readonly args?: Readonly<Record<string, unknown>> }> = [
+  { tool: "standing_list" },
+  { tool: "markdown_edit", args: { file: "pantry.md", old: "rice", new: "basmati rice" } },
+  { tool: "outlines_add", args: { parent: "garden", title: "buy compost" } },
+]
+/** The entry of `spelled` that `named` spells, compared as JSON, or nothing. */
+const spelledHere = <T>(spelled: ReadonlyArray<T>, named: unknown): T | undefined => {
+  const wanted = JSON.stringify(named)
+  return spelled.find((one) => JSON.stringify(one) === wanted)
+}
+
 const callMcp = async (
   method: string,
   params: unknown,
@@ -1831,13 +1856,15 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // A STANDING RUN — a message a standing instruction's run delivers, carrying
   // `Standing run: <token>` and the row to read. The agent reads the row, as a
   // real one would, then plays what the scenario put in the served directory:
-  // `.olai-standing-answer.json` is the report to give (`{did, why, report?}`),
-  // or the word "none" for a turn that ends without one; with no file it
-  // reports that it read the row. Each run is one line of
+  // `.olai-standing-answer.json` names the report to give (`{did, why,
+  // report?}`), or the word "none" for a turn that ends without one; with no
+  // file it reports that it read the row. Each run is one line of
   // `.olai-standing-runs`, so a scenario can count them; a held run
   // waits for the release; `.olai-standing-ask` makes it ask one question
   // first and wait for the answer; and `.olai-standing-extra.json` names calls
   // it also tries, the refused ones written to `.olai-standing-refused.json`.
+  // What it sends is its own copy of what was named ({@link STANDING_REPORTS},
+  // {@link STANDING_CALLS}).
   const standingRun = /^Standing run: (\S+)$/m.exec(text)
   if (standingRun) {
     const token = standingRun[1]!
@@ -1866,22 +1893,29 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
     const extraFile = `${cwd}/.olai-standing-extra.json`
     const refused: string[] = []
     if (existsSync(extraFile)) {
-      const extra = JSON.parse(readFileSync(extraFile, "utf8")) as ReadonlyArray<{ readonly tool: string; readonly args?: Record<string, unknown> }>
-      for (const one of extra) {
-        const result = await useTool(one.tool, one.args ?? {})
+      const extra = JSON.parse(readFileSync(extraFile, "utf8")) as ReadonlyArray<unknown>
+      for (const named of extra) {
+        const one = spelledHere(STANDING_CALLS, named)
+        if (one === undefined) {
+          say("This stand-in has no such call to try; add it to STANDING_CALLS.")
+          continue
+        }
+        const result = await useTool(one.tool, { ...one.args })
         if (result["isError"] === true) refused.push(one.tool)
       }
     }
     writeFileSync(`${cwd}/.olai-standing-refused.json`, JSON.stringify({ run: token, refused }))
     const answerFile = `${cwd}/.olai-standing-answer.json`
     const played: unknown = existsSync(answerFile) ? JSON.parse(readFileSync(answerFile, "utf8")) : null
-    if (played !== "none") {
-      const answer = played !== null && typeof played === "object"
-        ? played as Record<string, unknown>
-        : { did: "Read the instruction", why: read?.["isError"] === true ? "Its row could not be read." : "It was due." }
+    const answer = played === null
+      ? { did: "Read the instruction", why: read?.["isError"] === true ? "Its row could not be read." : "It was due." }
+      : spelledHere(STANDING_REPORTS, played)
+    if (played === "none") say("Nothing to report.")
+    else if (answer === undefined) say("This stand-in has no such report to give; add it to STANDING_REPORTS.")
+    else {
       const result = await useTool("standing_report", { run: token, ...answer })
       say(result["isError"] === true ? `Report refused: ${JSON.stringify(result["content"])}` : "Reported.")
-    } else say("Nothing to report.")
+    }
     respond(id, { stopReason: "end_turn" })
     return
   }
