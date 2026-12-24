@@ -17,7 +17,7 @@ A standing instruction is a row that says what to do and when. At that time olai
 
 ## What a run does
 
-At each time, olai sends one message into the row's chat, with nobody typing. The agent reads your directory, changes nothing,[^reads] and reports what it did and why. olai writes one row under the instruction for each run, dated today, with the report as its note.[^row]
+At each time, olai sends one message into the row's chat, with nobody typing. The agent reads your directory, changes nothing,[^reads] and reports what it did and why. olai writes one row under the instruction for each run, dated today, with the report as its note.[^row] In the row's chat, the runs sit behind one line showing the newest run's first line; press it to read each step.
 
 A chip beside the row's title says how it stands, such as `On · next Mon 08:00` or `Starting…`.[^chip] **Pause** switches it off, and also lets go of a run that has not started. **Run now** runs it once.[^menu]
 
