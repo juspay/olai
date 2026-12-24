@@ -157,11 +157,7 @@ Feature: Typing @ in the chat completes a node of the directory
     Then the completion offers "hinges"
     When I accept the completion
     Then the composer is armed with "hinges"
-    When I rewrite "house.olai" as:
-      """
-      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home","custom":{"chat-agent-session":"claude:fake-session-1"}}
-      {"id":"install","parent":"kitchen","ord":"a2","title":"install the cabinets","doing":"2026-08-02"}
-      """
+    When another writer removes the node "hinges" from "house.olai"
     Then the node "hinges" is not shown
     When I send the chat message
     Then the chat shows a refusal
