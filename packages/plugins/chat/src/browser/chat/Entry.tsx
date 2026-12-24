@@ -317,12 +317,13 @@ export function Entry(props: {
            */
           const rang = () => user().rang
           return (
-          /* What you said sits apart from what the agent said: on the right,
+          <>
+          {/* What you said sits apart from what the agent said: on the right,
               in an accent-tinted bubble. A faint `bg-rule/60` box on a
               full-width line was the only cue before, and it read as another
               agent paragraph. The chips and pictures ride with the words,
               because they went with the message. A machine's sentence takes
-              the other shape — the full column, on the left. */
+              the other shape — the full column, on the left. */}
           <div class={{ [MINE_COLUMN]: rang() === undefined, [RANG_COLUMN]: rang() !== undefined }}>
             {/* What the message was ABOUT, above what it said — the order the
                 composer had them in, and the order they were meant in: the node
@@ -436,6 +437,16 @@ export function Entry(props: {
               )}
             </Show>
           </div>
+          {/* OLAI'S WORDS THAT RODE WITH THIS MESSAGE, under it and part of the
+              same row. They are hidden while the row carries a delivery mark:
+              the row already says the message did not go, and the notice draws
+              again when *send again* lands. */}
+          <Show when={user().delivery === undefined ? user().notice : undefined}>
+            {(notice) => (
+              <p class="mt-1 whitespace-pre-wrap text-caption text-muted">{notice()}</p>
+            )}
+          </Show>
+          </>
           )
           }}
         </Match>

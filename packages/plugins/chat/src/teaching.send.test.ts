@@ -26,10 +26,13 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { Effect } from "effect"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import type { Change } from "@kolu/acp-harness"
+import { MemoryFailure } from "@kolu/acp-client"
+import type { Leg } from "@kolu/acp/engine"
 import type { NodeAgent } from "@olai/format"
 import type { ChatEntry, ChatState } from "olai-plugin-chat/wire"
 import { QUEUES } from "@kolu/acp-client/testlib"
@@ -38,7 +41,7 @@ import { seated } from "./agents/roster.testlib.ts"
 import { makePanel as makeChat, type Panel } from "./chat.ts"
 import { volatile } from "./memory.ts"
 import { type LocalHarness, localHarness } from "./local.testlib.ts"
-import { forLocalState as sessionsIn } from "./sessions.ts"
+import { forLocalState as sessionsIn, type Sessions } from "./sessions.ts"
 import { lines, REMINDING, teachingFor } from "./teaching.ts"
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "teaching-agent.ts")
@@ -55,11 +58,27 @@ const SPACES: NodeAgent = {
   memory: 14,
 }
 
+/** A leg that advertises steering, so the queue and steer arms are reachable.
+ *  `taken` reads the fixture's `{outcome}`: `injected` was taken, anything
+ *  else came back for the prompt path. */
+const STEERS: Leg = {
+  ...QUEUES,
+  steering: {
+    method: "_session/steering",
+    meta: undefined,
+    timeout: "30 seconds",
+    taken: (answered) =>
+      typeof answered === "object" && answered !== null && "outcome" in answered &&
+      answered.outcome === "injected",
+    advertised: () => true,
+  },
+}
+
 const ROW: Installed = {
   id: "opencode",
   name: "opencode",
   adapter: { command: process.execPath, args: [FIXTURE] },
-  leg: QUEUES,
+  leg: STEERS,
   prompt: { kind: "first-turn" },
 }
 
@@ -96,11 +115,21 @@ const overheardIn = (session: string): Record<string, unknown> | undefined =>
 
 const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect)
 const settle = (ms = 250) => Effect.runPromise(Effect.sleep(`${ms} millis`))
+const until = async (ready: () => boolean): Promise<void> => {
+  const deadline = Date.now() + 8_000
+  while (Date.now() < deadline) {
+    if (ready()) return
+    await settle(20)
+  }
+  throw new Error("the conversation did not reach the expected state")
+}
 
 interface Seat {
   readonly chat: Panel
   /** Every row the chat published, in order — a test's transcript. */
   readonly rows: () => ReadonlyArray<ChatEntry>
+  /** Every frame the server published, in the order it published them. */
+  readonly frames: () => ReadonlyArray<Change<ChatEntry>>
   readonly state: () => ChatState
 }
 
@@ -114,15 +143,18 @@ interface Seat {
 const withChat = async (
   body: (seat: Seat) => Promise<void>,
   remindEvery?: number,
+  wrapSessions?: (sessions: Sessions) => Sessions,
 ): Promise<void> => {
   const entries = new Map<string, ChatEntry>()
+  const frames: Array<Change<ChatEntry>> = []
   let published: ChatState | null = null
+  const sessions = await run(sessionsIn(local.forDirectory(cwd)))
   const chat = await run(makeChat({
     roster: () => [seated(ROW)],
     cwd,
     tools: () => null,
     memory: volatile(),
-    overheard: await run(sessionsIn(local.forDirectory(cwd))),
+    overheard: wrapSessions === undefined ? sessions : wrapSessions(sessions),
     ...(remindEvery === undefined ? {} : { remindEvery }),
     agentAt: (to) =>
       claimed.find((one) => one.engine === to.agent && one.session === to.session) ?? null,
@@ -135,6 +167,7 @@ const withChat = async (
     // instead would be asking the transcript about itself; this is what a panel
     // would have drawn.
     onTranscript: (change) => {
+      frames.push(change)
       for (const entry of change.upserts) entries.set(entry.id, entry)
       for (const key of change.removes) entries.delete(key)
       for (const piece of change.appends) {
@@ -151,6 +184,7 @@ const withChat = async (
     await body({
       chat,
       rows: () => [...entries.values()],
+      frames: () => frames,
       state: () => published ?? chat.state(),
     })
   } finally {
@@ -159,10 +193,14 @@ const withChat = async (
   }
 }
 
-/** Every notice olai has put in this conversation — the visible half of the
- *  contract, and what "exactly once" is counted over. */
+/** Every notice a person can read — the visible half of the contract, and what
+ *  "exactly once" is counted over. It rides the message's user row and is
+ *  hidden while the row carries a delivery mark. */
 const notices = (seat: Seat): ReadonlyArray<string> =>
-  seat.rows().filter((row) => row.kind === "notice").map((row) => row.text)
+  seat.rows().flatMap((row) =>
+    row.kind === "user" && row.delivery === undefined && row.notice !== undefined
+      ? [row.notice]
+      : [])
 
 /** ... and what the AGENT was handed, which is the other half and the one the
  *  notice must not be allowed to vouch for. */
@@ -170,6 +208,7 @@ const heard = (seat: Seat): ReadonlyArray<string> =>
   seat.rows().filter((row) => row.kind === "agent").map((row) => row.text)
 
 const LAW = teachingFor(SPACES)[1] as string
+const CONTRACT = teachingFor(SPACES).join("\n")
 
 describe("an agent-associated session is taught, once", () => {
   test("the first message carries the contract — to the AGENT and into the transcript", async () => {
@@ -185,19 +224,105 @@ describe("an agent-associated session is taught, once", () => {
       expect(said).toContain(LAW)
 
       // ... and the same value, verbatim, where a person can read it — in
-      // this ORDER: under the message it rode, and BEFORE the agent's first
-      // answer row, by CONSTRUCTION rather than by pace: the mark the notice
-      // reports on is the turn fork's first act — awaited ahead of the
-      // `prompt` call the answer must come back across — so on this lane no
-      // answer frame can exist while the notice has not landed, and no disk
-      // speed is being raced here.
-      expect(notices(seat)).toEqual([teachingFor(SPACES).join("\n")])
-      const kinds = seat.rows().map((row) => row.kind)
-      expect(kinds.indexOf("notice")).toBeGreaterThan(kinds.indexOf("user"))
-      expect(kinds.indexOf("notice")).toBeLessThan(kinds.indexOf("agent"))
+      // the row's FIRST frame, which arrives BEFORE the agent's first answer
+      // frame: the notice is handed to the conversation with the message, so
+      // no disk speed and no later frame is raced here.
+      expect(notices(seat)).toEqual([CONTRACT])
+      const messageFrames = seat.frames()
+        .flatMap((change) => change.upserts)
+        .filter((row) => row.kind === "user" && row.text === "what is blocking the connector?")
+      expect(messageFrames[0]?.kind === "user" ? messageFrames[0].notice : undefined).toBe(CONTRACT)
+      const frames = seat.frames()
+      const noticedAt = frames.findIndex((change) =>
+        change.upserts.some((row) => row.kind === "user" && row.notice === CONTRACT))
+      const answeredAt = frames.findIndex((change) =>
+        change.upserts.some((row) => row.kind === "agent"))
+      expect(noticedAt).toBeGreaterThanOrEqual(0)
+      expect(answeredAt).toBeGreaterThan(noticedAt)
+      expect(seat.rows().filter((row) => row.kind === "notice")).toEqual([])
 
       // ... and it is written down, so the next boot does not say it again.
       expect(overheardIn("sess-1")?.["taught"]).toBe(true)
+    })
+  }, 20_000)
+
+  test("a failed mark write still draws what rode with the message, and the next message says it again", async () => {
+    const readOnly = (sessions: Sessions): Sessions => ({
+      ...sessions,
+      took: () => Effect.fail(new MemoryFailure({ why: "read-only" })),
+    })
+    await withChat(async (seat) => {
+      await run(seat.chat.send("first", [], []))
+      await until(() => seat.state().status === "idle")
+      expect(notices(seat)).toEqual([CONTRACT])
+      expect(overheardIn("sess-1")?.["taught"]).toBeUndefined()
+
+      await run(seat.chat.send("second", [], []))
+      await until(() => seat.state().status === "idle")
+      expect(notices(seat)).toEqual([CONTRACT, CONTRACT])
+      const [one, two] = heard(seat)
+      expect(one).toContain("[olai]")
+      expect(two).toContain("[olai]")
+      expect(overheardIn("sess-1")?.["taught"]).toBeUndefined()
+    }, undefined, readOnly)
+  }, 20_000)
+
+  test("a refused steer writes no mark and its row still carries the notice", async () => {
+    await withChat(async (seat) => {
+      claimed = []
+      await run(seat.chat.send("hold", [], []))
+      claimed = [SPACES]
+      await run(seat.chat.send("refuse-steer", [], [], true))
+
+      const row = seat.rows().find((one) => one.kind === "user" && one.text === "refuse-steer")
+      expect(row?.kind === "user" ? row.delivery : undefined).toBe("refused")
+      expect(row?.kind === "user" ? row.notice : undefined).toBe(CONTRACT)
+      expect(overheardIn("sess-1")?.["taught"]).toBeUndefined()
+      expect(overheardIn("sess-1")?.["taken"]).toBeUndefined()
+    })
+  }, 20_000)
+
+  test("a message refused after its turn was stopped writes no mark and its row still carries the notice", async () => {
+    await withChat(async (seat) => {
+      claimed = []
+      await run(seat.chat.send("hold", [], []))
+      await run(seat.chat.cancel)
+      claimed = [SPACES]
+      await run(seat.chat.send("no-turn", [], [], true))
+
+      const row = seat.rows().find((one) => one.kind === "user" && one.text === "no-turn")
+      expect(row?.kind === "user" ? row.delivery : undefined).toBe("refused")
+      expect(row?.kind === "user" ? row.notice : undefined).toBe(CONTRACT)
+      expect(overheardIn("sess-1")?.["taught"]).toBeUndefined()
+      expect(overheardIn("sess-1")?.["taken"]).toBeUndefined()
+    })
+  }, 20_000)
+
+  test("a message sent behind olai's own turn arrives with its notice, and is marked while it waits", async () => {
+    await withChat(async (seat) => {
+      claimed = []
+      await run(seat.chat.send("hold", [], [], false, [], "kolu"))
+      claimed = [SPACES]
+      await run(seat.chat.send("behind", [], []))
+
+      const waiting = seat.rows().find((one) => one.kind === "user" && one.text === "behind")
+      expect(waiting?.kind === "user" ? waiting.queued : undefined).toBe(true)
+      expect(waiting?.kind === "user" ? waiting.notice : undefined).toBe(CONTRACT)
+      expect(notices(seat)).toEqual([CONTRACT])
+      const firstFrame = seat.frames()
+        .flatMap((change) => change.upserts)
+        .find((row) => row.kind === "user" && row.text === "behind")
+      expect(firstFrame?.kind === "user" ? firstFrame.notice : undefined).toBe(CONTRACT)
+      // The honest limit: its row is accepted so the mark is written even
+      // though the turn is only waiting behind olai's own.
+      expect(overheardIn("sess-1")?.["taught"]).toBe(true)
+      expect(overheardIn("sess-1")?.["taken"]).toBe(1)
+
+      writeFileSync(join(cwd, "release-held-turn"), "")
+      await until(() => heard(seat).some((text) => text.includes("behind")))
+      const landed = seat.rows().find((one) => one.kind === "user" && one.text === "behind")
+      expect(landed?.kind === "user" ? landed.queued : undefined).toBeUndefined()
+      expect(landed?.kind === "user" ? landed.notice : undefined).toBe(CONTRACT)
     })
   }, 20_000)
 
@@ -215,16 +340,11 @@ describe("an agent-associated session is taught, once", () => {
     })
   }, 20_000)
 
-  test("two sends in the one tick are taught ONCE — the fork hails the send home", async () => {
-    // The window a DETACHED write always was: `begin`'s fork starts the turn,
-    // the send ends under it, and the second send — the same tick, the
-    // ordinary reach for the box — reads `taught` on a mirror that is a
-    // millisecond short of true. The RED this pinned against, played before
-    // the hail existed: both prompt forks and BOTH notices up — a second
-    // teaching in one conversation, the rule's own sentence. With it: the
-    // first send's `send` holds until its fork's first act has landed — the
-    // write, not the write's scheduling — so the answer below can only be
-    // construction, not pace.
+  test("two sends in the one tick are taught ONCE — the first send writes its mark before its permit lets the second in", async () => {
+    // The same tick is the ordinary reach for the box. Each send reads
+    // `teaching()` and writes its mark under the opening permit, and the mark
+    // is awaited before that permit is released, so the second send reads
+    // `taught` in the mirror rather than both carrying the contract.
     await withChat(async (seat) => {
       await Promise.all([
         run(seat.chat.send("one", [], [])),
@@ -232,7 +352,7 @@ describe("an agent-associated session is taught, once", () => {
       ])
       await settle()
 
-      expect(notices(seat)).toEqual([teachingFor(SPACES).join("\n")])
+      expect(notices(seat)).toEqual([CONTRACT])
       const [one, two] = heard(seat)
       expect(one).toContain("[olai]")
       expect(two).not.toContain("[olai]")
@@ -385,10 +505,10 @@ describe("... and reminded, every Nth message after", () => {
       expect(two).not.toContain("[olai]")
       expect(three).toContain(`three\n\n${REMINDING.join("\n")}`)
       expect(four).not.toContain("[olai]")
-      // ... and the notice sits under the message it rode, not anywhere else.
+      // ... and the notice sits on the message it rode, not anywhere else.
       const rows = seat.rows()
-      const third = rows.findIndex((row) => row.kind === "user" && row.text === "three")
-      expect(rows.slice(third + 1).find((row) => row.kind === "notice")?.text).toBe(REMINDING.join("\n"))
+      const third = rows.find((row) => row.kind === "user" && row.text === "three")
+      expect(third?.kind === "user" ? third.notice : undefined).toBe(REMINDING.join("\n"))
       expect(overheardIn("sess-1")?.["taken"]).toBe(4)
     }, 3)
   }, 30_000)

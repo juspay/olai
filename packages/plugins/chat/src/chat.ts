@@ -930,10 +930,9 @@ const silence = (agent: string): string =>
  * `undefined` is a chat composed with no record at all, which is the state
  * every test in this package is in unless it says otherwise.
  *
- * NOT the two writes that have to know the OUTCOME — the teaching's own
- * ({@link contracted}) and the last-said one ({@link saidHere}): a frame and
- * a notice are published off the back of those, so their failures are not
- * just worth a sentence, they decide what may be shown.
+ * NOT the one write that has to know the OUTCOME — the last-said one
+ * ({@link saidHere}): a frame is published off the back of it, so its failure
+ * is not just worth a sentence, it decides whether that frame goes out.
  */
 const noting = (
   write: Effect.Effect<void, AcpAgent.MemoryFailure> | undefined,
@@ -1616,27 +1615,28 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
     }
 
     /**
-     * ... and SAYING that it went, and remembering it — the two halves of "the
-     * contract is out", together, because they are one event and used to be
-     * able to disagree. The same act COUNTS every node agent's message, and
-     * says the reminder where one went: one write per message, which carries
-     * the `taught` mark too on the message that taught.
+     * ... and REMEMBERING that it went — one write per node agent's message:
+     * it COUNTS every message, and carries the `taught` mark on the message
+     * that taught.
      *
-     * SAID AND MARKED ONLY WHERE THE MESSAGE WAS TAKEN, which is what the row's
-     * own delivery mark answers. A prompt that never reached an agent taught it
-     * nothing: a session marked taught over one would go the rest of its life
-     * believing it had been told, and a NOTICE left standing over one is a
-     * conversation visibly quoting a contract the agent never heard. What this
-     * cannot see is a turn that fails LATER — the agent had the words and died
-     * on them — and that is the honest limit of a synchronous check: the words
-     * went, so the contract went with them, and whether the agent finished
-     * reading is not a thing anything here can answer.
+     * AFTER THE MESSAGE, never before: a mark written first could record a
+     * session as taught if the process stopped before the prompt left. Called
+     * only once the message's own row is accepted — present, the person's,
+     * with no failure delivery — so a prompt that never reached an agent
+     * teaches nothing. A message waiting behind olai's own turn has its row
+     * accepted and is marked with nothing on the wire yet. That, and a turn
+     * that fails LATER after the agent had the words, are the honest limits of
+     * a synchronous check: the words went (or wait to go), so the contract
+     * went with them, and whether the agent finished reading is not a thing
+     * anything here can answer.
      *
-     * THE NOTICE IS VERBATIM and never a summary: two spellings of one
-     * instruction is a panel claiming a contract that is not the one that went
-     * out, so the row carries the same value the prompt was built from. A
-     * NOTICE, because that is what it is — olai's own words about this
-     * conversation, in the row kind every other sentence of olai's takes.
+     * THE NOTICE IS NOT PART OF THIS WRITE. It says what rode with the
+     * message — the contract or reminder handed to the agent under its text,
+     * verbatim from the same lines the prompt was built from — and rides the
+     * message as `UserEntry.notice` from the row's first frame. A row that
+     * carries a delivery mark draws no notice (the row already says it did not
+     * go); when *send again* lands, that delivery mark comes off and the notice
+     * draws again.
      *
      * THE CONVERSATION IS HANDED IN, and it is the one the LINES were built
      * for ({@link Teaching}) rather than whichever one the panel is in by the
@@ -1645,68 +1645,29 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      * that matters — a session swapped under a send — where it would mark a
      * conversation taught that never heard a word.
      *
-     * THE MARK FIRST, and the notice only where it landed: a notice is the
-     * report OF the mark, so the fact has to exist before it is read out —
-     * the other way round, a failed write was a LOG under a contract the pane
-     * had already been shown, which is the one shape a restart says twice
-     * over. It runs as the delivery's FIRST ACT ({@link begin}), inside the
-     * fork that starts the turn: the write is awaited ahead of the prompt's
-     * answer shape, so an answer row cannot outrun the notice of THIS message
-     * on the arm that has an answer coming after it — where the prompt it
-     * starts the turn for has not yet been sent. A send into a turn that was
-     * ALREADY in the air — the steer arm, or a queued spot behind one —
-     * runs the very same act into a conversation whose answer stream is mid-
-     * flow: a chunk of the running turn can cross the window, and the notice
-     * is the row under it, not before everything. What EVERY arm has by
-     * construction is the half that was the bug: the mark before its notice,
-     * and the send let go of only after the WRITE ({@link begin}'s hail),
-     * so the next send's `teaching()` reads `taught` in the mirror.
-     *
-     * And the WRITE ITSELF is gated on the row twice, once per fact it asks
-     * of it ({@link contracted}'s body, which says why): answered rows are
-     * out on the way IN, and on the way OUT the conversation may no longer
-     * be the one the mark now speaks for.
+     * THE WRITE IS AWAITED BEFORE `send` RETURNS, so the next send's
+     * `teaching()` reads `taught` in the mirror.
      *
      * Its failure is still a LOG rather than a refusal
-     * ({@link ./sessions.ts}), and what the failure costs changed with the
-     * order: the contract or the reminder rides a LATER message instead — a
-     * telling delayed, never one duplicated — which is still not worth taking
-     * a send away from somebody over.
+     * ({@link ./sessions.ts}): the contract or reminder has already gone with
+     * this message and its notice stands, so the next message carries it again
+     * and says so again — duplicated, not delayed — and that is still not
+     * worth taking a send away from somebody over.
      */
     const contracted = (teach: Teaching, key: string): Effect.Effect<void> =>
       Effect.gen(function*() {
         const overheard = options.overheard
         if (overheard === undefined || overheard === null) return
-        // FIRST READ, gating the MARK on the send being unmarked for now: a
-        // send that already had its answer taught nobody anything, whatever
+        // GATE THE MARK ON THE SEND BEING UNMARKED FOR NOW: a send whose row
+        // already carries a delivery mark (a refused steer, or one the agent
+        // refused before `prompt` returned) taught nobody anything, whatever
         // `teaching()` believed when the prompt was built.
         const row = rows.get(key)
         if (row === undefined || row.kind !== "user" || row.delivery !== undefined) return
         const done = yield* Effect.result(overheard.took(teach.to, teach.taught))
         if (done._tag === "Failure") {
           yield* Effect.logWarning(tookLost(teach, done.failure))
-          return
         }
-        // A COUNTED MESSAGE THAT CARRIED NOTHING has no notice to say.
-        if (teach.lines.length === 0) return
-        // SECOND READ, the line before the notice it is gating, so the
-        // check-and-append are the one thing this fork can make of them: no
-        // await between, and no permit held — the fork has none. The write
-        // in between is the window, and what covers it by construction is
-        // `begin`'s ticket: `turns.open` precedes this fork, so `changeSession`
-        // refuses on `turns.busy` for the life of the write — the
-        // person-side's door against exactly this. What no ticket stops is
-        // the agent-side's own half: `sessionOver`'s clear checks nothing —
-        // it mostly cannot happen mid-turn, because a switch offers it only
-        // where the ticket is away, but its event answers the AGENT, not the
-        // permit. A row gone here means the conversation was REPLACED — the
-        // mark is then kept for the conversation that was, which is the
-        // contract that was said; the notice belongs to the pane it was said
-        // TO, which is the one that went. The one place in this function that
-        // knows both things is the line that asks both questions again.
-        const after = rows.get(key)
-        if (after === undefined || after.kind !== "user" || after.delivery !== undefined) return
-        ours({ kind: "notice", text: teach.lines.join("\n") })
       })
 
     /**
@@ -3312,8 +3273,8 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
           // session switch completes is an ordinary event with two tabs open,
           // and the contract addressed before the wait was delivered into the
           // conversation that arrived after it. Both halves went wrong at once
-          // — the notice, the row and the prompt landed in the NEW conversation
-          // carrying the OLD one's node, and the mark was written onto the old
+          // — the row and the prompt landed in the NEW conversation carrying
+          // the OLD one's node, and the mark was written onto the old
           // binding, which then spent the rest of its life believing it had
           // been taught. That is exactly what {@link Teaching} pairs the lines
           // with a conversation to prevent.
@@ -3328,10 +3289,19 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             Context.promptWith(annotated(said, teach?.lines ?? []), context),
             attachments,
           )
+          // OLAI'S OWN LINES THAT RODE UNDER THIS MESSAGE, verbatim from the
+          // same value the body was annotated with. Handed to the conversation
+          // with the message so the row's first frame carries them: no row
+          // arrives later beside the message, under a question form.
+          const notice = teach === null || teach.lines.length === 0
+            ? undefined
+            : teach.lines.join("\n")
+          const noticeField = notice === undefined ? {} : { notice }
           const asked = {
             text: said,
             body,
             extra: {
+              ...noticeField,
               // The file NAMES: the tmp path is for the agent, and what a
               // reader wants off the row is which picture went with which
               // message.
@@ -3360,7 +3330,16 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
             // here is a conversation being opened, which has no turn to join.
             if (rang !== undefined) {
               return Effect.tryPromise({
-                try: () => at.harness.hostTurn({ kind: "user", text: body, rang }, body),
+                try: () =>
+                  at.harness.hostTurn(
+                    {
+                      kind: "user",
+                      text: body,
+                      rang,
+                      ...noticeField,
+                    },
+                    body,
+                  ),
                 catch: (cause) => asFailure(cause),
               })
             }
