@@ -21,7 +21,8 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { RowForms, useRowForms } from "./date/memory.tsx"
 import { isOverdue, type Row, type Zoomed } from "@olai/format"
-import { createMemo, Show } from "solid-js"
+import { createMemo, createSignal, Show } from "solid-js"
+import { createHeight } from "@olai/web/client/height.ts"
 
 import { Backlinks } from "./backlinks/Backlinks.tsx"
 import { blockedIds } from "./blocked.ts"
@@ -108,6 +109,18 @@ function Zoom(props: {
    * to sit at (`./props/PropsDrawer.tsx`).
    */
   const undo = useUndo()
+  /**
+   * HOW MUCH THIS PAGE PINS AT ITS TOP (`olai-plugin-layout/clearance`'s
+   * `PAGE_HEAD`), published on the page's own element around the head and
+   * everything that scrolls under it: from `md` the whole head, below it the
+   * name line that stays when the head has scrolled away. Two measures, and
+   * a `md:` class picks the one that is pinned at this width. The observers
+   * are this page's and go with its elements.
+   */
+  const [head, setHead] = createSignal<HTMLElement>()
+  const [name, setName] = createSignal<HTMLElement>()
+  const headHeight = createHeight(head)
+  const nameHeight = createHeight(name)
 
   return (
     <Editable
@@ -125,7 +138,8 @@ function Zoom(props: {
             zoomed page as they do in a tree. The heading still carries
             zoom-title: that is what a scenario waits on for the route. */}
         <div
-          class="grow"
+          class="grow [--page-head:var(--node-pinned-name,0px)] md:[--page-head:var(--node-pinned-head,0px)]"
+          style={{ "--node-pinned-head": `${headHeight() ?? 0}px`, "--node-pinned-name": `${nameHeight() ?? 0}px` }}
           data-testid={TESTID.node}
           data-node-id={props.zoomed.shows.node.id}
           data-status={props.zoomed.status}
@@ -146,11 +160,11 @@ function Zoom(props: {
               the stacking order is the whole mechanism, so the line follows
               the chrome's height whatever the layout publishes. */}
           <div class={`sticky top-[var(--height-chrome)] ${LAYER.page} h-0 md:hidden`} aria-hidden="true">
-            <p class="m-0 truncate border-b border-rule bg-paper py-2 font-sans text-body font-semibold" data-testid={TESTID.zoomPinnedTitle}>
+            <p ref={setName} class="m-0 truncate border-b border-rule bg-paper py-2 font-sans text-body font-semibold" data-testid={TESTID.zoomPinnedTitle}>
               <NodeTitle title={props.zoomed.shows.node.title} from={props.zoomed.shows.file} links={false} />
             </p>
           </div>
-          <header class={`relative md:sticky md:top-[var(--height-chrome)] ${LAYER.page} bg-paper pb-2`}>
+          <header ref={setHead} class={`relative md:sticky md:top-[var(--height-chrome)] ${LAYER.page} bg-paper pb-2`}>
             <Breadcrumbs file={props.zoomed.shows.file} trail={props.zoomed.trail} />
           <div class="group/row mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1
