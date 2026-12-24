@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { When, Then } from "@olai/tests/harness/runner.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
+import { selector } from "@olai/web/testlib";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import {
   CHAT_PANEL,
@@ -17,6 +20,23 @@ import {
   CHAT_GRIP,
 } from "../selectors.ts";
 import { aimAtVisible, carryPointer, titleOf, pressBullet } from "@olai/tests/harness/dragging.ts";
+
+/** WHERE A PERSON PRESSES A ROW'S GRIP, and proof that a press there reaches
+ *  it. A hand on the row reveals the grip, and its box is where it is laid
+ *  out — but a box says nothing about what is drawn OVER it: a grip under a
+ *  page's pinned head is laid out exactly where it was, and a press on it
+ *  lands on the head and selects text. So the point is asked what is topmost
+ *  there, and a step that would press something else fails naming it. It
+ *  neither scrolls nor waits for the grip to come clear: where the row stands
+ *  is the scenario's question, not this helper's to fix. */
+const gripPoint = async (world: OlaiWorld, entry: Locator): Promise<{ readonly x: number; readonly y: number }> => {
+  await entry.hover();
+  const box = await world.box(entry.locator("..").locator(CHAT_GRIP).first(), "transcript grip");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const there = await world.topmostTestidAt(point.x, point.y);
+  assert.equal(there, PLUGIN_TESTID.chatGrip, `the grip's centre is under "${there}", so a press there would not lift the row`);
+  return point;
+};
 
 /** WHERE THE COMPOSER IS once the conversation has arrived and the composer
  *  has stopped moving. A fold opened a moment ago is still taking its rows,
@@ -58,11 +78,9 @@ Then("no conversation is lit for a carry", async function(this: OlaiWorld) {
   await this.wholeWindow().locator(`${CHAT_DROP}[data-carrying]`).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 When("I quote the last {string} row into the conversation", async function(this: OlaiWorld, kind: string) {
-  const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", kind)}`).last();
-  const grip = entry.locator("..").locator(CHAT_GRIP).first();
-  await entry.hover();
-  const source = await this.box(grip, "transcript grip"), target = await this.box(this.chat(CHAT_INPUT), "composer");
-  await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
+  const source = await gripPoint(this, this.chat(`${CHAT_ENTRY}${attr("data-kind", kind)}`).last());
+  const target = await this.box(this.chat(CHAT_INPUT), "composer");
+  await carryPointer(this, source, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.page.mouse.up();
 });
@@ -92,11 +110,9 @@ When("I hold sidebar file {string}", async function(this: OlaiWorld, path: strin
   await this.holdDown(this.wholeWindow().locator(SIDEBAR).locator(`a${attr("data-file", path)}`));
 });
 When("I drop the last message above outline row {string}", async function(this: OlaiWorld, id: string) {
-  const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
-  await entry.hover();
-  const grip = entry.locator("..").locator(CHAT_GRIP).first();
-  const source = await this.box(grip, "grip"), target = await this.box(this.nodeTitle(id), "outline row");
-  await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + 4, y: target.y - 2 });
+  const source = await gripPoint(this, this.chat(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last());
+  const target = await this.box(this.nodeTitle(id), "outline row");
+  await carryPointer(this, source, { x: target.x + 4, y: target.y - 2 });
   await this.page.mouse.up();
 });
 Then("the outline contains {string}", async function(this: OlaiWorld, title: string) {
@@ -106,10 +122,9 @@ Then("the outline does not contain {string}", async function(this: OlaiWorld, ti
   await this.wholeWindow().locator(NODE_TITLE).filter({ hasText: title }).waitFor({ state: "hidden", timeout: POLL_TIMEOUT });
 });
 When("I carry the last {string} row over the conversation", async function(this: OlaiWorld, kind: string) {
-  const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", kind)}`).last();
-  await entry.hover();
-  const source = await this.box(entry.locator("..").locator(CHAT_GRIP).first(), "grip"), target = await this.box(this.chat(CHAT_INPUT), "composer");
-  await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
+  const source = await gripPoint(this, this.chat(`${CHAT_ENTRY}${attr("data-kind", kind)}`).last());
+  const target = await this.box(this.chat(CHAT_INPUT), "composer");
+  await carryPointer(this, source, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 /** The last answer's row and the grip beside it. The grip is mounted for any
@@ -151,9 +166,9 @@ When("I press the last transcript grip without travelling", async function(this:
   let at = (await entries.count()) - 1;
   while (at > 0 && (await entries.nth(at).locator("..").locator(CHAT_GRIP).count()) === 0) at -= 1;
   const entry = entries.nth(Math.max(at, 0));
-  await entry.hover();
   try {
-    await entry.locator("..").locator(CHAT_GRIP).first().click();
+    const point = await gripPoint(this, entry);
+    await this.page.mouse.click(point.x, point.y);
   } catch (cause) {
     // WHAT THE TRANSCRIPT HELD when the grip never came: a grip is drawn only
     // for a row with words to carry (an agent row that is not streaming, a
@@ -191,9 +206,8 @@ When("I quote the answer from node {string} into this conversation", async funct
   this.activeAgent = node;
   const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", "agent")}`).last();
   this.activeAgent = destination;
-  await entry.hover();
-  const source = await this.box(entry.locator("..").locator(CHAT_GRIP).first(), "source answer grip");
-  await this.page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  const source = await gripPoint(this, entry);
+  await this.page.mouse.move(source.x, source.y);
   await this.page.mouse.down();
   await aimAtVisible(this, this.chat(CHAT_INPUT));
   await this.chat(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
@@ -228,27 +242,104 @@ Then("the carried node has the note {string}", async function(this: OlaiWorld, n
   await this.frontLane().getByText(note, { exact: true }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
 When("I drop the message from pane {int} above row {string} in pane {int}", async function(this: OlaiWorld, sourcePane: number, id: string, targetPane: number) {
-  const entry = this.pane(sourcePane).locator(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
-  await entry.hover();
-  const source = await this.box(entry.locator("..").locator(CHAT_GRIP).first(), "grip"), target = await this.box(titleOf(this.pane(targetPane), id), "outline gap");
-  await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + 4, y: target.y - 2 });
+  const source = await gripPoint(this, this.pane(sourcePane).locator(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last());
+  const target = await this.box(titleOf(this.pane(targetPane), id), "outline gap");
+  await carryPointer(this, source, { x: target.x + 4, y: target.y - 2 });
   await this.page.mouse.up();
 });
 When("I quote the message from pane {int} into pane {int}", async function(this: OlaiWorld, sourcePane: number, targetPane: number) {
-  const entry = this.pane(sourcePane).locator(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
-  await entry.hover();
-  const source = await this.box(entry.locator("..").locator(CHAT_GRIP).first(), "grip"), target = await this.box(this.pane(targetPane).locator(CHAT_INPUT), "composer");
-  await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
+  const source = await gripPoint(this, this.pane(sourcePane).locator(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last());
+  const target = await this.box(this.pane(targetPane).locator(CHAT_INPUT), "composer");
+  await carryPointer(this, source, { x: target.x + target.width / 2, y: target.y + target.height / 2 });
   await this.pane(targetPane).locator(CHAT_DROP).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   await this.page.mouse.up();
   await this.waitUntil(async () => this.pane(targetPane).locator(CHAT_INPUT).evaluate(element => element === document.activeElement), "the receiving composer's focus");
 });
 
 When("I carry the last message above outline row {string}", async function(this: OlaiWorld, id: string) {
+  const source = await gripPoint(this, this.chat(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last());
+  const target = await this.box(this.nodeTitle(id), "outline row");
+  await carryPointer(this, source, { x: target.x + 4, y: target.y - 2 });
+});
+
+/** THE ROW IS TALLER THAN ITS WINDOW — the whole scrollport it is read
+ *  through (a fold's pane, the page's scroller, or the window), which is more
+ *  room than the band between what is pinned at its top and its bottom. A
+ *  tall-row scenario asks this before it drags, so a row that has come to fit
+ *  on screen fails here rather than passing a test about something else. */
+Then("the last message is taller than the window it is read through", async function(this: OlaiWorld) {
   const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
-  await entry.hover();
-  const source = await this.box(entry.locator("..").locator(CHAT_GRIP).first(), "grip"), target = await this.box(this.nodeTitle(id), "outline row");
-  await carryPointer(this, { x: source.x + source.width / 2, y: source.y + source.height / 2 }, { x: target.x + 4, y: target.y - 2 });
+  await entry.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const { row, room } = await entry.evaluate((element) => {
+    const row = element.parentElement!;
+    let scroller = row.parentElement;
+    while (scroller !== null && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    return { row: row.getBoundingClientRect().height, room: Math.min(scroller?.clientHeight ?? window.innerHeight, window.innerHeight) };
+  });
+  assert.ok(row > room, `the message's row is ${row}px, and its window ${room}px: it fits on screen`);
+});
+
+/** THE RULE ITSELF, on a node's page: the last message scrolled through four
+ *  places against the band's top — the bottom of the page's pinned head,
+ *  measured off the head itself — and its grip read at each. Its top inside
+ *  the band: the grip is at the row's top-left, where it has always been.
+ *  Its top above the band: the grip stops at the band's top. Only its last
+ *  lines left: still there, and clear of the next row's grip. Its end a
+ *  few pixels into the band: the grip has gone up with it and stays inside
+ *  its row. Wherever it is inside the band it is the topmost thing at its
+ *  centre — what a press there would reach. */
+Then("the last message's grip stays beside what is left of it on screen", async function(this: OlaiWorld) {
+  const entry = this.chat(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last();
+  await entry.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const read = (place: "top inside" | "top above" | "last lines" | "end") => entry.evaluate(async (element, { place, ids }) => {
+    const row = element.parentElement!;
+    let scroller = row.parentElement;
+    while (scroller !== null && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const head = row.closest(ids.node)?.querySelector(":scope > header");
+    if (scroller === null || head == null) throw new Error("the message is not on a node's page with a scroller and a pinned head");
+    const band = head.getBoundingClientRect().bottom;
+    const box = row.getBoundingClientRect();
+    const to = { "top inside": box.top - (band + 40), "top above": box.top - (band - 200), "last lines": box.bottom - (band + 60), end: box.bottom - (band + 12) }[place];
+    scroller.scrollTop += to;
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    const grips = [...scroller.querySelectorAll<HTMLElement>(ids.grip)];
+    const grip = row.querySelector<HTMLElement>(ids.grip)!;
+    const next = grips[grips.indexOf(grip) + 1];
+    const rect = (target: Element) => { const r = target.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+    const at = grip.getBoundingClientRect();
+    const hit = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+    return {
+      band: head.getBoundingClientRect().bottom,
+      // WHERE THE GRIP HAS ALWAYS RESTED: one `rem` left of the row's padding
+      // edge (`-left-4`), at its top.
+      row: { ...rect(row), rest: row.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(row).borderLeftWidth) - Number.parseFloat(getComputedStyle(document.documentElement).fontSize) },
+      grip: rect(grip),
+      next: next === undefined ? null : rect(next),
+      topmost: hit?.closest("[data-testid]")?.getAttribute("data-testid") ?? hit?.tagName ?? "nothing",
+    };
+  }, { place, ids: { node: selector(PLUGIN_TESTID.node), grip: CHAT_GRIP } });
+  const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+  const clear = (a: { top: number; bottom: number }, b: { top: number; bottom: number } | null) => b === null || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+
+  const inside = await read("top inside");
+  assert.ok(near(inside.grip.top, inside.row.top) && near(inside.grip.left, inside.row.rest),
+    `with the row's top in the band the grip has left its place: ${JSON.stringify(inside)}`);
+  assert.equal(inside.topmost, PLUGIN_TESTID.chatGrip, `with the row's top in the band the grip is under "${inside.topmost}"`);
+
+  const above = await read("top above");
+  assert.ok(above.row.top < above.band - 100, `the row's top did not go above the band: ${JSON.stringify(above)}`);
+  assert.ok(near(above.grip.top, above.band), `with the row's top above the band the grip is not at the band's top: ${JSON.stringify(above)}`);
+  assert.equal(above.topmost, PLUGIN_TESTID.chatGrip, `with the row's top above the band the grip is under "${above.topmost}"`);
+
+  const last = await read("last lines");
+  assert.ok(last.grip.top >= last.band - 0.5 && last.grip.bottom <= last.row.bottom + 0.5,
+    `with only the row's last lines left the grip is out of the band or its row: ${JSON.stringify(last)}`);
+  assert.equal(last.topmost, PLUGIN_TESTID.chatGrip, `with only the row's last lines left the grip is under "${last.topmost}"`);
+  assert.ok(clear(last.grip, last.next), `with only the row's last lines left the grip lies over the next row's: ${JSON.stringify(last)}`);
+
+  const end = await read("end");
+  assert.ok(end.grip.bottom <= end.row.bottom + 0.5 && end.grip.top < end.band, `the grip stayed behind when its row's end went up: ${JSON.stringify(end)}`);
+  assert.ok(clear(end.grip, end.next), `at its row's end the grip lies over the next row's: ${JSON.stringify(end)}`);
 });
 When("I aim the carry at pane {int}", async function(this: OlaiWorld, pane: number) {
   const target = await this.box(this.pane(pane), "document pane");

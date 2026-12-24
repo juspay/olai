@@ -225,6 +225,86 @@ Feature: A transcript row carries its source words
     Then the carry refusal names "carry-parent"
     And the outline does not contain "A refused addition"
 
+  # A MESSAGE TALLER THAN THE SCREEN KEEPS ITS GRIP IN REACH. The grip stands
+  # at the row's top-left; on a node's page the head is pinned, and a row
+  # whose top had scrolled up under it had its grip under the head too, where
+  # a press selected the head's text instead of lifting the words. The grip
+  # now stops at the top of the band the row is read in, beside the part of
+  # it still on screen, and leaves with the row's end.
+  #
+  # The first message to a node's chat carries olai's note under it, which
+  # is what made a one-line message that tall. Its own server, so this
+  # conversation is the first one taught.
+  @own-scratch
+  Scenario: A first message with olai's note under it is dragged across panes by its grip
+    When I ask the agent "A taught sentence across panes"
+    Then the agent is idle
+    And the contract notice stands under my message and above the agent's answer
+    When I open the address "/s/house.olai/zoom%2F%23kitchen?f=1"
+    Then the node page conversation is ready for "kitchen"
+    When I drop the message from pane 1 above row "order" in pane 0
+    Then the outline contains "A taught sentence across panes"
+
+  Scenario: A message taller than its fold is dragged out by its grip
+    When I send these words to the agent:
+      """
+      A tall fold title
+      fold line 2
+      fold line 3
+      fold line 4
+      fold line 5
+      fold line 6
+      fold line 7
+      fold line 8
+      fold line 9
+      fold line 10
+      fold line 11
+      fold line 12
+      fold line 13
+      fold line 14
+      fold line 15
+      fold line 16
+      fold line 17
+      fold line 18
+      fold line 19
+      fold line 20
+      fold line 21
+      fold line 22
+      fold line 23
+      fold line 24
+      """
+    Then the agent is idle
+    And the last message is taller than the window it is read through
+    When I drop the last message above outline row "kitchen"
+    Then the outline contains "A tall fold title"
+
+  Scenario: A message taller than a chat's own page is quoted by its grip
+    When I open the address "/chat/kitchen"
+    Then the chat page conversation is ready
+    When I ask for a tall page answer
+    Then the agent is idle
+    And the last message is taller than the window it is read through
+    When I quote the last "user" row into the conversation
+    Then the quote contains "> page line 0"
+
+  Scenario: In a narrow desktop window a message taller than a node's page is quoted by its grip
+    When the desktop window narrows to 700 pixels
+    And I open the address "/zoom/#kitchen"
+    Then the node page conversation is ready for "kitchen"
+    When I ask for a tall page answer
+    Then the agent is idle
+    And the last message is taller than the window it is read through
+    When I quote the last "user" row into the conversation
+    Then the quote contains "> page line 0"
+
+  Scenario: A tall message's grip stops under the pinned head and leaves with the message's end
+    When I open the address "/s/house.olai/zoom%2F%23kitchen?f=1"
+    Then the node page conversation is ready for "kitchen"
+    When I ask for a tall page answer
+    Then the agent is idle
+    And the last message is taller than the window it is read through
+    And the last message's grip stays beside what is left of it on screen
+
   @phone
   Scenario: A streaming row also keeps the enclosing outline menu closed
     When I ask the agent "hold"
