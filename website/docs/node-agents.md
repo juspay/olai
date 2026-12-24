@@ -30,7 +30,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^palette]: `Cmd` + `K` opens the palette on a Mac, and `Ctrl` + `K` everywhere else. The `+` beside **Chats** opens the palette already on **New chat**, which asks two things, and nothing is started until you send the second.
 
-    The palette's **Chat about this page** asks one thing, in a box reading **Ask about plan…**, and is offered only while the page in front is a document with no chat. What the two questions offer is in the closed block at the foot of this page.
+    The palette's **Chat about this page** asks one thing, in a box reading **Ask about plan…**, and is offered only while the page in front is a document with no chat. What the two questions offer is in a closed block below.
 
 [^zoom]: Zooming into a row means opening it so that it is the top of what you see. Sending from the box below it starts that row's agent and delivers what you typed to the new conversation, with the rows under it still in front of you. A row that already has a chat shows the conversation there instead.
 
@@ -88,7 +88,7 @@ The first message carries an instruction from olai.[^preamble] On a row, the not
 
 [^waiting]: When no agent can be given up, starting or opening a chat is refused with *All 8 agents are awake — put one to sleep in Chats.* Where the conversation would be drawn, olai says that quietly and offers no retry, because it is holding your request: **This chat opens here as soon as a seat frees.** Putting one agent to sleep is all you have to do.
 
-[^preamble]: The instruction is drawn as a notice under your message. On a row it names the row's title, its id and its file, and says that the row's own note overrides the rest. It then says when to write to the rows below, which is only when a lasting fact has changed, and in what shape, which is one row per fact.
+[^preamble]: The instruction is one folded line under your message, which a click opens in place. On a row it names the row's title, its id and its file, and says that the row's own note overrides the rest. It then says when to write to the rows below, which is only when a lasting fact has changed, and in what shape, which is one row per fact.
 
 [^memory]: The agent's own memory files are switched off under olai, and the instruction says so, so the agent does not go looking for a second memory.
 

@@ -9,7 +9,7 @@
  */
 
 import * as assert from "node:assert";
-import { Then, When } from "@olai/tests/harness/runner.ts";
+import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import { keysSettled } from "@olai/tests/harness/settling.ts";
@@ -17,9 +17,10 @@ import {
   PALETTE_INPUT,
   POLL_TIMEOUT,
   SIDEBAR_BODY,
+  ZOOM,
 } from "@olai/tests/harness/world.ts";
 import type { ElementHandle } from "@olai/tests/harness/playwright.ts";
-import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import type { Box, OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
 
@@ -52,14 +53,68 @@ Then("there is no thumb bar", async function (this: OlaiWorld) {
 });
 
 /** The bar on the page now, and its first door, held as elements so a later
- *  step can ask whether they are still the ones on the page. */
-const noted = new WeakMap<OlaiWorld, { bar: ElementHandle; door: ElementHandle }>();
+ *  step can ask whether they are still the ones on the page; and the box it
+ *  had, the strip it comes back to. */
+const noted = new WeakMap<OlaiWorld, { bar: ElementHandle; door: ElementHandle; box: Box }>();
 
 When("I note which thumb bar is drawn", async function (this: OlaiWorld) {
   const bar = await this.wholeWindow().locator(BAR).elementHandle({ timeout: POLL_TIMEOUT });
   const door = await this.wholeWindow().locator(`${BAR} > *`).first().elementHandle({ timeout: POLL_TIMEOUT });
   assert.ok(bar !== null && door !== null, "no thumb bar to note");
-  noted.set(this, { bar, door });
+  noted.set(this, { bar, door, box: await this.box(this.wholeWindow().locator(BAR), "the thumb bar") });
+});
+
+// ── a tap where the bar comes back ─────────────────────────────────────
+//
+// A THUMB TYPING HAS NO BAR, and a tap that takes the caret out of the field
+// brings it back. The focus leaves the field on the tap's way down, and the
+// browser asks again what is under the finger on its way up: a bar drawn
+// between the two took the tap from whatever stood in its strip
+// (`../../src/layout/thumb-owner.ts`). The strip is the bar's own box, noted
+// while it was drawn, and the control stood in it is an outline row's bullet:
+// in no pane, a link, and what a tap on it does is plain to see.
+
+/** AN OUTLINE TOO LONG FOR A PHONE'S SCREEN: twenty rows under one, so the
+ *  page scrolls and a row can be stood anywhere on it. */
+Given("an outline too long for a phone's screen", function (this: OlaiWorld) {
+  this.writeServed("too-long.olai", [
+    JSON.stringify({ id: "long-root", ord: "a0", title: "A long list" }),
+    ...Array.from({ length: 20 }, (_, i) => JSON.stringify({
+      id: `long-row-${i}`, parent: "long-root", ord: `a${String(i).padStart(2, "0")}`,
+      title: `Row ${i}`,
+    })),
+  ].join("\n"));
+});
+
+const middle = (box: Box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
+/** THE PAGE MOVED, AS A THUMB WOULD MOVE IT, until the row's bullet stands in
+ *  the strip the bar was noted in. Setting the stage, before the tap: the
+ *  step after it asserts where everything stands. */
+When("the page is scrolled so the bullet of {string} stands where the thumb bar was", async function (this: OlaiWorld, id: string) {
+  const strip = (noted.get(this) ?? assert.fail("no thumb bar was noted")).box;
+  const bullet = await this.box(this.within(id, ZOOM), `the bullet of "${id}"`);
+  await this.page.evaluate((by) => window.scrollBy({ top: by, behavior: "instant" }), middle(bullet).y - middle(strip).y);
+  await this.waitForFrame();
+});
+
+/** WHAT MAKES THE TAP A TEST OF THE BAR'S RETURN, asserted before it: a field
+ *  has the caret, no bar is drawn, and the bullet's middle — where a finger
+ *  lands on it — is inside the box the bar had, with nothing over it. */
+Then("the bullet of {string} stands where the thumb bar was, with the caret in a field", async function (this: OlaiWorld, id: string) {
+  const strip = (noted.get(this) ?? assert.fail("no thumb bar was noted")).box;
+  assert.strictEqual(await this.wholeWindow().locator(BAR).isVisible(), false, "the thumb bar is drawn");
+  const typing = await this.page.evaluate(() => {
+    const at = document.activeElement;
+    return at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || (at instanceof HTMLElement && at.isContentEditable);
+  });
+  assert.ok(typing, "no field has the caret");
+  const bullet = this.within(id, ZOOM);
+  const at = middle(await this.box(bullet, `the bullet of "${id}"`));
+  assert.ok(at.x >= strip.x && at.x <= strip.x + strip.width && at.y >= strip.y && at.y <= strip.y + strip.height,
+    `the bullet's middle ${JSON.stringify(at)} is outside the bar's strip ${JSON.stringify(strip)}`);
+  assert.ok(await bullet.evaluate((element, at) => element.contains(document.elementFromPoint(at.x, at.y)), at),
+    "something else is over the bullet's middle");
 });
 
 /** THE SAME ELEMENTS, still on the page: shown again rather than built again. */

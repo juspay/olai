@@ -31,6 +31,8 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
 import { revealChat } from "../chats_rows.ts";
+import { going, scrollers, shortOf } from "../scrolling.ts";
+import { readNote } from "../notice.ts";
 import {
   ASK_INPUT,
   ASK_SEND,
@@ -229,12 +231,17 @@ When("I ask from the chat page {string}", async function (this: OlaiWorld, text:
   await door.locator(ASK_SEND).click();
 });
 
+/** OLAI'S NOTE UNDER THE FIRST MESSAGE, read where a person reads it
+ *  (`../notice.ts`), and folded again after. */
+const firstNote = (world: OlaiWorld): Promise<string> =>
+  readNote(world, page(world).locator(`${selector(TESTID.chatEntry)}${attr("data-kind", "user")}`).first());
+
 /** WHICH NOTE THE AGENT WAS TOLD IT BELONGS TO, read where a person reads it:
  *  in the transcript, under their own words. The sentence is the server's
  *  (`../../src/teaching.ts`); what this holds is that the PATH is in it. */
 Then("the chat page's first message names the note {string}", async function (this: OlaiWorld, note: string) {
-  await this.waitUntil(async () => (await page(this).innerText()).includes(`\`${note}\``),
-    `the first message to name the note ${note}`, HYDRATION_TIMEOUT);
+  const words = await firstNote(this);
+  assert.ok(words.includes(`\`${note}\``), `the first message's note names no ${note}: ${JSON.stringify(words)}`);
 });
 
 /** WHEN THE AGENT IS TOLD TO READ THE NOTE, read where a person reads it: before
@@ -245,9 +252,8 @@ Then("the chat page's first message names the note {string}", async function (th
 Then(
   "the chat page's first message says to check the note {string} before answering from it",
   async function (this: OlaiWorld, note: string) {
-    await this.waitUntil(async () => (await page(this).innerText()).includes(`Before you answer from \`${note}\` or change it`),
-      `the first message to say when to read ${note}`, HYDRATION_TIMEOUT);
-    const words = await page(this).innerText();
+    const words = await firstNote(this);
+    assert.ok(words.includes(`Before you answer from \`${note}\` or change it`), `the first message's note does not say when to read ${note}: ${JSON.stringify(words)}`);
     assert.ok(words.includes("`version`"), `the first message names no version: ${JSON.stringify(words)}`);
     assert.ok(words.includes("`fields: []`"), `the first message names no cheap check: ${JSON.stringify(words)}`);
     assert.ok(!words.includes("before every answer"), `the first message still says "before every answer"`);
@@ -1067,14 +1073,10 @@ const conversation = (world: OlaiWorld): Locator => world.frontLane().locator(se
  *  nearest ancestor of its rows that scrolls and has somewhere to go, or the
  *  document — after scrolling it `by` that much (up is less), or to its top,
  *  when asked. */
-const scrollerAt = (world: OlaiWorld, by?: number | "top") => conversation(world).evaluate((pane, by) => {
-  let at: Element | null = pane;
-  while (at !== null && !(/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
-  const scroller = at ?? document.documentElement;
-  if (by === "top") scroller.scrollTo({ top: 0, behavior: "instant" });
-  else if (by !== undefined) scroller.scrollBy({ top: by, behavior: "instant" });
-  return { top: scroller.scrollTop, short: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight, height: scroller.scrollHeight };
-}, by);
+const scrollerAt = async (world: OlaiWorld, by?: number | "top") => {
+  const place = going(await scrollers(conversation(world), by === undefined ? {} : { move: by }));
+  return { top: place.top, short: shortOf(place), height: place.height };
+};
 const pageAt = (world: OlaiWorld) => scrollerAt(world);
 const scrollConversation = (world: OlaiWorld, by: number | "top") => scrollerAt(world, by);
 

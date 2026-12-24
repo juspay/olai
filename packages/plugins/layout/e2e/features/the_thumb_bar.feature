@@ -120,6 +120,27 @@ Feature: The thumb bar — a phone's four doors at the foot of the screen
     And the thumb bar is the one drawn before the keyboard went up
     And there should be no page errors
 
+  # A TAP THAT TAKES THE CARET OUT OF A FIELD brings the bar back, and lands
+  # on what it touched even where the bar comes back. The focus leaves the
+  # field on the tap's way down and the browser asks again what is under the
+  # finger on its way up: a bar drawn between the two took the tap from what
+  # stood in its strip, and the tap clicked nothing.
+  @phone @scratch:good
+  Scenario: A tap that takes the caret out of a field lands where the bar comes back
+    Given an outline too long for a phone's screen
+    And I open the outline "too-long.olai"
+    Then the thumb bar is drawn
+    When I note which thumb bar is drawn
+    And I click the title of "long-row-0"
+    Then there is no thumb bar
+    When the page is scrolled so the bullet of "long-row-12" stands where the thumb bar was
+    Then the bullet of "long-row-12" stands where the thumb bar was, with the caret in a field
+    When I tap the bullet of "long-row-12"
+    Then the zoomed node is "long-row-12"
+    And the thumb bar is drawn
+    And the thumb bar is the one drawn before the keyboard went up
+    And there should be no page errors
+
   Scenario: Typing on a desktop leaves the foot of the page as it was
     Given I open the outline "house.olai"
     When I click the title of "install"

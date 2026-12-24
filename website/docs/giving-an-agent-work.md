@@ -26,11 +26,11 @@ Each tool call is one line you can unfold.[^fold] A file the agent rewrote shows
 
 Paste a file into the box, drag one onto the panel, or press **Attach a file**.[^camera][^kinds] While a file goes up the box says **attaching…**.[^progress] The file is stored outside the directory olai serves.[^temp]
 
-[^say]: Saying something to a chat without opening it: `Cmd` + `U` works while you are typing, and `Cmd` is the key on a Mac and `Ctrl` elsewhere. The three doors, what the box shows and how it sends, are in the closed block at the foot of this page.
+[^say]: Saying something to a chat without opening it: `Cmd` + `U` works while you are typing, and `Cmd` is the key on a Mac and `Ctrl` elsewhere. The three doors, what the box shows and how it sends, are in a closed block below.
 
 [^tools]: The tools an agent is given are a fixed list it cannot add to. The outline tools each name one row, or one row with everything under it. The document tools read one `.md` file, replace it whole, or replace one exact passage of it, and `trash_empty` empties the Trash.
 
-    A tool names a row, a document or the whole Trash, never an offset or a range of lines in a file. Every tool is listed in the closed block at the foot of this page.
+    A tool names a row, a document or the whole Trash, never an offset or a range of lines in a file. Every tool is listed in a closed block below.
 
 [^validator]: A write by an agent is checked by the same validator that checks your own edits. A write it refuses comes back as the validator's own messages, each attached to the line it is about. A write that is allowed but worth a second look comes back with advice instead of a refusal.
 
@@ -44,9 +44,9 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
     The chip shows the row's title as it is now, and when you send, the server looks up the row's current title, its `file:line` and the titles of the rows it sits under. So renaming the row before you send sends the new title, and a row that was deleted refuses the send.
 
-[^quote]: A finished line of the conversation has a grip at its left edge when you hover it or focus it. Drag that grip onto any conversation to insert the line's words where the cursor is, as a Markdown quote. A line still arriving has no grip.
+[^quote]: A finished line of the conversation shows a grip at its left edge when you hover or focus it. On a line taller than the screen, the grip stays at the top of what you can see. Drag the grip onto any conversation to insert the line's words at the cursor, as a Markdown quote. A line still arriving has no grip.
 
-    The agent's answers and your own messages carry their text. A tool call carries its title and detail, or its reply where it has no detail, and a set of changed lines carries its path and the lines themselves.
+    The agent's answers and your messages carry their text. A tool call carries its title and detail, or its reply when it has none, and a set of changed lines carries its path and the lines.
 
 [^touch]: With a finger, hold the row, conversation line or file still for a moment, then carry it. Moving before the hold scrolls the page instead. `Escape` cancels a carry.
 
@@ -68,7 +68,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^camera]: On a phone, **Take a photo** and **Record a video** under `+` open the camera. Each capture joins the strip above the box; one send carries them all.
 
-[^kinds]: Pictures and documents stop at 50 MB, videos at 200 MB. The agent is given the file's path and nothing else, so a video is not converted or given a thumbnail on the way through. An SVG is taken neither as a picture nor as a document. A transport stream is taken as `.m2ts` only, because a `.ts` file is TypeScript. Every extension olai takes is in the closed block at the foot of this page.
+[^kinds]: Pictures and documents stop at 50 MB, videos at 200 MB. The agent is given the file's path and nothing else, so a video is not converted or given a thumbnail on the way through. An SVG is taken neither as a picture nor as a document. A transport stream is taken as `.m2ts` only, because a `.ts` file is TypeScript. Every extension olai takes is listed in a closed block below.
 
 [^progress]: The **attaching…** message carries the share of the bytes the server has acknowledged. A picture shows itself in the strip above the box; any other file shows its name and size. Several files in one drop attach in the order you dropped them, and a file olai will not take is named where you dropped it while the rest of the drop goes on attaching.
 

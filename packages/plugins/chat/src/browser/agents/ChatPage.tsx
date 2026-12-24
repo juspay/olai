@@ -52,7 +52,8 @@
 import { LAYER } from "@olai/web/client/layer.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { MARK_BOX } from "@olai/ui-primitives/mark.ts"
-import { CLEARANCE } from "olai-plugin-layout/clearance"
+import { CLEARANCE, PAGE_HEAD } from "olai-plugin-layout/clearance"
+import { createHeight } from "@olai/web/client/height.ts"
 import { type AgentItem, itemKey } from "@olai/format"
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js"
 import { Dynamic } from "@solidjs/web"
@@ -269,9 +270,15 @@ export function ChatPage(props: { readonly item: AgentItem }) {
    *  room for it, on a line of its own under it on a phone. */
   const At = (at: { readonly path: string; readonly class: string }) =>
     <p class={`font-mono text-caption text-muted ${at.class}`} data-testid={TESTID.chatPageWhere}>{at.path}</p>
+  /** HOW MUCH THIS PAGE PINS AT ITS TOP — the item's line, at every size —
+   *  published for what scrolls under it (`olai-plugin-layout/clearance`'s
+   *  `PAGE_HEAD`). The observer is this page's and goes with the line. */
+  const [line, setLine] = createSignal<HTMLElement>()
+  const pinned = createHeight(line)
   return (
     <main
       class={`mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 ${CLEARANCE}`}
+      style={{ [PAGE_HEAD]: `${pinned() ?? 0}px` }}
       data-testid={TESTID.chatPage}
       data-item={key()}
       data-kind={props.item.kind}
@@ -290,6 +297,7 @@ export function ChatPage(props: { readonly item: AgentItem }) {
           CONVERSATION. Not for a note that is GONE: there is no page to put
           beside this one. */}
       <div
+        ref={setLine}
         class={`sticky top-[var(--height-chrome)] ${LAYER.page} flex flex-wrap items-baseline gap-x-3 gap-y-1 bg-paper pb-1.5 pt-3`}
         data-testid={TESTID.chatPageHead}
       >

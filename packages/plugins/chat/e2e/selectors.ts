@@ -333,3 +333,7 @@ export const CHAT_COMPLETION_SECTION = selector(TESTID.chatCompletionSection);
  *  finds them here, never by filtering the transcript for a string both
  *  speakers might use. */
 export const CHAT_MINE = selector(TESTID.chatMine);
+/** Olai's note under a message: the line it is folded to, and its words,
+ *  drawn only while the line is open (`./notice.ts`). */
+export const CHAT_NOTICE = selector(TESTID.chatNotice);
+export const CHAT_NOTICE_SAID = selector(TESTID.chatNoticeSaid);

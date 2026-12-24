@@ -45,9 +45,12 @@
  *   - **the browser lowering the top because the content got shorter or the
  *     view got taller** — a turn leaving the top, a tool's detail folding
  *     shut, a browser bar sliding away. After such a move the view is still
- *     exactly at its end; after a hand's it is not. (Content that got shorter
- *     is told by its height as well, for the frame where new words made it
- *     taller again before the event ran.)
+ *     exactly at its end; after a hand's it is not. For the frame where new
+ *     words made the content taller again before the event ran, two more
+ *     tells: content that got shorter is told by its height, and rows that
+ *     left or closed ABOVE by the last row it saw, which went up with them —
+ *     the browser lowers the top by no more than that row moved, and a hand
+ *     moves the top and leaves the row where it was.
  *
  * AND NO WRITE AT THE END. A view already at its end, or past it — Safari
  * reports a top past the end while it bounces — is not moved: a write there is
@@ -57,7 +60,7 @@
  * back to the newest words (`../agents/Fold.tsx`'s `Latest`). It is written
  * only here, from events and observers, and never from inside a tracked scope.
  */
-import { type Accessor, createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js"
+import { type Accessor, createContext, createEffect, createSignal, flush, onCleanup, onSettled, untrack, useContext } from "solid-js"
 import { NEAR } from "./near.ts"
 
 /** What a follower is handed: where the view scrolls, where its rows are,
@@ -90,7 +93,26 @@ export interface Follower {
    *  wherever they had scrolled before, and at the end now if the view is on
    *  screen. */
   readonly arrive: () => void
+  /** A person's own press that makes a row taller or shorter where they are
+   *  reading it (`./Notice.tsx`), handed the press's own `change`. The view is
+   *  HELD STILL for it, so what grows or shrinks under the press does not pull
+   *  the row they pressed up or down: the change is made and drawn here, and
+   *  following is then what the view's place says — at its end, following;
+   *  short of it, not, as after a hand's move up. Settled before it returns,
+   *  so nothing is left waiting for a change of size that may never come (a
+   *  press undone in the same frame changes none). Not for words arriving,
+   *  nor for the other folds. */
+  readonly hold: (change: () => void) => void
 }
+
+/** HOW A ROW'S OWN PRESS CHANGES ITS SIZE, the one thing a row asks of its
+ *  view's follower ({@link Follower.hold}). Opened with the follower's `hold`
+ *  by each host that follows its rows (`./Transcript.tsx`,
+ *  `../agents/say.tsx`); under one that does not there is no view to hold, and
+ *  the change is simply made. */
+const HoldContext = createContext<Follower["hold"]>((change) => change())
+export const HoldProvider = HoldContext
+export const useHold = (): Follower["hold"] => useContext(HoldContext)
 
 export const createFollower = (at: FollowAt): Follower => {
   /** THE ANSWER, as a fact the handlers read and write at once — a signal's
@@ -125,18 +147,37 @@ export const createFollower = (at: FollowAt): Follower => {
   // never sees again.
   const scrollerNow = () => untrack(at.scroller)
   const shownNow = () => untrack(at.shown)
+  /** Where an element begins in what the host scrolls, the document's own
+   *  scroller included. */
+  const offsetIn = (host: HTMLElement, element: Element): number => {
+    const top = element.getBoundingClientRect().top
+    return host === document.documentElement ? top + window.scrollY : top - host.getBoundingClientRect().top + host.scrollTop
+  }
   const startOf = (host: HTMLElement): number => {
     const rows = untrack(at.rows)
     if (rows === undefined || host === rows) return 0
-    const top = rows.getBoundingClientRect().top
-    return host === document.documentElement ? top + window.scrollY : top - host.getBoundingClientRect().top + host.scrollTop
+    return offsetIn(host, rows)
   }
-  const measure = (host: HTMLElement): { readonly above: number; readonly top: number; readonly height: number } => {
+  /** THE LAST ROW SEEN, and where it began, as of the last measure: the last
+   *  element of what grows that has a height. Rows leaving or closing above
+   *  carry it up; a hand's scroll leaves it where it was ({@link scrolled}). */
+  let seenLast: Element | undefined
+  let seenLastAt = Number.NaN
+  const lastRow = (): Element | undefined => {
+    let row = untrack(at.content)?.lastElementChild ?? null
+    while (row !== null && row.getBoundingClientRect().height === 0) row = row.previousElementSibling
+    return row ?? undefined
+  }
+  const measure = (host: HTMLElement): { readonly above: number; readonly top: number; readonly height: number; readonly last: number } => {
     const start = startOf(host)
-    const moved = { above: start - seenStart, top: host.scrollTop - seenTop, height: host.scrollHeight - seenHeight }
+    // Nought where no row was seen, or the one seen has left the page.
+    const last = seenLast !== undefined && seenLast.isConnected ? offsetIn(host, seenLast) - seenLastAt : 0
+    const moved = { above: start - seenStart, top: host.scrollTop - seenTop, height: host.scrollHeight - seenHeight, last }
     seenStart = start
     seenTop = host.scrollTop
     seenHeight = host.scrollHeight
+    seenLast = lastRow()
+    seenLastAt = seenLast === undefined ? Number.NaN : offsetIn(host, seenLast)
     return moved
   }
   /** How far the view's bottom is above the end of what it scrolls: nought at
@@ -169,22 +210,25 @@ export const createFollower = (at: FollowAt): Follower => {
     // fractional layout.
     const anchored = moved.above !== 0 && Math.abs(moved.top - moved.above) < 2
     // THE BROWSER LOWERED THE TOP when the view is still at its end after the
-    // move, or the content got shorter in it.
+    // move, or the content got shorter in it, or rows left or closed above
+    // the last row seen — which then went up by at least as much as the top
+    // fell (within the same two pixels as anchoring) — however tall the
+    // content has grown since.
     //
     // TWO LIMITS, chosen. A reader who scrolls up in the very event in which
-    // the content got shorter cannot be told from the browser, and is pulled
-    // to the end once; their next scroll up is theirs, and stops the follow.
-    // And content that got shorter and then, before that event, taller than
-    // it was is read as a reader's scroll, and the follow is lost: telling it
-    // apart would mean reading the layout on every change while a reply
-    // streams, which costs every token a forced layout. No browser case is
-    // known to need it; if one is shown, hear that shrink without reading
-    // layout.
+    // the content got shorter, or in which rows left above, cannot be told
+    // from the browser, and is pulled to the end once; their next scroll up
+    // is theirs, and stops the follow. And the last row itself getting
+    // shorter, then the content, before that event, taller than it was, is
+    // read as a reader's scroll, and the follow is lost: telling it apart
+    // would mean reading the layout on every change while a reply streams,
+    // which costs every token a forced layout.
     const lowered = moved.top < 0 && (short(host) < 1 || moved.height < 0)
-    if (moved.top >= 0 || anchored || lowered) {
+    const leftAbove = moved.last < 0 && moved.top - moved.last > -2
+    if (moved.top >= 0 || anchored || lowered || leftAbove) {
       // Its own jump, a move down, the browser's anchoring, or the browser
-      // lowering the top because there is less to scroll: still following,
-      // and put at the end if that left it short.
+      // lowering the top because there is less to scroll or less above:
+      // still following, and put at the end if that left it short.
       jump(true)
       return
     }
@@ -246,6 +290,7 @@ export const createFollower = (at: FollowAt): Follower => {
   }
   window.addEventListener("resize", resized)
   onCleanup(() => {
+    seenLast = undefined
     grown.disconnect()
     listening?.removeEventListener("scroll", onScroll)
     window.removeEventListener("resize", resized)
@@ -253,5 +298,18 @@ export const createFollower = (at: FollowAt): Follower => {
   return {
     following: published,
     arrive: () => { follow(true); jump(shownNow()) },
+    // THE PRESS'S CHANGE, DRAWN AND READ AT ONCE: the flush puts it on the
+    // page, the read of the place lays it out, and following is decided
+    // before the observer or a `scroll` can hear it — so they find a view
+    // that is following only where its end is in view, and have nothing to
+    // move. No flag waits for them.
+    hold: (change) => {
+      change()
+      flush()
+      const host = scrollerNow()
+      if (host === undefined || !shownNow()) return
+      measure(host)
+      follow(short(host) < 1)
+    },
   }
 }
