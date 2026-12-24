@@ -28,7 +28,18 @@
  * click it makes, have run. A press INTO a field is published at once, as
  * ever. The listeners and the pending task are the activation's, withdrawn
  * with it.
+ *
+ * THE MOUSE PAIR IS THE BRACKET, not the pointer pair `createAfterGesture`
+ * (`@olai/web/client/after-gesture.ts`) uses: on a phone the focus moves at
+ * the tap's `mousedown`, which the browser sends after `pointerup`, so by
+ * then the pointer pair has closed. A press that never gets its `mouseup` —
+ * a native drag, a context menu (a held finger raises one), a pointer the
+ * browser took back, the window losing the focus — ends at the same list that
+ * helper ends a gesture at, {@link PRESS_ENDS_ON_DOCUMENT} and
+ * {@link PRESS_ENDS_ON_WINDOW}, so no press is left holding the reading.
  */
+import { PRESS_ENDS_ON_DOCUMENT, PRESS_ENDS_ON_WINDOW } from "@olai/web/client/after-gesture.ts"
+
 import { publishThumb, publishTyping } from "./live.ts"
 
 /** The platform's own answer to "is the primary pointer a finger". */
@@ -56,28 +67,28 @@ const takesText = (element: Element | null): boolean => {
   return element instanceof HTMLElement && element.isContentEditable
 }
 
-export const trackTyping = (): (() => void) => {
+export const trackTyping = (publish: (typing: boolean) => void = publishTyping): (() => void) => {
   if (typeof document === "undefined") return () => {}
   // `focusout` fires while the focus is still leaving, so the answer is read
   // a microtask later, once `activeElement` says where it went.
   let alive = true
-  /** A press is down, or up with its click still to run. */
+  /** A press is down, or has ended with what it makes still to run. */
   let pressing = false
   let over: ReturnType<typeof setTimeout> | undefined
   const read = () => {
     if (!alive) return
     const typing = takesText(document.activeElement)
     if (pressing && !typing) return
-    publishTyping(typing)
+    publish(typing)
   }
   const later = () => queueMicrotask(read)
   const down = () => {
     clearTimeout(over)
     pressing = true
   }
-  // THE TASK AFTER THE BUTTON COMES UP: the click a press makes is dispatched
-  // in the same task as its `mouseup`, so by the next task it has run, or
-  // never will.
+  // THE TASK AFTER THE PRESS ENDS: the click a press makes is dispatched in
+  // the same task as its `mouseup`, so by the next task it has run, or never
+  // will; a press that ended any other way makes no click.
   const up = () => {
     clearTimeout(over)
     over = setTimeout(() => {
@@ -90,6 +101,8 @@ export const trackTyping = (): (() => void) => {
   document.addEventListener("focusout", later)
   document.addEventListener("mousedown", down, true)
   document.addEventListener("mouseup", up, true)
+  for (const ending of PRESS_ENDS_ON_DOCUMENT) document.addEventListener(ending, up, true)
+  for (const ending of PRESS_ENDS_ON_WINDOW) window.addEventListener(ending, up)
   return () => {
     alive = false
     clearTimeout(over)
@@ -97,6 +110,8 @@ export const trackTyping = (): (() => void) => {
     document.removeEventListener("focusout", later)
     document.removeEventListener("mousedown", down, true)
     document.removeEventListener("mouseup", up, true)
-    publishTyping(false)
+    for (const ending of PRESS_ENDS_ON_DOCUMENT) document.removeEventListener(ending, up, true)
+    for (const ending of PRESS_ENDS_ON_WINDOW) window.removeEventListener(ending, up)
+    publish(false)
   }
 }
