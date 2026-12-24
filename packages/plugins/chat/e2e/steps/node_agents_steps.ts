@@ -38,7 +38,7 @@ import { attr } from "@olai/tests/harness/selectors.ts";
 import { NOTE_REMINDER, REMINDER } from "../../src/teaching.ts";
 
 import { oneLine, POLL_TIMEOUT, PROP_EDIT, PROP_EDIT_KEY, ZOOM_TITLE } from "@olai/tests/harness/world.ts";
-import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import type { Box, OlaiWorld } from "@olai/tests/harness/world.ts";
 import { FAST_NODE_IDLE_MS } from "@olai/tests/harness/node_idle.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps.ts";
@@ -366,70 +366,233 @@ When("I press the door on {string}", async function (this: OlaiWorld, node: stri
  */
 const OPENS = ["This conversation is the node agent for"] as const;
 
-/** How many times olai has told this agent what it is.
+const ENTRY = selector(PLUGIN_TESTID.chatEntry);
+const NOTICE = selector(PLUGIN_TESTID.chatNotice);
+const NOTICE_SAID = selector(PLUGIN_TESTID.chatNoticeSaid);
+/** The line olai's note folds to under a node's chat message. */
+const NODE_LINE = "olai told the agent how to use this node";
+
+/** HOW MANY OF THE AGENT'S ANSWERS SAY BACK `words`, each under a message
+ *  that wears olai's line.
  *
- *  COUNTED OVER THE PAGE'S TEXT, because the scripted agent SAYS THE PROMPT
- *  BACK (`@olai/tests/agent/scripted-acp.ts` echoes what it was given) — so
- *  the words appear twice per teaching, once as olai's notice under the
- *  message and once inside the agent's echo of the message they rode under.
- *  Halving that is what makes the count mean teachings, and it is also the
- *  assertion that BOTH halves happened: the notice a person reads, and the
- *  lines the agent was actually handed. */
-const taughtTimes = async (world: OlaiWorld): Promise<number> => {
-  const said = await world.wholeWindow().locator("body").innerText();
-  const times = OPENS.reduce((sum, opens) => sum + said.split(opens).length - 1, 0);
-  return Math.floor(times / 2);
+ *  THE ECHO IS THE AGENT'S HALF: the scripted agent SAYS THE PROMPT BACK
+ *  (`@olai/tests/agent/scripted-acp.ts` echoes what it was given), so each
+ *  teaching or reminder is in exactly one answer — what the agent was
+ *  actually handed. THE LINE IS THE PERSON'S HALF: olai's note rides the
+ *  message it went with, folded to one line under it (`Notice.tsx`), so the
+ *  message an answer replies to must wear that line. An echo whose message
+ *  wears none is a teaching nobody was shown, and fails here by name rather
+ *  than being counted. The note's own words are not counted: they are on the
+ *  page only while somebody has opened them. */
+const echoedUnderLine = async (world: OlaiWorld, words: string): Promise<number> => {
+  const facts = await world.wholeWindow().locator(ENTRY).evaluateAll((rows, { words, line }) => {
+    let shown = false, times = 0, unshown = 0;
+    for (const row of rows) {
+      const kind = row.getAttribute("data-kind");
+      if (kind === "user") shown = row.querySelector(line) !== null;
+      else if (kind === "agent" && (row as HTMLElement).innerText.includes(words)) {
+        times += 1;
+        if (!shown) unshown += 1;
+      }
+    }
+    return { times, unshown };
+  }, { words, line: NOTICE });
+  assert.equal(facts.unshown, 0, `${facts.unshown} answer(s) say back what olai told the agent under a message that wears no line from olai`);
+  return facts.times;
 };
 
 Then(
   "the agent was told its contract {int} time(s)",
   async function (this: OlaiWorld, times: number) {
     await this.waitUntil(
-      async () => (await taughtTimes(this)) === times,
+      async () => (await echoedUnderLine(this, OPENS[0])) === times,
       `the conversation to carry the contract ${times} time(s), and it carries ` +
-        `${await taughtTimes(this)}`,
+        `${await echoedUnderLine(this, OPENS[0])}`,
     );
   },
 );
 
-/** The notice is the message's own text under the bubble, and the agent's
- *  answer comes after it on the page. Measured by place, not by page text:
- *  the scripted agent echoes the prompt, so the words appear in the answer
- *  too. */
+/** My last message, the agent's answer to it, and olai's line between. */
+const myMessage = (world: OlaiWorld): Locator => world.chat(`${ENTRY}${attr("data-kind", "user")}`).last();
+const theLine = (world: OlaiWorld): Locator => myMessage(world).locator(NOTICE);
+const theNote = (world: OlaiWorld): Locator => myMessage(world).locator(NOTICE_SAID);
+
+/** The line's own words: what it draws, less the mark a reader is not read. */
+const lineWords = (line: Locator): Promise<string> => line.evaluate((element) =>
+  [...element.childNodes]
+    .filter((node) => !(node instanceof Element && node.getAttribute("aria-hidden") === "true"))
+    .map((node) => node.textContent ?? "").join("").trim());
+
+/** UNDER MY MESSAGE AND ABOVE THE AGENT'S ANSWER, by place: the line under the
+ *  bubble, and the answer after it. */
+const lineStandsUnderMyMessage = async (world: OlaiWorld): Promise<void> => {
+  const message = myMessage(world);
+  const answer = world.chat(`${ENTRY}${attr("data-kind", "agent")}`).last();
+  await answer.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const [bubble, line, after] = await Promise.all([
+    world.box(message.locator(selector(PLUGIN_TESTID.chatMine)).first(), "my message"),
+    world.box(theLine(world), "olai's line"),
+    world.box(answer, "the agent's answer"),
+  ]);
+  assert.ok(line.y >= bubble.y + bubble.height - 1, `olai's line is above my message (message ${bubble.y}+${bubble.height}, line ${line.y})`);
+  assert.ok(line.y + line.height <= after.y + 1, `olai's line is below the agent's answer (line ${line.y}+${line.height}, answer ${after.y})`);
+};
+
+/** SAYS ITS WORDS AND IS SHUT: the line's words, `aria-expanded` false, and
+ *  the note's words not on the page under it. */
+const lineSaysAndIsClosed = async (world: OlaiWorld, words: string): Promise<void> => {
+  const line = theLine(world);
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await lineWords(line), words, "olai's line says something else");
+  assert.equal(await line.getAttribute("aria-expanded"), "false", "olai's line says it is open");
+  assert.equal(await theNote(world).count(), 0, "olai's note is drawn while its line is shut");
+  assert.equal(await myMessage(world).getByText("[olai] ", { exact: false }).count(), 0, "olai's words are on my message while its line is shut");
+};
+
+/** OPEN, DIRECTLY UNDER THE LINE: the note's paragraphs, each one olai's, and
+ *  above the agent's answer where there is one. */
+const noteStandsOpen = async (world: OlaiWorld, lines: number): Promise<string> => {
+  const line = theLine(world);
+  await world.waitUntil(async () => await line.getAttribute("aria-expanded") === "true", "olai's line to say it is open");
+  const note = theNote(world);
+  const [lineBox, noteBox] = await Promise.all([world.box(line, "olai's line"), world.box(note, "olai's note")]);
+  assert.ok(noteBox.y >= lineBox.y + lineBox.height - 1 && noteBox.y <= lineBox.y + lineBox.height + 8,
+    `olai's note is not directly under its line (line ${lineBox.y}+${lineBox.height}, note ${noteBox.y})`);
+  const answer = world.chat(`${ENTRY}${attr("data-kind", "agent")}`).last();
+  if (await answer.count() > 0) {
+    const after = await world.box(answer, "the agent's answer");
+    assert.ok(noteBox.y + noteBox.height <= after.y + 1, `olai's note runs into the agent's answer (note ${noteBox.y}+${noteBox.height}, answer ${after.y})`);
+  }
+  const said = (await note.innerText()).split("\n").filter((one) => one.trim() !== "");
+  assert.equal(said.length, lines, `olai's note is ${said.length} paragraph(s): ${JSON.stringify(said)}`);
+  assert.ok(said.every((one) => one.startsWith("[olai] ")), `olai's note has words that are not olai's: ${JSON.stringify(said)}`);
+  return said.join("\n");
+};
+
+const noteFoldedAgain = async (world: OlaiWorld): Promise<void> => {
+  await world.waitUntil(async () => await theLine(world).getAttribute("aria-expanded") === "false", "olai's line to say it is shut");
+  await theNote(world).waitFor({ state: "detached", timeout: POLL_TIMEOUT });
+};
+
+/** WHERE THE LINE WAS before and after a press, per scenario. */
+const pressedAt = new WeakMap<OlaiWorld, { readonly before: Box; readonly after: Box }>();
+
+/** The place, then the words after opening it — and shut again, so the
+ *  scenario goes on with the line as a person first finds it. */
 Then(
   "the contract notice stands under my message and above the agent's answer",
   async function (this: OlaiWorld) {
-    const entry = selector(PLUGIN_TESTID.chatEntry);
-    const message = this.chat(`${entry}${attr("data-kind", "user")}`).last();
-    const answer = this.chat(`${entry}${attr("data-kind", "agent")}`).last();
-    await message.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    await answer.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const said = message.locator(selector(PLUGIN_TESTID.chatMine)).first();
-    const notice = message.getByText(OPENS[0], { exact: false }).first();
-    await notice.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-    const [saidBox, noticeBox, answerBox] = await Promise.all([
-      said.boundingBox(),
-      notice.boundingBox(),
-      answer.boundingBox(),
-    ]);
-    assert.ok(saidBox !== null && noticeBox !== null && answerBox !== null,
-      "the message, its notice and the answer must all have boxes");
-    assert.ok(noticeBox.y >= saidBox.y + saidBox.height - 1,
-      `the notice is above my message (message ${saidBox.y}+${saidBox.height}, notice ${noticeBox.y})`);
-    assert.ok(noticeBox.y + noticeBox.height <= answerBox.y + 1,
-      `the notice is below the agent's answer (notice ${noticeBox.y}+${noticeBox.height}, answer ${answerBox.y})`);
+    await lineSaysAndIsClosed(this, NODE_LINE);
+    await lineStandsUnderMyMessage(this);
+    await this.press(theLine(this));
+    const said = await noteStandsOpen(this, 4);
+    assert.ok(said.includes(OPENS[0]), `olai's note is not the contract: ${JSON.stringify(said)}`);
+    await this.press(theLine(this));
+    await noteFoldedAgain(this);
   },
 );
 
-/** The chat draws no notice for a refused message: the row already says it did
- *  not go. */
+Then("olai's line stands under my message and above the agent's answer", async function (this: OlaiWorld) {
+  await lineStandsUnderMyMessage(this);
+});
+
+Then("olai's line under my message says {string} and is closed", async function (this: OlaiWorld, words: string) {
+  await lineSaysAndIsClosed(this, words);
+});
+
+/** NOWHERE BUT IN THE AGENT'S ANSWER: the scripted agent says its prompt
+ *  back, so the contract is on the page once, in that answer; anywhere else
+ *  — under my message — is olai's note drawn while its line is shut. */
+Then("the contract's words are drawn nowhere but in the agent's answer", async function (this: OlaiWorld) {
+  const count = (text: string) => text.split(OPENS[0]).length - 1;
+  const page = count(await this.wholeWindow().locator("body").innerText());
+  const answers = (await this.wholeWindow().locator(`${ENTRY}${attr("data-kind", "agent")}`).allInnerTexts()).reduce((sum, text) => sum + count(text), 0);
+  assert.equal(page, answers, `the contract is on the page ${page} time(s), and in the agent's answers ${answers}`);
+  assert.equal(await this.wholeWindow().locator(NOTICE_SAID).count(), 0, "olai's note is drawn");
+});
+
+/** A press on the line, at the middle of where it stands — no scroll to bring
+ *  it into view, which would move it — with where it stood just before and
+ *  two frames after: the frames a follower takes to move a row that grew. */
+When("I press olai's line under my message", async function (this: OlaiWorld) {
+  const line = theLine(this);
+  const before = await this.box(line, "olai's line");
+  await this.page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
+  await this.waitForFrame();
+  await this.waitForFrame();
+  pressedAt.set(this, { before, after: await this.box(line, "olai's line") });
+});
+
+Then("olai's line stayed where it was pressed", async function (this: OlaiWorld) {
+  const at = pressedAt.get(this);
+  assert.ok(at !== undefined, "olai's line was not pressed in this scenario");
+  const { before, after } = at;
+  assert.ok(Math.abs(before.x - after.x) <= 0.5 && Math.abs(before.y - after.y) <= 0.5 && Math.abs(before.height - after.height) <= 0.5,
+    `olai's line moved when it was pressed: ${JSON.stringify(at)}`);
+});
+
+Then("olai's note stands open under its line, in {int} line(s) from olai", async function (this: OlaiWorld, lines: number) {
+  await noteStandsOpen(this, lines);
+});
+
+Then("olai's note under my message is the writing rule reminder", async function (this: OlaiWorld) {
+  assert.ok((await noteStandsOpen(this, 1)).includes(REMINDER), "olai's note is not the writing rule reminder");
+});
+
+Then("olai's note under my message is folded again", async function (this: OlaiWorld) {
+  await noteFoldedAgain(this);
+});
+
+Then("my last message has no line from olai", async function (this: OlaiWorld) {
+  await myMessage(this).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitForFrame();
+  assert.equal(await theLine(this).count(), 0, "my last message wears a line from olai");
+});
+
+/** THE KEYBOARD'S WAY IN: the control before the line in my message's row is
+ *  its grip, so Tab from there is the next stop. */
+When("I tab from my message's grip", async function (this: OlaiWorld) {
+  await myMessage(this).locator("..").locator(selector(PLUGIN_TESTID.chatGrip)).first().focus();
+  await pressed(this, "Tab");
+});
+
+Then("olai's line has the keyboard", async function (this: OlaiWorld) {
+  assert.ok(await theLine(this).evaluate((element) => element === document.activeElement), "the keyboard is not on olai's line");
+});
+
+/** WHAT A SCREEN READER FINDS: a button, by its words alone — the mark is not
+ *  part of its name — and which way it is. */
+Then("olai's line is a button named {string} that is {word}", async function (this: OlaiWorld, name: string, state: string) {
+  assert.ok(state === "open" || state === "shut", `a line is "open" or "shut", not ${JSON.stringify(state)}`);
+  const found = myMessage(this).getByRole("button", { name, exact: true, expanded: state === "open" });
+  assert.equal(await found.count(), 1, `no button named ${JSON.stringify(name)} that is ${state} under my message`);
+});
+
+/** A FINGER'S TAP, on the line where a person would have it: in the middle of
+ *  the screen. Just above a phone's thumb bar the emulated tap's click went
+ *  to the page's root instead of the control under the finger, so the tap is
+ *  made where nothing pinned is near. */
+When("I tap olai's line under my message", async function (this: OlaiWorld) {
+  await theLine(this).evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await this.waitForFrame();
+  await this.press(theLine(this), "tap");
+});
+
+When("I hold olai's line under my message", async function (this: OlaiWorld) {
+  await this.holdDown(theLine(this));
+});
+
+/** A FINGER'S HEIGHT, the transcript's other fold buttons' on a phone. */
+Then("olai's line is a finger's height", async function (this: OlaiWorld) {
+  const box = await this.box(theLine(this), "olai's line");
+  assert.ok(box.height >= 44, `olai's line is ${box.height}px tall on a phone`);
+});
+
+/** A refused message draws no line: the row already says it did not go. */
 Then("the chat draws no contract notice", async function (this: OlaiWorld) {
   await this.waitForFrame();
-  assert.equal(
-    await this.chat(selector(PLUGIN_TESTID.chatEntry)).getByText(OPENS[0], { exact: false }).count(),
-    0,
-    "a refused message drew a contract notice",
-  );
+  assert.equal(await this.chat(NOTICE).count(), 0, "a refused message drew olai's line");
+  assert.equal(await this.chat(ENTRY).getByText(OPENS[0], { exact: false }).count(), 0, "a refused message drew olai's note");
 });
 
 /** ... and what it SAYS, which is the half that matters: the node it names,
@@ -457,19 +620,12 @@ Then(
 );
 
 /** How many times olai reminded this agent, counted by the reminder's own
- *  words the way {@link taughtTimes} counts the contract: the scripted agent
- *  says the prompt back, so each reminder is on the page twice — olai's
- *  notice, and the agent's echo of the message it rode under. */
-const remindedTimes = async (world: OlaiWorld, words: string): Promise<number> => {
-  const said = await world.wholeWindow().locator("body").innerText();
-  return Math.floor((said.split(words).length - 1) / 2);
-};
-
+ *  words the way the contract is ({@link echoedUnderLine}). */
 const remindedExactly = async (world: OlaiWorld, words: string, times: number): Promise<void> => {
   await world.waitUntil(
-    async () => (await remindedTimes(world, words)) === times,
+    async () => (await echoedUnderLine(world, words)) === times,
     `the conversation to carry the reminder ${times} time(s), and it carries ` +
-      `${await remindedTimes(world, words)}`,
+      `${await echoedUnderLine(world, words)}`,
   );
 };
 

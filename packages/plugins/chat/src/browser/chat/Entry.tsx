@@ -66,6 +66,8 @@ import { sameIds } from "@olai/web/client/ids.ts"
 
 import { Attachments } from "./Attachments.tsx"
 import { Rang } from "./Rang.tsx"
+import { Notice } from "./Notice.tsx"
+import type { AgentItem } from "@olai/format"
 import { ContextChips } from "./ContextChips.tsx"
 import { markdownReady } from "@olai/markdown-ui/chunk.ts"
 import { Markdown } from "@olai/markdown-ui/Markdown.tsx"
@@ -266,6 +268,9 @@ function AgentSaid(props: { readonly entry: Extract<ChatEntry, { kind: "agent" }
 export function Entry(props: {
   readonly entry: ChatEntry
   readonly chat: Chat
+  /** What the chat belongs to, off its roster row — which olai's note under
+   *  a message names (`./Notice.tsx`). */
+  readonly about: AgentItem["kind"] | undefined
 }) {
   /** The matching arm, or nothing. One idiom for every kind: Solid's `<Match>`
    *  then hands the narrowed row to the child, so a kind-specific field is
@@ -438,13 +443,11 @@ export function Entry(props: {
             </Show>
           </div>
           {/* OLAI'S WORDS THAT RODE WITH THIS MESSAGE, under it and part of the
-              same row. They are hidden while the row carries a delivery mark:
-              the row already says the message did not go, and the notice draws
-              again when *send again* lands. */}
+              same row, folded to one line (`./Notice.tsx`). Not drawn while
+              the row carries a delivery mark: the row already says the message
+              did not go, and the line draws again when *send again* lands. */}
           <Show when={user().delivery === undefined ? user().notice : undefined}>
-            {(notice) => (
-              <p class="mt-1 whitespace-pre-wrap text-caption text-muted">{notice()}</p>
-            )}
+            {(notice) => <Notice entry={user().id} words={notice()} about={props.about} />}
           </Show>
           </>
           )

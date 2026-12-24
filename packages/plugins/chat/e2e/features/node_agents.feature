@@ -225,6 +225,237 @@ Feature: A node with an `agent-session` property IS an agent
     Then the chat shows my message "error" as "refused"
     And the chat draws no contract notice
 
+  # ── olai's note under a message folds to one line ───────────────────────
+  #
+  # WHAT OLAI TOLD THE AGENT rides the message it went with: four paragraphs
+  # of contract under a one-line question, most of the first row of every
+  # node's chat. So it is one grey line, folded, and a press opens it in place.
+  # The words are not on the page while it is folded, and what the agent is
+  # told is the same whether anybody opens it. Each scenario has its own
+  # server, so its first message is the one taught.
+
+  @scratch:chat
+  Scenario: Olai's note under a first message is one folded line
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "name kitchen"
+    Then the agent is idle
+    And olai's line stands under my message and above the agent's answer
+    And olai's line under my message says "olai told the agent how to use this node" and is closed
+    And the contract's words are drawn nowhere but in the agent's answer
+
+  @scratch:chat
+  Scenario: Olai's line opens and shuts in place in a conversation that fits
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "name kitchen"
+    Then the agent is idle
+    When I press olai's line under my message
+    Then olai's line stayed where it was pressed
+    And olai's note stands open under its line, in 4 lines from olai
+    When I press olai's line under my message
+    Then olai's line stayed where it was pressed
+    And olai's note under my message is folded again
+
+  # IN PLACE WHILE FOLLOWING. A view following the newest words pulls up a
+  # row that grows above them, so the press lets go of the following, as a
+  # scroll up does, and the way back to the newest words shows. A tall
+  # message with a short answer puts the line on screen at the end.
+  @scratch:chat
+  Scenario: Olai's line opens in place while the conversation follows its newest words
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I send these words to the agent:
+      """
+      name kitchen
+      line 2
+      line 3
+      line 4
+      line 5
+      line 6
+      line 7
+      line 8
+      line 9
+      line 10
+      line 11
+      line 12
+      line 13
+      line 14
+      line 15
+      line 16
+      line 17
+      line 18
+      line 19
+      line 20
+      """
+    Then the agent is idle
+    And the fold's conversation is at its end
+    And the way back to the newest words is not offered
+    When I press olai's line under my message
+    Then olai's line stayed where it was pressed
+    And olai's note stands open under its line, in 4 lines from olai
+    And the way back to the newest words is offered
+    When I press olai's line under my message
+    Then olai's line stayed where it was pressed
+    And olai's note under my message is folded again
+
+  @scratch:chat
+  Scenario: Olai's line opens with Enter and shuts with Space, and keeps the keyboard
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "name kitchen"
+    Then the agent is idle
+    When I tab from my message's grip
+    Then olai's line has the keyboard
+    When I press "Enter"
+    Then olai's note stands open under its line, in 4 lines from olai
+    And olai's line has the keyboard
+    When I press "Space"
+    Then olai's note under my message is folded again
+    And olai's line has the keyboard
+
+  @scratch:chat
+  Scenario: A screen reader finds olai's line as a button by its words, and which way it is
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "name kitchen"
+    Then the agent is idle
+    And olai's line is a button named "olai told the agent how to use this node" that is shut
+    When I press olai's line under my message
+    Then olai's line is a button named "olai told the agent how to use this node" that is open
+
+  @scratch:lanes
+  Scenario: What the agent is told does not wait on anybody opening olai's line
+    Given I open the outline "lanes.olai"
+    And I press the agent "door-live"
+    And the node agent's fold is ready
+    When I ask the agent "what is blocking the connector?"
+    Then the agent was told its contract 1 time
+    And the contract names "watch the connector" and its subtree
+    And olai's line under my message says "olai told the agent how to use this node" and is closed
+    When I ask the agent "and now?"
+    Then the agent was told its contract 1 time
+    And the agent's answer mentions "you said: and now?"
+    And my last message has no line from olai
+
+  # OPEN IS THIS TAB'S, PER CONVERSATION: the conversation's fold memory, the
+  # one its tool rows and diffs are kept open in. It is shared by every
+  # drawing of the conversation in the tab and never sent or saved, so a
+  # reload folds it again.
+  @scratch:chat
+  Scenario: Olai's line stays open for the conversation in this tab, and folds again after a reload
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "name kitchen"
+    Then the agent is idle
+    When I press olai's line under my message
+    Then olai's note stands open under its line, in 4 lines from olai
+    When I close the agent fold
+    And I open the agent fold again
+    Then olai's note stands open under its line, in 4 lines from olai
+    When I click sidebar file "yard.olai"
+    And I open the agent fold again
+    Then olai's note stands open under its line, in 4 lines from olai
+    When I open the chat beside the fold on "kitchen"
+    And the chat page conversation is ready
+    Then olai's note stands open under its line, in 4 lines from olai
+    When I reload the page
+    And the chat page conversation is ready
+    Then olai's line under my message says "olai told the agent how to use this node" and is closed
+
+  # A REFUSED MESSAGE DRAWS NO LINE, and sending it again brings it back. The
+  # third message carries the writing rule reminder (`@remind-every:3`); the
+  # agent refuses a message while it is working (`refuse busy`), so that one
+  # is refused until the turn ends and it is sent again.
+  @scratch:lanes @remind-every:3
+  Scenario: A refused message draws no line from olai, and sending it again draws it
+    Given I open the outline "lanes.olai"
+    And I press the agent "door-live"
+    And the node agent's fold is ready
+    When I ask the agent "refuse busy"
+    Then the agent's answer mentions "a second message while working will be refused from here on."
+    And the agent is idle
+    When I ask the agent "hold"
+    Then the agent's answer mentions "working on it"
+    And the agent is working
+    When I ask the agent "after the hold"
+    Then the chat shows my message "after the hold" as "refused"
+    And my last message has no line from olai
+    When the agent is released
+    Then the agent is idle
+    When I send the undelivered message again
+    Then no message is marked undelivered
+    And olai's line under my message says "olai told the agent how to use this node" and is closed
+    When I press olai's line under my message
+    Then olai's note under my message is the writing rule reminder
+
+  @scratch:chat
+  Scenario: A message carries its own words whether olai's line is folded or open
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "A carried question"
+    Then the agent is idle
+    And olai's line under my message says "olai told the agent how to use this node" and is closed
+    When I drop the last message above outline row "order"
+    Then "house.olai" holds 1 row titled "A carried question", none with a note
+    When I quote the last "user" row into the conversation
+    Then the composer contains exactly:
+      """
+      > A carried question
+      """
+    When I type "" into the chat
+    And I press olai's line under my message
+    Then olai's note stands open under its line, in 4 lines from olai
+    When I drop the last message above outline row "order"
+    Then "house.olai" holds 2 rows titled "A carried question", none with a note
+    When I quote the last "user" row into the conversation
+    Then the composer contains exactly:
+      """
+      > A carried question
+      """
+
+  @scratch:lanes @remind-every:3
+  Scenario: The writing rule reminder folds to the same line
+    Given I open the outline "lanes.olai"
+    And I press the agent "door-live"
+    And the node agent's fold is ready
+    When I ask the agent "question one"
+    Then the agent was told its contract 1 time
+    When I ask the agent "question two"
+    And the agent has answered "question two" exactly once
+    And I ask the agent "question three"
+    And the agent has answered "question three" exactly once
+    Then the agent was reminded of its writing rule 1 time
+    And olai's line under my message says "olai told the agent how to use this node" and is closed
+    When I press olai's line under my message
+    Then olai's note under my message is the writing rule reminder
+
+  @phone @scratch:chat
+  Scenario: On a phone a tap opens olai's line, and a hold on it lifts nothing
+    Given I open the outline "house.olai"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "name kitchen"
+    Then the agent is idle
+    And olai's line is a finger's height
+    When I tap olai's line under my message
+    Then olai's note stands open under its line, in 4 lines from olai
+    When I tap olai's line under my message
+    Then olai's note under my message is folded again
+    When I hold olai's line under my message
+    Then no conversation is lit for a carry
+    When I let the finger go
+    Then the composer contains exactly:
+      """
+      """
+
   # ── wake choices belong to the conversation; writes reach the vault ────────────────
 
   @scratch:lanes

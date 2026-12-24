@@ -57,7 +57,7 @@
  * back to the newest words (`../agents/Fold.tsx`'s `Latest`). It is written
  * only here, from events and observers, and never from inside a tracked scope.
  */
-import { type Accessor, createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js"
+import { type Accessor, createContext, createEffect, createSignal, onCleanup, onSettled, untrack, useContext } from "solid-js"
 import { NEAR } from "./near.ts"
 
 /** What a follower is handed: where the view scrolls, where its rows are,
@@ -90,7 +90,21 @@ export interface Follower {
    *  wherever they had scrolled before, and at the end now if the view is on
    *  screen. */
   readonly arrive: () => void
+  /** A person's own press that is about to make a row taller or shorter where
+   *  they are reading it (`./Notice.tsx`): they have left the newest words,
+   *  as a hand moving up leaves them, and nothing is moved — so what grows or
+   *  shrinks under the press does not pull the row they pressed up or down.
+   *  Not for words arriving, nor for the other folds. */
+  readonly leave: () => void
 }
+
+/** THE FOLLOWER OF THE ROWS DRAWN UNDER IT, for a row whose own press asks
+ *  it to let go ({@link Follower.leave}). Opened by each host that follows
+ *  its rows (`./Transcript.tsx`, `../agents/say.tsx`); `null` under one that
+ *  does not, where there is nothing to let go of. */
+const FollowerContext = createContext<Follower | null>(null)
+export const FollowerProvider = FollowerContext
+export const useFollower = (): Follower | null => useContext(FollowerContext)
 
 export const createFollower = (at: FollowAt): Follower => {
   /** THE ANSWER, as a fact the handlers read and write at once — a signal's
@@ -253,5 +267,6 @@ export const createFollower = (at: FollowAt): Follower => {
   return {
     following: published,
     arrive: () => { follow(true); jump(shownNow()) },
+    leave: () => follow(false),
   }
 }

@@ -35,6 +35,7 @@ import { textOf } from "./carried.ts"
 import { createMemo, Show } from "solid-js"
 
 import type { ChatEntry } from "olai-plugin-chat/wire"
+import type { AgentItem } from "@olai/format"
 import { TESTID } from "../../testids.ts"
 import { doorOf } from "./door.ts"
 import { useConversationUI } from "./ui.tsx"
@@ -67,6 +68,8 @@ export function Row(props: {
    *  row is the FIRST of its speaker's is a fact about the row above it, which
    *  is a fact about the LIST, and a row cannot see one. */
   readonly speaker: Faced | null
+  /** What the chat belongs to, off its roster row (`./Notice.tsx`). */
+  readonly about: AgentItem["kind"] | undefined
 }) {
   const words = () => textOf(props.chat.entry(props.entry.id)() ?? props.entry)
   const carry = textCarry(words)
@@ -127,7 +130,7 @@ export function Row(props: {
           <Grip has={hasText(props.chat.entry(props.entry.id)() ?? props.entry)} carry={carry} flow />
         </div>
       </div>
-      <Entry entry={props.entry} chat={props.chat} />
+      <Entry entry={props.entry} chat={props.chat} about={props.about} />
       {/* THE LIVE RAIL, dropping out of the row the moment an agent is sent out
           or a task is armed, rather than one that appears whenever something
           eventually happens down there. It carries the gap to the next row

@@ -75,7 +75,8 @@ import { reveals } from "../agents/reveals.ts"
 import { wholeYet } from "./attention/whole.ts"
 import { declaringFailure } from "../references.ts"
 import { laneOf } from "./lanes.ts"
-import { createFollower } from "./follow.ts"
+import { createFollower, FollowerProvider } from "./follow.ts"
+import type { AgentItem } from "@olai/format"
 import { READING_AREA } from "./reading-area.ts"
 import { useConversationUI } from "./ui.tsx"
 import { railOf, sameRail } from "./rail.ts"
@@ -125,7 +126,7 @@ interface Newest {
   readonly value: unknown
 }
 
-export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string }) {
+export function Transcript(props: { readonly chat: Chat; readonly page?: boolean; readonly node: string; readonly about: AgentItem["kind"] | undefined }) {
   /** THE REVEAL REQUESTS this conversation has had, and the one this pane has
    *  already honoured — a plain mark beside the count, so answering a request
    *  is not a write back into what the request was read from.
@@ -562,6 +563,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             lane={lane()}
             rail={working()}
             speaker={speaker()}
+            about={props.about}
           />
         )}
       </Show>
@@ -628,7 +630,10 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
             ahead of time, is hundreds of subscribers to one signal. The chunk
             is preloaded with the shell (`@olai/markdown-ui`'s `chunk.ts`), so
             the wait is about a frame; a renderer that never comes stops being
-            waited for, and the rows are drawn as source. */}
+            waited for, and the rows are drawn as source. The rows know their
+            follower, for the one press that asks it to let go
+            (`./Notice.tsx`). */}
+        <FollowerProvider value={follower}>
         <Show when={!markdownWaiting()}>
         <For each={drawnRows()}>
           {(key, index) => {
@@ -642,6 +647,7 @@ export function Transcript(props: { readonly chat: Chat; readonly page?: boolean
           }}
         </For>
         </Show>
+        </FollowerProvider>
 
         <Show when={props.chat.refused()}>
           {(failure) => (

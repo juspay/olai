@@ -66,7 +66,7 @@ function Present(props: { readonly item: AgentItem; readonly id: string }) {
     <section class="rounded-surface border border-rule bg-panel shadow-raised"
       data-testid={TESTID.chatNowCard} data-agent={props.id}>
       <AgentLine chat={current} node={props.id} />
-      <AroundRows chat={current}><Conversation chat={current} node={props.id} /></AroundRows>
+      <AroundRows chat={current}><Conversation chat={current} node={props.id} about={props.item.kind} /></AroundRows>
     </section>
   }</Show>
 }

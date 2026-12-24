@@ -229,12 +229,25 @@ When("I ask from the chat page {string}", async function (this: OlaiWorld, text:
   await door.locator(ASK_SEND).click();
 });
 
+/** OLAI'S NOTE UNDER THE FIRST MESSAGE, read where a person reads it: folded
+ *  to one line under the message (`Notice.tsx`), so the line is pressed open
+ *  when it is shut, and the words are the ones under it. */
+const firstNote = async (world: OlaiWorld): Promise<string> => {
+  const message = page(world).locator(`${selector(TESTID.chatEntry)}${attr("data-kind", "user")}`).first();
+  const line = message.locator(selector(TESTID.chatNotice));
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  if (await line.getAttribute("aria-expanded") !== "true") await world.press(line);
+  const note = message.locator(selector(TESTID.chatNoticeSaid));
+  await note.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  return await note.innerText();
+};
+
 /** WHICH NOTE THE AGENT WAS TOLD IT BELONGS TO, read where a person reads it:
  *  in the transcript, under their own words. The sentence is the server's
  *  (`../../src/teaching.ts`); what this holds is that the PATH is in it. */
 Then("the chat page's first message names the note {string}", async function (this: OlaiWorld, note: string) {
-  await this.waitUntil(async () => (await page(this).innerText()).includes(`\`${note}\``),
-    `the first message to name the note ${note}`, HYDRATION_TIMEOUT);
+  const words = await firstNote(this);
+  assert.ok(words.includes(`\`${note}\``), `the first message's note names no ${note}: ${JSON.stringify(words)}`);
 });
 
 /** WHEN THE AGENT IS TOLD TO READ THE NOTE, read where a person reads it: before
@@ -245,9 +258,8 @@ Then("the chat page's first message names the note {string}", async function (th
 Then(
   "the chat page's first message says to check the note {string} before answering from it",
   async function (this: OlaiWorld, note: string) {
-    await this.waitUntil(async () => (await page(this).innerText()).includes(`Before you answer from \`${note}\` or change it`),
-      `the first message to say when to read ${note}`, HYDRATION_TIMEOUT);
-    const words = await page(this).innerText();
+    const words = await firstNote(this);
+    assert.ok(words.includes(`Before you answer from \`${note}\` or change it`), `the first message's note does not say when to read ${note}: ${JSON.stringify(words)}`);
     assert.ok(words.includes("`version`"), `the first message names no version: ${JSON.stringify(words)}`);
     assert.ok(words.includes("`fields: []`"), `the first message names no cheap check: ${JSON.stringify(words)}`);
     assert.ok(!words.includes("before every answer"), `the first message still says "before every answer"`);

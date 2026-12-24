@@ -233,17 +233,22 @@ Feature: A transcript row carries its source words
   # it still on screen, and leaves with the row's end.
   #
   # The first message to a node's chat carries olai's note under it, which
-  # is what made a one-line message that tall. Its own server, so this
-  # conversation is the first one taught.
+  # drawn open is what made a one-line message that tall. Its own server, so
+  # this conversation is the first one taught. Dragged twice: with the note's
+  # line folded, and with it open.
   @own-scratch
-  Scenario: A first message with olai's note under it is dragged across panes by its grip
+  Scenario: A first message with olai's note under it is dragged across panes by its grip, folded and open
     When I ask the agent "A taught sentence across panes"
     Then the agent is idle
     And the contract notice stands under my message and above the agent's answer
     When I open the address "/s/house.olai/zoom%2F%23kitchen?f=1"
     Then the node page conversation is ready for "kitchen"
     When I drop the message from pane 1 above row "order" in pane 0
-    Then the outline contains "A taught sentence across panes"
+    Then "house.olai" holds 1 row titled "A taught sentence across panes", none with a note
+    When I press olai's line under my message
+    Then olai's note stands open under its line, in 4 lines from olai
+    When I drop the message from pane 1 above row "order" in pane 0
+    Then "house.olai" holds 2 rows titled "A taught sentence across panes", none with a note
 
   Scenario: A message taller than its fold is dragged out by its grip
     When I send these words to the agent:

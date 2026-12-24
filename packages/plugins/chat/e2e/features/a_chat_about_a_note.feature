@@ -170,6 +170,18 @@ Feature: A chat about a note
     And the chat page's first message says to check the note "notes/plan.md" before answering from it
     And there should be no page errors
 
+  # OLAI'S NOTE UNDER THE FIRST MESSAGE folds to one line, as a node's does,
+  # and names what the chat is about: a note.
+  Scenario: Olai's note under a note's first message is one folded line that says note
+    Given the vault holds "notes/plan.md" saying "# Plan"
+    And I open the document "notes/plan.md"
+    When I ask about this page "name plan"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    And the agent is idle
+    And olai's line under my message says "olai told the agent how to use this note" and is closed
+    And olai's line is a button named "olai told the agent how to use this note" that is shut
+
   # THE NOTE'S REMINDER, on its Nth message. A long conversation compacts and
   # drops the first message's preamble, so every Nth message carries one line:
   # answer from the note only as it stands now, check its version, read again

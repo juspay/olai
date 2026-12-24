@@ -230,6 +230,7 @@ export function PageFoot(props: { readonly node: string; readonly bar?: boolean 
 
 function PageConversation(props: { readonly node: string; readonly bar?: boolean }) {
   const page = usePage(() => props.node)
+  const agents = useAgents()
   return <Show when={page()}>{owner =>
     // THE PINNED BOX REACHES THROUGH THE PAGE'S PADDING ONLY WHILE THIS IS THE
     // PAGE'S LAST THING (`olai-plugin-layout/clearance`'s `FOOT_CLEARANCE`).
@@ -239,7 +240,7 @@ function PageConversation(props: { readonly node: string; readonly bar?: boolean
     // and touches nothing that is not its own.
     <div class="mt-6 [&:not(:last-child)]:[--page-foot:0px]" data-testid={TESTID.agentPageFoot} data-agent={props.node}>
       <Show when={owner().chat()} keyed fallback={<PlainComposer node={props.node} page={owner()} />}>{chat =>
-        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} /></AroundRows>
+        <AroundRows chat={chat}><Conversation chat={chat} node={props.node} page bar={props.bar} about={agents.at(props.node)?.kind} /></AroundRows>
       }</Show>
     </div>
   }</Show>

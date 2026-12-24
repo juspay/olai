@@ -241,6 +241,17 @@ When("I send these words to the agent:", async function(this: OlaiWorld, text: s
 Then("the carried node has the note {string}", async function(this: OlaiWorld, note: string) {
   await this.frontLane().getByText(note, { exact: true }).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
 });
+/** WHAT A DROPPED MESSAGE WROTE, read off the file it was written to: so many
+ *  rows titled with the message's words alone, none with a note, and nothing
+ *  of olai's note in any of them. */
+Then("{string} holds {int} row(s) titled {string}, none with a note", async function(this: OlaiWorld, file: string, many: number, title: string) {
+  const titled = () => this.servedNodesSoFar(file).filter((node) => node.title === title);
+  await this.waitUntil(async () => titled().length === many, `${file} to hold ${many} row(s) titled ${JSON.stringify(title)}`);
+  for (const node of titled()) {
+    assert.equal(node.desc, undefined, `a dropped message wrote a note: ${JSON.stringify(node)}`);
+    assert.ok(!JSON.stringify(node).includes("[olai]"), `a dropped message carried olai's note: ${JSON.stringify(node)}`);
+  }
+});
 When("I drop the message from pane {int} above row {string} in pane {int}", async function(this: OlaiWorld, sourcePane: number, id: string, targetPane: number) {
   const source = await gripPoint(this, this.pane(sourcePane).locator(`${CHAT_ENTRY}${attr("data-kind", "user")}`).last());
   const target = await this.box(titleOf(this.pane(targetPane), id), "outline gap");

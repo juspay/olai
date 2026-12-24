@@ -6,6 +6,7 @@
 import { For, Show } from "solid-js"
 
 import type { ChatEntry } from "olai-plugin-chat/wire"
+import type { AgentItem } from "@olai/format"
 import { TESTID } from "../../testids.ts"
 import type { Lane } from "./lanes.ts"
 import { useConversationUI } from "./ui.tsx"
@@ -15,7 +16,7 @@ import { sentOf, whoOf } from "./spawn.ts"
 import type { Chat } from "./state.ts"
 import { holdEntry } from "./held.ts"
 
-export function Preview(props: { readonly chat: Chat; readonly page?: boolean }) {
+export function Preview(props: { readonly chat: Chat; readonly page?: boolean; readonly about: AgentItem["kind"] | undefined }) {
   const { previewing } = useConversationUI().previewing
   /** WHICH agent, and whether it is one this conversation still has. A key that
    *  named a row of the last conversation — or of a turn that has been cleared
@@ -28,13 +29,14 @@ export function Preview(props: { readonly chat: Chat; readonly page?: boolean })
     return entry === undefined || whoOf(entry) === null ? null : { row, entry }
   }
   return (
-    <Show when={of()}>{(open) => <Shelf chat={props.chat} open={open()} page={props.page} />}</Show>
+    <Show when={of()}>{(open) => <Shelf chat={props.chat} open={open()} page={props.page} about={props.about} />}</Show>
   )
 }
 
 function Shelf(props: {
   readonly chat: Chat
   readonly page?: boolean
+  readonly about: AgentItem["kind"] | undefined
   readonly open: { readonly row: string; readonly entry: ChatEntry }
 }) {
   const { closePreview, previewing, togglePreview } = useConversationUI().previewing
@@ -151,6 +153,7 @@ function Shelf(props: {
                       // the shelf's whole length — which is the same repetition
                       // the lane already declines, one drawing over.
                       speaker={null}
+                      about={props.about}
                     />
                   )}
                 </Show>
