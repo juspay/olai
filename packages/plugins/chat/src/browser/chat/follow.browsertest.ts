@@ -138,8 +138,7 @@ const TABLE: ReadonlyArray<{
     name: "a press that grows a row with the end still in view: still following, and nothing moved",
     height: 120,
     run: async (area, follower) => {
-      follower.hold()
-      area.content(190)
+      follower.hold(() => area.content(190))
       area.observed()
       await area.read()
     },
@@ -150,8 +149,7 @@ const TABLE: ReadonlyArray<{
   {
     name: "a press that pushes the end out of view: the view stays where it was, and it stops following",
     run: async (area, follower) => {
-      follower.hold()
-      area.content(1300)
+      follower.hold(() => area.content(1300))
       area.observed()
       await area.read()
     },
@@ -162,12 +160,10 @@ const TABLE: ReadonlyArray<{
   {
     name: "a press that shuts it again brings the end back: following, at the end, and the next growth is followed",
     run: async (area, follower) => {
-      follower.hold()
-      area.content(1300)
+      follower.hold(() => area.content(1300))
       area.observed()
       await area.read()
-      follower.hold()
-      area.content(1000)
+      follower.hold(() => area.content(1000))
       area.observed()
       await area.read()
       area.content(1500)
@@ -183,14 +179,29 @@ const TABLE: ReadonlyArray<{
     run: async (area, follower) => {
       area.reader(100)
       await area.read()
-      follower.hold()
-      area.content(1300)
+      follower.hold(() => area.content(1300))
       area.observed()
       await area.read()
     },
     following: false,
     atEnd: false,
     top: 100,
+  },
+  {
+    name: "a press opened and shut again before any change of size is heard: the next words are followed",
+    run: async (area, follower) => {
+      // Two presses in one drawn frame: the size ends where it began, so the
+      // observer hears nothing of them.
+      follower.hold(() => area.content(1300))
+      follower.hold(() => area.content(1000))
+      await area.read()
+      area.content(1500)
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+    top: 1300,
   },
   {
     name: "content grows: the view follows it",

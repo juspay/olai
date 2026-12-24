@@ -57,7 +57,7 @@
  * back to the newest words (`../agents/Fold.tsx`'s `Latest`). It is written
  * only here, from events and observers, and never from inside a tracked scope.
  */
-import { type Accessor, createContext, createEffect, createSignal, onCleanup, onSettled, untrack, useContext } from "solid-js"
+import { type Accessor, createContext, createEffect, createSignal, flush, onCleanup, onSettled, untrack, useContext } from "solid-js"
 import { NEAR } from "./near.ts"
 
 /** What a follower is handed: where the view scrolls, where its rows are,
@@ -90,14 +90,16 @@ export interface Follower {
    *  wherever they had scrolled before, and at the end now if the view is on
    *  screen. */
   readonly arrive: () => void
-  /** A person's own press that is about to make a row taller or shorter where
-   *  they are reading it (`./Notice.tsx`). The view is HELD STILL for the one
-   *  change of size the press causes, so what grows or shrinks under the press
-   *  does not pull the row they pressed up or down. After that change,
-   *  following is what the view's place says: at its end, following; short of
-   *  it, not, as after a hand's move up. Not for words arriving, nor for the
-   *  other folds. */
-  readonly hold: () => void
+  /** A person's own press that makes a row taller or shorter where they are
+   *  reading it (`./Notice.tsx`), handed the press's own `change`. The view is
+   *  HELD STILL for it, so what grows or shrinks under the press does not pull
+   *  the row they pressed up or down: the change is made and drawn here, and
+   *  following is then what the view's place says — at its end, following;
+   *  short of it, not, as after a hand's move up. Settled before it returns,
+   *  so nothing is left waiting for a change of size that may never come (a
+   *  press undone in the same frame changes none). Not for words arriving,
+   *  nor for the other folds. */
+  readonly hold: (change: () => void) => void
 }
 
 /** THE FOLLOWER OF THE ROWS DRAWN UNDER IT, for a row whose own press asks
@@ -169,18 +171,11 @@ export const createFollower = (at: FollowAt): Follower => {
     if (short(host) >= 1) host.scrollTop = host.scrollHeight
     measure(host)
   }
-  /** A PRESS IS HOLDING THE VIEW for the change of size it causes
-   *  ({@link Follower.hold}): set by the press, spent by the first change the
-   *  observer hears after it. Nothing else reads or writes it. */
-  let held = false
   const scrolled = (): void => {
     if (!shownNow()) return
     const host = scrollerNow()
     if (host === undefined) return
     const moved = measure(host)
-    // HELD: the browser's own moves while the pressed row changes size are
-    // measured and nothing more; the change itself settles it, below.
-    if (held) return
     if (!following) {
       // COMING BACK: a move down that lands near the end follows again. Only
       // down — a hand still going up through the last stretch is leaving,
@@ -215,17 +210,6 @@ export const createFollower = (at: FollowAt): Follower => {
     follow(false)
   }
   const grown = new ResizeObserver(() => {
-    if (held) {
-      // THE PRESSED ROW HAS CHANGED SIZE, and the view stood still for it.
-      // Following is now what the view's place says, as it is after any
-      // move: at its end, following; short of it, not.
-      held = false
-      const host = scrollerNow()
-      if (host === undefined) return
-      measure(host)
-      follow(short(host) < 1)
-      return
-    }
     if (following) jump(shownNow())
   })
 
@@ -289,6 +273,18 @@ export const createFollower = (at: FollowAt): Follower => {
   return {
     following: published,
     arrive: () => { follow(true); jump(shownNow()) },
-    hold: () => { held = true },
+    // THE PRESS'S CHANGE, DRAWN AND READ AT ONCE: the flush puts it on the
+    // page, the read of the place lays it out, and following is decided
+    // before the observer or a `scroll` can hear it — so they find a view
+    // that is following only where its end is in view, and have nothing to
+    // move. No flag waits for them.
+    hold: (change) => {
+      change()
+      flush()
+      const host = scrollerNow()
+      if (host === undefined || !shownNow()) return
+      measure(host)
+      follow(short(host) < 1)
+    },
   }
 }

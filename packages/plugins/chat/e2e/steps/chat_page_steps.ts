@@ -31,6 +31,7 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 import { TESTID } from "../../src/testids.ts";
 import { revealChat } from "../chats_rows.ts";
+import { going, scrollers, shortOf } from "../scrolling.ts";
 import { readNote } from "../notice.ts";
 import {
   ASK_INPUT,
@@ -1072,14 +1073,10 @@ const conversation = (world: OlaiWorld): Locator => world.frontLane().locator(se
  *  nearest ancestor of its rows that scrolls and has somewhere to go, or the
  *  document — after scrolling it `by` that much (up is less), or to its top,
  *  when asked. */
-const scrollerAt = (world: OlaiWorld, by?: number | "top") => conversation(world).evaluate((pane, by) => {
-  let at: Element | null = pane;
-  while (at !== null && !(/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)) at = at.parentElement;
-  const scroller = at ?? document.documentElement;
-  if (by === "top") scroller.scrollTo({ top: 0, behavior: "instant" });
-  else if (by !== undefined) scroller.scrollBy({ top: by, behavior: "instant" });
-  return { top: scroller.scrollTop, short: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight, height: scroller.scrollHeight };
-}, by);
+const scrollerAt = async (world: OlaiWorld, by?: number | "top") => {
+  const place = going(await scrollers(conversation(world), by === undefined ? {} : { move: by }));
+  return { top: place.top, short: shortOf(place), height: place.height };
+};
 const pageAt = (world: OlaiWorld) => scrollerAt(world);
 const scrollConversation = (world: OlaiWorld, by: number | "top") => scrollerAt(world, by);
 

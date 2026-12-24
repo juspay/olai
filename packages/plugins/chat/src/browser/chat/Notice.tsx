@@ -23,7 +23,7 @@
  *
  * IN PLACE WHILE FOLLOWING. A view following the newest words pulls a row that
  * grows above them up the screen, so a press here first asks the follower to
- * hold the view still for the change it causes (`./follow.ts`'s `hold`). The
+ * hold the view still while it makes the change (`./follow.ts`'s `hold`). The
  * line stays where it was pressed; after it, the view follows again if its end
  * is still on screen, and offers the way back if the note pushed it off.
  *
@@ -59,8 +59,9 @@ export function Notice(props: {
         data-testid={TESTID.chatNotice}
         aria-expanded={open() ? "true" : "false"}
         onClick={() => {
-          follower?.hold()
-          toggleFold(noticeKey(props.entry))
+          const change = () => toggleFold(noticeKey(props.entry))
+          if (follower === null) change()
+          else follower.hold(change)
         }}
       >
         <span aria-hidden="true">{open() ? "▾" : "▸"}</span>

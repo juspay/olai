@@ -45,6 +45,7 @@ import { returnToOutline, openAgentRowInOutline } from "./node_agent_folds_steps
 import { CHATS_ROSTER as ROSTER, CHATS_ROW as ROW, openAsleep } from "../chats_rows.ts";
 import { CHAT_NOTICE, CHAT_NOTICE_SAID } from "../selectors.ts";
 import { lineOf, lineSaysAndIsClosed, lineStandsUnder, lineStayed, noteFoldedAgain, noteStandsOpen, pressLine, readNote } from "../notice.ts";
+import { scrollers } from "../scrolling.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 
 const DOOR = selector(PLUGIN_TESTID.agentDoor);
@@ -532,12 +533,8 @@ Then("the chat draws no contract notice", async function (this: OlaiWorld) {
 /** ALL OF THE CONVERSATION IS ON SCREEN: what it scrolls in has nothing to
  *  scroll, and so nothing is short of its end. */
 Then("the conversation fits in its window", async function (this: OlaiWorld) {
-  const spare = await myMessage(this).evaluate((element) => {
-    let scroller = element.parentElement;
-    while (scroller !== null && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    const host = scroller ?? document.documentElement;
-    return host.clientHeight - host.scrollHeight;
-  });
+  const [nearest] = await scrollers(myMessage(this));
+  const spare = nearest!.client - nearest!.height;
   assert.ok(spare >= -1, `the conversation is ${-spare}px taller than its window`);
 });
 

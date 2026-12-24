@@ -14,6 +14,7 @@ import { HYDRATION_TIMEOUT, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
 import type { Box, OlaiWorld } from "@olai/tests/harness/world.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { TESTID } from "../src/testids.ts";
+import { scrollers } from "./scrolling.ts";
 import { CHAT_MINE, CHAT_NOTICE, CHAT_NOTICE_SAID } from "./selectors.ts";
 
 export const lineOf = (message: Locator): Locator => message.locator(CHAT_NOTICE);
@@ -22,20 +23,16 @@ export const noteOf = (message: Locator): Locator => message.locator(CHAT_NOTICE
 /** WHAT OLAI TOLD THE AGENT under this message, read as a reader reads it:
  *  the line scrolled into view where its own pane has scrolled it away, opened
  *  when it is shut, the note's words read, the line shut again if it was
- *  opened here, and the pane put back where it was — at its end, following
- *  again, if that is where it stood. */
+ *  opened here, and every scroller it moved put back where it stood — its
+ *  pane and the document both — so a view that was at its end is there, and
+ *  following, again. */
 export const readNote = async (world: OlaiWorld, message: Locator): Promise<string> => {
   const line = lineOf(message);
   await line.waitFor({ state: "attached", timeout: HYDRATION_TIMEOUT });
-  const was = await line.evaluate((element) => {
-    let scroller = element.parentElement;
-    while (scroller !== null && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    const top = scroller?.scrollTop ?? null;
-    // The middle of its pane, clear of whatever the pane pins at its top or
-    // foot; the pane is put back afterwards.
-    element.scrollIntoView({ block: "center" });
-    return top;
-  });
+  const was = await scrollers(line);
+  // The middle of its pane, clear of whatever the pane pins at its top or
+  // foot.
+  await line.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await world.waitForFrame();
   const opening = await line.getAttribute("aria-expanded") !== "true";
   if (opening) await world.press(line);
@@ -46,14 +43,8 @@ export const readNote = async (world: OlaiWorld, message: Locator): Promise<stri
     await world.press(line);
     await note.waitFor({ state: "detached", timeout: POLL_TIMEOUT });
   }
-  if (was !== null) {
-    await line.evaluate((element, top) => {
-      let scroller = element.parentElement;
-      while (scroller !== null && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-      if (scroller !== null) scroller.scrollTop = top;
-    }, was);
-    await world.waitForFrame();
-  }
+  await scrollers(line, { restore: was.map((place) => place.top) });
+  await world.waitForFrame();
   return words;
 };
 
