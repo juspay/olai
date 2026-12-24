@@ -47,6 +47,12 @@ import type { Rail } from "./rail.ts"
 import { type Faced, Speaker } from "./Speaker.tsx"
 import type { Chat } from "./state.ts"
 
+/** WHERE A ROW'S GRIP STOPS while the row's top is scrolled up out of sight:
+ *  the top of the band the row is read in, below whatever its scroller pins
+ *  there. Declared by the conversation for its host (`../agents/Fold.tsx`'s
+ *  `Conversation`); read here, `0px` where nothing declares it. */
+export const GRIP_TOP = "--chat-grip-top"
+
 export function Row(props: {
   readonly entry: ChatEntry
   readonly chat: Chat
@@ -108,7 +114,19 @@ export function Row(props: {
           </p>
         )}
       </Show>
-      <div class="absolute -left-4 top-0"><Grip has={hasText(props.chat.entry(props.entry.id)() ?? props.entry)} carry={carry} /></div>
+      {/* THE GRIP STAYS IN REACH ON A ROW TALLER THAN THE SCREEN. A gutter as
+          tall as the row, where the grip has always stood, holds it in a
+          sticky box: at rest the grip is at the row's top-left as before, and
+          once the row's top is scrolled up past the band's top (`GRIP_TOP`)
+          it stops there, beside the part of the row still on screen. The
+          sticky box cannot leave the gutter, so the grip leaves with its row's
+          end and never stands over the next row's. The gutter takes no
+          pointer; only the grip does. */}
+      <div class="pointer-events-none absolute -left-4 bottom-0 top-0">
+        <div class="pointer-events-auto sticky" style={{ top: `var(${GRIP_TOP}, 0px)` }}>
+          <Grip has={hasText(props.chat.entry(props.entry.id)() ?? props.entry)} carry={carry} flow />
+        </div>
+      </div>
       <Entry entry={props.entry} chat={props.chat} />
       {/* THE LIVE RAIL, dropping out of the row the moment an agent is sent out
           or a task is armed, rather than one that appears whenever something

@@ -262,9 +262,22 @@ const PREAMBLE = "Call `vault-plugins_guide` before you write anything"
  *
  * A transcript shows a teaching twice at most: olai's own notice, and the
  * scripted agent's echo of the message it rode under. More than that is a
- * second delivery, which is what this fails on.
+ * second delivery, which is what this fails on. The notice is folded to one
+ * line under its message, its words on the page only while the line is open,
+ * so the line is opened to count, and shut again after; and a second
+ * delivery's own notice would be a second line.
  */
 Then("the builder was told how to write a plugin exactly once", async function (this: OlaiWorld) {
+  const lines = this.wholeWindow().locator(selector(PLUGIN_TESTID.chatNotice))
+  const line = lines.first()
+  await line.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT })
+  // As a reader scrolls the conversation back to its first message: the
+  // middle of its pane, clear of whatever the page pins over it.
+  await line.evaluate((element) => element.scrollIntoView({ block: "center" }))
+  await this.waitForFrame()
+  await this.press(line)
+  const note = this.wholeWindow().locator(selector(PLUGIN_TESTID.chatNoticeSaid)).first()
+  await note.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
   const carried = async (): Promise<number> =>
     (await this.wholeWindow().locator("body").innerText()).split(PREAMBLE).length - 1
   await this.waitUntil(async () => (await carried()) > 0, "the builder's preamble to reach the conversation")
@@ -273,6 +286,9 @@ Then("the builder was told how to write a plugin exactly once", async function (
   await this.page.waitForTimeout(700)
   const times = await carried()
   assert.ok(times <= 2, `the preamble is in the conversation ${times} times, which is more than one delivery`)
+  assert.equal(await lines.count(), 1, "olai's line is under more than one message, which is more than one delivery")
+  await this.press(line)
+  await note.waitFor({ state: "detached", timeout: POLL_TIMEOUT })
 })
 
 /** What was handed over on a press — the fault VERBATIM, because an agent told

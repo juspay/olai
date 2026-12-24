@@ -487,6 +487,13 @@ export const TESTID = {
    *  `chatSaid`: they are two different things on the page, and a scenario
    *  that asks "did I say this" should not have to filter the agent's prose. */
   chatMine: "chat-mine",
+  /** OLAI'S NOTE UNDER A MESSAGE, folded to one line
+   *  ({@link ./browser/chat/Notice.tsx}): the button that opens and shuts it,
+   *  with `aria-expanded` saying which way. */
+  chatNotice: "chat-notice",
+  /** ...and the note's own words, drawn under that line only while it is
+   *  open. */
+  chatNoticeSaid: "chat-notice-said",
   /** What a MACHINE said in the human's lane — a plugin's doorbell putting a
    *  sentence into the conversation (`@olai/plugin-api`'s `Deliveries`). It is a
    *  `user` row like `chatMine` and deliberately not drawn as one: full width

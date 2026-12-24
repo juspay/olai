@@ -6,6 +6,12 @@ import { createStore } from "solid-js"
 export const diffKey = (call: string, at: number, path: string): string =>
   `${call}\u0000${at}\u0000${path}`
 
+/** The name olai's note under one message is remembered open under
+ *  ({@link ./Notice.tsx}). Not the message's own id: a machine's row is kept
+ *  under that one (`./Rang.tsx`), and it can carry a note too, so the two
+ *  would open and shut together. */
+export const noticeKey = (entry: string): string => `notice\u0000${entry}`
+
 
 export const createFolds = () => {
 const [unfolded, setUnfolded] = createStore<Record<string, boolean>>({})

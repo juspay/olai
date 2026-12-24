@@ -25,6 +25,13 @@ export const CLEARANCE = "[--page-foot:var(--clearance)] pb-[var(--page-foot)]"
  *  what the page pads and what its foot reaches through cannot differ. */
 export const PAGE_FOOT = "--page-foot"
 
+/** HOW MUCH A PAGE PINS AT ITS TOP, under the app's chrome
+ *  (`--height-chrome`): a node page's head, a chat page's item line. Set by
+ *  the page that pins the thing, measured from it, on an element around both
+ *  the pinned thing and what scrolls under it, so something drawn in the
+ *  scroll (a chat's grip) can stop below it. Unset means nothing is pinned. */
+export const PAGE_HEAD = "--page-head"
+
 /** The name of the bars' sum in `../all.css` — the thumb bar while one is
  *  drawn and the home indicator — for a script that measures it: a list hung
  *  above the bars (the chat's `hang.ts`) reads it by this name, not by a copy

@@ -8,7 +8,7 @@ import { landings } from "../landings.ts"
 import { quoted, type Insertion } from "../chat/insertion.ts"
 import { inserted } from "../chat/completion.ts"
 import { LAYER } from "@olai/web/client/layer.ts"
-import { FOOT_CLEARANCE } from "olai-plugin-layout/clearance"
+import { FOOT_CLEARANCE, PAGE_HEAD } from "olai-plugin-layout/clearance"
 import { AroundRows } from "../chat/Around.tsx"
 import { createNodeConversation } from "./conversation.ts"
 import { useAgents } from "./answered.tsx"
@@ -22,6 +22,7 @@ import { AgentLine } from "./AgentLine.tsx"
 import { Strips } from "../chat/Strips.tsx"
 import { Transcript } from "../chat/Transcript.tsx"
 import { Preview } from "../chat/Preview.tsx"
+import { GRIP_TOP } from "../chat/Row.tsx"
 import { Busy, FootLine } from "../chat/Busy.tsx"
 import { desktop } from "../shell.ts"
 import { Composer } from "../chat/Composer.tsx"
@@ -64,7 +65,7 @@ export function Fold(props: { readonly node: string; readonly record?: string })
     return <Show when={conversation()}>{current =>
     <section style={{ display: open() ? undefined : "none" }} class="my-2 rounded-surface border border-rule bg-panel shadow-raised" data-testid={TESTID.agentFold} data-agent={props.node} data-chat={id} aria-label={agents.at(id)?.title}>
       <AgentLine chat={current()} node={id} />
-      <Show when={conversation()} keyed>{chat => <AroundRows chat={chat}>
+      <Show when={conversation()} keyed>{chat => <AroundRows chat={chat} about={agents.at(id)?.kind}>
         <Conversation chat={chat} node={id} />
       </AroundRows>}</Show>
     </section>
@@ -135,7 +136,13 @@ export function Conversation(props: { readonly chat: Chat; readonly page?: boole
   /** A page's pinned foot below `md`: one status line for the strip and the
    *  composer's notes. */
   const oneLine = () => props.page === true && !desktop()
-  return <div class="flex min-h-0 flex-col" data-testid={TESTID.chatPanel}
+  /** WHERE A TALL ROW'S GRIP STOPS (`../chat/Row.tsx`'s `GRIP_TOP`). A page's
+   *  rows scroll with the pane, under the chrome and whatever the page pins
+   *  (`olai-plugin-layout/clearance`'s `PAGE_HEAD`). A fold's rows scroll in
+   *  its own pane, with nothing pinned over them: nought, said here, because a
+   *  fold may be drawn inside a page that publishes a head. */
+  const gripTop = () => props.page === true ? `calc(var(--height-chrome) + var(${PAGE_HEAD}, 0px))` : "0px"
+  return <div class="flex min-h-0 flex-col" data-testid={TESTID.chatPanel} style={{ [GRIP_TOP]: gripTop() }}
     data-drawn={props.page === true ? "page" : "fold"}
     data-session-id={props.chat.state().session?.id} data-session-title={props.chat.state().session?.title ?? undefined} data-status={props.chat.state().status} data-pending-sends={props.chat.pendingSends()}>
     {/* A page's strips are in its pinned head, where its scroll cannot

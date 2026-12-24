@@ -130,6 +130,24 @@ Feature: Saying something to a chat without opening it
     Then the Say turns show "still working 6"
     And the Say turns stay where I left them
 
+  # OLAI'S NOTE UNDER THE FIRST MESSAGE is the same folded line in the box,
+  # opens in place there, and leaves the box following the next reply.
+  Scenario: Olai's line in the box opens and shuts in place, and the next reply is still followed
+    When I ask the agent "name order"
+    And the agent is idle
+    And I press Say on the Chats row "order"
+    Then olai's line in the Say turns says "olai told the agent how to use this node" and is closed
+    When I press olai's line in the Say turns
+    Then olai's line in the Say turns stayed where it was pressed
+    And olai's note stands open in the Say turns, in 4 lines from olai
+    When I press olai's line in the Say turns
+    Then olai's line in the Say turns stayed where it was pressed
+    And olai's note in the Say turns is folded again
+    When I type "flood" into the palette
+    And I press "Enter"
+    Then the Say turns show "line 39"
+    And once the reply is over the Say turns stand at their end
+
   # A CHAT SHAPED LIKE A REAL ONE: turns already in the box before it opens, a
   # long reply, and a tool call (the first scenario has three turns, the
   # middle one a tool call; the scrolling ones have a tool call in the box).

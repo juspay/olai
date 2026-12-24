@@ -52,15 +52,16 @@ afterAll(() => {
 })
 
 /** A scroller 200 px tall over `height` px of content, and the rows inside
- *  it, which begin `head` px down its content. A write to `scrollTop`, and a
- *  change of height that clamps it, schedule one `scroll` event to whoever
- *  listens on the element, as the browser does; `read` lets the queued
- *  events run. */
-const scroller = () => {
+ *  it, which begin `head` px down its content; their last row begins `last`
+ *  px down it and runs to the end. A write to `scrollTop`, and a change of
+ *  height that clamps it, schedule one `scroll` event to whoever listens on
+ *  the element, as the browser does; `read` lets the queued events run. */
+const scroller = (start = 1000) => {
   let client = 200
-  let height = 1000
+  let height = start
   let top = 0
   let head = 40
+  let last = start - 40
   /** How many times anything assigned `scrollTop` — the follower's writes,
    *  since a row's reader and the browser move `top` without the setter. */
   let writes = 0
@@ -81,12 +82,27 @@ const scroller = () => {
     addEventListener: (_type: string, listener: () => void) => { listeners.push(listener) },
     removeEventListener: (_type: string, listener: () => void) => { listeners.splice(listeners.indexOf(listener), 1) },
   }
-  const rows = { getBoundingClientRect: () => ({ top: head - top }) }
+  const lastRow = {
+    isConnected: true,
+    previousElementSibling: null,
+    getBoundingClientRect: () => ({ top: last - top, height: height - last }),
+  }
+  const rows = { getBoundingClientRect: () => ({ top: head - top }), lastElementChild: lastRow }
   return {
     element: element as unknown as HTMLElement,
     rows: rows as unknown as HTMLElement,
-    /** The content is now this tall; a top past its new end is clamped. */
+    /** The content is now this tall; a top past its new end is clamped.
+     *  Shorter is rows leaving ABOVE the last row, which moves up by as much
+     *  (the oldest turn leaving the top); taller is growth at the end. */
     content: (next: number) => {
+      if (next < height) last -= height - next
+      height = next
+      if (top > height - client) to(height - client)
+    },
+    /** The content is now this tall because the LAST ROW itself changed
+     *  height: it begins where it did, and a top past the new end is
+     *  clamped. */
+    lastRowTo: (next: number) => {
       height = next
       if (top > height - client) to(height - client)
     },
@@ -95,6 +111,7 @@ const scroller = () => {
     headBy: (by: number) => {
       head += by
       height += by
+      last += by
       to(top + by)
     },
     /** A person's own scroll. */
@@ -115,19 +132,94 @@ const scroller = () => {
     /** The content's size, heard after the `scroll` event. */
     observed: () => { for (const callback of resized) callback() },
     read: async () => { for (let i = 0; i < 4; i++) await Promise.resolve() },
-    get atEnd() { return top === height - client },
+    /** At the end of what it scrolls, or showing all of it. */
+    get atEnd() { return top === Math.max(0, height - client) },
+    get top() { return top },
   }
 }
 
 type Area = ReturnType<typeof scroller>
 
-/** One row: what happens to a view standing at its end, and what it then is. */
+/** One row: what happens to a view standing at its end, and what it then is.
+ *  `height` is the content it starts with, 1000 px when not said; `top` the
+ *  place the view must be left at, when the row says one. */
 const TABLE: ReadonlyArray<{
   readonly name: string
-  readonly run: (area: Area) => Promise<void>
+  readonly height?: number
+  readonly run: (area: Area, follower: Follower) => Promise<void>
   readonly following: boolean
   readonly atEnd: boolean
+  readonly top?: number
 }> = [
+  {
+    name: "a press that grows a row with the end still in view: still following, and nothing moved",
+    height: 120,
+    run: async (area, follower) => {
+      follower.hold(() => area.content(190))
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+    top: 0,
+  },
+  {
+    name: "a press that pushes the end out of view: the view stays where it was, and it stops following",
+    run: async (area, follower) => {
+      follower.hold(() => area.content(1300))
+      area.observed()
+      await area.read()
+    },
+    following: false,
+    atEnd: false,
+    top: 800,
+  },
+  {
+    name: "a press that shuts it again brings the end back: following, at the end, and the next growth is followed",
+    run: async (area, follower) => {
+      follower.hold(() => area.content(1300))
+      area.observed()
+      await area.read()
+      follower.hold(() => area.content(1000))
+      area.observed()
+      await area.read()
+      area.content(1500)
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+    top: 1300,
+  },
+  {
+    name: "a press while already away: the view stays where the reader left it, still away",
+    run: async (area, follower) => {
+      area.reader(100)
+      await area.read()
+      follower.hold(() => area.content(1300))
+      area.observed()
+      await area.read()
+    },
+    following: false,
+    atEnd: false,
+    top: 100,
+  },
+  {
+    name: "a press opened and shut again before any change of size is heard: the next words are followed",
+    run: async (area, follower) => {
+      // Two presses in one drawn frame: the size ends where it began, so the
+      // observer hears nothing of them.
+      follower.hold(() => area.content(1300))
+      follower.hold(() => area.content(1000))
+      await area.read()
+      area.content(1500)
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+    top: 1300,
+  },
   {
     name: "content grows: the view follows it",
     run: async (area) => {
@@ -154,9 +246,26 @@ const TABLE: ReadonlyArray<{
     atEnd: true,
   },
   {
-    name: "THE SECOND LIMIT: content gets shorter above, then taller than it was, before the scroll event: read as a reader, and the follow is lost",
+    name: "a turn leaves the top, then the reply makes the content taller than it was, before the scroll event: still following, at the end",
     run: async (area) => {
+      // The last row seen goes up with what left above it, and the top fell
+      // by no more than that row did.
       area.content(600)
+      area.content(1200)
+      await area.read()
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+    top: 1000,
+  },
+  {
+    name: "a turn leaves the top and a reader goes further up in the same event: a hand, and following ends",
+    run: async (area) => {
+      // The top fell a hundred pixels further than the last row seen did.
+      area.content(600)
+      area.reader(300)
       area.content(1200)
       await area.read()
       area.observed()
@@ -164,6 +273,20 @@ const TABLE: ReadonlyArray<{
     },
     following: false,
     atEnd: false,
+    top: 300,
+  },
+  {
+    name: "THE SECOND LIMIT: the last row itself gets shorter, then the content taller than it was, before the scroll event: read as a reader, and the follow is lost",
+    run: async (area) => {
+      area.lastRowTo(980)
+      area.content(1200)
+      await area.read()
+      area.observed()
+      await area.read()
+    },
+    following: false,
+    atEnd: false,
+    top: 780,
   },
   {
     name: "something above the rows shrinks and the browser moves the top back by as much: still following, at the end",
@@ -292,7 +415,7 @@ for (const row of TABLE) {
   test(row.name, async () => {
     resized.length = 0
     let follower: Follower | undefined
-    const area = scroller()
+    const area = scroller(row.height)
     const dispose = createRoot((dispose) => {
       follower = createFollower({ scroller: () => area.element, rows: () => area.rows, content: () => area.rows, shown: () => true })
       return dispose
@@ -303,9 +426,10 @@ for (const row of TABLE) {
       follower!.arrive()
       await area.read()
       expect(area.atEnd).toBe(true)
-      await row.run(area)
+      await row.run(area, follower!)
       flush()
       expect({ following: follower!.following(), atEnd: area.atEnd }).toEqual({ following: row.following, atEnd: row.atEnd })
+      if (row.top !== undefined) expect(area.top).toBe(row.top)
     } finally {
       dispose()
     }

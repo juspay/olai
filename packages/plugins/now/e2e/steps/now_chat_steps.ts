@@ -144,6 +144,43 @@ Then("the Now chat draws {int} update(s)", async function (this: OlaiWorld, coun
   await this.waitUntil(async () => (await updateLines(this).count()) === count, `the Now chat to draw ${count} updates`);
 });
 
+/** THE FIRST UPDATE'S ROW — the plugin's own message, which carried olai's
+ *  note to the agent like a person's first message does — with its two folds:
+ *  the update's own (`chatRangFold`) and olai's line under it (`chatNotice`).
+ *  Each is kept open or shut on its own. */
+const firstUpdate = (world: OlaiWorld) =>
+  inCard(world, `${selector(PLUGIN_TESTID.chatEntry)}:has(${selector(PLUGIN_TESTID.chatRang)})`).first();
+const updateFold = (world: OlaiWorld) => firstUpdate(world).locator(selector(PLUGIN_TESTID.chatRangFold));
+const olaisLine = (world: OlaiWorld) => firstUpdate(world).locator(selector(PLUGIN_TESTID.chatNotice));
+const olaisNote = (world: OlaiWorld) => firstUpdate(world).locator(selector(PLUGIN_TESTID.chatNoticeSaid));
+
+Then("olai's line under the first update says {string}", async function (this: OlaiWorld, said: string) {
+  await olaisLine(this).waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const words = await olaisLine(this).evaluate((line) => [...line.childNodes]
+    .filter((node) => !(node instanceof Element && node.getAttribute("aria-hidden") === "true"))
+    .map((node) => node.textContent ?? "").join("").trim());
+  assert.strictEqual(words, said);
+});
+
+When("I press the first update's own fold", async function (this: OlaiWorld) {
+  await this.press(updateFold(this));
+});
+
+When("I press olai's line under the first update", async function (this: OlaiWorld) {
+  await this.press(olaisLine(this));
+});
+
+/** Which way each fold is, by its own `aria-expanded`, and olai's note drawn
+ *  exactly while its line is open. */
+Then("the first update is {word} and olai's line under it is {word}", async function (this: OlaiWorld, update: string, line: string) {
+  for (const state of [update, line]) assert.ok(state === "open" || state === "shut", `a fold is "open" or "shut", not ${JSON.stringify(state)}`);
+  await this.waitUntil(async () =>
+    await updateFold(this).getAttribute("aria-expanded") === String(update === "open")
+    && await olaisLine(this).getAttribute("aria-expanded") === String(line === "open")
+    && await olaisNote(this).count() === (line === "open" ? 1 : 0),
+  `the first update to be ${update} and olai's line under it ${line}`);
+});
+
 /** WHERE THE CARD IS, measured against the page it is drawn in — the page's
  *  own width is what decides (a container query), never the window. */
 const boxOf = async (world: OlaiWorld, control: string) => {

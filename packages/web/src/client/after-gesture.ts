@@ -1,5 +1,14 @@
 import { onSettled } from "solid-js"
 
+/** HOW A PRESS ENDS WITHOUT ITS BUTTON COMING UP — on the document, and on the
+ *  window — so every part that waits for a press to be over hears the same
+ *  list: a pointer the browser took back for a scroll, a native drag ending,
+ *  a context menu that takes the release, and the window losing the focus.
+ *  {@link createAfterGesture} ends a gesture at these and `pointerup`; the
+ *  layout's typing reading ends a press at these and `mouseup`. */
+export const PRESS_ENDS_ON_DOCUMENT = ["pointercancel", "dragend", "contextmenu"] as const
+export const PRESS_ENDS_ON_WINDOW = ["blur"] as const
+
 /** Decide after the current gesture has delivered its click. A pointer may
  * move focus before that click changes the owning view's visibility.
  *
@@ -29,18 +38,14 @@ export function createAfterGesture() {
   onSettled(() => {
     document.addEventListener("pointerdown", start, true)
     document.addEventListener("pointerup", finish, true)
-    document.addEventListener("pointercancel", finish, true)
-    document.addEventListener("dragend", finish, true)
-    document.addEventListener("contextmenu", finish, true)
-    window.addEventListener("blur", finish)
+    for (const ending of PRESS_ENDS_ON_DOCUMENT) document.addEventListener(ending, finish, true)
+    for (const ending of PRESS_ENDS_ON_WINDOW) window.addEventListener(ending, finish)
     return () => {
       clearTimeout(timer)
       document.removeEventListener("pointerdown", start, true)
       document.removeEventListener("pointerup", finish, true)
-      document.removeEventListener("pointercancel", finish, true)
-      document.removeEventListener("dragend", finish, true)
-      document.removeEventListener("contextmenu", finish, true)
-      window.removeEventListener("blur", finish)
+      for (const ending of PRESS_ENDS_ON_DOCUMENT) document.removeEventListener(ending, finish, true)
+      for (const ending of PRESS_ENDS_ON_WINDOW) window.removeEventListener(ending, finish)
       pointer = false
       // A click may dispose the editor before the deferred blur commits it.
       drain()

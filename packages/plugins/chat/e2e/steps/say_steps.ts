@@ -17,6 +17,7 @@ import { chatRow, revealChat } from "../chats_rows.ts";
 import { titleOf } from "@olai/tests/harness/dragging.ts";
 import { TITLE_EDITOR } from "@olai/tests/harness/world.ts";
 import { CHAT_TOOL, CHAT_TOOL_DETAIL, CHAT_TOOL_FOLD } from "../selectors.ts";
+import { lineSaysAndIsClosed, lineStayed, noteFoldedAgain, noteStandsOpen, pressLine } from "../notice.ts";
 
 const SAY = selector(TESTID.chatSay);
 const LINE = selector(TESTID.chatSayLine);
@@ -190,6 +191,31 @@ Then("the Say turns show {string}", async function (this: OlaiWorld, words: stri
 Then("the Say turns do not show {string}", async function (this: OlaiWorld, words: string) {
   await this.wholeWindow().locator(TURNS).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.ok(!(await turnsText(this)).includes(words), `the last two turns show "${words}"`);
+});
+
+/** THE PERSON'S LAST MESSAGE IN THE TWO TURNS, the answer after it, and
+ *  olai's line folded under it (`../notice.ts`). */
+const myTurn = (world: OlaiWorld) => world.wholeWindow().locator(`${TURNS} ${selector(TESTID.chatEntry)}${attr("data-kind", "user")}`).last();
+const answerTurn = (world: OlaiWorld) => world.wholeWindow().locator(`${TURNS} ${selector(TESTID.chatEntry)}${attr("data-kind", "agent")}`).last();
+
+Then("olai's line in the Say turns says {string} and is closed", async function (this: OlaiWorld, words: string) {
+  await lineSaysAndIsClosed(myTurn(this), words);
+});
+
+When("I press olai's line in the Say turns", async function (this: OlaiWorld) {
+  await pressLine(this, myTurn(this));
+});
+
+Then("olai's line in the Say turns stayed where it was pressed", function (this: OlaiWorld) {
+  lineStayed(this);
+});
+
+Then("olai's note stands open in the Say turns, in {int} line(s) from olai", async function (this: OlaiWorld, lines: number) {
+  await noteStandsOpen(this, myTurn(this), answerTurn(this), lines);
+});
+
+Then("olai's note in the Say turns is folded again", async function (this: OlaiWorld) {
+  await noteFoldedAgain(this, myTurn(this));
 });
 
 Then("the Say turns say earlier messages are in the chat", async function (this: OlaiWorld) {
