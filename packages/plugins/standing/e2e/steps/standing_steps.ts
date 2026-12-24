@@ -299,10 +299,30 @@ Then("the chat of {string} folds standing's message and the answer to a line say
   assert.strictEqual(await line.getAttribute("data-open"), "false", `the chat of ${id} drew its first turn open`);
 });
 
+Then("the folded line in the chat of {string} counts {int} earlier", async function (this: OlaiWorld, id: string, earlier: number) {
+  const line = turnLine(this);
+  await this.waitUntil(async () => (await line.getAttribute("data-earlier")) === String(earlier), `the folded line in the chat of ${id} to count ${earlier} earlier`);
+  assert.strictEqual((await line.locator(selector(PLUGIN_TESTID.chatRangeEarlier)).innerText()).trim(), `and ${earlier} earlier`);
+});
+
 When("I open the folded line in the chat of {string}", async function (this: OlaiWorld, id: string) {
   const line = turnLine(this);
   await this.press(line.getByRole("button"));
   await this.waitUntil(async () => (await line.getAttribute("data-open")) === "true", `the folded line in the chat of ${id} to open`);
+});
+
+/** WHAT AN OPENED LINE DRAWS: the rows it stood for, under it in the chat —
+ *  standing's message by its first words, and each step the agent took by the
+ *  words on its line. */
+Then("the open line in the chat of {string} shows standing's message {string}", async function (this: OlaiWorld, id: string, words: string) {
+  const message = this.chat(`${selector(PLUGIN_TESTID.chatRang)}${attr("data-rang-by", "standing")}`).filter({ hasText: words });
+  await this.waitUntil(async () => (await message.count()) > 0 && await message.first().isVisible(), `standing's message ${words} in the open chat of ${id}`);
+});
+
+Then("the open line in the chat of {string} shows the step {string} done", async function (this: OlaiWorld, id: string, called: string) {
+  const step = this.chat(selector(PLUGIN_TESTID.chatTool)).filter({ hasText: called });
+  await this.waitUntil(async () => (await step.count()) > 0 && await step.first().isVisible()
+    && (await step.first().getAttribute("data-tool-status")) === "completed", `the step ${called} done in the open chat of ${id}`);
 });
 
 /** THE CHAT'S FIRST MESSAGE IS STANDING'S: a row the plugin rang, in the
