@@ -52,15 +52,16 @@ afterAll(() => {
 })
 
 /** A scroller 200 px tall over `height` px of content, and the rows inside
- *  it, which begin `head` px down its content. A write to `scrollTop`, and a
- *  change of height that clamps it, schedule one `scroll` event to whoever
- *  listens on the element, as the browser does; `read` lets the queued
- *  events run. */
+ *  it, which begin `head` px down its content; their last row begins `last`
+ *  px down it and runs to the end. A write to `scrollTop`, and a change of
+ *  height that clamps it, schedule one `scroll` event to whoever listens on
+ *  the element, as the browser does; `read` lets the queued events run. */
 const scroller = (start = 1000) => {
   let client = 200
   let height = start
   let top = 0
   let head = 40
+  let last = start - 40
   /** How many times anything assigned `scrollTop` — the follower's writes,
    *  since a row's reader and the browser move `top` without the setter. */
   let writes = 0
@@ -81,12 +82,27 @@ const scroller = (start = 1000) => {
     addEventListener: (_type: string, listener: () => void) => { listeners.push(listener) },
     removeEventListener: (_type: string, listener: () => void) => { listeners.splice(listeners.indexOf(listener), 1) },
   }
-  const rows = { getBoundingClientRect: () => ({ top: head - top }) }
+  const lastRow = {
+    isConnected: true,
+    previousElementSibling: null,
+    getBoundingClientRect: () => ({ top: last - top, height: height - last }),
+  }
+  const rows = { getBoundingClientRect: () => ({ top: head - top }), lastElementChild: lastRow }
   return {
     element: element as unknown as HTMLElement,
     rows: rows as unknown as HTMLElement,
-    /** The content is now this tall; a top past its new end is clamped. */
+    /** The content is now this tall; a top past its new end is clamped.
+     *  Shorter is rows leaving ABOVE the last row, which moves up by as much
+     *  (the oldest turn leaving the top); taller is growth at the end. */
     content: (next: number) => {
+      if (next < height) last -= height - next
+      height = next
+      if (top > height - client) to(height - client)
+    },
+    /** The content is now this tall because the LAST ROW itself changed
+     *  height: it begins where it did, and a top past the new end is
+     *  clamped. */
+    lastRowTo: (next: number) => {
       height = next
       if (top > height - client) to(height - client)
     },
@@ -95,6 +111,7 @@ const scroller = (start = 1000) => {
     headBy: (by: number) => {
       head += by
       height += by
+      last += by
       to(top + by)
     },
     /** A person's own scroll. */
@@ -229,9 +246,26 @@ const TABLE: ReadonlyArray<{
     atEnd: true,
   },
   {
-    name: "THE SECOND LIMIT: content gets shorter above, then taller than it was, before the scroll event: read as a reader, and the follow is lost",
+    name: "a turn leaves the top, then the reply makes the content taller than it was, before the scroll event: still following, at the end",
     run: async (area) => {
+      // The last row seen goes up with what left above it, and the top fell
+      // by no more than that row did.
       area.content(600)
+      area.content(1200)
+      await area.read()
+      area.observed()
+      await area.read()
+    },
+    following: true,
+    atEnd: true,
+    top: 1000,
+  },
+  {
+    name: "a turn leaves the top and a reader goes further up in the same event: a hand, and following ends",
+    run: async (area) => {
+      // The top fell a hundred pixels further than the last row seen did.
+      area.content(600)
+      area.reader(300)
       area.content(1200)
       await area.read()
       area.observed()
@@ -239,6 +273,20 @@ const TABLE: ReadonlyArray<{
     },
     following: false,
     atEnd: false,
+    top: 300,
+  },
+  {
+    name: "THE SECOND LIMIT: the last row itself gets shorter, then the content taller than it was, before the scroll event: read as a reader, and the follow is lost",
+    run: async (area) => {
+      area.lastRowTo(980)
+      area.content(1200)
+      await area.read()
+      area.observed()
+      await area.read()
+    },
+    following: false,
+    atEnd: false,
+    top: 780,
   },
   {
     name: "something above the rows shrinks and the browser moves the top back by as much: still following, at the end",
