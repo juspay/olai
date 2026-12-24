@@ -146,9 +146,7 @@ Then("the last answer shows its grip under the pointer", async function(this: Ol
 });
 
 When("I press the last transcript grip without travelling", async function(this: OlaiWorld) {
-  // THE LAST GRIP, not the last row's: a row with nothing to carry draws none,
-  // and the notice olai writes after a conversation's first message can land
-  // after the reply, so the last row may be one of those.
+  // THE LAST GRIP, not the last row's: a row with nothing to carry draws none.
   const entries = this.chat(CHAT_ENTRY);
   let at = (await entries.count()) - 1;
   while (at > 0 && (await entries.nth(at).locator("..").locator(CHAT_GRIP).count()) === 0) at -= 1;

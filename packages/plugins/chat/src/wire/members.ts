@@ -235,6 +235,17 @@ export const UserEntry = Schema.Struct({
   ...chatEntryHead,
   kind: Schema.Literal("user"),
   text: Schema.String,
+  /**
+   * OLAI'S OWN WORDS THAT RODE WITH THIS MESSAGE — the contract or reminder
+   * handed to the agent under its text, verbatim.
+   *
+   * Carried on the message's own row from its first frame; a row that carries
+   * a {@link Delivery} mark draws none (the row already says it did not go),
+   * and *send again* clears that delivery mark so the notice draws again. A
+   * replay does not bring it back: rows rebuilt from the agent's store carry
+   * none of olai's fields.
+   */
+  notice: Schema.optionalKey(Schema.String),
   /** The nodes this message was ABOUT — what the composer was armed with when
    *  it was sent, resolved against the set at that moment.
    *

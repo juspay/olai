@@ -204,6 +204,7 @@ Feature: A node with an `agent-session` property IS an agent
     When I ask the agent "what is blocking the connector?"
     Then the agent was told its contract 1 time
     And the contract names "watch the connector" and its subtree
+    And the contract notice stands under my message and above the agent's answer
     # ... and the second message says nothing. This is what the `taught` record
     # is kept for: nothing in the transcript carries the rule, so a session
     # that was not written down would hear it again here.
@@ -213,6 +214,16 @@ Feature: A node with an `agent-session` property IS an agent
     # than whenever something else next moves the panel. The scripted agent
     # says back what it was given, so the last thing olai heard is the question.
     And the agent's answer mentions "you said: and now?"
+
+  @scratch:lanes
+  Scenario: A refused message draws no contract notice
+    Given I open the outline "lanes.olai"
+    And I press the agent "door-live"
+    And the node agent's fold is ready
+    Then the agent "door-live" stands "idle"
+    When I ask the agent "error"
+    Then the chat shows my message "error" as "refused"
+    And the chat draws no contract notice
 
   # ── wake choices belong to the conversation; writes reach the vault ────────────────
 

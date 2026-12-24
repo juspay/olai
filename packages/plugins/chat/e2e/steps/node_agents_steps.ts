@@ -364,14 +364,14 @@ When("I press the door on {string}", async function (this: OlaiWorld, node: stri
  * other sentence in this app names a node agent, and a person typing them would
  * be typing the thing under test.
  */
-const OPENS = ["This conversation is the node agent for"];
+const OPENS = ["This conversation is the node agent for"] as const;
 
 /** How many times olai has told this agent what it is.
  *
- *  COUNTED OVER THE PAGE'S TEXT rather than over notice rows, because the
- *  scripted agent SAYS THE PROMPT BACK (`@olai/tests/agent/scripted-acp.ts` echoes what
- *  it was given) — so the words appear twice per teaching, once as olai's
- *  notice and once inside the agent's echo of the message they rode under.
+ *  COUNTED OVER THE PAGE'S TEXT, because the scripted agent SAYS THE PROMPT
+ *  BACK (`@olai/tests/agent/scripted-acp.ts` echoes what it was given) — so
+ *  the words appear twice per teaching, once as olai's notice under the
+ *  message and once inside the agent's echo of the message they rode under.
  *  Halving that is what makes the count mean teachings, and it is also the
  *  assertion that BOTH halves happened: the notice a person reads, and the
  *  lines the agent was actually handed. */
@@ -391,6 +391,46 @@ Then(
     );
   },
 );
+
+/** The notice is the message's own text under the bubble, and the agent's
+ *  answer comes after it on the page. Measured by place, not by page text:
+ *  the scripted agent echoes the prompt, so the words appear in the answer
+ *  too. */
+Then(
+  "the contract notice stands under my message and above the agent's answer",
+  async function (this: OlaiWorld) {
+    const entry = selector(PLUGIN_TESTID.chatEntry);
+    const message = this.chat(`${entry}${attr("data-kind", "user")}`).last();
+    const answer = this.chat(`${entry}${attr("data-kind", "agent")}`).last();
+    await message.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await answer.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    const said = message.locator(selector(PLUGIN_TESTID.chatMine)).first();
+    const notice = message.getByText(OPENS[0], { exact: false }).first();
+    await notice.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    const [saidBox, noticeBox, answerBox] = await Promise.all([
+      said.boundingBox(),
+      notice.boundingBox(),
+      answer.boundingBox(),
+    ]);
+    assert.ok(saidBox !== null && noticeBox !== null && answerBox !== null,
+      "the message, its notice and the answer must all have boxes");
+    assert.ok(noticeBox.y >= saidBox.y + saidBox.height - 1,
+      `the notice is above my message (message ${saidBox.y}+${saidBox.height}, notice ${noticeBox.y})`);
+    assert.ok(noticeBox.y + noticeBox.height <= answerBox.y + 1,
+      `the notice is below the agent's answer (notice ${noticeBox.y}+${noticeBox.height}, answer ${answerBox.y})`);
+  },
+);
+
+/** The chat draws no notice for a refused message: the row already says it did
+ *  not go. */
+Then("the chat draws no contract notice", async function (this: OlaiWorld) {
+  await this.waitForFrame();
+  assert.equal(
+    await this.chat(selector(PLUGIN_TESTID.chatEntry)).getByText(OPENS[0], { exact: false }).count(),
+    0,
+    "a refused message drew a contract notice",
+  );
+});
 
 /** ... and what it SAYS, which is the half that matters: the node it names,
  *  that the node's note is its charter, that the subtree is a knowledge base

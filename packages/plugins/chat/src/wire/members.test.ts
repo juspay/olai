@@ -48,6 +48,7 @@ const ChatEntryFlat = Schema.Struct({
   since: Schema.String,
   kind: Schema.Literals(["user", "agent", "tool", "ask", "refusal", "notice"]),
   text: Schema.String,
+  notice: Schema.optionalKey(Schema.String),
   status: Schema.optionalKey(
     Schema.Literals(["pending", "in_progress", "completed", "failed"]),
   ),
@@ -114,6 +115,17 @@ const REPRESENTATIVE: ReadonlyArray<{ name: string; entry: ChatEntry }> = [
       since: SINCE,
       kind: "user",
       text: "hello",
+    },
+  },
+  {
+    name: "user (with olai's notice)",
+    entry: {
+      id: "user:6",
+      seq: 14,
+      since: SINCE,
+      kind: "user",
+      text: "what is blocking the connector?",
+      notice: "[olai] This conversation is the node agent for “spaces”.",
     },
   },
   {
