@@ -1301,9 +1301,10 @@ let lastSpawn: string | null = null
  * WHAT A STANDING RUN MAY SEND, spelled here rather than read from a file. A
  * scenario names a report or a call in the served directory, and the run sends
  * this file's own copy of the one it named ({@link spelledHere}), so nothing a
- * file holds goes out in a request to olai. A name this list does not hold is
- * said in the chat and sends nothing, and a scenario that wants another adds it
- * here.
+ * file holds goes out in a request to olai. A name these lists do not hold
+ * sends nothing: a report ends the run without one, and a call is written into
+ * the refused file under its own words. Either fails the scenario that named
+ * it, which adds what it wants here.
  */
 const STANDING_REPORTS: ReadonlyArray<Readonly<Record<string, string>>> = [
   { did: "Watered the tomatoes", why: "The rain missed them." },
@@ -1897,7 +1898,9 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
       for (const named of extra) {
         const one = spelledHere(STANDING_CALLS, named)
         if (one === undefined) {
-          say("This stand-in has no such call to try; add it to STANDING_CALLS.")
+          // Never skipped quietly: written down under its own words, so the step
+          // that reads the refused calls exactly fails on it.
+          refused.push(`no copy in STANDING_CALLS: ${JSON.stringify(named)}`)
           continue
         }
         const result = await useTool(one.tool, { ...one.args })
