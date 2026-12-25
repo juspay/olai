@@ -115,14 +115,18 @@ Feature: A picture in a chat reply shows its file as it is now
     And I mark the page
     When I ask the agent "embed art/live.svg"
     Then the pictures in reply 2 are 48 by 32
-    When I remove the served file "art/live.svg"
+    When I watch what the page asks for
+    And I remove the served file "art/live.svg"
     Then reply 2 says both its pictures could not be drawn
+    And the page has not asked for "art/live.svg" since I started watching
+    And there should be no page errors
     When I rewrite "art/live.svg" as:
       """
       <svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><rect width="64" height="40" fill="green"/></svg>
       """
     Then the pictures in reply 2 are 64 by 40
     And the page has not reloaded
+    And there should be no page errors
 
   # A FETCH THAT FAILS IS NOT THE LAST WORD while the file is still there: a
   # file caught half written, or holding bytes that are not a picture, is the
