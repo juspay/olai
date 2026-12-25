@@ -12,12 +12,10 @@
  */
 import { attr } from "./selectors.ts";
 
-/** `selector` whose `attribute` is `address` at a revision — `address` being
- *  a file's bare media address, as a feature or `mediaHref` spells it. */
-export const atRevision = (selector: string, attribute: string, address: string): string =>
-  `${selector}${attr(attribute, `${address}?rev=`, "^=")}`;
+/** A `src` that is `address` at a revision — `address` being a file's bare
+ *  media address, as a feature or `mediaHref` spells it. */
+export const atRevision = (address: string): string => attr("src", `${address}?rev=`, "^=");
 
-/** …and `selector` whose `attribute` is `address` itself, with nothing after
- *  it: what the page asks for a file the directory does not hold. */
-export const bareAddress = (selector: string, attribute: string, address: string): string =>
-  `${selector}${attr(attribute, address)}`;
+/** …and a `src` that is `address` itself, with nothing after it: what the
+ *  page asks for a file the directory does not hold. */
+export const bareAddress = (address: string): string => attr("src", address);

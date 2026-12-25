@@ -1046,8 +1046,8 @@ interface ReplyPicture {
 const picturesOf = async (world: OlaiWorld, reply: number): Promise<ReadonlyArray<ReplyPicture> | undefined> => {
   const replies = world.chat(CHAT_SAID);
   if (await replies.count() < reply) return undefined;
-  return replies.nth(reply - 1).evaluate((said, box) =>
-    [...said.querySelectorAll(`img, [data-testid="${box}"]`)].map((element) => {
+  return replies.nth(reply - 1).evaluate((said, places) =>
+    [...said.querySelectorAll(places)].map((element) => {
       const image = element instanceof HTMLImageElement ? element : null;
       return {
         box: image === null,
@@ -1058,7 +1058,7 @@ const picturesOf = async (world: OlaiWorld, reply: number): Promise<ReadonlyArra
         height: image?.naturalHeight ?? 0,
         shown: Math.round(element.getBoundingClientRect().width),
       };
-    }), MARKDOWN.undrawnPicture);
+    }), `img, ${attr("data-testid", MARKDOWN.undrawnPicture)}`);
 };
 
 /** What a reply draws, in the words a failure needs: each place, in order. */
@@ -1069,35 +1069,39 @@ const sayPictures = (seen: ReadonlyArray<ReplyPicture> | undefined): string =>
       ? "no pictures"
       : seen.map((one) => one.box
         ? `the could-not-be-drawn box for ${one.written}`
-        : `a picture of ${one.written} at ${one.src}, ${one.complete ? `${one.width} by ${one.height}` : "not loaded"}`).join("; ");
+        : `a picture of ${one.written} at ${one.src}, ${one.complete ? `${one.width} by ${one.height}` : "not loaded"}, drawn ${one.shown} pixels wide`).join("; ");
 
-/** BOTH PICTURES of a reply drawn at one size — the `embed` verb's two
- *  spellings of one file, each decoded at what the file now holds. */
+/** BOTH PLACES a reply draws a picture — the `embed` verb's two spellings of
+ *  one file — come to be what `each` asks, or the failure says what they are. */
+const bothPictures = async (
+  world: OlaiWorld,
+  reply: number,
+  words: string,
+  each: (one: ReplyPicture) => boolean,
+): Promise<void> => {
+  let seen: ReadonlyArray<ReplyPicture> | undefined;
+  await world.waitUntil(async () => {
+    seen = await picturesOf(world, reply);
+    return seen !== undefined && seen.length === 2 && seen.every(each);
+  }, `both pictures in reply ${reply} ${words}`).catch((error: unknown) => {
+    throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)}`);
+  });
+};
+
+/** Each decoded at what the file now holds. */
 Then(
   "the pictures in reply {int} are {int} by {int}",
   async function (this: OlaiWorld, reply: number, width: number, height: number) {
-    let seen: ReadonlyArray<ReplyPicture> | undefined;
-    await this.waitUntil(async () => {
-      seen = await picturesOf(this, reply);
-      return seen !== undefined && seen.length === 2
-        && seen.every((one) => !one.box && one.complete && one.width === width && one.height === height);
-    }, `both pictures in reply ${reply} to be drawn at ${width} by ${height}`).catch((error: unknown) => {
-      throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)}`);
-    });
+    await bothPictures(this, reply, `to be drawn at ${width} by ${height}`,
+      (one) => !one.box && one.complete && one.width === width && one.height === height);
   },
 );
 
-/** …and drawn at the WIDTH the answer asked for, whatever the file's own. */
+/** …at the WIDTH the answer asked for, whatever the file's own. */
 Then(
   "the pictures in reply {int} are drawn {int} pixels wide",
   async function (this: OlaiWorld, reply: number, width: number) {
-    let seen: ReadonlyArray<ReplyPicture> | undefined;
-    await this.waitUntil(async () => {
-      seen = await picturesOf(this, reply);
-      return seen !== undefined && seen.length === 2 && seen.every((one) => !one.box && one.shown === width);
-    }, `both pictures in reply ${reply} to be drawn ${width} pixels wide`).catch((error: unknown) => {
-      throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)} (${seen?.map((one) => one.shown).join(", ")} pixels wide)`);
-    });
+    await bothPictures(this, reply, `to be drawn ${width} pixels wide`, (one) => !one.box && one.shown === width);
   },
 );
 
@@ -1105,13 +1109,7 @@ Then(
 Then(
   "reply {int} says both its pictures could not be drawn",
   async function (this: OlaiWorld, reply: number) {
-    let seen: ReadonlyArray<ReplyPicture> | undefined;
-    await this.waitUntil(async () => {
-      seen = await picturesOf(this, reply);
-      return seen !== undefined && seen.length === 2 && seen.every((one) => one.box);
-    }, `both pictures in reply ${reply} to say they could not be drawn`).catch((error: unknown) => {
-      throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)}`);
-    });
+    await bothPictures(this, reply, "to say they could not be drawn", (one) => one.box);
   },
 );
 

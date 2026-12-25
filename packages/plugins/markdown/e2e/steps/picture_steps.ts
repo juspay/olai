@@ -25,21 +25,32 @@ Given(
   },
 );
 
+/** The note under one row, on the page in front. */
+const noteOf = (world: OlaiWorld, id: string): Locator =>
+  world.frontLane().locator(`${NODE}${attr("data-node-id", id)} ${DESC}`).first();
+
 /** Hold every fetch of one served file back with a 404, as a file that went
  *  between the page being drawn and its picture being asked for would. */
 When("the picture {string} cannot be fetched", async function (this: OlaiWorld, file: string) {
   await this.page.route((url) => url.pathname === `/media/${file}`, (route) => route.fulfill({ status: 404 }));
 });
 
+/** A PICTURE UNDER `scope`, found by the address it was fetched from, and
+ *  decoded — not merely present: an `<img>` whose fetch 404'd is on screen
+ *  too, and reports a natural width of zero. */
+export const decodedIn = async (world: OlaiWorld, scope: Locator, selector: string, src: string): Promise<void> => {
+  const picture = scope.locator(selector).first();
+  await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await world.waitUntil(
+    async () => await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
+    `${src} to be decoded by the browser`,
+  );
+};
+
 Then(
   "the picture {string} is drawn in the note of {string}",
   async function (this: OlaiWorld, src: string, id: string) {
-    const picture = this.frontLane().locator(`${NODE}${attr("data-node-id", id)} ${DESC}`).locator(atRevision("img", "src", src)).first();
-    await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await this.waitUntil(
-      async () => await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
-      `${src} to be decoded in the note of ${id}`,
-    );
+    await decodedIn(this, noteOf(this, id), `img${atRevision(src)}`, src);
   },
 );
 
@@ -49,7 +60,7 @@ Then(
   "the picture {string} has a box no wider than the document",
   async function (this: OlaiWorld, src: string) {
     const body = this.documentBody();
-    const picture = body.locator(atRevision("img", "src", src)).first();
+    const picture = body.locator(`img${atRevision(src)}`).first();
     await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(
       async () => await picture.evaluate((node) => (node as HTMLImageElement).complete),
@@ -74,14 +85,19 @@ Then("requesting {string} answers it sandboxed", async function (this: OlaiWorld
   assert.strictEqual(headers["x-content-type-options"], "nosniff");
 });
 
-/** The box where a picture would have been, naming what the markdown wrote. */
+/** The box where a picture would have been under `scope`, naming what the
+ *  markdown wrote, with no picture of that address left standing beside it. */
+const saysUndrawn = async (scope: Locator, written: string): Promise<void> => {
+  const said = scope.locator(`${attr("data-testid", TESTID.undrawnPicture)}${attr("data-src", written)}`).first();
+  await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual((await said.textContent())?.trim(), `this picture could not be drawn: ${written}`);
+  assert.strictEqual(await scope.locator(`img${attr("data-src", written)}`).count(), 0);
+};
+
 Then(
   "the document says the picture {string} could not be drawn",
   async function (this: OlaiWorld, written: string) {
-    const said = this.documentBody().locator(`${attr("data-testid", TESTID.undrawnPicture)}${attr("data-src", written)}`).first();
-    await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    assert.strictEqual((await said.textContent())?.trim(), `this picture could not be drawn: ${written}`);
-    assert.strictEqual(await this.documentBody().locator(`img${attr("data-src", written)}`).count(), 0);
+    await saysUndrawn(this.documentBody(), written);
   },
 );
 
@@ -96,10 +112,6 @@ Then("the only page error is the browser saying the picture was not found", func
 });
 
 // ── a picture that follows its file ─────────────────────────────────────
-
-/** The note under one row, on the page in front. */
-const noteOf = (world: OlaiWorld, id: string): Locator =>
-  world.frontLane().locator(`${NODE}${attr("data-node-id", id)} ${DESC}`).first();
 
 /** ONE PICTURE, found by the address the markdown WROTE — the one attribute a
  *  drawn picture keeps whatever address it is fetched from — and decoded at
@@ -142,16 +154,10 @@ Then(
   },
 );
 
-/** The box in a row's note, naming what the markdown wrote, with no picture
- *  of that address left standing beside it. */
 Then(
   "the note of {string} says the picture {string} could not be drawn",
   async function (this: OlaiWorld, id: string, written: string) {
-    const note = noteOf(this, id);
-    const said = note.locator(`${attr("data-testid", TESTID.undrawnPicture)}${attr("data-src", written)}`).first();
-    await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    assert.strictEqual((await said.textContent())?.trim(), `this picture could not be drawn: ${written}`);
-    assert.strictEqual(await note.locator(`img${attr("data-src", written)}`).count(), 0);
+    await saysUndrawn(noteOf(this, id), written);
   },
 );
 

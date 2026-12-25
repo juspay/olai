@@ -40,6 +40,7 @@ import {
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { atRevision, bareAddress } from "@olai/tests/harness/pointing.ts";
+import { decodedIn } from "./picture_steps.ts";
 
 // ── documents in the file tree ─────────────────────────────────────────
 
@@ -348,24 +349,12 @@ Then("the page requested nothing off this server", function (this: OlaiWorld) {
   );
 });
 
-/** A picture of the document, found by the address it was fetched from, and
- *  decoded — not merely present: an `<img>` whose fetch 404'd is on screen
- *  too, and reports a natural width of zero. */
-const decodedIn = async (world: OlaiWorld, selector: string, src: string): Promise<void> => {
-  const picture = (await body(world)).locator(selector).first();
-  await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await world.waitUntil(
-    async () =>
-      await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
-    `${src} to be decoded by the browser`,
-  );
-};
-
-/** A file the directory holds: fetched at its revision. */
+/** A picture of the document, decoded: a file the directory holds is fetched
+ *  at its revision. */
 Then(
   "the picture {string} is drawn in the document",
   async function (this: OlaiWorld, src: string) {
-    await decodedIn(this, atRevision("img", "src", src), src);
+    await decodedIn(this, await body(this), `img${atRevision(src)}`, src);
   },
 );
 
@@ -373,7 +362,7 @@ Then(
 Then(
   "the picture {string} is drawn in the document from its bare address",
   async function (this: OlaiWorld, src: string) {
-    await decodedIn(this, bareAddress("img", "src", src), src);
+    await decodedIn(this, await body(this), `img${bareAddress(src)}`, src);
   },
 );
 
