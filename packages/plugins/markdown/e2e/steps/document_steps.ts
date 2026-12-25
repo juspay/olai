@@ -39,7 +39,7 @@ import {
   documentReferrerRow,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
-import { pointingAt } from "@olai/tests/harness/pointing.ts";
+import { atRevision, bareAddress } from "@olai/tests/harness/pointing.ts";
 
 // ── documents in the file tree ─────────────────────────────────────────
 
@@ -347,18 +347,33 @@ Then("the page requested nothing off this server", function (this: OlaiWorld) {
     `the page fetched ${elsewhere.length} thing(s) from elsewhere:\n  ${elsewhere.join("\n  ")}`,
   );
 });
+
+/** A picture of the document, found by the address it was fetched from, and
+ *  decoded — not merely present: an `<img>` whose fetch 404'd is on screen
+ *  too, and reports a natural width of zero. */
+const decodedIn = async (world: OlaiWorld, selector: string, src: string): Promise<void> => {
+  const picture = (await body(world)).locator(selector).first();
+  await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await world.waitUntil(
+    async () =>
+      await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
+    `${src} to be decoded by the browser`,
+  );
+};
+
+/** A file the directory holds: fetched at its revision. */
 Then(
   "the picture {string} is drawn in the document",
   async function (this: OlaiWorld, src: string) {
-    const picture = (await body(this)).locator(pointingAt("img", "src", src)).first();
-    await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    // Decoded, not merely present: an `<img>` whose fetch 404'd is on screen
-    // too, and reports a natural width of zero.
-    await this.waitUntil(
-      async () =>
-        await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
-      `${src} to be decoded by the browser`,
-    );
+    await decodedIn(this, atRevision("img", "src", src), src);
+  },
+);
+
+/** …and one it does not hold, under a dot-directory: fetched bare. */
+Then(
+  "the picture {string} is drawn in the document from its bare address",
+  async function (this: OlaiWorld, src: string) {
+    await decodedIn(this, bareAddress("img", "src", src), src);
   },
 );
 

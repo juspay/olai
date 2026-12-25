@@ -30,7 +30,6 @@ import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { mediaHref } from "@olai/surface";
 
 import { attr } from "@olai/tests/harness/selectors.ts";
-import { pointingAt } from "@olai/tests/harness/pointing.ts";
 import {
   DOCUMENT_EDIT,
   DOCUMENT_PAGE,
@@ -153,8 +152,10 @@ Then("the csv page says nothing was left out", async function (this: OlaiWorld) 
  *
  * The address the app MINTED, compared against the one `@olai/surface` spells:
  * the same bijection the server reads at the other end, rather than a
- * `/media/…` string written out over here, and at any revision — the harness's
- * `pointingAt`, which every row that finds an element by its file asks.
+ * `/media/…` string written out over here. THE QUERY IS CUT, because the
+ * revision rides there so a file replaced on disk is re-fetched
+ * (`@olai/web`'s `document/pointed.ts`) and what a step about the file is
+ * asking is which file.
  */
 const pointedAt = async (
   world: OlaiWorld,
@@ -164,10 +165,12 @@ const pointedAt = async (
 ): Promise<void> => {
   const element = world.frontLane().locator(selector);
   await element.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  const at = await element.getAttribute(attribute);
+  assert.ok(at !== null, `the element has no ${attribute}`);
   assert.strictEqual(
-    await world.frontLane().locator(pointingAt(selector, attribute, mediaHref(file))).count(),
-    1,
-    `the element points at ${String(await element.getAttribute(attribute))}, not at the file the page is for`,
+    at.split("?")[0],
+    mediaHref(file),
+    `the element points at the file the page is for`,
   );
 };
 

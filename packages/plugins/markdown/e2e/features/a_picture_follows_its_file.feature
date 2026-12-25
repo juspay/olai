@@ -156,6 +156,7 @@ Feature: A picture in a document or a note shows its file as it is now
       """
     When I open the document "pictured.md"
     Then the document draws the picture ".kept/pic.svg" at 30 by 20
+    And the picture "/media/.kept/pic.svg" is drawn in the document from its bare address
     And there should be no page errors
 
   # The same for a picture embedded by name: a revision whose bytes could not
