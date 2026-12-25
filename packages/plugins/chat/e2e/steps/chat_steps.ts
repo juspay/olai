@@ -41,6 +41,7 @@ import { keysSettled } from "@olai/tests/harness/settling.ts";
 import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts";
 import { saysThat } from "@olai/tests/harness/said.ts";
 import { answered } from "@olai/tests/harness/shortlist.ts";
+import { TESTID as MARKDOWN } from "@olai/markdown-ui/testids.ts";
 
 Given("the harness keeps distinct sessions on disk", function (this: OlaiWorld) {
   fs.mkdirSync(path.join(this.scratch(), SESSION_STORE_MARKER), { recursive: true });
@@ -1017,6 +1018,82 @@ Then(
       `the agent to mention "${text}"`,
     ).catch(async (error: unknown) => {
       throw new Error(`${String(error)}; the chat ends: ${(await transcriptText(this)).slice(-300)}`);
+    });
+  },
+);
+
+// ── the pictures an answer draws ───────────────────────────────────────
+
+/** One place a reply draws a picture: the picture, or the box that says it
+ *  could not be drawn, with the address it was written with and, for a
+ *  picture, what the browser decoded. */
+interface ReplyPicture {
+  readonly box: boolean;
+  readonly written: string | null;
+  readonly src: string | null;
+  readonly complete: boolean;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** EVERY PICTURE OF ONE REPLY, by its position in the conversation (1 is the
+ *  first answer), in the order the reply draws them — or `undefined` while
+ *  the conversation does not hold that many answers yet. Read inside the
+ *  reply's own element, so a picture in another answer, or in the page beside
+ *  the chat, is never counted. */
+const picturesOf = async (world: OlaiWorld, reply: number): Promise<ReadonlyArray<ReplyPicture> | undefined> => {
+  const replies = world.chat(CHAT_SAID);
+  if (await replies.count() < reply) return undefined;
+  return replies.nth(reply - 1).evaluate((said, box) =>
+    [...said.querySelectorAll(`img, [data-testid="${box}"]`)].map((element) => {
+      const image = element instanceof HTMLImageElement ? element : null;
+      return {
+        box: image === null,
+        written: element.getAttribute("data-src"),
+        src: image?.getAttribute("src") ?? null,
+        complete: image?.complete ?? false,
+        width: image?.naturalWidth ?? 0,
+        height: image?.naturalHeight ?? 0,
+      };
+    }), MARKDOWN.undrawnPicture);
+};
+
+/** What a reply draws, in the words a failure needs: each place, in order. */
+const sayPictures = (seen: ReadonlyArray<ReplyPicture> | undefined): string =>
+  seen === undefined
+    ? "no such reply yet"
+    : seen.length === 0
+      ? "no pictures"
+      : seen.map((one) => one.box
+        ? `the could-not-be-drawn box for ${one.written}`
+        : `a picture of ${one.written} at ${one.src}, ${one.complete ? `${one.width} by ${one.height}` : "not loaded"}`).join("; ");
+
+/** BOTH PICTURES of a reply drawn at one size — the `embed` verb's two
+ *  spellings of one file, each decoded at what the file now holds. */
+Then(
+  "the pictures in reply {int} are {int} by {int}",
+  async function (this: OlaiWorld, reply: number, width: number, height: number) {
+    let seen: ReadonlyArray<ReplyPicture> | undefined;
+    await this.waitUntil(async () => {
+      seen = await picturesOf(this, reply);
+      return seen !== undefined && seen.length === 2
+        && seen.every((one) => !one.box && one.complete && one.width === width && one.height === height);
+    }, `both pictures in reply ${reply} to be drawn at ${width} by ${height}`).catch((error: unknown) => {
+      throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)}`);
+    });
+  },
+);
+
+/** …and BOTH OF THEM the box, with no picture left standing in the reply. */
+Then(
+  "reply {int} says both its pictures could not be drawn",
+  async function (this: OlaiWorld, reply: number) {
+    let seen: ReadonlyArray<ReplyPicture> | undefined;
+    await this.waitUntil(async () => {
+      seen = await picturesOf(this, reply);
+      return seen !== undefined && seen.length === 2 && seen.every((one) => one.box);
+    }, `both pictures in reply ${reply} to say they could not be drawn`).catch((error: unknown) => {
+      throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)}`);
     });
   },
 );

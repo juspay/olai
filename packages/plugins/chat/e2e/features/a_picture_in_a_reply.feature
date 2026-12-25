@@ -1,0 +1,61 @@
+@scratch:good
+Feature: A picture in a chat reply shows its file as it is now
+  An agent draws a picture of the vault in its answer the two ways a vault's
+  markdown can: `![[live.svg]]`, found by name, and `![](art/live.svg)`, by
+  path. Either way the picture is the FILE, not the moment the answer was
+  written: rewrite the file and every answer that draws it — an old one as
+  much as the newest — shows the new picture, as the pane showing the file
+  does. Take the file away and both say it could not be drawn; put it back
+  and both are the picture again. None of it needs a reload.
+
+  Scenario: A rewritten picture is redrawn in every reply that draws it
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16" fill="red"/></svg>
+      """
+    And the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    # THE PICTURE ON THE LEFT, the conversation about it on the right.
+    And I open the address "/s/art%2Flive.svg/chat%2Fnotes%2Fplan.md?f=1"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And pane 0 is showing "/art/live.svg"
+    And the chat page conversation is ready
+    And I mark the page
+    # REPLY 1 IS THE CONVERSATION'S OWN HISTORY, which the tied chat opens
+    # with; the answers this scenario asks for are replies 2 and 3.
+    When I ask the agent "embed art/live.svg"
+    Then the pictures in reply 2 are 24 by 16
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="blue"/></svg>
+      """
+    And I ask the agent "embed art/live.svg"
+    Then the pictures in reply 3 are 48 by 32
+    # THE OLD ANSWER TOO: it drew the file, and the file is this now.
+    And the pictures in reply 2 are 48 by 32
+    And pane 0 is showing "/art/live.svg"
+    And the picture's natural size is 48 by 32
+    And the page has not reloaded
+    And there should be no page errors
+
+  Scenario: A picture whose file goes says so, and is drawn again when it comes back
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="blue"/></svg>
+      """
+    And the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    And I mark the page
+    When I ask the agent "embed art/live.svg"
+    Then the pictures in reply 2 are 48 by 32
+    When I remove the served file "art/live.svg"
+    Then reply 2 says both its pictures could not be drawn
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><rect width="64" height="40" fill="green"/></svg>
+      """
+    Then the pictures in reply 2 are 64 by 40
+    And the page has not reloaded

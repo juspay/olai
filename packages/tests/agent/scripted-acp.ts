@@ -23,6 +23,8 @@ import { nativeActivity } from "./native-activity.ts"
  *   links        write two LINKS in prose — a relative `.md` path and an
  *                address of this app — which is what an agent asked about a
  *                vault does unprompted, and what used to reload the whole app
+ *   embed <path> draw that served picture BOTH ways a vault's markdown can:
+ *                `![[<file name>]]` on one line and `![](<path>)` on the next
  *   done <id>    call `outlines_done` on that node, then say so
  *   add <title>  call `outlines_add` under the first outline's first root
  *   passage <file> from <old> to <new>   change ONE PASSAGE of a document
@@ -3754,6 +3756,16 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // a file the answer was never written in.
   if (verb === "wikilinks") {
     say("the note is [[cabinets|the cabinets by name]] and nothing is [[nowhere]].\n")
+    respond(id, { stopReason: "end_turn" })
+    return
+  }
+
+  // …and a PICTURE, both spellings at once: the embed is found by its file
+  // name across the directory, the standard picture by its path from the root
+  // (an answer is written in no file). Two lines, so each is its own picture
+  // and neither is drawn as the other's alt text.
+  if (verb === "embed") {
+    say(`![[${basename(argument)}]]\n\n![](${argument})\n`)
     respond(id, { stopReason: "end_turn" })
     return
   }
