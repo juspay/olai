@@ -157,3 +157,31 @@ Feature: A picture in a document or a note shows its file as it is now
     When I open the document "pictured.md"
     Then the document draws the picture ".kept/pic.svg" at 30 by 20
     And there should be no page errors
+
+  # The same for a picture embedded by name: a revision whose bytes could not
+  # be drawn is the box, and the next revision is the picture again.
+  Scenario: An embedded picture whose bytes could not be drawn is drawn again at the file's next revision
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16" fill="red"/></svg>
+      """
+    And I rewrite "pictured.md" as:
+      """
+      # Pictured
+
+      ![[live.svg]]
+      """
+    When I open the document "pictured.md"
+    And I mark the page
+    Then the document draws the picture "live.svg" at 24 by 16
+    When I rewrite "art/live.svg" as:
+      """
+      this is not a picture
+      """
+    Then the document says the picture "live.svg" could not be drawn
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><rect width="64" height="40" fill="green"/></svg>
+      """
+    Then the document draws the picture "live.svg" at 64 by 40
+    And the page has not reloaded

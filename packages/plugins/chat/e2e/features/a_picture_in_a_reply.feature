@@ -104,3 +104,32 @@ Feature: A picture in a chat reply shows its file as it is now
       """
     Then the pictures in reply 2 are 64 by 40
     And the page has not reloaded
+
+  # A FETCH THAT FAILS IS NOT THE LAST WORD while the file is still there: a
+  # file caught half written, or holding bytes that are not a picture, is the
+  # box until its next revision, and then the picture again — whichever way
+  # it was written.
+  Scenario: A picture whose bytes could not be drawn is drawn again at the file's next revision
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="blue"/></svg>
+      """
+    And the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    And I mark the page
+    When I ask the agent "embed art/live.svg"
+    Then the pictures in reply 2 are 48 by 32
+    When I rewrite "art/live.svg" as:
+      """
+      this is not a picture
+      """
+    Then reply 2 says both its pictures could not be drawn
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><rect width="64" height="40" fill="green"/></svg>
+      """
+    Then the pictures in reply 2 are 64 by 40
+    And the page has not reloaded
