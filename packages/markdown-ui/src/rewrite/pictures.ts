@@ -26,6 +26,7 @@
  */
 import { type Claims, pictureOf } from "@olai/format"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
+import { mediaHref } from "@olai/surface"
 import type { Element } from "hast"
 
 import { BLOCK_ATTRIBUTE } from "./blocks.ts"
@@ -55,6 +56,36 @@ export const WRITTEN_SRC = "data-src"
  *  things' (the written address above, and the faces a fence or a pane draw). */
 export const PICTURE_FILE = "data-picture-file"
 
+/** The address a picture LAST HAD, on the box it became — what tells a box
+ *  whose file left (it had a revision) from one whose fetch failed (it never
+ *  did), and what {@link plainAddress} compares against. */
+export const PICTURE_LAST = "data-picture-last"
+
+/**
+ * WHERE A PLAIN PICTURE IS FETCHED FROM NOW — `![](…)`'s, by path — or
+ * `undefined` for the box: from the file it draws, the revision the directory
+ * holds it at, and the address it last had (`null` for one that never had
+ * one).
+ *
+ *   - The file has a revision: the picture, at that revision.
+ *   - It has none, and the address it last had carried one: the file LEFT, so
+ *     the box — and no fetch, which could only answer 404.
+ *   - It has none and never had one: the bare address, as it always was. That
+ *     is a file the directory does not hold — under a dot-directory, which the
+ *     directory does not enter and the route still answers, or not there at
+ *     all — and the fetch is the only answer there is; a failed one is the box
+ *     ({@link unfetched}).
+ *
+ * The page redraws a picture only when this differs from the address it last
+ * had, so a box whose fetch failed is tried again when its file's revision
+ * arrives or moves, and not because some other file moved.
+ */
+export const plainAddress = (file: string, revision: number | undefined, last: string | null): string | undefined => {
+  if (revision !== undefined) return mediaHref(file, revision)
+  const bare = mediaHref(file)
+  return last === null || last === bare ? bare : undefined
+}
+
 /**
  * The box an undrawn picture is, as attributes and words — one shape for the
  * tree (here, and `../wikilinks.ts`'s embed) and for the page, which draws it
@@ -77,18 +108,49 @@ export const undrawn = (src: string): { readonly attributes: Readonly<Record<str
 })
 
 /**
- * A PICTURE WHOSE FILE DID NOT ARRIVE says so where it would have been, as
- * {@link undrawn} — named by the address it was written with. Whether a file
- * is there is only known when its fetch fails, so this is decided on the page,
- * and a redraw of the block is what tries again.
+ * THE BOX A DRAWN PICTURE BECOMES ON THE PAGE — its fetch failed, or its file
+ * left — as {@link undrawn}, named by the address it was written with.
+ *
+ * It keeps everything the picture carried but its address, which it keeps as
+ * {@link PICTURE_LAST}: the file it draws, its words and its size, and an
+ * embed's marks. So the box is found by its file, and drawn again as written
+ * ({@link pictureFrom}) when that file comes back.
+ */
+export const boxFor = (picture: HTMLImageElement, written: string): HTMLSpanElement => {
+  const box = undrawn(written)
+  const said = picture.ownerDocument.createElement("span")
+  for (const { name, value } of picture.attributes) {
+    said.setAttribute(name === "src" ? PICTURE_LAST : name, value)
+  }
+  for (const [name, value] of Object.entries(box.attributes)) said.setAttribute(name, value)
+  said.textContent = box.text
+  return said
+}
+
+/** …and THE PICTURE A BOX IS AGAIN, fetched from `src`: everything the box
+ *  kept of it, without what made it the box. */
+export const pictureFrom = (box: HTMLElement, src: string): HTMLImageElement => {
+  const picture = box.ownerDocument.createElement("img")
+  for (const { name, value } of box.attributes) {
+    if (name !== "class" && name !== "data-testid" && name !== PICTURE_LAST) picture.setAttribute(name, value)
+  }
+  picture.setAttribute("src", src)
+  return picture
+}
+
+/**
+ * A PICTURE WHOSE FILE DID NOT ARRIVE says so where it would have been
+ * ({@link boxFor}). Whether a file is there is only known when its fetch
+ * fails, so this is decided on the page. What tries again is the file: a
+ * plain picture's box is drawn as the picture when its file's revision arrives
+ * or moves (`../Markdown.tsx`, {@link plainAddress}), and a wikilink embed's
+ * when the directory moves (`../wikilinks.ts`'s `applyWikilink`).
  *
  * A listener every block root carries (`../root.ts`), in the capture phase,
  * because `error` does not bubble; it goes with that element. It covers the
  * pictures that block's own HTML drew, and only those: a picture under a
  * fence's face (the placeholder `./blocks.ts` makes) is the face's, whatever
- * it carries, and a block drawn inside that face hears its own. A wikilink
- * embed keeps its marks, so the directory moving redraws it as a picture
- * again (`../wikilinks.ts`'s `applyWikilink`).
+ * it carries, and a block drawn inside that face hears its own.
  */
 export const unfetched = (event: Event): void => {
   const block = event.currentTarget
@@ -97,12 +159,7 @@ export const unfetched = (event: Event): void => {
   const src = picture.getAttribute(WRITTEN_SRC)
   const face = picture.closest(`[${BLOCK_ATTRIBUTE}]`)
   if (src === null || (face !== null && block.contains(face))) return
-  const box = undrawn(src)
-  const said = document.createElement("span")
-  for (const [name, value] of Object.entries(box.attributes)) said.setAttribute(name, value)
-  for (const { name, value } of picture.attributes) if (name.startsWith("data-wikilink")) said.setAttribute(name, value)
-  said.textContent = box.text
-  picture.replaceWith(said)
+  picture.replaceWith(boxFor(picture, src))
 }
 
 /** How many pictures this rendered block has drawn so far — the walk's own

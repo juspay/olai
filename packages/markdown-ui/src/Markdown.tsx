@@ -52,7 +52,7 @@ import { busyMark, waitingMark } from "./waiting.ts"
 import { applyLink } from "./rewrite/links.ts"
 import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
 import { EMBED_ATTRIBUTE } from "./rewrite/embeds.ts"
-import { PICTURE_FILE } from "./rewrite/pictures.ts"
+import { boxFor, PICTURE_FILE, PICTURE_LAST, pictureFrom, plainAddress, WRITTEN_SRC } from "./rewrite/pictures.ts"
 import { blockRoot } from "./root.ts"
 import { applyWikilink } from "./wikilinks.ts"
 import { ASKED_NOTHING, madeAsking, type AskTable } from "./table.ts"
@@ -263,15 +263,35 @@ export function Markdown(props: {
       return new Map(pictured().map(([, file]) => [file, revision?.(file)] as const))
     },
     (revisions) => {
-      for (const picture of ownPictures(container)) {
-        const file = picture.getAttribute(PICTURE_FILE)
+      for (const drawn of ownPictures(container)) {
+        const file = drawn.getAttribute(PICTURE_FILE)
         // A file not measured yet is the next run's: the measure is what
         // wakes it.
-        if (!(picture instanceof HTMLImageElement) || file === null || !revisions.has(file)) continue
+        if (file === null || !revisions.has(file)) continue
         const revision = revisions.get(file)
-        if (revision === undefined && picture.hasAttribute("src")) continue
-        const href = mediaHref(file, revision)
-        if (picture.getAttribute("src") !== href) picture.setAttribute("src", href)
+        const picture = drawn instanceof HTMLImageElement ? drawn : undefined
+        // AN EMBED'S picture-or-box is the name index's (./wikilinks.ts's
+        // `applyWikilink`), which draws the box when its file leaves; only its
+        // address is written here.
+        if (drawn.hasAttribute("data-wikilink")) {
+          const href = mediaHref(file, revision)
+          if (picture !== undefined && (revision !== undefined || !picture.hasAttribute("src"))
+            && picture.getAttribute("src") !== href) picture.setAttribute("src", href)
+          continue
+        }
+        // A PLAIN PICTURE appears and disappears with its file
+        // (./rewrite/pictures.ts's `plainAddress`), and is redrawn only when
+        // the address it should have is not the one it last had.
+        const last = picture === undefined ? drawn.getAttribute(PICTURE_LAST) : picture.getAttribute("src")
+        const want = plainAddress(file, revision, last)
+        if (want === last) continue
+        if (want === undefined) {
+          if (picture !== undefined) picture.replaceWith(boxFor(picture, picture.getAttribute(WRITTEN_SRC) ?? ""))
+        } else if (picture === undefined) {
+          drawn.replaceWith(pictureFrom(drawn, want))
+        } else {
+          picture.setAttribute("src", want)
+        }
       }
     },
   )
