@@ -53,7 +53,7 @@ test("a picture drawn back from its box is the picture it was, at its new addres
     ["data-wikilink", "live.svg"],
     ["src", mediaHref(FILE, 4)],
   ]
-  const box = boxAttributes(picture, "art/live.svg")
+  const box = boxAttributes(picture)
   expect(box[PICTURE_LAST]).toBe(mediaHref(FILE, 4))
   expect(box).not.toHaveProperty("src")
   expect(pictureAttributes(Object.entries(box), mediaHref(FILE, 9)))

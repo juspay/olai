@@ -120,18 +120,18 @@ export const undrawn = (src: string): { readonly attributes: Readonly<Record<str
 
 /**
  * THE BOX A DRAWN PICTURE BECOMES ON THE PAGE — its fetch failed, or its file
- * left — as {@link undrawn}, named by the address it was written with, as
- * attributes.
+ * left — as {@link undrawn}, named by the address it was written with
+ * ({@link WRITTEN_SRC}, which every drawn picture carries), as attributes.
  *
  * It keeps everything the picture carried but its address, which it keeps as
  * {@link PICTURE_LAST}: the file it draws, its words and its size, and an
  * embed's marks. So the box is found by its file, and drawn again as written
  * ({@link pictureAttributes}) when that file comes back.
  */
-export const boxAttributes = (picture: Iterable<readonly [string, string]>, written: string): Record<string, string> => {
+export const boxAttributes = (picture: Iterable<readonly [string, string]>): Record<string, string> => {
   const kept: Record<string, string> = {}
   for (const [name, value] of picture) kept[name === "src" ? PICTURE_LAST : name] = value
-  return { ...kept, ...undrawn(written).attributes }
+  return { ...kept, ...undrawn(kept[WRITTEN_SRC] ?? "").attributes }
 }
 
 /** WHAT THE BOX ADDS to a picture, read off the two things that make it so: the
@@ -152,18 +152,50 @@ const attributesOf = (element: HTMLElement): ReadonlyArray<readonly [string, str
   [...element.attributes].map(({ name, value }) => [name, value] as const)
 
 /** {@link boxAttributes} on the page: the box standing in for `picture`. */
-export const boxFor = (picture: HTMLImageElement, written: string): HTMLSpanElement => {
+const boxFor = (picture: HTMLImageElement): HTMLSpanElement => {
   const said = picture.ownerDocument.createElement("span")
-  for (const [name, value] of Object.entries(boxAttributes(attributesOf(picture), written))) said.setAttribute(name, value)
-  said.textContent = undrawn(written).text
+  for (const [name, value] of Object.entries(boxAttributes(attributesOf(picture)))) said.setAttribute(name, value)
+  said.textContent = undrawn(picture.getAttribute(WRITTEN_SRC) ?? "").text
   return said
 }
 
 /** {@link pictureAttributes} on the page: the picture standing in for `box`. */
-export const pictureFrom = (box: HTMLElement, src: string): HTMLImageElement => {
+const pictureFrom = (box: HTMLElement, src: string): HTMLImageElement => {
   const picture = box.ownerDocument.createElement("img")
   for (const [name, value] of Object.entries(pictureAttributes(attributesOf(box), src))) picture.setAttribute(name, value)
   return picture
+}
+
+/**
+ * ONE DRAWN PICTURE, OR THE BOX IT BECAME, brought in step with the file it
+ * draws ({@link PICTURE_FILE}) at `revision` — the same decision for either
+ * spelling ({@link pictureAddress}), and a redraw only when the address it
+ * should have is not the one it last had. When the file left, what stands
+ * there is the box: drawn here for a plain picture, and by the name index for
+ * an embed, which moved with the file (`../wikilinks.ts`'s `applyWikilink`).
+ * `../Markdown.tsx` decides which pictures are its block's and which revision
+ * each file is at.
+ */
+export const redrawPicture = (drawn: HTMLElement, file: string, revision: number | undefined): void => {
+  const picture = drawn instanceof HTMLImageElement ? drawn : undefined
+  const last = picture === undefined ? drawn.getAttribute(PICTURE_LAST) : picture.getAttribute("src")
+  const want = pictureAddress(file, revision, last)
+  if (want === last) return
+  if (want === undefined) {
+    if (picture !== undefined && !picture.hasAttribute("data-wikilink")) picture.replaceWith(boxFor(picture))
+  } else if (picture === undefined) {
+    drawn.replaceWith(pictureFrom(drawn, want))
+  } else {
+    picture.setAttribute("src", want)
+  }
+}
+
+/** WHETHER `block`'S OWN HTML DREW `picture`: a picture under a fence's face
+ *  (the placeholder `./blocks.ts` makes) is the face's, whatever it carries,
+ *  and a block drawn inside that face answers for its own. */
+export const blockDrew = (block: HTMLElement, picture: HTMLElement): boolean => {
+  const face = picture.closest(`[${BLOCK_ATTRIBUTE}]`)
+  return face === null || !block.contains(face)
 }
 
 /**
@@ -171,22 +203,17 @@ export const pictureFrom = (box: HTMLElement, src: string): HTMLImageElement => 
  * ({@link boxFor}). Whether a file is there is only known when its fetch
  * fails, so this is decided on the page. What tries again is the file: the box
  * is drawn as the picture when its file's revision arrives or moves
- * (`../Markdown.tsx`, {@link pictureAddress}), whichever way it was written.
+ * ({@link redrawPicture}), whichever way it was written.
  *
  * A listener every block root carries (`../root.ts`), in the capture phase,
  * because `error` does not bubble; it goes with that element. It covers the
- * pictures that block's own HTML drew, and only those: a picture under a
- * fence's face (the placeholder `./blocks.ts` makes) is the face's, whatever
- * it carries, and a block drawn inside that face hears its own.
+ * pictures that block's own HTML drew ({@link blockDrew}), and only those.
  */
 export const unfetched = (event: Event): void => {
   const block = event.currentTarget
   const picture = event.target
   if (!(block instanceof HTMLElement) || !(picture instanceof HTMLImageElement)) return
-  const src = picture.getAttribute(WRITTEN_SRC)
-  const face = picture.closest(`[${BLOCK_ATTRIBUTE}]`)
-  if (src === null || (face !== null && block.contains(face))) return
-  picture.replaceWith(boxFor(picture, src))
+  if (picture.hasAttribute(WRITTEN_SRC) && blockDrew(block, picture)) picture.replaceWith(boxFor(picture))
 }
 
 /** How many pictures this rendered block has drawn so far — the walk's own

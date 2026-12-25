@@ -64,11 +64,12 @@ export interface HeldFiles {
  */
 export const heldFiles = (): HeldFiles => {
   const provider = heldService<Directory>()
+  const revisionOf = (file: string): number | undefined => provider.read()?.head(() => file)()
   return {
     holdServed: provider.hold,
     servedDirectory: provider.read,
     useServed: () => () => provider.read()?.paths() ?? [],
-    useHead: (file) => () => provider.read()?.head(file)(),
-    revisionOf: (file) => provider.read()?.head(() => file)(),
+    useHead: (file) => () => revisionOf(file()),
+    revisionOf,
   }
 }
