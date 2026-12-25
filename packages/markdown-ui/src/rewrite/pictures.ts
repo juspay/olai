@@ -58,32 +58,39 @@ export const PICTURE_FILE = "data-picture-file"
 
 /** The address a picture LAST HAD, on the box it became — what tells a box
  *  whose file left (it had a revision) from one whose fetch failed (it never
- *  did), and what {@link plainAddress} compares against. */
+ *  did), and what {@link pictureAddress} compares against. */
 export const PICTURE_LAST = "data-picture-last"
 
 /**
- * WHERE A PLAIN PICTURE IS FETCHED FROM NOW — `![](…)`'s, by path — or
- * `undefined` for the box: from the file it draws, the revision the directory
- * holds it at, and the address it last had (`null` for one that never had
- * one).
+ * WHERE A DRAWN PICTURE IS FETCHED FROM NOW — either spelling, `![](…)` or
+ * `![[…]]` — or `undefined` when its file LEFT: from the file it draws, the
+ * revision the directory holds it at, and the address it last had, whether it
+ * is still the picture or the box it became (`null` for one that never had
+ * an address).
  *
  *   - The file has a revision: the picture, at that revision.
- *   - It has none, and the address it last had carried one: the file LEFT, so
- *     the box — and no fetch, which could only answer 404.
- *   - It has none and never had one: the bare address, as it always was. That
- *     is a file the directory does not hold — under a dot-directory, which the
+ *   - It has none, and the address it last had was THIS file's at a revision:
+ *     the file left. What stands there then is the box, with no fetch, which
+ *     could only answer 404 — drawn by the page for a plain picture, and by
+ *     the name index for an embed (`../wikilinks.ts`'s `applyWikilink`).
+ *   - It has none otherwise: the bare address, as it always was. That is a
+ *     file the directory does not hold — under a dot-directory, which the
  *     directory does not enter and the route still answers, or not there at
  *     all — and the fetch is the only answer there is; a failed one is the box
- *     ({@link unfetched}).
+ *     ({@link unfetched}). An embed re-aimed at such a file is the same: what
+ *     it last had was another file's.
  *
  * The page redraws a picture only when this differs from the address it last
- * had, so a box whose fetch failed is tried again when its file's revision
- * arrives or moves, and not because some other file moved.
+ * had, so a box whose fetch failed — the file not there, or caught half
+ * written — is tried again when its file's revision arrives or moves, and not
+ * because some other file moved.
  */
-export const plainAddress = (file: string, revision: number | undefined, last: string | null): string | undefined => {
+export const pictureAddress = (file: string, revision: number | undefined, last: string | null): string | undefined => {
   if (revision !== undefined) return mediaHref(file, revision)
+  // This file's address at a revision is its bare address with the revision
+  // after it (`@olai/surface`'s `mediaHref`).
   const bare = mediaHref(file)
-  return last === null || last === bare ? bare : undefined
+  return last?.startsWith(`${bare}?`) === true ? undefined : bare
 }
 
 /**
@@ -141,10 +148,9 @@ export const pictureFrom = (box: HTMLElement, src: string): HTMLImageElement => 
 /**
  * A PICTURE WHOSE FILE DID NOT ARRIVE says so where it would have been
  * ({@link boxFor}). Whether a file is there is only known when its fetch
- * fails, so this is decided on the page. What tries again is the file: a
- * plain picture's box is drawn as the picture when its file's revision arrives
- * or moves (`../Markdown.tsx`, {@link plainAddress}), and a wikilink embed's
- * when the directory moves (`../wikilinks.ts`'s `applyWikilink`).
+ * fails, so this is decided on the page. What tries again is the file: the box
+ * is drawn as the picture when its file's revision arrives or moves
+ * (`../Markdown.tsx`, {@link pictureAddress}), whichever way it was written.
  *
  * A listener every block root carries (`../root.ts`), in the capture phase,
  * because `error` does not bubble; it goes with that element. It covers the

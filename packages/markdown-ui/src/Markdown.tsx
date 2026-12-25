@@ -1,4 +1,4 @@
-import { intentOf, mediaHref } from "@olai/surface"
+import { intentOf } from "@olai/surface"
 /**
  * Markdown from a file, on the page — a note, a document, or the agent.
  *
@@ -52,7 +52,7 @@ import { busyMark, waitingMark } from "./waiting.ts"
 import { applyLink } from "./rewrite/links.ts"
 import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
 import { EMBED_ATTRIBUTE } from "./rewrite/embeds.ts"
-import { boxFor, PICTURE_FILE, PICTURE_LAST, pictureFrom, plainAddress, WRITTEN_SRC } from "./rewrite/pictures.ts"
+import { boxFor, PICTURE_FILE, PICTURE_LAST, pictureAddress, pictureFrom, WRITTEN_SRC } from "./rewrite/pictures.ts"
 import { blockRoot } from "./root.ts"
 import { applyWikilink } from "./wikilinks.ts"
 import { ASKED_NOTHING, madeAsking, type AskTable } from "./table.ts"
@@ -268,25 +268,20 @@ export function Markdown(props: {
         // A file not measured yet is the next run's: the measure is what
         // wakes it.
         if (file === null || !revisions.has(file)) continue
-        const revision = revisions.get(file)
         const picture = drawn instanceof HTMLImageElement ? drawn : undefined
-        // AN EMBED'S picture-or-box is the name index's (./wikilinks.ts's
-        // `applyWikilink`), which draws the box when its file leaves; only its
-        // address is written here.
-        if (drawn.hasAttribute("data-wikilink")) {
-          const href = mediaHref(file, revision)
-          if (picture !== undefined && (revision !== undefined || !picture.hasAttribute("src"))
-            && picture.getAttribute("src") !== href) picture.setAttribute("src", href)
-          continue
-        }
-        // A PLAIN PICTURE appears and disappears with its file
-        // (./rewrite/pictures.ts's `plainAddress`), and is redrawn only when
+        // ONE DECISION for every picture, either spelling
+        // (./rewrite/pictures.ts's `pictureAddress`): it is redrawn only when
         // the address it should have is not the one it last had.
         const last = picture === undefined ? drawn.getAttribute(PICTURE_LAST) : picture.getAttribute("src")
-        const want = plainAddress(file, revision, last)
+        const want = pictureAddress(file, revisions.get(file), last)
         if (want === last) continue
         if (want === undefined) {
-          if (picture !== undefined) picture.replaceWith(boxFor(picture, picture.getAttribute(WRITTEN_SRC) ?? ""))
+          // ITS FILE LEFT, and the box is what stands there: the page draws a
+          // plain picture's; an embed's is the name index's, which moved with
+          // the file (./wikilinks.ts's `applyWikilink`).
+          if (picture !== undefined && !drawn.hasAttribute("data-wikilink")) {
+            picture.replaceWith(boxFor(picture, picture.getAttribute(WRITTEN_SRC) ?? ""))
+          }
         } else if (picture === undefined) {
           drawn.replaceWith(pictureFrom(drawn, want))
         } else {
