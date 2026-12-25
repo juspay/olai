@@ -177,6 +177,10 @@ const codec: Codec<string, Loaded, ReadonlyArray<string>> = {
 
 interface Fixture {
   readonly store: Store.Store<Loaded, ReadonlyArray<string>>
+  /** The revision boot published, or 0 when it published none: what the
+   *  tests that count revisions count from, since a run's revisions start at
+   *  the moment it opened ({@link Store.Rev}) rather than at one. */
+  readonly booted: Store.Rev
   /** The served directory itself, absolute. Only the test about a directory
    *  that stops being readable needs it — every other one talks in the
    *  root-relative paths the store publishes. */
@@ -241,6 +245,7 @@ const withStore = <A>(
     })
     return yield* use({
       store,
+      booted: (yield* snapshotOf(store))?.rev ?? 0,
       root,
       write,
       at: (file) => path.join(root, file),
@@ -318,13 +323,12 @@ const settledErrors = (store: Store.Store<Loaded, ReadonlyArray<string>>) =>
 
 // ── boot ───────────────────────────────────────────────────────────────
 
-test("boot publishes the directory as revision 1, with nothing wrong", () =>
+test("boot publishes the directory, with nothing wrong", () =>
   withStore(
     { "a.txt": "alpha", "sub/b.txt": "beta", "ignored.md": "not ours" },
     ({ store }) =>
       Effect.gen(function*() {
         const snapshot = yield* snapshotOf(store)
-        expect(snapshot?.rev).toBe(1)
         // Root-relative, `/`-separated, and only what `match` claimed.
         expect(snapshot?.value.text).toEqual({ "a.txt": "alpha", "sub/b.txt": "beta" })
         expect(yield* errorsOf(store)).toBeNull()
@@ -338,7 +342,6 @@ test("a directory that already holds an unreadable file still boots", () =>
   withStore({ "a.txt": "alpha", "b.txt": "!broken" }, ({ store }) =>
     Effect.gen(function*() {
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(1)
       expect(snapshot?.value.broken).toEqual(["b.txt"])
       expect(yield* errorsOf(store)).toBeNull()
     })))
@@ -396,32 +399,48 @@ test("a root that is not there fails the boot rather than serving nothing", asyn
 // listing publishes nothing: no revision for a browser to diff, no re-decode,
 // which is what makes a sixty-second backstop free.
 test("a probe that finds nothing changed publishes nothing", () =>
-  withStore({ "a.txt": "alpha" }, ({ store }) =>
+  withStore({ "a.txt": "alpha" }, ({ store, booted }) =>
     Effect.gen(function*() {
       decodes = []
       yield* store.refresh("cheap")
       yield* store.refresh("cheap")
       expect(decodes).toEqual([])
-      expect((yield* snapshotOf(store))?.rev).toBe(1)
+      expect((yield* snapshotOf(store))?.rev).toBe(booted)
     })))
 
 test("an empty verified refresh validates and publishes; a cheap look stays quiet", () =>
-  withStore({}, ({ store }) =>
+  withStore({}, ({ store, booted }) =>
     Effect.gen(function*() {
       validations = []
       yield* store.refresh("cheap")
-      expect((yield* snapshotOf(store))?.rev).toBe(1)
+      expect((yield* snapshotOf(store))?.rev).toBe(booted)
       expect(validations).toEqual([])
       yield* store.refresh("verified")
-      expect((yield* snapshotOf(store))?.rev).toBe(2)
+      expect((yield* snapshotOf(store))?.rev).toBe(booted + 1)
       expect(validations).toEqual([[]])
       yield* store.refresh("cheap")
-      expect((yield* snapshotOf(store))?.rev).toBe(2)
+      expect((yield* snapshotOf(store))?.rev).toBe(booted + 1)
       expect(validations).toEqual([[]])
     })))
 
+// A revision outlives the process that published it: a browser holds a file's
+// address with its revision in it, and keeps it across a restart. So a store
+// opened after another must not count over the numbers that one used — a run
+// counting from one again is how a restarted server handed an open tab an
+// address it already held older bytes under.
+test("a store opened after another publishes past every revision the other did", async () => {
+  const last = await withStore({ "a.txt": "alpha" }, ({ store, write }) =>
+    Effect.gen(function*() {
+      write("a.txt", "alpha, revised")
+      yield* store.refresh("cheap")
+      return (yield* snapshotOf(store))?.rev ?? 0
+    }))
+  const first = await withStore({ "a.txt": "alpha, revised" }, ({ booted }) => Effect.succeed(booted))
+  expect(first).toBeGreaterThan(last)
+})
+
 test("only the file whose stamp moved is read again", () =>
-  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write }) =>
+  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write, booted }) =>
     Effect.gen(function*() {
       decodes = []
       write("b.txt", "beta, revised")
@@ -429,7 +448,7 @@ test("only the file whose stamp moved is read again", () =>
 
       expect(decodes).toEqual(["b.txt"])
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(2)
+      expect(snapshot?.rev).toBe(booted + 1)
       expect(snapshot?.value.text).toEqual({ "a.txt": "alpha", "b.txt": "beta, revised" })
     })))
 
@@ -457,7 +476,7 @@ test("a file the codec decodes from its name is in the set and never read", () =
   ))
 
 test("a file that is not read still MOVES like every other file", () =>
-  withStore({ "big.blob": "before" }, ({ store, write, settled }) =>
+  withStore({ "big.blob": "before" }, ({ store, write, settled, booted }) =>
     Effect.gen(function*() {
       decodes = []
       write("big.blob", "after — a different length, so the stamp moved")
@@ -466,7 +485,7 @@ test("a file that is not read still MOVES like every other file", () =>
       // Named as changed, so a consumer that publishes per file hears about it
       // — which is what lets a reader with the page open be handed the new
       // bytes — and still not opened by the probe.
-      const snapshot = yield* settled((at) => at?.rev === 2)
+      const snapshot = yield* settled((at) => at?.rev === booted + 1)
       expect(snapshot?.changed).toEqual(["big.blob"])
       expect(decodes).toEqual([])
     })))
@@ -566,25 +585,25 @@ test("a file that appears is picked up", () =>
 // Deletion is not special (resolved 2026-08-09): no tombstone, no grace window
 // — it is a probe diff like any other, and what it MEANS is the codec's to say.
 test("a file that is deleted leaves the set", () =>
-  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, remove }) =>
+  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, remove, booted }) =>
     Effect.gen(function*() {
       remove("b.txt")
       yield* store.refresh("cheap")
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(2)
+      expect(snapshot?.rev).toBe(booted + 1)
       expect(snapshot?.value.text).toEqual({ "a.txt": "alpha" })
     })))
 
 // And when something referenced it, the deletion is a set-wide failure like any
 // other dangling reference — the same path, no special case.
 test("a deletion something referenced holds the last good set", () =>
-  withStore({ "a.txt": "needs b", "b.txt": "beta" }, ({ store, remove }) =>
+  withStore({ "a.txt": "needs b", "b.txt": "beta" }, ({ store, remove, booted }) =>
     Effect.gen(function*() {
       remove("b.txt")
       yield* store.refresh("cheap")
 
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(1)
+      expect(snapshot?.rev).toBe(booted)
       expect(snapshot?.value.text["b.txt"]).toBe("beta")
       expect(yield* errorsOf(store)).toEqual(["a.txt: needs b.txt, which is not in the set"])
     })))
@@ -653,17 +672,17 @@ test("a verified look names a departure beside a file that stayed", () =>
 // only about the second one would be holding the first file's old contents
 // forever.
 test("what a refused probe found is still owed to the next revision", () =>
-  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write }) =>
+  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write, booted }) =>
     Effect.gen(function*() {
       write("a.txt", "alpha, revised")
       write("b.txt", "needs missing")
       yield* store.refresh("cheap")
-      expect((yield* snapshotOf(store))?.rev).toBe(1)
+      expect((yield* snapshotOf(store))?.rev).toBe(booted)
 
       write("b.txt", "beta again")
       yield* store.refresh("cheap")
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(2)
+      expect(snapshot?.rev).toBe(booted + 1)
       expect([...(snapshot?.changed ?? [])].sort()).toEqual(["a.txt", "b.txt"])
     })))
 
@@ -671,12 +690,12 @@ test("what a refused probe found is still owed to the next revision", () =>
 // and then deleted is gone, and a consumer that upserted it because an earlier
 // probe saw it change would be left holding a file the directory does not have.
 test("a file edited and then deleted is removed, not changed", () =>
-  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write, remove }) =>
+  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write, remove, booted }) =>
     Effect.gen(function*() {
       write("a.txt", "needs missing")
       write("b.txt", "beta, revised")
       yield* store.refresh("cheap")
-      expect((yield* snapshotOf(store))?.rev).toBe(1)
+      expect((yield* snapshotOf(store))?.rev).toBe(booted)
 
       write("a.txt", "alpha again")
       remove("b.txt")
@@ -687,10 +706,10 @@ test("a file edited and then deleted is removed, not changed", () =>
     })))
 
 test("a commit's own files are what the revision it publishes names", () =>
-  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store }) =>
+  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, booted }) =>
     Effect.gen(function*() {
       yield* store.commit({
-        baseRev: 1,
+        baseRev: booted,
         changes: [{ path: "b.txt", contents: "beta, committed" }],
       })
       expect((yield* snapshotOf(store))?.changed).toEqual(["b.txt"])
@@ -703,13 +722,13 @@ test("a commit's own files are what the revision it publishes names", () =>
 // file's place — and the error channel stays empty because nothing is being
 // held back.
 test("a file the codec renders around is published, not held", () =>
-  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write }) =>
+  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, write, booted }) =>
     Effect.gen(function*() {
       write("b.txt", "!broken")
       yield* store.refresh("cheap")
 
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(2)
+      expect(snapshot?.rev).toBe(booted + 1)
       expect(snapshot?.value.text).toEqual({ "a.txt": "alpha" })
       expect(snapshot?.value.broken).toEqual(["b.txt"])
       expect(yield* errorsOf(store)).toBeNull()
@@ -719,13 +738,13 @@ test("a file the codec renders around is published, not held", () =>
 // its revision. The errors arrive on their own channel, which is the entire
 // reason there are two.
 test("a set the codec refuses leaves the last good snapshot where it is", () =>
-  withStore({ "a.txt": "alpha" }, ({ store, write }) =>
+  withStore({ "a.txt": "alpha" }, ({ store, write, booted }) =>
     Effect.gen(function*() {
       write("a.txt", "needs missing")
       yield* store.refresh("cheap")
 
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(1)
+      expect(snapshot?.rev).toBe(booted)
       expect(snapshot?.value.text).toEqual({ "a.txt": "alpha" })
       expect(yield* errorsOf(store)).toEqual([
         "a.txt: needs missing.txt, which is not in the set",
@@ -733,7 +752,7 @@ test("a set the codec refuses leaves the last good snapshot where it is", () =>
     })))
 
 test("fixing what was refused publishes again and clears the errors", () =>
-  withStore({ "a.txt": "alpha" }, ({ store, write }) =>
+  withStore({ "a.txt": "alpha" }, ({ store, write, booted }) =>
     Effect.gen(function*() {
       write("a.txt", "needs missing")
       yield* store.refresh("cheap")
@@ -743,7 +762,7 @@ test("fixing what was refused publishes again and clears the errors", () =>
       yield* store.refresh("cheap")
 
       const snapshot = yield* snapshotOf(store)
-      expect(snapshot?.rev).toBe(2)
+      expect(snapshot?.rev).toBe(booted + 1)
       expect(snapshot?.value.text).toEqual({ "a.txt": "alpha again" })
       expect(yield* errorsOf(store)).toBeNull()
     })))
@@ -759,9 +778,9 @@ test("fixing what was refused publishes again and clears the errors", () =>
 test("a directory that stops being readable says so, over the last good tree", () =>
   withStore(
     { "a.txt": "alpha" },
-    ({ root, store }) =>
+    ({ root, store, booted }) =>
       Effect.gen(function*() {
-        expect((yield* snapshotOf(store))?.rev).toBe(1)
+        expect((yield* snapshotOf(store))?.rev).toBe(booted)
 
         fs.rmSync(root, { recursive: true, force: true })
 
@@ -771,7 +790,7 @@ test("a directory that stops being readable says so, over the last good tree", (
         expect(errors?.[0]).toContain("the directory could not be read")
 
         const snapshot = yield* snapshotOf(store)
-        expect(snapshot?.rev).toBe(1)
+        expect(snapshot?.rev).toBe(booted)
         expect(snapshot?.value.text).toEqual({ "a.txt": "alpha" })
       }),
     { backstop: "20 millis" },
@@ -833,16 +852,16 @@ test("a directory that comes back clears what was said about it", () =>
 test("a burst of writes lands as one update", () =>
   withStore(
     { "a.txt": "alpha" },
-    ({ store, settled, write }) =>
+    ({ settled, write, booted }) =>
       Effect.gen(function*() {
         for (let n = 1; n <= 6; n++) write(`f${n}.txt`, `file number ${n}`.repeat(n))
         const snapshot = yield* settled(
           (snapshot) => Object.keys(snapshot?.value.text ?? {}).length === 7,
         )
-        // Boot was 1, so a perfectly coalesced burst is 2. Allowing one more
-        // covers a runner slow enough to settle in the middle of the writes;
-        // six would mean the delay is not doing its job at all.
-        expect(snapshot?.rev).toBeLessThanOrEqual(3)
+        // A perfectly coalesced burst is the one revision after boot. Allowing
+        // one more covers a runner slow enough to settle in the middle of the
+        // writes; six would mean the delay is not doing its job at all.
+        expect(snapshot?.rev).toBeLessThanOrEqual(booted + 2)
       }),
     { watch: true },
   ))
@@ -854,14 +873,14 @@ test("a burst of writes lands as one update", () =>
 test("the backstop notices a change with no watcher and nobody asking", () =>
   withStore(
     { "a.txt": "alpha" },
-    ({ settled, write }) =>
+    ({ settled, write, booted }) =>
       Effect.gen(function*() {
         write("a.txt", "alpha, changed behind the watcher's back")
         const snapshot = yield* settled(
           (snapshot) =>
             snapshot?.value.text["a.txt"] === "alpha, changed behind the watcher's back",
         )
-        expect(snapshot?.rev).toBe(2)
+        expect(snapshot?.rev).toBe(booted + 1)
       }),
     { watch: false, backstop: "50 millis" },
   ))
@@ -917,13 +936,13 @@ test("a directory created after boot is watched, not waited for", () =>
 test("an edit reaches the snapshot with nobody asking", () =>
   withStore(
     { "a.txt": "alpha" },
-    ({ settled, write }) =>
+    ({ settled, write, booted }) =>
       Effect.gen(function*() {
         write("a.txt", "alpha, edited on disk")
         const snapshot = yield* settled(
           (snapshot) => snapshot?.value.text["a.txt"] === "alpha, edited on disk",
         )
-        expect(snapshot?.rev).toBe(2)
+        expect(snapshot?.rev).toBe(booted + 1)
       }),
     { watch: true },
   ))
@@ -1591,7 +1610,7 @@ test("a new file arrives through the gate, directory and all", () =>
     })))
 
 test("a base the store has moved past is a StaleWrite naming where it is", () =>
-  withStore({ "a.txt": "alpha" }, ({ read, store, write }) =>
+  withStore({ "a.txt": "alpha" }, ({ read, store, write, booted }) =>
     Effect.gen(function*() {
       const before = yield* snapshotOf(store)
       // Somebody else got there first — a `git pull`, another tab. The gate's
@@ -1605,13 +1624,13 @@ test("a base the store has moved past is a StaleWrite naming where it is", () =>
         }),
       )
       expect(failure._tag).toBe("StaleWrite")
-      expect(failure).toMatchObject({ baseRev: before?.rev, currentRev: 2 })
+      expect(failure).toMatchObject({ baseRev: before?.rev, currentRev: booted + 1 })
       // Refused, and the other writer's bytes are untouched.
       expect(read("a.txt")).toBe("alpha, from elsewhere")
 
       // The retry, from the revision the failure named, lands.
       const retried = yield* store.commit({
-        baseRev: 2,
+        baseRev: booted + 1,
         changes: [{ path: "a.txt", contents: "alpha, from us" }],
       })
       expect(Result.isSuccess(retried)).toBe(true)
@@ -1781,10 +1800,10 @@ test("two writers on one revision: one commits, the other retries", () =>
 // suppress.
 
 test("every read carries an age, and a boot's is the look that just happened", () =>
-  withStore({ "a.txt": "alpha" }, ({ store }) =>
+  withStore({ "a.txt": "alpha" }, ({ store, booted }) =>
     Effect.gen(function*() {
       const aged = yield* store.read("cheap")
-      expect(aged.snapshot?.rev).toBe(1)
+      expect(aged.snapshot?.rev).toBe(booted)
       // The boot probe published a moment ago, so the age is small — and it is
       // `Held`, because nobody has looked since. `Held` is not "fresh": it is
       // "on the loop's word, which was earned this long ago".
@@ -1852,7 +1871,7 @@ test("a settled probe publishes no revision and still proves the set", () =>
  * cost.
  */
 test("PIN (the rebase shape): the disk moves under a loop that is not looking", () =>
-  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, at, write }) =>
+  withStore({ "a.txt": "alpha", "b.txt": "beta" }, ({ store, at, write, booted }) =>
     Effect.gen(function*() {
       expect((yield* store.read("cheap")).snapshot?.value.text["a.txt"]).toBe("alpha")
 
@@ -1904,16 +1923,16 @@ test("PIN (the rebase shape): the disk moves under a loop that is not looking", 
       yield* store.refresh("cheap")
       const published = yield* store.read("verified")
       expect(published.snapshot?.value.text["a.txt"]).toBe("alpha, as the rebase left it")
-      expect(published.snapshot?.rev).toBe(2)
+      expect(published.snapshot?.rev).toBe(booted + 1)
       expect(published.vintage.proof).toEqual({ _tag: "Confirmed" })
       expect(published.vintage.age).toBe(0)
     })))
 
 test("a set the codec refused goes on ageing, because nothing proved it", () =>
-  withStore({ "a.txt": "alpha" }, ({ store, write }) =>
+  withStore({ "a.txt": "alpha" }, ({ store, write, booted }) =>
     Effect.gen(function*() {
       const good = yield* store.read("cheap")
-      expect(good.snapshot?.rev).toBe(1)
+      expect(good.snapshot?.rev).toBe(booted)
 
       // A set the codec will not take. The last good snapshot stays where it
       // is and the refusal is published beside it — and the AGE is the third
@@ -1923,7 +1942,7 @@ test("a set the codec refused goes on ageing, because nothing proved it", () =>
       expect(yield* errorsOf(store)).not.toBeNull()
 
       const refused = yield* store.read("verified")
-      expect(refused.snapshot?.rev).toBe(1)
+      expect(refused.snapshot?.rev).toBe(booted)
       // The look measures the disk against the stamps THIS revision was read
       // at — not against the probe's live table, which has already moved on to
       // the file it refused. Compared with the live table this would read

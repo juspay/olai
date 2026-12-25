@@ -24,6 +24,38 @@ Feature: Open media pages follow replaced and restored files
     And the page has not reloaded
     And there should be no page errors
 
+  Scenario: A picture changed after a restart gets an address it never had
+    # The picture's address carries the file's revision, which is how the
+    # browser knows to fetch a changed file again. A restarted server must not
+    # hand out an address the browser already holds older bytes under, or the
+    # browser is entitled to draw the old picture from its cache.
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16" fill="red"/></svg>
+      """
+    And I open the address "/art/live.svg"
+    Then the picture's natural size is 24 by 16
+    And I note the picture's address
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="blue"/></svg>
+      """
+    Then the picture's natural size is 48 by 32
+    And I note the picture's address
+    When the server stops
+    And the server starts again on the same port
+    Then the connection is "retired"
+    And the overlay offers a reload
+    When I reload from the overlay
+    Then the picture's natural size is 48 by 32
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="64" height="40"><rect width="64" height="40" fill="green"/></svg>
+      """
+    Then the picture's natural size is 64 by 40
+    And the picture's address is one it never had before
+    And there should be no page errors
+
   Scenario: Replacing a truncated CSV removes its old rows and truncation notice
     Given a csv of 700 data rows exists at "data/live.csv"
     And I open the address "/data/live.csv"

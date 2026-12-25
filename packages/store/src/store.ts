@@ -123,9 +123,27 @@ import { PlatformFailure, StaleWrite } from "./errors.ts"
 import * as Probe from "./probe.ts"
 import * as Vintage from "./vintage.ts"
 
-/** Monotonic per store. A snapshot's revision is what a later write will name
- *  as the base it edited (the write gate's optimistic concurrency), and what
- *  proves to a consumer that two frames are different reads of the disk. */
+/**
+ * Monotonic per store, and never repeated by a later run of it. A snapshot's
+ * revision is what a later write will name as the base it edited (the write
+ * gate's optimistic concurrency), and what proves to a consumer that two frames
+ * are different reads of the disk.
+ *
+ * COUNTED FROM THE MOMENT THE STORE OPENED, not from zero. A count from zero
+ * starts over when the process does, and a revision outlives its process: a
+ * file's address in a browser carries the revision it last moved at
+ * (`olai-plugin-vault`'s `pointed.ts`), and the browser's cache keeps that
+ * address across a restart. A second run counting from zero again hands out an
+ * address the browser already holds older bytes under.
+ *
+ * So a run counts up by one from the wall-clock MICROSECOND its store opened
+ * at ({@link make}). That start is past every revision an earlier run
+ * published, because a run publishes far fewer than one revision per
+ * microsecond it lives: each is a walk of the directory. The one thing that
+ * could repeat a revision is the machine's clock stepped back between two runs
+ * by more than the time between them. Microseconds fit a safe integer until
+ * the 2250s.
+ */
 export type Rev = number
 
 export interface Snapshot<S> {
@@ -444,6 +462,9 @@ export const make = <F, S, E>(
     const disk = yield* Disk.make(options.root)
     const probe = yield* Probe.make(disk, options.codec)
 
+    // What this run's revisions count up from, in microseconds ({@link Rev}):
+    // its first is one past it.
+    const opened: Rev = Number((yield* Clock.currentTimeNanos) / 1_000n)
     const snapshot = yield* SubscriptionRef.make<Snapshot<S> | null>(null)
     const errors = yield* SubscriptionRef.make<E | null>(null)
 
@@ -562,7 +583,7 @@ export const make = <F, S, E>(
           return Result.fail(outcome.failure)
         }
         const next = yield* SubscriptionRef.updateAndGet(snapshot, (previous) => ({
-          rev: (previous?.rev ?? 0) + 1,
+          rev: (previous?.rev ?? opened) + 1,
           value: outcome.success,
           changed: [...since.changed],
           removed: [...since.removed],

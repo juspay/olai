@@ -91,6 +91,10 @@ const ORPHAN = `{"id":"stray","parent":"kitchn","ord":"a0","title":"a lost row"}
 
 interface Fixture {
   readonly client: Client
+  /** The revision the load published: a run's revisions count up from the
+   *  moment its store opened (`@olai/store`'s `Rev`), so one write's answer
+   *  names this plus one. */
+  readonly booted: number
   /** The directory this face is serving. Every answer names it now, so a case
    *  asserting a whole answer has to be able to name it too. */
   readonly root: string
@@ -248,9 +252,11 @@ const withTools = <A>(
     yield* Effect.addFinalizer(() => Effect.promise(() => client.close()))
     yield* Effect.addFinalizer(() => runtime.stopped)
 
+    const booted = (yield* Effect.map(store.read("cheap"), (aged) => aged.snapshot))?.rev ?? 0
     return yield* Effect.promise(() =>
       use({
         client,
+        booted,
         refusals,
         // The directory this face is serving — handed to a case because every
         // answer now carries it, so a case that asserts a whole answer has to be
@@ -2684,7 +2690,7 @@ test("outlines_read says what a node is waiting on, and drops the field when it 
  * as structured detail rather than as prose to parse.
  */
 test("`outlines_apply` runs a list of ops as one write, and names the op that refused", async () => {
-  await withTools({ "house.olai": HOUSE }, async ({ client, read, refusals }) => {
+  await withTools({ "house.olai": HOUSE }, async ({ client, booted, read, refusals }) => {
     const done = await call(client, "outlines_apply", {
       ops: [
         { op: "done", id: "order" },
@@ -2698,8 +2704,8 @@ test("`outlines_apply` runs a list of ops as one write, and names the op that re
     expect(done.isError).toBe(false)
     expect(done.structured["did"]).toBe("outlines_apply")
     expect(String(done.structured["summary"])).toContain("apply: 4 ops")
-    // One revision for the whole run: the load is 1, so this is 2.
-    expect(done.structured["rev"]).toBe(2)
+    // One revision for the whole run: one past the load's.
+    expect(done.structured["rev"]).toBe(booted + 1)
     expect(done.structured["captured"]).toEqual([{ id: "worktop", title: "fit the worktop" }])
 
     const text = read("house.olai") ?? ""
@@ -2725,7 +2731,7 @@ test("`outlines_apply` runs a list of ops as one write, and names the op that re
 })
 
 test("`update` writes several fields of one node, and the mark goes last", async () => {
-  await withTools({ "house.olai": HOUSE }, async ({ client, read }) => {
+  await withTools({ "house.olai": HOUSE }, async ({ client, booted, read }) => {
     const written = await call(client, "outlines_update", {
       id: "order",
       title: "order the cabinets #kitchen",
@@ -2737,7 +2743,7 @@ test("`update` writes several fields of one node, and the mark goes last", async
     expect(written.structured["title"]).toBe("order the cabinets #kitchen")
     expect(String(written.structured["summary"]))
       .toBe("update: order the cabinets #kitchen (title, note, `pr`, `agent`, done)")
-    expect(written.structured["rev"]).toBe(2)
+    expect(written.structured["rev"]).toBe(booted + 1)
 
     const text = read("house.olai") ?? ""
     expect(text).toContain(`"custom":{"agent":"claude-opus","pr":"https://x/1"}`)
@@ -2765,7 +2771,7 @@ test("`update` writes several fields of one node, and the mark goes last", async
 })
 
 test("a capture arrives with its edges and its properties, pointing forward", async () => {
-  await withTools({ "house.olai": HOUSE }, async ({ client, read }) => {
+  await withTools({ "house.olai": HOUSE }, async ({ client, booted, read }) => {
     const captured = await call(client, "outlines_add", {
       parent: "kitchen",
       title: "worktop",
@@ -2776,7 +2782,7 @@ test("a capture arrives with its edges and its properties, pointing forward", as
       ],
     })
     expect(captured.isError).toBe(false)
-    expect(captured.structured["rev"]).toBe(2)
+    expect(captured.structured["rev"]).toBe(booted + 1)
     const text = read("house.olai") ?? ""
     expect(text).toContain(`"after":["measure"]`)
     expect(text).toContain(`"see":["order"]`)

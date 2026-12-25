@@ -31,6 +31,7 @@ import {
   BACKSTOP_STEP_TIMEOUT,
   BACKSTOP_TIMEOUT,
   ERROR_ROW,
+  IMAGE_VIEW,
   NODE,
   OUTLINE_FAILURE,
   OUTLINE_LINK,
@@ -314,6 +315,31 @@ When("the served directory is taken away", function (this: OlaiWorld) {
 });
 
 // ── what is actually drawn ─────────────────────────────────────────────
+
+/**
+ * Every address a picture has been drawn from in this scenario, kept across a
+ * server restart — the page reloads, this map does not, which is the point:
+ * the browser's own cache outlives the server too.
+ */
+const pictureAddresses = new WeakMap<OlaiWorld, Set<string>>();
+
+const pictureAddress = async (world: OlaiWorld): Promise<string> => {
+  const src = await world.frontLane().locator(IMAGE_VIEW).getAttribute("src");
+  assert.ok(src !== null, "the picture has no src");
+  return src;
+};
+
+When("I note the picture's address", async function (this: OlaiWorld) {
+  const seen = pictureAddresses.get(this) ?? new Set<string>();
+  seen.add(await pictureAddress(this));
+  pictureAddresses.set(this, seen);
+});
+
+Then("the picture's address is one it never had before", async function (this: OlaiWorld) {
+  const now = await pictureAddress(this);
+  const seen = [...(pictureAddresses.get(this) ?? [])];
+  assert.ok(!seen.includes(now), `the picture is drawn from ${now}, an address it already had for other bytes (${seen.join(", ")})`);
+});
 
 /** Every node of one file currently in the tree, as `id` and `id@line` lists.
  *

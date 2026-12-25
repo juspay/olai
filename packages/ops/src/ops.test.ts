@@ -59,6 +59,10 @@ const PROPPED = HOUSE.replace(
 interface Fixture {
   readonly ops: Ops.Ops
   readonly store: OutlineStore
+  /** The revision the load published: a run's revisions count up from the
+   *  moment its store opened (`@olai/store`'s `Rev`), so "one write, one
+   *  revision" is this plus one. */
+  readonly booted: number
   readonly root: string
   readonly read: (file: string) => string | null
   readonly write: (file: string, contents: string) => void
@@ -110,6 +114,7 @@ const withOps = <A>(
     return yield* use({
       ops,
       store,
+      booted: (yield* Effect.map(store.read("cheap"), (aged) => aged.snapshot))?.rev ?? 0,
       root,
       write,
       refusals,
@@ -278,7 +283,7 @@ test("a mark lands on disk as bytes the parser reads back", () =>
   withOps({ "house.olai": HOUSE }, (fixture) =>
     Effect.gen(function*() {
       const applied = yield* run(fixture, { op: "done", id: "order" })
-      expect(applied).toMatchObject({ id: "order", file: "house.olai", rev: 2 })
+      expect(applied).toMatchObject({ id: "order", file: "house.olai", rev: fixture.booted + 1 })
 
       const text = fixture.read("house.olai") ?? ""
       expect(text.endsWith("\n")).toBe(true)
@@ -424,7 +429,7 @@ test("a new outline arrives holding its whole tree, or does not arrive", () =>
       // ONE REVISION for a file and everything in it — and nothing in the log
       // yet, because no write commits itself: what records is the quiet window
       // over the whole repository (`./pending.test.ts`).
-      expect(applied.rev).toBe(2)
+      expect(applied.rev).toBe(fixture.booted + 1)
     })))
 
 test("creating an empty outline is a zero-byte file the sidebar can list", () =>
@@ -471,7 +476,7 @@ test("archiving writes both files, and the set stays valid across them", () =>
       expect(archive).toContain(`"id":"order"`)
 
       // One revision for the pair, not two — the gate renamed both or neither.
-      expect(applied.rev).toBe(2)
+      expect(applied.rev).toBe(fixture.booted + 1)
       const set = yield* fixture.set()
       expect([...outlinePaths(set)].sort()).toEqual(["_olai/Trash.olai", "house.olai"])
     })))
@@ -497,7 +502,7 @@ test("a subtree captured in one call is one revision and one commit", () =>
 
       expect(applied.summary).toBe("capture: the pantry (+3)")
       // One revision for four records: the gate renamed the file once.
-      expect(applied.rev).toBe(2)
+      expect(applied.rev).toBe(fixture.booted + 1)
       expect(applied.captured?.map((node) => node.title)).toEqual([
         "the pantry",
         "shelves",
@@ -534,7 +539,7 @@ test("a refusal writes nothing and comes back with its structured detail", () =>
       )
       expect(failure._tag).toBe("UsageFailure")
       expect(fixture.read("house.olai")).toBe(HOUSE)
-      expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(1)
+      expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(fixture.booted)
       // Reported wherever it came from: the observer hangs off the WRITER, so
       // a second caller — the web UI's own procedures, when they arrive — is
       // not a second place to remember to report from.
@@ -1121,7 +1126,7 @@ test("a outlines_prop of the value already held writes nothing at all", () =>
       // there — and the store never moved, so nothing downstream was told a
       // revision happened.
       expect(fixture.read("house.olai")).toBe(PROPPED)
-      expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(1)
+      expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(fixture.booted)
     })))
 
 test("a outlines_prop that DOES change something lands, and stamps the write", () =>
@@ -1511,7 +1516,7 @@ describe("a document's write cannot lose bytes (the 2026-09-01 incident)", () =>
           file: "briefs/doorbell-missing-claim.md",
           text: BRIEF,
         })
-        expect(applied.rev).toBeGreaterThan(1)
+        expect(applied.rev).toBeGreaterThan(fixture.booted)
 
         // THE CLAIM, at the moment the answer went out: the bytes are the call's.
         expect(fixture.read("briefs/doorbell-missing-claim.md")).toBe(BRIEF)
@@ -1628,7 +1633,7 @@ describe("delete, against a real directory", () => {
           id: "ideas.md",
           title: "ideas.md",
           file: "ideas.md",
-          rev: 2,
+          rev: fixture.booted + 1,
           summary: "delete: ideas.md",
           sort: "gone",
         })
@@ -1637,7 +1642,7 @@ describe("delete, against a real directory", () => {
         // read gate hands anybody — the same value a `markdown_index` call
         // answers with — holds it no longer either.
         expect(fixture.read("ideas.md")).toBeNull()
-        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(2)
+        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(fixture.booted + 1)
         const set = yield* fixture.set()
         expect(markdownIn(set).map((document) => document.path)).toEqual([])
       })))
@@ -1689,11 +1694,11 @@ describe("apply, against a real directory", () => {
   test("a batch of three ops moves the store ONE revision", () =>
     withOps({ "house.olai": HOUSE }, (fixture) =>
       Effect.gen(function*() {
-        // The load is revision 1, so a single write lands at 2. Three ops in a
-        // batch land at 2 as well — which is the whole claim: one plan, one
+        // A single write lands one past the load's revision. Three ops in a
+        // batch land there as well — which is the whole claim: one plan, one
         // validation, one rename, one publication. Three calls would have been
-        // 2, 3 and 4, and three frames to every open page.
-        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(1)
+        // one, two and three past it, and three frames to every open page.
+        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(fixture.booted)
         const applied = yield* run(fixture, {
           op: "apply",
           ops: [
@@ -1702,8 +1707,8 @@ describe("apply, against a real directory", () => {
             { op: "title", id: "demo", title: "demolition, done" },
           ],
         })
-        expect(applied.rev).toBe(2)
-        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(2)
+        expect(applied.rev).toBe(fixture.booted + 1)
+        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(fixture.booted + 1)
 
         const text = fixture.read("house.olai") ?? ""
         expect(text).toContain(`"done":${JSON.stringify(STAMP)}`)
@@ -1746,7 +1751,7 @@ describe("apply, against a real directory", () => {
         // rewritten line. The bytes are the bytes.
         expect(fixture.read("house.olai")).toBe(before)
         // …and the store never moved, so no open page saw a half-run.
-        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(1)
+        expect((yield* Effect.map(fixture.store.read("cheap"), (aged) => aged.snapshot))?.rev).toBe(fixture.booted)
         expect(fixture.refusals).toEqual(["apply: UsageFailure"])
       })))
 
@@ -1765,7 +1770,7 @@ describe("apply, against a real directory", () => {
         // longer a commit subject: nothing commits a write any more, so the
         // batch waits with everything else for the sweep.
         expect(applied.summary).toContain("apply: 2 ops")
-        expect(applied.rev).toBe(2)
+        expect(applied.rev).toBe(fixture.booted + 1)
       })))
 
   test("`update` writes four fields of one node in one revision", () =>
@@ -1779,7 +1784,7 @@ describe("apply, against a real directory", () => {
           props: { pr: "https://x/1" },
           mark: "done",
         })
-        expect(applied.rev).toBe(2)
+        expect(applied.rev).toBe(fixture.booted + 1)
         expect(applied.title).toBe("order the cabinets #kitchen")
         const text = fixture.read("house.olai") ?? ""
         expect(text).toContain(`"desc":"from the joiner"`)
@@ -1800,7 +1805,7 @@ describe("apply, against a real directory", () => {
             { id: "measure", title: "measure up" },
           ],
         })
-        expect(applied.rev).toBe(2)
+        expect(applied.rev).toBe(fixture.booted + 1)
         const text = fixture.read("house.olai") ?? ""
         expect(text).toContain(`"after":["measure"]`)
         expect(text).toContain(`"custom":{"agent":"claude-opus"}`)
@@ -1876,7 +1881,7 @@ describe("a broken file beside a healthy one", () => {
           // AND THE REVISION MOVES, which is what the ruling added: the write
           // is on screen. It used to come back at the standing revision, with
           // the last good snapshot still being served to every reader.
-          expect(applied.rev).toBeGreaterThan(1)
+          expect(applied.rev).toBeGreaterThan(fixture.booted)
 
           const set = yield* fixture.set()
           const done = recordsOf(set).find((at) => at.node.id === "order")?.node
@@ -2473,7 +2478,7 @@ test("five stale writes name the plan, revisions, frequent paths and removals", 
     expect(reads()).toBe(6) // Initial plan, four replans, and the final race's evidence.
     expect(failure._tag).toBe("BusyFailure")
     expect(failure.message).toContain("`create: sdf.olai` was not written")
-    expect(failure.message).toContain("all 5 attempts (revision 1 → 6)")
+    expect(failure.message).toContain(`all 5 attempts (revision ${fixture.booted} → ${fixture.booted + 5})`)
     expect(failure.message).toContain("`_olai/Terminals.olai` every time")
     expect(failure.message).toContain("`gone.olai` removed once")
     expect(failure.message).toContain("`Inbox.olai` once")
@@ -2488,7 +2493,7 @@ test("a revision-only race does not invent file names", () =>
     ))
     const failure = yield* Effect.flip(fixture.ops.run({ op: "create", file: "sdf.olai" }, "web"))
     expect(failure._tag).toBe("BusyFailure")
-    expect(failure.message).toContain("revision 1 → 6")
+    expect(failure.message).toContain(`revision ${fixture.booted} → ${fixture.booted + 5}`)
     expect(failure.message).not.toContain("every time")
   })))
 
@@ -2506,7 +2511,7 @@ test("mixed races keep the last plan and distinguish file movement from claims",
     const failure = yield* Effect.flip(ops.run({ op: "create", file: "sdf.olai" }, "web"))
     expect(failure._tag).toBe("BusyFailure")
     expect(failure.message).toContain("`create: sdf.olai` was not written")
-    expect(failure.message).toContain("1 of 5 attempts (revision 1 → 2)")
+    expect(failure.message).toContain(`1 of 5 attempts (revision ${fixture.booted} → ${fixture.booted + 1})`)
     expect(failure.message).toContain("file kinds was also out of date on 4 attempts")
     expect(failure.message).not.toContain("all 5")
   })))
