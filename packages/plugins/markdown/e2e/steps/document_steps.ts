@@ -39,6 +39,7 @@ import {
   documentReferrerRow,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { pointingAt } from "@olai/tests/harness/pointing.ts";
 
 // ── documents in the file tree ─────────────────────────────────────────
 
@@ -349,7 +350,7 @@ Then("the page requested nothing off this server", function (this: OlaiWorld) {
 Then(
   "the picture {string} is drawn in the document",
   async function (this: OlaiWorld, src: string) {
-    const picture = (await body(this)).locator(`img${attr("src", src)}`).first();
+    const picture = (await body(this)).locator(pointingAt("img", "src", src)).first();
     await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     // Decoded, not merely present: an `<img>` whose fetch 404'd is on screen
     // too, and reports a natural width of zero.
@@ -569,7 +570,8 @@ Then(
     assert.strictEqual(await second.getAttribute("loading"), "lazy");
     assert.strictEqual(await second.getAttribute("decoding"), "async");
     assert.ok(
-      !this.requests.some((url) => url.endsWith("/media/art/tall.png")),
+      // By PATH: the page asks for the file at its revision, in the query.
+      !this.requests.some((url) => new URL(url).pathname === "/media/art/tall.png"),
       "the picture below the fold was fetched before anybody scrolled to it",
     );
   },

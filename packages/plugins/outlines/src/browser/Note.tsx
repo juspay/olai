@@ -21,7 +21,7 @@
  * uses the same spacing. A document on its OWN page is the one
  * that is a page, which is why the rule cannot live on `.olai-md`.
  */
-import { servedDirectory } from "./vault.ts"
+import { revisionOf, servedDirectory } from "./vault.ts"
 import { TESTID } from "olai-plugin-outlines/testids"
 import { Markdown } from "@olai/markdown-ui/Markdown.tsx"
 
@@ -41,6 +41,7 @@ export function Note(props: {
     >
       <Markdown names={servedDirectory()?.names()}
         table={servedDirectory()?.asked}
+        revision={revisionOf}
         source={props.desc}
         from={props.from}
         class={`olai-md-compact ${props.class ?? ""}`}

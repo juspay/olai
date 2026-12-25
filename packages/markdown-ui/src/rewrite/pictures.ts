@@ -2,13 +2,20 @@
  * A PICTURE IS A FILE IN THE SERVED DIRECTORY.
  *
  * `![](shot.png)` names a file beside the text that wrote it, and the browser
- * can only fetch a URL, so the relative path becomes `/media/…`. Anything that
- * is not a relative picture is not drawn AT ALL — no remote host (a page that
- * fetched one would tell a third party what someone is reading), no `data:`,
- * no absolute path. `@olai/format` decides what resolves and `@olai/surface`
- * spells the URL; this SAYS SO where the picture would have been when the
- * answer is nothing, rather than deleting the element, which is how a typo'd
- * filename used to render as a page with a hole in it.
+ * can only fetch a URL, so the relative path is resolved to the served file it
+ * names and the picture is MARKED with that file ({@link PICTURE_FILE}). The
+ * address it is fetched from is not written here: it is the file at the
+ * revision it is at now, which only the page knows and which moves while the
+ * HTML stands (`../Markdown.tsx` writes it, `@olai/surface` spells it). An
+ * address in this string would be one the page cannot stand behind — fetched
+ * as soon as the HTML lands, and again once the page knew the revision.
+ *
+ * Anything that is not a relative picture is not drawn AT ALL — no remote host
+ * (a page that fetched one would tell a third party what someone is reading),
+ * no `data:`, no absolute path. `@olai/format` decides what resolves; this SAYS
+ * SO where the picture would have been when the answer is nothing, rather than
+ * deleting the element, which is how a typo'd filename used to render as a page
+ * with a hole in it.
  *
  * A wikilink's picture embed (`![[handle.png]]`) meets the same allowlist and
  * draws the same box when it finds nothing — through `../wikilinks.ts`, which
@@ -19,7 +26,6 @@
  */
 import { type Claims, pictureOf } from "@olai/format"
 import { TESTID } from "@olai/markdown-ui/testids.ts"
-import { mediaHref } from "@olai/surface"
 import type { Element } from "hast"
 
 import { BLOCK_ATTRIBUTE } from "./blocks.ts"
@@ -41,6 +47,13 @@ const UNDRAWN = "inline-block rounded border border-rule px-1.5 py-0.5 " +
  *  box that says it was not drawn, and on every picture that was, so the page
  *  can say the same of one whose file does not arrive. */
 export const WRITTEN_SRC = "data-src"
+
+/** THE SERVED FILE a drawn picture resolved to, as a path of the directory —
+ *  what the page turns into the address it fetches, at the file's revision
+ *  (`../Markdown.tsx`). Written after the sanitiser, so no text can bring one
+ *  in; a name of its own, because `data-src` and `data-file` are already other
+ *  things' (the written address above, and the faces a fence or a pane draw). */
+export const PICTURE_FILE = "data-picture-file"
 
 /**
  * The box an undrawn picture is, as attributes and words — one shape for the
@@ -103,8 +116,8 @@ export interface Pictures { drawn: number }
 export const isPicture = (element: Element): boolean => element.tagName === "img"
 
 /**
- * Point an `<img>` at the media route — or, when nothing here resolves, say so
- * IN PLACE OF THE PICTURE.
+ * Mark an `<img>` with the served file it draws — or, when nothing here
+ * resolves, say so IN PLACE OF THE PICTURE.
  *
  * It used to be deleted, subtree and all, and that is the bug: `![](shot.pngg)`
  * and `![](sh0t.png)` are the ordinary way of getting a picture wrong, and what
@@ -121,7 +134,8 @@ export const isPicture = (element: Element): boolean => element.tagName === "img
  * ours.
  *
  * The element is REWRITTEN rather than replaced so the walk stays one pass over
- * one array: an `<img>` is void, so there is no subtree to carry.
+ * one array: an `<img>` is void, so there is no subtree to carry. Its `src` is
+ * taken away — the page writes the one it fetches ({@link PICTURE_FILE}).
  */
 export const resolvePicture = (
   element: Element,
@@ -129,7 +143,7 @@ export const resolvePicture = (
   from: string,
   pictures: Pictures,
 ): void => {
-  const written = element.properties?.["src"]
+  const { src: written, ...kept } = element.properties ?? {}
   const src = typeof written === "string" ? written : ""
   const picture = src === "" || claims === undefined ? null : pictureOf(claims, from, src)
   if (picture !== null) {
@@ -137,8 +151,8 @@ export const resolvePicture = (
     // a height.
     const [width, height] = (element.data?.pictureSize ?? "").split("x")
     // Which ones wait, and the one that may not: {@link waits}.
-    element.properties = { ...element.properties,
-      src: mediaHref(picture), loading: waits(pictures) ? "lazy" : "eager", decoding: "async", [WRITTEN_SRC]: src,
+    element.properties = { ...kept,
+      [PICTURE_FILE]: picture, loading: waits(pictures) ? "lazy" : "eager", decoding: "async", [WRITTEN_SRC]: src,
       ...(width === undefined || width === "" ? {} : { width }),
       ...(height === undefined ? {} : { height }) }
     return

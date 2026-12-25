@@ -10,4 +10,4 @@
 import { heldFiles } from "olai-plugin-vault/file-state"
 
 /** Told by this row, for its activation — and read by its faces. */
-export const { holdServed, servedDirectory, useServed, useHead } = heldFiles()
+export const { holdServed, servedDirectory, useServed, useHead, revisionOf } = heldFiles()

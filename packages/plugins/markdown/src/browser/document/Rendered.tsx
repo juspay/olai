@@ -1,7 +1,7 @@
 import { usePane } from "olai-plugin-navigation/pane"
 import { useShown } from "olai-plugin-navigation/routing"
 /** Markdown's own reading face, including heading and source-line landings. */
-import { servedDirectory } from "../vault.ts"
+import { revisionOf, servedDirectory } from "../vault.ts"
 import { lineAt } from "olai-plugin-navigation/routes"
 import { TESTID as IDS_MARKDOWN } from "olai-plugin-markdown/testids"
 import { today } from "../clock.ts"
@@ -198,6 +198,7 @@ export function Rendered(props: { readonly file: string }) {
         <Toc file={props.file} headings={headings()} />
         <Markdown names={servedDirectory()?.names()}
             table={servedDirectory()?.asked}
+          revision={revisionOf}
           source={text()}
           landing={lineDrawing()}
           from={props.file}

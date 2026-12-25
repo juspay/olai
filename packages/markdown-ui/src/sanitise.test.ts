@@ -25,6 +25,7 @@ import { TEST_CLAIMS } from "@olai/format/testlib"
 import { installPipeline } from "./chunk.ts"
 import * as pipeline from "./pipeline.ts"
 import { renderMarkdown } from "./render.ts"
+import { PICTURE_FILE } from "./rewrite/pictures.ts"
 
 installPipeline(pipeline)
 
@@ -118,6 +119,23 @@ test("nothing but the attributes, one href protocol and the tag `mark` was touch
 test("a highlight is a bare `mark`, and a `mark` an author writes is dropped as raw HTML is", () => {
   const html = renderMarkdown(TEST_CLAIMS, '==lit== <mark class="olai-hit" style="color:red">raw</mark>', "a.md")
   expect(html).toBe("<p><mark>lit</mark> raw</p>")
+})
+
+// THE MARK THAT SAYS WHICH FILE A PICTURE DRAWS is written after the
+// sanitiser: the page fetches whatever file it names, so a note that could
+// write one could make a picture of a path its markdown never resolved. Raw
+// HTML is dropped whole, and a picture that resolves nothing is the box.
+test("a note cannot forge the file a picture draws", () => {
+  const forged = [
+    `<img ${PICTURE_FILE}="notes/secret.png" src="art/handle.png" alt="raw">`,
+    `<span ${PICTURE_FILE}="art/handle.png">raw</span>`,
+    `![a](art/nope.pngg)`,
+  ].join("\n\n")
+  const html = renderMarkdown(TEST_CLAIMS, forged, "a.md")
+  expect(html).not.toContain(PICTURE_FILE)
+  const beside = renderMarkdown(TEST_CLAIMS, `${forged}\n\n![b](art/handle.png)`, "a.md")
+  expect(beside.match(new RegExp(`${PICTURE_FILE}=`, "g"))).toHaveLength(1)
+  expect(beside).toContain(`${PICTURE_FILE}="art/handle.png"`)
 })
 
 // THE MARKS THAT SAY "THIS IS A WIKILINK" are written after the sanitiser, as
