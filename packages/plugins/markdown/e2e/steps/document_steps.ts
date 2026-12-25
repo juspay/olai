@@ -39,6 +39,8 @@ import {
   documentReferrerRow,
 } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import { atRevision, bareAddress } from "@olai/tests/harness/pointing.ts";
+import { decodedIn } from "./picture_steps.ts";
 
 // ── documents in the file tree ─────────────────────────────────────────
 
@@ -346,18 +348,21 @@ Then("the page requested nothing off this server", function (this: OlaiWorld) {
     `the page fetched ${elsewhere.length} thing(s) from elsewhere:\n  ${elsewhere.join("\n  ")}`,
   );
 });
+
+/** A picture of the document, decoded: a file the directory holds is fetched
+ *  at its revision. */
 Then(
   "the picture {string} is drawn in the document",
   async function (this: OlaiWorld, src: string) {
-    const picture = (await body(this)).locator(`img${attr("src", src)}`).first();
-    await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    // Decoded, not merely present: an `<img>` whose fetch 404'd is on screen
-    // too, and reports a natural width of zero.
-    await this.waitUntil(
-      async () =>
-        await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
-      `${src} to be decoded by the browser`,
-    );
+    await decodedIn(this, await body(this), `img${atRevision(src)}`, src);
+  },
+);
+
+/** …and one it does not hold, under a dot-directory: fetched bare. */
+Then(
+  "the picture {string} is drawn in the document from its bare address",
+  async function (this: OlaiWorld, src: string) {
+    await decodedIn(this, await body(this), `img${bareAddress(src)}`, src);
   },
 );
 
@@ -569,7 +574,8 @@ Then(
     assert.strictEqual(await second.getAttribute("loading"), "lazy");
     assert.strictEqual(await second.getAttribute("decoding"), "async");
     assert.ok(
-      !this.requests.some((url) => url.endsWith("/media/art/tall.png")),
+      // By PATH: the page asks for the file at its revision, in the query.
+      !this.requests.some((url) => new URL(url).pathname === "/media/art/tall.png"),
       "the picture below the fold was fetched before anybody scrolled to it",
     );
   },

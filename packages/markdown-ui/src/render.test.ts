@@ -33,6 +33,7 @@ import {
   landingId,
   renderStreaming,
 } from "./render.ts"
+import { PICTURE_FILE } from "./rewrite/pictures.ts"
 import type { TitleRender } from "./title.ts"
 import { renderTitle } from "./title.ts"
 
@@ -101,12 +102,16 @@ test("footnote ids belong to the block, not to the parser", () => {
 })
 
 // A relative picture is a file in the served directory, resolved beside the
-// text that named it and fetched from the one route that serves them.
-test("a relative picture points at the media route", () => {
-  expect(renderMarkdown(TEST_CLAIMS, "![a](art/shot.png)", "notes/plan.md"))
-    .toContain(`src="/media/notes/art/shot.png"`)
-  expect(renderMarkdown(TEST_CLAIMS, "![a](../shot.png)", "notes/plan.md"))
-    .toContain(`src="/media/shot.png"`)
+// text that named it and MARKED with that file. It carries no address: the
+// page fetches the file at the revision it is at (`./Markdown.tsx`), and an
+// address in the HTML would be fetched before the page knew which.
+test("a relative picture is marked with the served file it resolves to, and carries no address", () => {
+  const beside = renderMarkdown(TEST_CLAIMS, "![a](art/shot.png)", "notes/plan.md")
+  expect(beside).toContain(`${PICTURE_FILE}="notes/art/shot.png"`)
+  expect(beside).not.toMatch(/\ssrc=/)
+  const above = renderMarkdown(TEST_CLAIMS, "![a](../shot.png)", "notes/plan.md")
+  expect(above).toContain(`${PICTURE_FILE}="shot.png"`)
+  expect(above).not.toMatch(/\ssrc=/)
 })
 
 // …and the one after it waits for the reader. ORDER is the whole rule: this
@@ -116,8 +121,8 @@ test("a relative picture points at the media route", () => {
 // not counted either, which is why the second one here is still the eager one.
 test("the first picture of a block is fetched at once and the rest wait", () => {
   const html = renderMarkdown(TEST_CLAIMS, "![a](art/shot.png)\n\n![b](../shot.png)\n", "notes/plan.md")
-  expect(html).toContain(`<img src="/media/notes/art/shot.png" alt="a" loading="eager" decoding="async" data-src="art/shot.png">`)
-  expect(html).toContain(`<img src="/media/shot.png" alt="b" loading="lazy" decoding="async" data-src="../shot.png">`)
+  expect(html).toContain(`<img alt="a" ${PICTURE_FILE}="notes/art/shot.png" loading="eager" decoding="async" data-src="art/shot.png">`)
+  expect(html).toContain(`<img alt="b" ${PICTURE_FILE}="shot.png" loading="lazy" decoding="async" data-src="../shot.png">`)
   const after = renderMarkdown(TEST_CLAIMS, "![a](shot.pngg)\n\n![b](art/shot.png)\n", "notes/plan.md")
   expect(after).toContain(`loading="eager"`)
   expect(after).not.toContain(`loading="lazy"`)
@@ -129,7 +134,7 @@ test("the first picture of a block is fetched at once and the rest wait", () => 
 // picture does, so a page whose fetch of it fails can say which one.
 test("an SVG beside the text is drawn from the media route", () => {
   const html = renderMarkdown(TEST_CLAIMS, "![a](logo.svg)", "notes/plan.md")
-  expect(html).toContain(`src="/media/notes/logo.svg"`)
+  expect(html).toContain(`${PICTURE_FILE}="notes/logo.svg"`)
   expect(html).toContain(`data-src="logo.svg"`)
   expect(html).not.toContain(TESTID.undrawnPicture)
 })
@@ -260,12 +265,13 @@ test("a link to an outline, and to one of its rows, opens that page", () => {
 // A PICTURE IS A PAGE NOW, so a link to one is rewritten like a link to a
 // document — same rule, unchanged, named by whatever a relative path resolves
 // to (`@olai/format`'s `relativeTo`). The EMBED is untouched: `![](…)` still
-// resolves through markdown's own picture rule and still becomes a `/media/`
-// URL, which is the distinction this pair holds.
+// resolves through markdown's own picture rule and is still the picture of the
+// served file, which the page fetches from the media route — the distinction
+// this pair holds.
 test("a relative link to a picture opens that picture's page", () => {
   expect(renderMarkdown(TEST_CLAIMS, "[a](art/handle.png)", NOTE)).toContain(`href="/art/handle.png"`)
   expect(renderMarkdown(TEST_CLAIMS, "![a](art/handle.png)", NOTE))
-    .toContain(`src="/media/art/handle.png"`)
+    .toContain(`<img alt="a" ${PICTURE_FILE}="art/handle.png"`)
 })
 
 // An http(s) address is still the address — the test above pins that — but
@@ -754,10 +760,10 @@ test("a rendering cache belongs to its Claims snapshot, including withdrawal and
   const source = "![shot](shot.png) [notes](notes.md)"
   const without = claims([...TEST_CLAIMS.byKind.values()].filter(claim => claim.kind !== "image" && claim.kind !== "markdown"))
   const before = renderMarkdown(TEST_CLAIMS, source, "Work.olai")
-  expect(before).toContain('/media/shot.png')
+  expect(before).toContain(`${PICTURE_FILE}="shot.png"`)
   expect(before).toContain('href="/notes.md"')
   const off = renderMarkdown(without, source, "Work.olai")
-  expect(off).not.toContain('/media/shot.png')
+  expect(off).not.toContain(PICTURE_FILE)
   expect(off).not.toContain('href="/notes.md"')
   expect(renderMarkdown(undefined, source, "Work.olai")).toBe(off)
   expect(renderMarkdown(TEST_CLAIMS, source, "Work.olai")).toBe(before)
@@ -1194,7 +1200,8 @@ const wikiPictures = (html: string): ReadonlyArray<{ readonly tag: string; reado
 test("a picture embedded by name alone is drawn from whatever folder it is in", () => {
   const [picture] = wikiPictures(renderMarkdown(TEST_CLAIMS, "![[handle.png]]", "every-form.md", WIKI_NAMES))
   expect(picture?.tag).toBe("img")
-  expect(picture?.attributes["src"]).toBe("/media/art/handle.png")
+  expect(picture?.attributes[PICTURE_FILE]).toBe("art/handle.png")
+  expect(picture?.attributes).not.toHaveProperty("src")
   expect(picture?.attributes["alt"]).toBe("handle.png")
   expect(picture?.attributes).not.toHaveProperty("width")
 })
@@ -1228,7 +1235,8 @@ test("an embed meets the allowlist a markdown picture meets, and is refused in w
 test("an embed of an SVG is the picture", () => {
   const [picture] = wikiPictures(renderMarkdown(TEST_CLAIMS, "![[diagram.svg]]", "a.md", WIKI_NAMES))
   expect(picture?.tag).toBe("img")
-  expect(picture?.attributes["src"]).toBe("/media/art/diagram.svg")
+  expect(picture?.attributes[PICTURE_FILE]).toBe("art/diagram.svg")
+  expect(picture?.attributes).not.toHaveProperty("src")
   expect(picture?.attributes["data-src"]).toBe("diagram.svg")
 })
 

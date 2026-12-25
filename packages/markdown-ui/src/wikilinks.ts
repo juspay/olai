@@ -37,11 +37,10 @@ import {
   wikilinkPicture,
 } from "@olai/format"
 import type { WikilinkName } from "@olai/prose/wikilink.ts"
-import { mediaHref } from "@olai/surface"
 import type { Element } from "hast"
 
 import { type Aim, DEAD_LINK, linkDrawing, textIn } from "./rewrite/links.ts"
-import { type Pictures, undrawn, waits, WRITTEN_SRC } from "./rewrite/pictures.ts"
+import { PICTURE_FILE, type Pictures, undrawn, waits, WRITTEN_SRC } from "./rewrite/pictures.ts"
 
 /** One wikilink as the page keeps it: the name it looks up, whether it was an
  *  embed, and the size an embed's `|200` or `|200x100` asks for. */
@@ -64,8 +63,9 @@ export type Drawn =
    *  or nothing to open, and the sentence it is named with when it finds
    *  nothing. */
   | ({ readonly kind: "link" } & Aim)
-  /** A picture embed whose name finds a picture this page may draw. */
-  | { readonly kind: "picture"; readonly src: string }
+  /** A picture embed whose name finds a picture this page may draw: the
+   *  served file, which the page fetches at its revision. */
+  | { readonly kind: "picture"; readonly file: string }
   /** A picture embed that finds nothing it may draw, in words. */
   | { readonly kind: "undrawn" }
   /** A picture embed drawn before the membership is known. */
@@ -95,7 +95,7 @@ export const drawnWikilink = (
     if (names === undefined) return { kind: "waiting" }
     const path = wikilinkPath(names, claims, from, target)
     return path !== null && isPicture(claims, path)
-      ? { kind: "picture", src: mediaHref(path) }
+      ? { kind: "picture", file: path }
       : { kind: "undrawn" }
   }
   if (claims === undefined || names === undefined) return { kind: "link" }
@@ -142,7 +142,7 @@ export const drawingOf = (drawn: Drawn, written: Written, words: string): Drawin
     return {
       tag: "img",
       attributes: {
-        src: drawn.src,
+        [PICTURE_FILE]: drawn.file,
         alt: written.link.target,
         decoding: "async",
         [WRITTEN_SRC]: written.link.target,
@@ -195,8 +195,10 @@ export const drawWikilink = (
 }
 
 /** The attributes {@link drawingOf} may write, so a drawing that no longer
- *  carries one takes it away. */
-const MANAGED = ["href", "data-dead", "aria-label", "src", "alt", "width", "height", "decoding", WRITTEN_SRC, "data-testid"]
+ *  carries one takes it away. Not `src`: a picture's address is the page's,
+ *  written from {@link PICTURE_FILE} at the file's revision (`./Markdown.tsx`),
+ *  and taking it away here would empty a picture that only changed its mark. */
+const MANAGED = ["href", "data-dead", "aria-label", PICTURE_FILE, "alt", "width", "height", "decoding", WRITTEN_SRC, "data-testid"]
 
 /**
  * A wikilink already on the page, brought in step with what it now finds —
