@@ -19,9 +19,9 @@
  *
  * A QUERY rather than a fragment or a path segment, because it must not change
  * WHICH FILE this names: the route cuts a query before it decodes a path
- * (`@olai/surface`'s `mediaPath`), so `/media/art/shot.png?rev=12` and
- * `/media/art/shot.png` are the same file to the server and two URLs to the
- * cache, which is exactly the split this wants.
+ * (`@olai/surface`'s `mediaPath`), so `art/shot.png` at revision 12 and the
+ * bare `art/shot.png` are the same file to the server and two URLs to the
+ * cache, which is exactly the split this wants. `mediaHref` spells it.
  *
  * BEFORE THE FIRST HEAD ARRIVES it is the bare address, and that is not a
  * placeholder: the file is at whatever revision it is at, the browser has
@@ -41,8 +41,7 @@ export const usePointed = (file: Accessor<string>, rev: Accessor<number | undefi
     // missing-file view. Keep its last URL instead of fetching the bare path
     // again in that gap. A different file still gets its own initial URL.
     if (at === undefined && previous?.file === name) return previous
-    const href = mediaHref(name)
-    return { file: name, href: at === undefined ? href : `${href}?rev=${String(at)}` }
+    return { file: name, href: mediaHref(name, at) }
   })
   return () => pointed().href
 }
