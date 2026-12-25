@@ -28,8 +28,15 @@
  *     (`HttpStaticServer`), which the bundle beside us is already served by.
  *     Reading a file under a root is not a thing to hand-roll twice in one
  *     process: the engine owns the stat, the directory case, the MIME type, the
- *     byte ranges and the conditional `304` a browser asks for on every second
- *     look at a picture.
+ *     byte ranges and the conditional `304`. What this route adds is how an
+ *     answer may be REUSED: `no-cache` — keep it, and check it before every
+ *     use. A file here changes on disk under the same address, so an answer
+ *     with no word on it would be reused on the browser's own guess at how
+ *     fresh it is; with this, every reuse is a conditional ask, answered `304`
+ *     while the file is the same and with the new bytes once it is not. A page
+ *     that draws a picture also names the file's revision in the address
+ *     (`@olai/surface`'s `mediaHref`), because a page reuses a picture it
+ *     already drew by its address without asking at all.
  *
  * WHAT DOES GO THROUGH THE ENGINE and still gets a word from this route is an
  * `.svg` — the engine's whole answer, with two headers added that make the file
@@ -88,8 +95,9 @@ export const mediaLayer = (root: string, table: () => Claims) =>
       // told to serve is a misconfiguration, not a degraded mode.
       const files = yield* Effect.orDie(
         // No index and no SPA fallback: those turn a miss into a page, and a
-        // miss here is a miss. This route answers with a file or with 404.
-        HttpStaticServer.make({ root, index: undefined, spa: false }),
+        // miss here is a miss. This route answers with a file or with 404 —
+        // and each file to be checked again before it is reused (the header).
+        HttpStaticServer.make({ root, index: undefined, spa: false, cacheControl: "no-cache" }),
       )
       const disk = yield* FileSystem.FileSystem
 

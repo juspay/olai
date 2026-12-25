@@ -9,13 +9,14 @@
  *
  * THE REVISION IS IN THE URL, which is the whole of what there is to get wrong.
  * This app stays live: a file replaced on disk redraws the page showing it. A
- * `.html` preview gets that for free — its frame is re-pointed and the route
- * answers a page `no-store` (`@olai/server`'s `media.ts`) — but everything else
- * on that route goes through the platform's file engine, which answers with an
- * `ETag` and a `304`, so a re-render with the same `src` is a request the
- * browser never makes. The head is the number that moves exactly when the file
- * does (`../served.tsx`), so the URL changes exactly when the bytes might have
- * and never on a frame that changed nothing else.
+ * page reuses a picture it already drew BY ITS ADDRESS, without asking anybody
+ * — so a re-render with the same `src` is a request the browser never makes,
+ * whatever the route said. The route says `no-cache` (`../http/media.ts`), so
+ * every ask that is made is a re-check; the address moving is what makes the
+ * ask. The head is the number that moves exactly when the file does
+ * (`../served.tsx`), so the URL changes exactly when the bytes might have and
+ * never on a frame that changed nothing else. Rendered markdown takes the same
+ * number for the same reason (`@olai/markdown-ui`'s `Markdown.tsx`).
  *
  * A QUERY rather than a fragment or a path segment, because it must not change
  * WHICH FILE this names: the route cuts a query before it decodes a path
