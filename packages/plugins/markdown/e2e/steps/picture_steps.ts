@@ -167,6 +167,22 @@ Then(
   },
 );
 
+/** ONE FETCH OF THE FILE, AT A REVISION, in the whole scenario — for a file
+ *  written once before the page opened, so it has one revision. A picture
+ *  drawn again with the same address (a reply whose HTML is replaced chunk
+ *  after chunk) is the browser's to reuse; a second fetch here is a page that
+ *  asked again for bytes it had. A frame first, so a fetch the last change
+ *  started is in the recording. */
+Then(
+  "the page asked for {string} once, at its revision",
+  async function (this: OlaiWorld, file: string) {
+    await this.waitForFrame();
+    const asked = this.requests.filter((url) => new URL(url).pathname === mediaHref(file));
+    assert.strictEqual(asked.length, 1, `the page asked for ${file} ${asked.length} time(s): ${asked.join(", ")}`);
+    assert.notStrictEqual(new URL(asked[0] ?? "").search, "", `the page asked for ${file} by its bare address`);
+  },
+);
+
 /** …and NEVER BY ITS BARE ADDRESS, the one with no revision on it: every draw
  *  of a file the directory holds names the revision it draws, so a bare fetch
  *  is a fetch the page throws away. */

@@ -27,6 +27,11 @@ import { nativeActivity } from "./native-activity.ts"
  *                markdown can: `![[<file name>]]` on one line and
  *                `![](<path>)` on the next — each asking for that width
  *                (`![[name|40]]`, `![name|40](path)`) when one is given
+ *   embed-streamed <path>  the same two pictures inside a longer answer,
+ *                said a few characters at a time, paced as `stream slow`
+ *                is — so the reply's HTML is replaced chunk after chunk
+ *                while its pictures stand, and it ends "the end of the
+ *                pictures."
  *   done <id>    call `outlines_done` on that node, then say so
  *   add <title>  call `outlines_add` under the first outline's first root
  *   passage <file> from <old> to <new>   change ONE PASSAGE of a document
@@ -3758,6 +3763,23 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   // a file the answer was never written in.
   if (verb === "wikilinks") {
     say("the note is [[cabinets|the cabinets by name]] and nothing is [[nowhere]].\n")
+    respond(id, { stopReason: "end_turn" })
+    return
+  }
+
+  // …and a PICTURE ARRIVING IN PIECES, both spellings, as a real model's
+  // answer does (`embed` below is the same two in one chunk): every chunk
+  // replaces the reply's HTML, so the pictures are drawn again
+  // and again before the answer is whole — the case a picture fetched once
+  // per revision, and never bare, has to survive.
+  if (verb === "embed-streamed") {
+    const answer = `Here is the picture, both ways.\n\n![[${basename(argument)}]]\n\n![](${argument})\n\n` +
+      "Both of those are the same file, drawn by name and by path. ".repeat(5) +
+      "That is the end of the pictures.\n"
+    for (let at = 0; at < answer.length; at += CHUNK) {
+      say(answer.slice(at, at + CHUNK))
+      await sleep(PACE)
+    }
     respond(id, { stopReason: "end_turn" })
     return
   }

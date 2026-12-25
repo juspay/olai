@@ -38,6 +38,25 @@ Feature: A picture in a chat reply shows its file as it is now
     And the page has not reloaded
     And there should be no page errors
 
+  # AN ANSWER ARRIVES IN PIECES, and every piece replaces the reply's HTML:
+  # the pictures in it are drawn again each time, each at its file's address,
+  # which the browser already holds — so the file is asked for once.
+  Scenario: A reply that arrives in pieces draws its pictures, asking for the file once
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="blue"/></svg>
+      """
+    And the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "embed-streamed art/live.svg"
+    Then the agent's answer mentions "That is the end of the pictures."
+    And the pictures in reply 2 are 48 by 32
+    And the page asked for "art/live.svg" once, at its revision
+    And there should be no page errors
+
   Scenario: A picture asked for at a width keeps it when its file is rewritten
     Given I rewrite "art/live.svg" as:
       """
