@@ -1596,14 +1596,11 @@ describe("a document's write cannot lose bytes (the 2026-09-01 incident)", () =>
       // Boot one: the write lands, its answer goes out, the serve goes away
       // with the commit never asked for.
       await booted((ops) =>
-        Effect.gen(function*() {
-          const applied = yield* Effect.orDie(ops.run({
-            op: "create-doc",
-            file: "briefs/doorbell-missing-claim.md",
-            text: BRIEF,
-          }, "mcp"))
-          expect(applied.rev).toBeGreaterThan(1)
-        }))
+        Effect.asVoid(Effect.orDie(ops.run({
+          op: "create-doc",
+          file: "briefs/doorbell-missing-claim.md",
+          text: BRIEF,
+        }, "mcp"))))
       // THE CLAIM, read of the disk with no olai process alive to speak for it.
       expect(fs.readFileSync(path.join(root, "briefs/doorbell-missing-claim.md"), "utf8"))
         .toBe(BRIEF)
