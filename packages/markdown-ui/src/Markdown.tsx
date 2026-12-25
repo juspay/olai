@@ -111,8 +111,8 @@ const ownPictures = (container: HTMLElement | undefined): ReadonlyArray<HTMLElem
 /** One picture as measured: the element, and the file it draws. */
 type Pictured = readonly [HTMLElement, string]
 /** The same pictures: the same elements, each drawing the same file. */
-const samePictured = (was: ReadonlyArray<Pictured>, now: ReadonlyArray<Pictured>): boolean =>
-  was.length === now.length && was.every(([element, file], at) => now[at]?.[0] === element && now[at]?.[1] === file)
+const samePictured = (before: ReadonlyArray<Pictured>, after: ReadonlyArray<Pictured>): boolean =>
+  before.length === after.length && before.every(([element, file], at) => after[at]?.[0] === element && after[at]?.[1] === file)
 
 export function Markdown(props: {
   /** The served directory's door onto the file-kinds table (`./table.ts`),
