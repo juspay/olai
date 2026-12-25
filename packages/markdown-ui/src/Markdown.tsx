@@ -41,7 +41,7 @@ import { intentOf } from "@olai/surface"
  * no explanation.
  */
 import { noteAsked, tableOf, type ClaimKey, type Claims, type Names, wikilinkPath } from "@olai/format"
-import { createComponent, createEffect, createMemo, createRoot, getOwner, onCleanup, runWithOwner, Show } from "solid-js"
+import { createComponent, createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, runWithOwner, Show } from "solid-js"
 import { insert, type JSX } from "@solidjs/web"
 
 import { markdownFailure, markdownReady, markdownWaiting } from "./chunk.ts"
@@ -52,6 +52,7 @@ import { busyMark, waitingMark } from "./waiting.ts"
 import { applyLink } from "./rewrite/links.ts"
 import { BLOCK_ATTRIBUTE } from "./rewrite/blocks.ts"
 import { EMBED_ATTRIBUTE } from "./rewrite/embeds.ts"
+import { blockDrew, PICTURE_FILE, redrawPicture } from "./rewrite/pictures.ts"
 import { blockRoot } from "./root.ts"
 import { applyWikilink } from "./wikilinks.ts"
 import { ASKED_NOTHING, madeAsking, type AskTable } from "./table.ts"
@@ -98,6 +99,17 @@ const own = <E extends Element>(container: HTMLElement | undefined, selector: st
     return drawn === null || drawn === undefined || !container?.contains(drawn)
   })
 
+/** This block's own marked pictures: not a fence face's (`./rewrite/
+ *  pictures.ts`'s `blockDrew`, the rule `unfetched` keeps too). */
+const ownPictures = (container: HTMLElement | undefined): ReadonlyArray<HTMLElement> =>
+  own<HTMLElement>(container, `[${PICTURE_FILE}]`).filter((picture) => container !== undefined && blockDrew(container, picture))
+
+/** One picture as measured: the element, and the file it draws. */
+type Pictured = readonly [HTMLElement, string]
+/** The same pictures: the same elements, each drawing the same file. */
+const samePictured = (before: ReadonlyArray<Pictured>, after: ReadonlyArray<Pictured>): boolean =>
+  before.length === after.length && before.every(([element, file], at) => after[at]?.[0] === element && after[at]?.[1] === file)
+
 export function Markdown(props: {
   /** The served directory's door onto the file-kinds table (`./table.ts`),
    *  or absent with no directory: the text is then drawn with no table. */
@@ -107,6 +119,12 @@ export function Markdown(props: {
    *  changes only when a path arrives or leaves. */
   readonly names?: Names
   readonly from: string
+  /** The door to one served file's revision, read where it is asked — so a
+   *  reading of it wakes on that file's moves and on no other's — or
+   *  `undefined` where no directory is served. A picture is fetched from its
+   *  file's address at that revision, which is what makes a changed file
+   *  redrawn. Required, as `from` is, so no page can forget it. */
+  readonly revision: ((file: string) => number | undefined) | undefined
   readonly class?: string
   readonly testid?: string
   /** This text is still arriving, so it is rendered but not CACHED: every
@@ -184,6 +202,14 @@ export function Markdown(props: {
       return tableOf(claims)
     })
   }
+  /** THIS BLOCK'S PICTURES and the file each draws, in the order it draws
+   *  them — MEASURED, because the pictures are in HTML this component hands to
+   *  `innerHTML` and re-aims in place, so they exist only after the effect
+   *  phase that wrote them. The links effect below reads the page and sets
+   *  this; the pictures effect after it reads one revision per file. By
+   *  ELEMENT as well as by file, so new HTML drawing the same files is still a
+   *  new measure: those pictures have no address yet. */
+  const [pictured, setPictured] = createSignal<ReadonlyArray<Pictured>>([], { equals: samePictured })
   // The directory's name index changes link decoration, never the rendered
   // selection/details state. Both loops write what the rewrite pass wrote into
   // the tree, from the same answer it drew it from (./rewrite/links.ts,
@@ -210,6 +236,34 @@ export function Markdown(props: {
       // selection and the folds around it stay where they were.
       for (const link of own<HTMLElement>(container, "[data-wikilink]")) {
         applyWikilink(link, claims, names, from)
+      }
+      // …AND WHICH FILES ITS PICTURES DRAW NOW, measured once the links are
+      // in step: an embed re-aimed at a nearer namesake draws another file.
+      setPictured(ownPictures(container).map((picture) => [picture, picture.getAttribute(PICTURE_FILE) ?? ""] as const))
+    },
+  )
+  // EACH PICTURE AT ITS FILE'S REVISION. The HTML marks the file a picture
+  // draws and carries no address (./rewrite/pictures.ts); the address is
+  // written here, so a file that moves is fetched again without the prose
+  // being drawn again, and the block is woken by the revisions of ITS files
+  // only — one answer per measured file — never by every head in the vault.
+  //
+  // What else wakes it comes through the measure: new HTML (a streaming
+  // answer replaces its HTML per chunk), and a move in the index, the claims
+  // or `from` that re-aimed an embed, are all things the links effect reads
+  // and measures after. Reading them here too would run this once with the
+  // old measure and again with the new one.
+  createEffect(
+    () => {
+      const revision = props.revision
+      return new Map(pictured().map(([, file]) => [file, revision?.(file)] as const))
+    },
+    (revisions) => {
+      for (const drawn of ownPictures(container)) {
+        // A file not measured yet is the next run's: the measure is what
+        // wakes it.
+        const file = drawn.getAttribute(PICTURE_FILE)
+        if (file !== null && revisions.has(file)) redrawPicture(drawn, file, revisions.get(file))
       }
     },
   )

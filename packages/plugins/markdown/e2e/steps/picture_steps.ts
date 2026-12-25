@@ -13,7 +13,10 @@ import { join } from "node:path";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import { attr, DESC, HYDRATION_TIMEOUT, NODE } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
+import type { Locator } from "@olai/tests/harness/playwright.ts";
 import { TESTID } from "@olai/markdown-ui/testids.ts";
+import { atRevision } from "@olai/tests/harness/pointing.ts";
+import { mediaHref } from "@olai/surface";
 
 Given(
   "the row {string} of {string} has the note {string}",
@@ -22,21 +25,32 @@ Given(
   },
 );
 
+/** The note under one row, on the page in front. */
+const noteOf = (world: OlaiWorld, id: string): Locator =>
+  world.frontLane().locator(`${NODE}${attr("data-node-id", id)} ${DESC}`).first();
+
 /** Hold every fetch of one served file back with a 404, as a file that went
  *  between the page being drawn and its picture being asked for would. */
 When("the picture {string} cannot be fetched", async function (this: OlaiWorld, file: string) {
   await this.page.route((url) => url.pathname === `/media/${file}`, (route) => route.fulfill({ status: 404 }));
 });
 
+/** A PICTURE UNDER `scope`, found by the address it was fetched from, and
+ *  decoded — not merely present: an `<img>` whose fetch 404'd is on screen
+ *  too, and reports a natural width of zero. */
+export const decodedIn = async (world: OlaiWorld, scope: Locator, selector: string, src: string): Promise<void> => {
+  const picture = scope.locator(selector).first();
+  await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await world.waitUntil(
+    async () => await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
+    `${src} to be decoded by the browser`,
+  );
+};
+
 Then(
   "the picture {string} is drawn in the note of {string}",
   async function (this: OlaiWorld, src: string, id: string) {
-    const picture = this.frontLane().locator(`${NODE}${attr("data-node-id", id)} ${DESC} img${attr("src", src)}`).first();
-    await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await this.waitUntil(
-      async () => await picture.evaluate((node) => (node as HTMLImageElement).naturalWidth > 0),
-      `${src} to be decoded in the note of ${id}`,
-    );
+    await decodedIn(this, noteOf(this, id), `img${atRevision(src)}`, src);
   },
 );
 
@@ -46,7 +60,7 @@ Then(
   "the picture {string} has a box no wider than the document",
   async function (this: OlaiWorld, src: string) {
     const body = this.documentBody();
-    const picture = body.locator(`img${attr("src", src)}`).first();
+    const picture = body.locator(`img${atRevision(src)}`).first();
     await picture.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
     await this.waitUntil(
       async () => await picture.evaluate((node) => (node as HTMLImageElement).complete),
@@ -71,14 +85,19 @@ Then("requesting {string} answers it sandboxed", async function (this: OlaiWorld
   assert.strictEqual(headers["x-content-type-options"], "nosniff");
 });
 
-/** The box where a picture would have been, naming what the markdown wrote. */
+/** The box where a picture would have been under `scope`, naming what the
+ *  markdown wrote, with no picture of that address left standing beside it. */
+const saysUndrawn = async (scope: Locator, written: string): Promise<void> => {
+  const said = scope.locator(`${attr("data-testid", TESTID.undrawnPicture)}${attr("data-src", written)}`).first();
+  await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  assert.strictEqual((await said.textContent())?.trim(), `this picture could not be drawn: ${written}`);
+  assert.strictEqual(await scope.locator(`img${attr("data-src", written)}`).count(), 0);
+};
+
 Then(
   "the document says the picture {string} could not be drawn",
   async function (this: OlaiWorld, written: string) {
-    const said = this.documentBody().locator(`${attr("data-testid", TESTID.undrawnPicture)}${attr("data-src", written)}`).first();
-    await said.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    assert.strictEqual((await said.textContent())?.trim(), `this picture could not be drawn: ${written}`);
-    assert.strictEqual(await this.documentBody().locator(`img${attr("data-src", written)}`).count(), 0);
+    await saysUndrawn(this.documentBody(), written);
   },
 );
 
@@ -91,6 +110,98 @@ Then("the only page error is the browser saying the picture was not found", func
   assert.ok(errors.some(notFound), "the browser reported no failed fetch, so nothing was asked of the box");
   assert.deepStrictEqual(errors.filter((error) => !notFound(error)), [], "page errors other than the picture's 404");
 });
+
+// ── a picture that follows its file ─────────────────────────────────────
+
+/** ONE PICTURE, found by the address the markdown WROTE — the one attribute a
+ *  drawn picture keeps whatever address it is fetched from — and decoded at
+ *  this size: the browser's own answer about which bytes it is showing. */
+const drawnAt = async (
+  world: OlaiWorld,
+  scope: Locator,
+  written: string,
+  width: number,
+  height: number,
+): Promise<void> => {
+  const picture = scope.locator(`img${attr("data-src", written)}`).first();
+  await world.waitUntil(
+    async () => await picture.count() === 1 && await picture.evaluate((node, size) => {
+      const image = node as HTMLImageElement;
+      return image.complete && image.naturalWidth === size.width && image.naturalHeight === size.height;
+    }, { width, height }),
+    `the picture ${written} to be drawn at ${width} by ${height}`,
+  );
+};
+
+Then(
+  "the document draws the picture {string} at {int} by {int}",
+  async function (this: OlaiWorld, written: string, width: number, height: number) {
+    await drawnAt(this, this.documentBody(), written, width, height);
+  },
+);
+
+Then(
+  "the note of {string} draws the picture {string} at {int} by {int}",
+  async function (this: OlaiWorld, id: string, written: string, width: number, height: number) {
+    await drawnAt(this, noteOf(this, id), written, width, height);
+  },
+);
+
+Then(
+  "the document's picture {string} has the alt text {string}",
+  async function (this: OlaiWorld, written: string, alt: string) {
+    assert.strictEqual(await this.documentBody().locator(`img${attr("data-src", written)}`).first().getAttribute("alt"), alt);
+  },
+);
+
+Then(
+  "the note of {string} says the picture {string} could not be drawn",
+  async function (this: OlaiWorld, id: string, written: string) {
+    await saysUndrawn(noteOf(this, id), written);
+  },
+);
+
+/** NO FETCH OF THE FILE, at any revision, since the watch started: a file that
+ *  left is not asked for again. A frame first, so a fetch the last change
+ *  started is in the recording before it is read. */
+Then(
+  "the page has not asked for {string} since I started watching",
+  async function (this: OlaiWorld, file: string) {
+    await this.waitForFrame();
+    const asked = this.requestsWatched().filter((url) => new URL(url).pathname === mediaHref(file));
+    assert.deepStrictEqual(asked, [], `the page asked for ${file} after the watch started`);
+  },
+);
+
+/** ONE FETCH OF THE FILE, AT A REVISION, in the whole scenario — for a file
+ *  written once before the page opened, so it has one revision. A picture
+ *  drawn again with the same address (a reply whose HTML is replaced chunk
+ *  after chunk) is the browser's to reuse; a second fetch here is a page that
+ *  asked again for bytes it had. A frame first, so a fetch the last change
+ *  started is in the recording. */
+Then(
+  "the page asked for {string} once, at its revision",
+  async function (this: OlaiWorld, file: string) {
+    await this.waitForFrame();
+    const asked = this.requests.filter((url) => new URL(url).pathname === mediaHref(file));
+    assert.strictEqual(asked.length, 1, `the page asked for ${file} ${asked.length} time(s): ${asked.join(", ")}`);
+    assert.notStrictEqual(new URL(asked[0] ?? "").search, "", `the page asked for ${file} by its bare address`);
+  },
+);
+
+/** …and NEVER BY ITS BARE ADDRESS, the one with no revision on it: every draw
+ *  of a file the directory holds names the revision it draws, so a bare fetch
+ *  is a fetch the page throws away. */
+Then(
+  "the page never asked for {string} by its bare address",
+  function (this: OlaiWorld, file: string) {
+    const bare = this.requests.filter((url) => {
+      const asked = new URL(url);
+      return asked.pathname === mediaHref(file) && asked.search === "";
+    });
+    assert.deepStrictEqual(bare, [], `the page asked for ${file} with no revision`);
+  },
+);
 
 // ── a picture a fence's face draws for itself ───────────────────────────
 

@@ -55,7 +55,7 @@ import { useRouter } from "olai-plugin-navigation/routing"
  * have broken a rail over there with nothing to catch it. The list owns the
  * gap now, because the list is what has rows to put gaps between.
  */
-import { servedDirectory } from "../vault.ts"
+import { revisionOf, servedDirectory } from "../vault.ts"
 import { SAYING_MS } from "olai-plugin-chat/wire"
 import type { ChatEntry } from "olai-plugin-chat/wire"
 import type { Delivery } from "@kolu/acp/wire"
@@ -243,6 +243,7 @@ function AgentSaid(props: { readonly entry: Extract<ChatEntry, { kind: "agent" }
       <Markdown
         table={servedDirectory()?.asked}
         names={servedDirectory()?.names()}
+        revision={revisionOf}
         source={shown()}
         from={AGENT_WROTE_IT}
         live={props.entry.streaming === true}

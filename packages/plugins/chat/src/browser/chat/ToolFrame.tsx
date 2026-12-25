@@ -71,7 +71,7 @@ import { Dynamic } from "@solidjs/web"
  * regardless — and a fold that shuts under the reader is exactly what somebody
  * unfolded it to avoid.
  */
-import { servedDirectory } from "../vault.ts"
+import { revisionOf, servedDirectory } from "../vault.ts"
 import { Terminals } from "./Terminals.tsx"
 import { TARGET } from "@olai/ui-primitives/touch.ts"
 import { fileKind } from "@olai/format"
@@ -458,6 +458,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
             <Markdown
               table={servedDirectory()?.asked}
               names={servedDirectory()?.names()}
+              revision={revisionOf}
               source={report()}
               from=""
               class="olai-md-compact border-t border-rule px-2 py-1 text-body"

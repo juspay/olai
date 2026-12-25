@@ -37,6 +37,10 @@ export interface HeldFiles {
   /** ...and which revision one served file is at — the question a reader asks
    *  when what it needs to know is that the file MOVED. */
   readonly useHead: (file: Accessor<string>) => Accessor<number | undefined>
+  /** ...asked of a path in hand, where it is read: the door `@olai/markdown-
+   *  ui`'s `Markdown` takes, so a block asks the revision of each file its
+   *  pictures draw and is woken by those files' moves alone. */
+  readonly revisionOf: (file: string) => number | undefined
 }
 
 /**
@@ -60,10 +64,12 @@ export interface HeldFiles {
  */
 export const heldFiles = (): HeldFiles => {
   const provider = heldService<Directory>()
+  const revisionOf = (file: string): number | undefined => provider.read()?.head(() => file)()
   return {
     holdServed: provider.hold,
     servedDirectory: provider.read,
     useServed: () => () => provider.read()?.paths() ?? [],
-    useHead: (file) => () => provider.read()?.head(file)(),
+    useHead: (file) => () => revisionOf(file()),
+    revisionOf,
   }
 }

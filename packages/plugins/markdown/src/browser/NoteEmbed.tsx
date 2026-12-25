@@ -30,7 +30,7 @@ import { createMemo, Show } from "solid-js"
 
 import { BodyRefused } from "./document/BodyRefused.tsx"
 import { isServed, useDocument } from "./document/documents.tsx"
-import { servedDirectory } from "./vault.ts"
+import { revisionOf, servedDirectory } from "./vault.ts"
 
 /** How many notes down an embed is drawn; one further is the link. */
 const DEEPEST = 3
@@ -79,6 +79,7 @@ function NoteEmbed(props: {
         <Markdown
           names={servedDirectory()?.names()}
           table={servedDirectory()?.asked}
+          revision={revisionOf}
           source={shown() ?? ""}
           from={props.file}
           tags

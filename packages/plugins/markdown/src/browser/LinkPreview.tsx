@@ -5,7 +5,7 @@ import type { Route } from "olai-plugin-navigation/contract"
 import { markdownReady } from "@olai/markdown-ui/chunk.ts"
 import { blockIdsIn, landingId, outlineOf } from "@olai/markdown-ui/render.ts"
 import { isServed, useDocument } from "./document/documents.tsx"
-import { servedDirectory } from "./vault.ts"
+import { revisionOf, servedDirectory } from "./vault.ts"
 
 /** Heading metadata comes from the shared rendering; Markdown alone slices
  * the excerpt and owns its decoration, waiting and failure states. A link to
@@ -34,7 +34,7 @@ export function MarkdownLinkPreview(props: { readonly route: Route }) {
     <div class="text-xs text-muted">{file}</div>
     <Show when={!missing()} fallback={<><strong>Nothing at {file}{address?.kind === "heading" ? `#${address.slug}` : ""}</strong><p class="text-sm text-muted">The document, heading or block is missing.</p></>}>
       <strong>{section()?.title ?? file}</strong>
-      <Markdown table={servedDirectory()?.asked} names={servedDirectory()?.names()} from={file}
+      <Markdown table={servedDirectory()?.asked} names={servedDirectory()?.names()} revision={revisionOf} from={file}
         source={text()} excerpt={{ at: section()?.at, blocks: 3 }}
         class="olai-md-compact max-h-56 overflow-hidden" />
       <Show when={!entry()}><p class="text-xs text-muted">Reading…</p></Show>

@@ -54,11 +54,20 @@ export const MEDIA_PREFIX = "/media/"
  * same route with no help from anybody. A second spelling of "what a media URL
  * looks like", in a package that cannot import this one, is exactly the
  * contract-kept-by-memory this file was written to prevent.
+ *
+ * AT A REVISION, when one is given: the file's head as the served directory
+ * knows it, in the QUERY, which {@link mediaPath} cuts before it reads a name.
+ * So the server reads the same file at every revision, and the browser sees a
+ * new address exactly when the file moved — the one thing that makes it ask
+ * again rather than draw what it already holds for that address. This is the
+ * only place that spells it; a page that draws by pointing passes the head
+ * here and writes no query of its own.
  */
-export const mediaHref = (file: string): string =>
+export const mediaHref = (file: string, revision?: number): string =>
   // Per SEGMENT, so a directory in the path stays a path rather than a run of
   // `%2F` — and it is exactly what {@link mediaTarget} decodes at the other end.
   MEDIA_PREFIX + file.split("/").map(encodeURIComponent).join("/")
+    + (revision === undefined ? "" : `?rev=${String(revision)}`)
 
 /**
  * WHICH FILE OF THE VAULT a `/media/…` address spells — or `null` for an

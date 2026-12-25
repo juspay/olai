@@ -41,3 +41,20 @@ test("a replacement is not cleared by the activation it replaced", () => {
   second()
   expect(held.useServed()()).toEqual([])
 })
+
+// THE REVISION DOOR `Markdown` is handed: one file's head, asked of the held
+// directory, and no answer at all while nothing is held — the absence a page
+// fetches a picture's bare address on.
+test("a file's revision is the held directory's head for it, and nothing while nothing is held", () => {
+  const held = heldFiles()
+  expect(held.revisionOf("art/live.svg")).toBeUndefined()
+  const heads = new Map([["art/live.svg", 7], ["art/other.svg", 3]])
+  const stop = held.holdServed(
+    { paths: () => [...heads.keys()], head: (file: () => string) => () => heads.get(file()) } as unknown as Directory,
+  )
+  expect(held.revisionOf("art/live.svg")).toBe(7)
+  expect(held.revisionOf("art/other.svg")).toBe(3)
+  expect(held.revisionOf("art/gone.svg")).toBeUndefined()
+  stop()
+  expect(held.revisionOf("art/live.svg")).toBeUndefined()
+})

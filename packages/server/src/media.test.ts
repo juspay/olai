@@ -235,6 +235,63 @@ test("a raster picture is answered without the svg's policy, and with nosniff", 
 })
 
 /**
+ * HOW AN ANSWER MAY BE REUSED: only after asking again.
+ *
+ * A file here changes on disk under the same address, so a picture is answered
+ * `no-cache` — keep it, but check it before every use — and the validators the
+ * engine sets are what the check is made with. An old `If-None-Match` after the
+ * file was rewritten is a check that FAILS, so the new bytes come back; the
+ * current one is answered with nothing but `304`.
+ */
+test("a picture is answered to be checked before reuse", async () => {
+  await withVault(async (url) => {
+    for (const at of ["/media/notes/art/shot.png", "/media/notes/art/diagram.svg"]) {
+      const answer = await fetch(`${url}${at}`)
+      expect([at, answer.status]).toEqual([at, 200])
+      expect([at, answer.headers.get("cache-control")]).toEqual([at, "no-cache"])
+      await answer.arrayBuffer()
+    }
+  })
+})
+
+test("a check with the old validator after a rewrite brings the new bytes, and with the current one brings 304", async () => {
+  const root = vault()
+  await withServing({ root }, async (url) => {
+    const at = `${url}/media/notes/art/shot.png`
+    const first = await fetch(at)
+    expect(first.status).toBe(200)
+    await first.arrayBuffer()
+    const was = first.headers.get("etag")
+    expect(was).not.toBeNull()
+
+    // A byte longer, so the validator cannot match by an mtime that did not
+    // move within the clock's resolution.
+    const rewritten = Buffer.concat([PIXEL, Buffer.from([0])])
+    fs.writeFileSync(path.join(root, "notes", "art", "shot.png"), rewritten)
+    const stale = await fetch(at, { headers: { "if-none-match": was ?? "" } })
+    expect(stale.status).toBe(200)
+    expect(Buffer.from(await stale.arrayBuffer())).toEqual(rewritten)
+    const now = stale.headers.get("etag")
+    expect(now).not.toBe(was)
+
+    const fresh = await fetch(at, { headers: { "if-none-match": now ?? "" } })
+    expect(fresh.status).toBe(304)
+    await fresh.arrayBuffer()
+  })
+})
+
+// …and a sealed page is still never kept at all: the frame is re-pointed at it
+// on every change, and the seal in front of its bytes is made per request.
+test("a sealed page is never stored", async () => {
+  await withVault(async (url) => {
+    const answer = await fetch(`${url}/media/notes/report.html`)
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get("cache-control")).toBe("no-store")
+    await answer.arrayBuffer()
+  })
+})
+
+/**
  * A `.html` UNDER A FILE, which is a miss the platform reports as something
  * other than "not found" — and BOTH halves of what this route owes for one.
  *
