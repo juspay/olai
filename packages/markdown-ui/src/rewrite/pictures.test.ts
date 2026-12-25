@@ -8,7 +8,7 @@
 import { mediaHref } from "@olai/surface"
 import { expect, test } from "bun:test"
 
-import { pictureAddress } from "./pictures.ts"
+import { boxAttributes, PICTURE_LAST, pictureAddress, pictureAttributes } from "./pictures.ts"
 
 const FILE = "art/live.svg"
 
@@ -36,4 +36,26 @@ test("a picture is its file at its revision, gone when its file left, and the ba
   for (const [row, revision, last, want] of rows) {
     expect([row, pictureAddress(FILE, revision, last)]).toEqual([row, want])
   }
+})
+
+// THE BOX AND THE PICTURE ARE ONE ROUND TRIP: what the box adds is taken off
+// again by the list the box is made from, so a picture drawn back from its
+// box carries what it carried before — its file, words, size and an embed's
+// marks — at its new address, and nothing of the box.
+test("a picture drawn back from its box is the picture it was, at its new address", () => {
+  const picture: ReadonlyArray<readonly [string, string]> = [
+    ["alt", "the live one"],
+    ["data-picture-file", FILE],
+    ["loading", "lazy"],
+    ["decoding", "async"],
+    ["data-src", "art/live.svg"],
+    ["width", "40"],
+    ["data-wikilink", "live.svg"],
+    ["src", mediaHref(FILE, 4)],
+  ]
+  const box = boxAttributes(picture, "art/live.svg")
+  expect(box[PICTURE_LAST]).toBe(mediaHref(FILE, 4))
+  expect(box).not.toHaveProperty("src")
+  expect(pictureAttributes(Object.entries(box), mediaHref(FILE, 9)))
+    .toEqual({ ...Object.fromEntries(picture), src: mediaHref(FILE, 9) })
 })

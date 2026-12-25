@@ -44,6 +44,10 @@ declare module "hast" {
 const UNDRAWN = "inline-block rounded border border-rule px-1.5 py-0.5 " +
   "font-mono text-xs text-muted"
 
+/** What makes an element the box, whatever picture it stands for: its look and
+ *  the id a test finds it by. */
+const BOX: Readonly<Record<string, string>> = { class: UNDRAWN, "data-testid": TESTID.undrawnPicture }
+
 /** The address a picture was WRITTEN with, as the markdown spelled it: on the
  *  box that says it was not drawn, and on every picture that was, so the page
  *  can say the same of one whose file does not arrive. */
@@ -108,7 +112,7 @@ export const pictureAddress = (file: string, revision: number | undefined, last:
  * DOM takes for a src.
  */
 export const undrawn = (src: string): { readonly attributes: Readonly<Record<string, string>>; readonly text: string } => ({
-  attributes: { class: UNDRAWN, "data-testid": TESTID.undrawnPicture, ...(src === "" ? {} : { [WRITTEN_SRC]: src }) },
+  attributes: { ...BOX, ...(src === "" ? {} : { [WRITTEN_SRC]: src }) },
   text: src === ""
     ? "this picture could not be drawn: its address was empty, or not one this page may fetch"
     : `this picture could not be drawn: ${src}`,
@@ -116,32 +120,49 @@ export const undrawn = (src: string): { readonly attributes: Readonly<Record<str
 
 /**
  * THE BOX A DRAWN PICTURE BECOMES ON THE PAGE — its fetch failed, or its file
- * left — as {@link undrawn}, named by the address it was written with.
+ * left — as {@link undrawn}, named by the address it was written with, as
+ * attributes.
  *
  * It keeps everything the picture carried but its address, which it keeps as
  * {@link PICTURE_LAST}: the file it draws, its words and its size, and an
  * embed's marks. So the box is found by its file, and drawn again as written
- * ({@link pictureFrom}) when that file comes back.
+ * ({@link pictureAttributes}) when that file comes back.
  */
+export const boxAttributes = (picture: Iterable<readonly [string, string]>, written: string): Record<string, string> => {
+  const kept: Record<string, string> = {}
+  for (const [name, value] of picture) kept[name === "src" ? PICTURE_LAST : name] = value
+  return { ...kept, ...undrawn(written).attributes }
+}
+
+/** WHAT THE BOX ADDS to a picture, read off the two things that make it so: the
+ *  box's own look ({@link BOX}, which {@link undrawn} puts on) and the address
+ *  {@link boxAttributes} keeps in place of `src`. */
+const BOX_ADDS: ReadonlySet<string> = new Set([...Object.keys(BOX), PICTURE_LAST])
+
+/** …and THE PICTURE A BOX IS AGAIN, fetched from `src`: everything the box
+ *  kept of it, without what the box added. */
+export const pictureAttributes = (box: Iterable<readonly [string, string]>, src: string): Record<string, string> => {
+  const kept: Record<string, string> = {}
+  for (const [name, value] of box) if (!BOX_ADDS.has(name)) kept[name] = value
+  return { ...kept, src }
+}
+
+/** An element's attributes, as the pairs the two above take. */
+const attributesOf = (element: HTMLElement): ReadonlyArray<readonly [string, string]> =>
+  [...element.attributes].map(({ name, value }) => [name, value] as const)
+
+/** {@link boxAttributes} on the page: the box standing in for `picture`. */
 export const boxFor = (picture: HTMLImageElement, written: string): HTMLSpanElement => {
-  const box = undrawn(written)
   const said = picture.ownerDocument.createElement("span")
-  for (const { name, value } of picture.attributes) {
-    said.setAttribute(name === "src" ? PICTURE_LAST : name, value)
-  }
-  for (const [name, value] of Object.entries(box.attributes)) said.setAttribute(name, value)
-  said.textContent = box.text
+  for (const [name, value] of Object.entries(boxAttributes(attributesOf(picture), written))) said.setAttribute(name, value)
+  said.textContent = undrawn(written).text
   return said
 }
 
-/** …and THE PICTURE A BOX IS AGAIN, fetched from `src`: everything the box
- *  kept of it, without what made it the box. */
+/** {@link pictureAttributes} on the page: the picture standing in for `box`. */
 export const pictureFrom = (box: HTMLElement, src: string): HTMLImageElement => {
   const picture = box.ownerDocument.createElement("img")
-  for (const { name, value } of box.attributes) {
-    if (name !== "class" && name !== "data-testid" && name !== PICTURE_LAST) picture.setAttribute(name, value)
-  }
-  picture.setAttribute("src", src)
+  for (const [name, value] of Object.entries(pictureAttributes(attributesOf(box), src))) picture.setAttribute(name, value)
   return picture
 }
 
