@@ -132,7 +132,7 @@ import * as Vintage from "./vintage.ts"
  * COUNTED FROM THE MOMENT THE STORE OPENED, not from zero. A count from zero
  * starts over when the process does, and a revision outlives its process: a
  * file's address in a browser carries the revision it last moved at
- * (`olai-plugin-vault`'s `pointed.ts`), and the browser's cache keeps that
+ * (`@olai/surface`'s `mediaHref`), and the browser's cache keeps that
  * address across a restart. A second run counting from zero again hands out an
  * address the browser already holds older bytes under.
  *
