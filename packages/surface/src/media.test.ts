@@ -146,6 +146,19 @@ test("the href a file is fetched from reads back as the file", () => {
   }
 })
 
+// THE FILE AT A REVISION is still the file: the revision rides the query, which
+// names nothing, so the route reads the same path whichever revision was
+// asked for — and the address itself changes with it, which is what makes the
+// browser ask again rather than reuse the picture it already drew.
+test("the address of a file at a revision reads back as the file, and moves with the revision", () => {
+  for (const file of ["shot.png", "notes/art/a b.png", "a#b.png", "a?b.png"]) {
+    expect(mediaPath(mediaHref(file, 3))).toBe(file)
+    expect(mediaTarget(TEST_CLAIMS, mediaHref(file, 3))).toBe(file)
+    expect(mediaHref(file, 3)).not.toBe(mediaHref(file, 4))
+    expect(mediaHref(file, 3)).not.toBe(mediaHref(file))
+  }
+})
+
 // ── what a relative address in a previewed page resolves to ────────────
 
 /**

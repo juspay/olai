@@ -1034,6 +1034,8 @@ interface ReplyPicture {
   readonly complete: boolean;
   readonly width: number;
   readonly height: number;
+  /** How wide the page draws it, in CSS pixels. */
+  readonly shown: number;
 }
 
 /** EVERY PICTURE OF ONE REPLY, by its position in the conversation (1 is the
@@ -1054,6 +1056,7 @@ const picturesOf = async (world: OlaiWorld, reply: number): Promise<ReadonlyArra
         complete: image?.complete ?? false,
         width: image?.naturalWidth ?? 0,
         height: image?.naturalHeight ?? 0,
+        shown: Math.round(element.getBoundingClientRect().width),
       };
     }), MARKDOWN.undrawnPicture);
 };
@@ -1080,6 +1083,20 @@ Then(
         && seen.every((one) => !one.box && one.complete && one.width === width && one.height === height);
     }, `both pictures in reply ${reply} to be drawn at ${width} by ${height}`).catch((error: unknown) => {
       throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)}`);
+    });
+  },
+);
+
+/** …and drawn at the WIDTH the answer asked for, whatever the file's own. */
+Then(
+  "the pictures in reply {int} are drawn {int} pixels wide",
+  async function (this: OlaiWorld, reply: number, width: number) {
+    let seen: ReadonlyArray<ReplyPicture> | undefined;
+    await this.waitUntil(async () => {
+      seen = await picturesOf(this, reply);
+      return seen !== undefined && seen.length === 2 && seen.every((one) => !one.box && one.shown === width);
+    }, `both pictures in reply ${reply} to be drawn ${width} pixels wide`).catch((error: unknown) => {
+      throw new Error(`${String(error)}; reply ${reply} draws ${sayPictures(seen)} (${seen?.map((one) => one.shown).join(", ")} pixels wide)`);
     });
   },
 );

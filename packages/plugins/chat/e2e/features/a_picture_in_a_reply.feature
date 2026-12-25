@@ -38,6 +38,51 @@ Feature: A picture in a chat reply shows its file as it is now
     And the page has not reloaded
     And there should be no page errors
 
+  Scenario: A picture asked for at a width keeps it when its file is rewritten
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16" fill="red"/></svg>
+      """
+    And the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "embed art/live.svg 40"
+    Then the pictures in reply 2 are 24 by 16
+    And the pictures in reply 2 are drawn 40 pixels wide
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="blue"/></svg>
+      """
+    Then the pictures in reply 2 are 48 by 32
+    And the pictures in reply 2 are drawn 40 pixels wide
+    And there should be no page errors
+
+  # ONE FETCH PER REVISION: a reply drawing a file the directory holds asks
+  # for it at that revision from the first draw, never first by the bare
+  # address and then again.
+  Scenario: A reply asks for its picture at the file's revision, never by the bare address
+    Given I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16" fill="red"/></svg>
+      """
+    And the vault holds "notes/plan.md" saying "# Plan"
+    And another writer ties a chat to the note "notes/plan.md" as "plan-chat"
+    And I open the address "/chat/notes/plan.md"
+    Then the note "notes/plan.md" carries a chat as "plan-chat"
+    And the chat page conversation is ready
+    When I ask the agent "embed art/live.svg"
+    Then the pictures in reply 2 are 24 by 16
+    And the page never asked for "art/live.svg" by its bare address
+    When I rewrite "art/live.svg" as:
+      """
+      <svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="blue"/></svg>
+      """
+    Then the pictures in reply 2 are 48 by 32
+    And the page never asked for "art/live.svg" by its bare address
+    And there should be no page errors
+
   Scenario: A picture whose file goes says so, and is drawn again when it comes back
     Given I rewrite "art/live.svg" as:
       """
