@@ -14,7 +14,7 @@
  *   - **a call is named on its announcement and nowhere else.** `tool_call`
  *     carries `name` (`bash`) beside its title; the updates and a permission
  *     request's `toolCall` carry none, and the call id is the model provider's
- *     own (`toolu_…`), which names nothing. No `_meta` rides a call frame. The
+ *     own opaque id, which names nothing (this file mints invented ones). No `_meta` rides a call frame. The
  *     terminal corners pi's adapter writes (`terminal_info`, `terminal_output`,
  *     `terminal_exit`) are NOT here: with olai's `terminal: true` on the
  *     handshake, an ordinary command is a process of olai's own — asked for
@@ -295,7 +295,7 @@ const think = (text: string): void => {
 
 /** A call id in the provider's shape: opaque, and saying nothing about the
  *  tool — the name rides the announcement instead. */
-const callId = (): string => `toolu_fake${String(nextCall++).padStart(4, "0")}`;
+const callId = (): string => `fake-call-${String(nextCall++).padStart(4, "0")}`;
 
 /**
  * A command's row, the way this agent actually runs one — and the one thing

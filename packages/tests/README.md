@@ -892,7 +892,8 @@ before anything else, for the reason the opencode-shaped one does.
 
 Its differences from the two files above are omp 19.8.6's own, recorded live:
 a call's `name` rides its announcement and no later frame, and its id is the
-model provider's own (`toolu_…`), which names nothing; the `title` of a command
+model provider's own opaque id, which names nothing (the fake mints invented
+ones); the `title` of a command
 is its `$ <command>` line and does not move; MCP tools spelled
 `mcp__<server>_<tool>`; permission options that lead with an ALLOW, and a
 request's `toolCall` that carries no name; `session/set_mode` refused; steering

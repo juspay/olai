@@ -48,7 +48,7 @@ import { refusalIn } from "@olai/surface"
  *     carries `name` beside the title; the updates carry none, and the
  *     `toolCall` inside `session/request_permission` carries none (read from
  *     source at `v19.8.6`, `acp-client-bridge.ts`). The call id is the model
- *     provider's own tool-use id (`toolu_…`), which says nothing about the tool,
+ *     provider's own opaque id, which says nothing about the tool,
  *     so the name is REMEMBERED off the announcement ({@link toolNameIn}) and
  *     nothing is read off the id. No `_meta` rode any recorded call frame; omp
  *     stamps `_meta.intent` only when the model wrote an intent (read from
@@ -367,7 +367,7 @@ export const OMP: Leg = {
   // The announcement's own `name`, remembered for the frames and the question
   // that do not carry it (`@kolu/acp-client`'s `calls.ts`).
   toolNameIn,
-  // The id is the model provider's tool-use id (`toolu_…`) and names nothing.
+  // The id is the model provider's own opaque id and names nothing.
   toolNameOf: () => null,
   // omp's sign-in is its own TUI: the `terminal` method it lists for a client
   // advertising `auth.terminal` launches omp's setup screens (`Setup step 1

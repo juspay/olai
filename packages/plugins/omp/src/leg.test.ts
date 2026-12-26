@@ -46,7 +46,7 @@ describe("which tool a call is", () => {
     // tool-use id, which names no tool.
     expect(OMP.toolNameIn(undefined, announced("ls"))).toBe("bash")
     expect(OMP.toolNameIn(undefined, { name: "ask", title: "ask" })).toBe("ask")
-    expect(OMP.toolNameOf("toolu_01VGVo3hKL8FDjU15Kc639TP")).toBeNull()
+    expect(OMP.toolNameOf("call-7f3e")).toBeNull()
     expect(OMP.toolNameOf("bash:3")).toBeNull()
   })
 
