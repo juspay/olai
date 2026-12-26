@@ -948,9 +948,12 @@ Feature: Choosing a node agent's engine
     # call is drawn as olai's own tool rather than as a shell command — the
     # friendly title in place of the command line, the outline it touched, a
     # story whose node can be pressed through, and the tool's answer read out of
-    # the record's own content (`toolCommands[0].inner.rawContent`).
+    # the record's own content (`toolCommands[0].inner.rawContent`). The name
+    # arrives with the first update rather than the announcement, so the turn
+    # is let finish before the row is read.
     When I ask the agent "done order"
-    Then the chat shows a tool call named "Mark done"
+    Then the chat eventually shows "marked order done"
+    And the chat shows a tool call named "Mark done"
     And the tool call says which outline it touched
     And the chat says the write "Done"
     When I press the node "order" in the write
@@ -1052,27 +1055,26 @@ Feature: Choosing a node agent's engine
     Then the chat shows a question
 
   @omp @scratch:chat
-  Scenario: The composer promises nothing about a mid-turn message, because a send ends the turn
+  Scenario: A message sent while omp works goes into the reply in progress
     When I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # THE ONE ENGINE OLAI TALKS TO WHERE A SEND IS NOT A QUEUE. omp advertises
-    # no `promptQueueing`, and it does not need to: a `session/prompt` arriving
-    # while a turn streams CANCELS that turn and runs what was just typed. So
-    # the composer has nothing true to promise about a message sent mid-turn —
-    # nowhere to say "queued behind this one", and no interruption to offer
-    # either, because a send already IS one (`_session/steering` is -32603).
-    # Both absences are asserted, and then the wire's own answer is: the held
-    # turn ends `cancelled` — the same stop reason a person gets from the
-    # button, with the notice that goes with it — and the second turn answers.
+    # omp advertises steering and no queue, and a plain `session/prompt`
+    # arriving while a turn streams CANCELS that turn — so a busy send is
+    # steered, never sent plain. The composer offers the interruption it
+    # advertised and promises no queue; the message goes into the running turn,
+    # which says it and goes on working rather than ending cancelled.
     And I ask the agent "slow"
     Then the chat shows a running tool call
     And the composer says nothing about queueing
-    And the composer offers no interruption
+    And the composer offers an interruption
     When I type "hello" into the chat
     And I send the chat message
     Then the chat shows my message "hello"
-    And the chat says the turn was cancelled
-    And the chat eventually shows "omp says: hello"
+    And the agent's answer mentions "steered mid-turn: hello"
+    And the agent is working
+    And the chat does not yet show "cancelled"
+    When the agent is released
+    Then the chat eventually shows "done dawdling"
     And the agent is idle
 
   @omp @scratch:chat
@@ -1081,11 +1083,11 @@ Feature: Choosing a node agent's engine
     And the node agent's fold is ready
     # The scope of the button on a wire that never has two turns to reach. On
     # opencode a cancel is about everything in flight, because a message sent
-    # mid-turn is sitting behind the running one; here a send has already
-    # replaced the running turn, so the press has exactly one thing to stop and
-    # exactly one thing to report. `the chat says it once` is the half that
-    # would catch a panel reporting the conversation's history rather than the
-    # press — a notice for every turn that ever ended would be a transcript of
+    # mid-turn is sitting behind the running one; here a send goes into the
+    # running turn, so the press has exactly one thing to stop and exactly one
+    # thing to report. `the chat says it once` is the half that would catch a
+    # panel reporting the conversation's history rather than the press — a
+    # notice for every turn that ever ended would be a transcript of
     # cancellations.
     And I ask the agent "slow"
     Then the chat shows a running tool call

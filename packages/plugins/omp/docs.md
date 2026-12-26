@@ -16,7 +16,7 @@ With omp's default `tools.commands` setting, each of olai's tools is a command o
 
 ## Sending a message while it works
 
-A message you send while omp is working replaces the reply in progress: the first reply ends as cancelled, and your new message is answered.[^replace] There is no way to interrupt a reply either.[^steering]
+A message you send while omp is working goes into the reply in progress, and omp takes it into account before it finishes.[^replace] The **Interrupt** control does the same.[^steering]
 
 ## What you see while it answers
 
@@ -42,9 +42,9 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
 [^asks]: omp asks about the `bash` call the line rides in, so `bash` is the only name olai has for it, and olai does not read the command to find out which tool it runs. A call olai cannot identify for certain is one it asks you about. With `--approval-mode yolo` that rarely happens; a `tools.approval` rule of your own is what would bring it up.
 
-[^replace]: omp cancels the reply in progress and answers what you just sent, so that first cancelled line is the same one you get by pressing **Cancel**. A message arriving during a reply omp started itself answers `-32000 session_busy`. omp advertises neither a queue nor steering, so olai reads its plugin's word, which says the running reply ends. The palette's **Say to a chat** box draws that where you cannot miss it ([giving an agent work](../giving-an-agent-work.md)).
+[^replace]: olai sends a message typed during a reply through omp's steering extension, because omp keeps no queue, and a plain second message would cancel the reply in progress. If omp answers that it could not take the message, olai sends it as a new message, and omp ends the reply in progress as **Cancel** would. A message arriving during a reply omp started itself answers `-32000 session_busy`.
 
-[^steering]: Asking for `_session/steering` answers `-32603 "Unknown ACP ext method"`. To omp, sending a message during a reply already is the interruption.
+[^steering]: omp says it takes steering when olai connects, so the composer offers **Interrupt** while a reply runs. A steer omp answers after its reply has ended is sent as a new message. One answered after you pressed **Cancel** is marked as not sent, and starts nothing.
 
 [^terminal]: olai tells omp that it can run terminals, omp asks olai to create one, and the tool call carries that terminal. The output you watch arrive under the line comes from a process started in the directory olai serves, and olai is what stops it when you cancel or the conversation ends. A line of olai's tools runs inside omp instead, and what it printed is shown as text.
 
@@ -63,8 +63,8 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 [^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. It reads that way when `OLAI_OMP` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off and no copy is named. Switch the plugin off and on to look again without restarting olai; a change to the service's environment does need a restart.
 
 <details>
-<summary>A message sent mid-reply replacing the reply</summary>
+<summary>A message sent mid-reply going into the reply</summary>
 
-![A mid-turn send replacing the turn](../images/omp/omp-busy-send.png)
+![A message sent mid-reply going into the reply in progress](../images/omp/omp-steered-send.png)
 
 </details>

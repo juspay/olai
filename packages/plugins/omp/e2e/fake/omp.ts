@@ -32,20 +32,25 @@
  *     the reader about what a record says.
  *   - **no bypass mode**: `session/set_mode` answers `-32603` with
  *     `data.details "Unsupported ACP mode: …"` (the modes are `default` and
- *     `plan`). omp 19 answers `_session/steering`, and this fake refuses it:
- *     olai's leg sends none yet.
+ *     `plan`).
+ *   - **it steers**: `initialize` advertises `_meta.steering.supported`, and
+ *     `_session/steering` answers `injected` while a turn streams — the turn
+ *     then says the steered words before it ends ({@link takeSteering}) — and
+ *     `promptRequired` when nothing does. `fail steering` and `slow steering`
+ *     stage the other two answers a client must survive.
  *   - **permission options lead with an ALLOW** (`allow_once`, `allow_always`,
  *     `reject_once`, `reject_always`), where the Claude adapter's list leads
  *     with the refusal — so nothing in olai may read "the first option". And a
  *     request about a `bash` line is a person's to answer even when the line
  *     runs one of olai's tools: the leg's rule reads a call's NAME, and the
  *     name is `bash`.
- *   - **a message sent while a turn STREAMS CANCELS that turn.** omp's
+ *   - **a plain prompt sent while a turn STREAMS CANCELS that turn.** omp's
  *     `prompt()` begins a cancel cleanup when the session is already streaming:
  *     the running call ends `failed`, the first request answers `stopReason:
  *     "cancelled"` and the second runs afterwards. Modelled below as real
  *     state ({@link streaming}) rather than as opencode's cancel flag and
- *     chain, because the behaviour is different and the scenarios assert it.
+ *     chain: olai steers a busy send instead, and this is what a client that
+ *     did not would meet.
  *   - **a prompt arriving during an AUTONOMOUS turn** — one no client prompt
  *     owns — is refused `-32000 session_busy` with
  *     `error.data.hint = "steer|followUp|wait"` (read from omp's source at
@@ -79,7 +84,11 @@
  *   nameless      a call announced with no `name` at all, and a permission
  *                 request for it: asked rather than guessed
  *   slow          a command announced and left running until a scenario says
- *                 when, so a mid-turn message lands on a turn anybody can see
+ *                 when, so a mid-turn message lands on a turn anybody can see;
+ *                 what is steered into it is said, or done, while it runs
+ *   fail steering every `_session/steering` from here on answers `failed`
+ *   slow steering every `_session/steering` from here on answers two seconds
+ *                 late, read at the answer — so a steer can outlive its turn
  *   hush          a hold with NOTHING announced — the turn a person cancels
  *                 before the agent has said a word
  *   silent        one `usage_update` and a successful end of turn, nothing else
@@ -210,6 +219,19 @@ let openedSessions = 0;
 let currentMode = "default";
 let currentModel = "litellm/kimi-k3";
 let currentThinking = "auto";
+
+/** What has been steered into the turn in flight and not yet acted on, in the
+ *  order it arrived ({@link takeSteering}). */
+const steered: string[] = [];
+
+/** Whether `_session/steering` answers `failed` from here on (`fail steering`). */
+let steerFails = false;
+
+/** How long `_session/steering` sits on a steer before answering (`slow
+ *  steering`) — long enough for the turn it was aimed at to end under it, or
+ *  for a cancel to overtake it. */
+let steerDelayMs = 0;
+const SLOW_STEER_MS = 2000;
 
 // ── talking to olai's own MCP server ───────────────────────────────────
 
@@ -419,6 +441,26 @@ const runLine = async (invocations: ReadonlyArray<Invocation>): Promise<Record<s
   return results;
 };
 
+/**
+ * Act on what was steered in, INSIDE the turn that is still running — the turn
+ * says the words, or for `done <id>` runs olai's write, before it looks for its
+ * release. A steered message is followed as an instruction, not run as a turn
+ * of its own: nothing here may hold, or a steer could wedge the turn it was
+ * steering.
+ */
+const takeSteering = async (): Promise<void> => {
+  for (const text of steered.splice(0)) {
+    const said = commandLine(text);
+    if (said.startsWith("done ")) {
+      const node = said.slice("done ".length).trim();
+      await runLine([{ tool: "outlines_done", args: { id: node } }]);
+      say(` — steered mid-turn: marked \`${node}\` done.`);
+      continue;
+    }
+    say(` — steered mid-turn: ${text}`);
+  }
+};
+
 /** omp's own option list for a permission request, in its own order — ALLOW
  *  FIRST, the opposite of the Claude adapter's, which is why nothing may read
  *  "the first option" ({@link allowedWithoutAsking} chooses by `kind`). The ids
@@ -580,11 +622,24 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
         await dropCommand(toolCallId, created.terminalId);
         throw new Cancelled();
       }
+      await takeSteering();
       await sleep(100);
     }
     await finishCommand(toolCallId, command, created.terminalId);
     rmSync(marker, { force: true });
     say("done dawdling");
+    return "end_turn";
+  }
+
+  if (said === "fail steering") {
+    steerFails = true;
+    say("steering fails from here on.");
+    return "end_turn";
+  }
+
+  if (said === "slow steering") {
+    steerDelayMs = SLOW_STEER_MS;
+    say("steering will answer slowly from here on.");
     return "end_turn";
   }
 
@@ -795,12 +850,10 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           promptCapabilities: { embeddedContext: true, image: true },
           sessionCapabilities: { list: {}, fork: {}, resume: {}, close: {} },
         },
-        // NOTHING ABOUT QUEUEING, deliberately: this is the one agent here that
-        // does not hold a message sent while it works, and the absence is what
-        // its own handshake says about that. olai does not trust the absence
-        // either (`leg.ts`'s `queues` answers `false` whatever a handshake
-        // claims) — but a fake that advertised a queue would be saying
-        // something the real one never says.
+        // STEERING, at the top of the answer where the real one puts it, and
+        // NOTHING ABOUT QUEUEING: this agent does not hold a message sent while
+        // it works, and its handshake says so by saying nothing.
+        _meta: { steering: { supported: true } },
       });
       return;
 
@@ -921,12 +974,27 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       return;
     }
 
-    case "_session/steering":
-      // olai's leg sends none yet, and a plain send replaces the turn in
-      // flight (see `session/prompt` below). Refused, so a steer this fake
-      // was never meant to see fails loudly.
-      refuse(id, -32603, "Unknown ACP ext method");
+    case "_session/steering": {
+      // WHETHER A TURN IS RUNNING IS READ WHEN THE ANSWER IS SENT, which with
+      // `slow steering` armed is a different moment from the request's: the
+      // turn may have ended, or been cancelled, under the steer.
+      const words = promptText(params);
+      const answer = (): void => {
+        if (steerFails) {
+          respond(id, { outcome: "failed", queue: "steering", reason: "the running turn could not take the message" });
+          return;
+        }
+        if (streaming === null || streaming.cancelled) {
+          respond(id, { outcome: "promptRequired", queue: "steering" });
+          return;
+        }
+        steered.push(words);
+        respond(id, { outcome: "injected", queue: "steering" });
+      };
+      if (steerDelayMs > 0) setTimeout(answer, steerDelayMs);
+      else answer();
       return;
+    }
 
     case "session/prompt": {
       const text = promptText(params);

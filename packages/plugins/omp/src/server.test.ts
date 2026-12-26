@@ -97,6 +97,8 @@ describe("which omp this engine starts", () => {
   })
 })
 
-test("a message sent while omp works is declared to end the running turn", () => {
-  expect(ENGINE.midTurn).toBe("ends")
+test("what a message sent while omp works does is its handshake's to say, not this plugin's", () => {
+  // omp advertises steering at `initialize` (`./leg.ts`), so the plugin
+  // declares nothing about a mid-turn message of its own.
+  expect("midTurn" in ENGINE).toBe(false)
 })

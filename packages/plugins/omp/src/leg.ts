@@ -59,16 +59,15 @@ import { refusalIn } from "@olai/surface"
  *     `default` and `plan`), so this is `null` here rather than a request that
  *     fails per session.
  *
- * And one that is a LIVE DEFECT in the arrangement rather than a gap: **a busy
- * send CANCELS the turn in flight.** A plain `session/prompt` that arrives while
- * a client-owned turn streams makes omp fail the running call, kill its
- * terminal and answer the first prompt `stopReason: "cancelled"`; the second is
- * then answered. omp 19 does steer — `initialize` answers `_meta.steering
- * .supported: true`, and `_session/steering` mid-turn answered `{ outcome:
- * "injected", queue: "steering" }` and the running turn said the steered words
- * — but this leg does not use it yet, so {@link Leg.queues} answering `false`
- * still stops the composer promising anything and `docs.md` says what happens.
- * An idle session answers `{ outcome: "promptRequired" }`.
+ * And one that decides where a message sent mid-turn goes: **omp steers, and
+ * it does not queue.** `initialize` answers `_meta.steering.supported: true`,
+ * and `_session/steering` during a turn answered `{ outcome: "injected", queue:
+ * "steering" }` and the running turn said the steered words ({@link STEERING}).
+ * A plain `session/prompt` arriving while a client-owned turn streams is the
+ * other thing it does: omp fails the running call, kills its terminal and
+ * answers the first prompt `stopReason: "cancelled"`. So a busy send must go
+ * through steering, and with steering advertised and no queue promised
+ * ({@link Leg.queues} `false`), that is what olai's client does with every one.
  *
  * And one that is deliberately nothing: omp's **fan-outs carry no parent
  * attribution** — nothing on any of its frames names who spawned what — so
@@ -318,26 +317,48 @@ export const listedIn = (meta: Meta): ListedFacts | null => {
   return { messageCount: typeof count === "number" ? count : null, supersededBy: null }
 }
 
+// ── a message sent while it works ──────────────────────────────────────
+
+/**
+ * omp's steering extension, as recorded.
+ *
+ * ADVERTISED at the top of the `initialize` answer — `_meta: { steering: {
+ * supported: true } }` — and read exactly there and positively: anything else
+ * is an agent that did not claim it, which draws no gesture.
+ *
+ * TAKEN only for `outcome: "injected"`, the one answer that says the words
+ * went into the running turn. `promptRequired` is what an idle session always
+ * answers (the turn ended under the steer), and `failed` carries a `reason`;
+ * both, and anything unknown, hand the words back, and olai's client sends
+ * them as an ordinary prompt. After `promptRequired` that is the next turn;
+ * after a `failed` that arrives while the turn still runs, it is a plain
+ * prompt mid-turn, which omp answers by cancelling that turn.
+ *
+ * NO `_meta` on the request: omp's idle answer is `promptRequired` without
+ * being asked for it, which is the opt-in codex-acp needs and omp does not.
+ */
+const STEERING: NonNullable<Leg["steering"]> = {
+  method: "_session/steering",
+  meta: undefined,
+  timeout: "30 seconds",
+  taken: (answered) => record(answered)?.["outcome"] === "injected",
+  advertised: (initialized) =>
+    record(record(record(initialized)?.["_meta"])?.["steering"])?.["supported"] === true,
+}
+
 // ── the leg ────────────────────────────────────────────────────────────
 
 /**
  * omp's answers, beside `olai-plugin-opencode`'s so the difference can be read
  * in one screen: both rows are found rather than shipped, both are plain ACP,
- * both name a tool on the frame and both carry olai's tools inside one builtin
- * whose own report says what ran — opencode's Code Mode `execute`, omp's
- * `bash`. Where they part is that opencode steers and runs child sessions, and
- * this row does neither yet.
+ * both name a tool on the frame, both steer, and both carry olai's tools inside
+ * one builtin whose own report says what ran — opencode's Code Mode `execute`,
+ * omp's `bash`. Where they part is that opencode runs child sessions, and this
+ * row does not.
  *
  * Every `null` here is a request that would otherwise be sent and refused, or
  * a corner nothing writes: a `session/set_mode` refused per session, a `_meta`
  * subscription nothing subscribes to.
- *
- * `queues: () => false` is the one that is not merely an absence, and it is
- * answering from the wire rather than from a handshake: omp advertises no
- * queueing capability and its `prompt()` CANCELS the running turn when a second
- * prompt arrives. A composer that promised a queue here would be promising
- * something this agent does the opposite of — see the file header and
- * `docs.md`.
  */
 export const OMP: Leg = {
   spelling,
@@ -372,17 +393,10 @@ export const OMP: Leg = {
   // yolo` on its command line (`./server.ts`), which olai chose at SPAWN time —
   // not something this end widens at session time.
   bypassMode: null,
-  // omp 19 steers (the file header), and this leg does not use it yet: a
-  // mid-turn message is a plain `session/prompt`, which on this wire REPLACES
-  // the turn in flight — what `queues: false` below stops the composer
-  // promising anything about.
-  steering: null,
-  // NO. A `session/prompt` arriving while a turn streams makes omp cancel that
-  // turn and run the new prompt (`acp-agent.ts`'s `prompt()`), and no
-  // capability in its `initialize` says otherwise. So the composer promises
-  // nothing about a mid-turn message and `docs.md` says what actually happens;
-  // what a person gets on this wire is the first row stopped and the second
-  // one answered.
+  steering: STEERING,
+  // NO. omp advertises no queue, and a `session/prompt` arriving while a turn
+  // streams makes it cancel that turn (`acp-agent.ts`'s `prompt()`). With
+  // steering advertised and no queue, olai's client steers every busy send.
   queues: () => false,
   // omp forwards no agent-private channel, so there is nothing about its own
   // MCP connections to read off one. A server that fails to connect no longer

@@ -77,7 +77,7 @@ This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entrie
 | `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
 | `git` | 9 | 41 | | `identity` | 2 | 9 |
 | `claude` | 5 | 39 | | `youtube` | 1 | 5 |
-| `hledger` | 7 | 38 | | `omp` | 1 | 3 |
+| `hledger` | 7 | 38 | | `omp` | 2 | 7 |
 | `layout` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
@@ -895,7 +895,8 @@ a call's `name` rides its announcement and no later frame, and its id is the
 model provider's own (`toolu_…`), which names nothing; the `title` of a command
 is its `$ <command>` line and does not move; MCP tools spelled
 `mcp__<server>_<tool>`; permission options that lead with an ALLOW, and a
-request's `toolCall` that carries no name; `session/set_mode` refused; the
+request's `toolCall` that carries no name; `session/set_mode` refused; steering
+advertised at `initialize`; the
 model, mode and thinking level in `configOptions`, a change answered in the
 method response AND pushed back as a `config_option_update`. Three of its
 behaviours are not that shape at all, and they are why a third file is worth
@@ -912,14 +913,18 @@ having:
   reading of the records — rather than a hand-written shape that agrees with it
   — the thing under test. `both <id>` runs two tools on one line and `help`
   only asks one for its usage.
-- **a mid-turn send CANCELS the running turn.** omp advertises no prompt queue:
-  a `session/prompt` arriving while a turn streams makes omp cancel that turn and
+- **it steers, and a plain mid-turn prompt CANCELS the running turn.** omp
+  advertises steering and no prompt queue: `_session/steering` answers
+  `injected` while a turn streams, and the turn says the steered words before
+  it ends; `promptRequired` when nothing streams; `failed` once `fail steering`
+  is asked for, and two seconds late once `slow steering` is. A plain
+  `session/prompt` arriving while a turn streams makes omp cancel that turn and
   run the new one: the running call ends `failed`, its terminal is killed, and
-  the cancelled prompt request answers `stopReason: "cancelled"`. The scenario that says a mid-turn message ends the running turn
-  is a property of this wire and of no other. A prompt arriving during an
-  AUTONOMOUS turn refuses instead — `-32000` `session_busy` with `data.hint =
-  "steer|followUp|wait"` — which is the `busy` verb, and the row that keeps the
-  words.
+  the cancelled prompt request answers `stopReason: "cancelled"` — which is
+  why olai steers every busy send here (`omp_steering.feature`). A prompt
+  arriving during an AUTONOMOUS turn refuses instead — `-32000` `session_busy`
+  with `data.hint = "steer|followUp|wait"` — which is the `busy` verb, and the
+  row that keeps the words.
 - **its terminals are olai's own processes.** With olai's `terminal: true` on
   the handshake, a plain `bash` command is spawned by the CLIENT — the fake
   announces the call, asks with `terminal/create`, names the process on the
@@ -930,8 +935,8 @@ having:
   watches stream under the row is the real child's real bytes.
 
 Behaviour is keyed on the prompt text (`hello`, `bash`, `context <id>`,
-`done <id>`, `both <id>`, `help`, `permit`, `nameless`, `slow`, `hush`,
-`silent`, `error-silent`, `busy`), it honours the shared `MARKER.holdOpen`, `MARKER.holdLoad` and
+`done <id>`, `both <id>`, `help`, `permit`, `nameless`, `slow`,
+`fail steering`, `slow steering`, `hush`, `silent`, `error-silent`, `busy`), it honours the shared `MARKER.holdOpen`, `MARKER.holdLoad` and
 `MARKER.release` markers exactly as the opencode-shaped one does, and with
 `OLAI_FAKE_OMP_STORED` set it stores one conversation — `an Oh My Pi
 conversation` — whose `session/list` entry carries a real `{ messageCount: 21,

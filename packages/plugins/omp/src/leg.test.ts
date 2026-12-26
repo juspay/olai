@@ -278,6 +278,36 @@ describe("which permissions are answered without asking", () => {
   })
 })
 
+describe("a message sent while it works", () => {
+  const steering = OMP.steering!
+
+  test("is steered through omp's own extension, with nothing on the request", () => {
+    expect(steering.method).toBe("_session/steering")
+    expect(steering.meta).toBeUndefined()
+  })
+
+  test("is advertised only by the handshake's own `_meta.steering.supported: true`", () => {
+    expect(steering.advertised({ protocolVersion: 1, _meta: { steering: { supported: true } } })).toBe(true)
+    // Anything else is an agent that did not claim it: no gesture is drawn.
+    expect(steering.advertised({ _meta: { steering: { supported: "yes" } } })).toBe(false)
+    expect(steering.advertised({ _meta: { steering: true } })).toBe(false)
+    expect(steering.advertised({ agentCapabilities: { _meta: { steering: { supported: true } } } })).toBe(false)
+    expect(steering.advertised({})).toBe(false)
+    expect(steering.advertised(undefined)).toBe(false)
+  })
+
+  test("went into the running turn only when omp says `injected`", () => {
+    expect(steering.taken({ outcome: "injected", queue: "steering" })).toBe(true)
+    // An idle session's answer, a failure, and anything unknown hand the words
+    // back, to go as an ordinary prompt once the turn is over.
+    expect(steering.taken({ outcome: "promptRequired", queue: "steering" })).toBe(false)
+    expect(steering.taken({ outcome: "failed", queue: "steering", reason: "aborted" })).toBe(false)
+    expect(steering.taken({ outcome: "queued" })).toBe(false)
+    expect(steering.taken(null)).toBe(false)
+    expect(steering.taken("injected")).toBe(false)
+  })
+})
+
 describe("what omp does not do", () => {
   test("carries no attribution, so nothing is drawn in a subagent's name", () => {
     expect(OMP.parentToolUse({ claudeCode: { parentToolUseId: "toolu_1" } })).toBeNull()
@@ -286,19 +316,14 @@ describe("what omp does not do", () => {
     expect(OMP.taskNotification("<task-notification>x</task-notification>", null)).toBeNull()
   })
 
-  test("has no bypass mode to ask for, and does not steer yet", () => {
+  test("has no bypass mode to ask for", () => {
     // `bypassPermissions` is refused with `-32603`, so olai never asks.
     expect(OMP.bypassMode).toBeNull()
-    expect(OMP.steering).toBeNull()
   })
 
-  test("does NOT hold a message sent while it is busy — it replaces the turn", () => {
-    // The one leg in this tree that answers `false`, and the answer is a fact
-    // about its wire rather than a missing advertisement: omp's `prompt()`
-    // cancels the running turn when a second prompt arrives. A handshake that
-    // claimed otherwise does not move this: what olai promises a person comes
-    // from what the agent DOES, and this is the one place the two are known to
-    // disagree by construction.
+  test("does NOT hold a message sent while it is busy", () => {
+    // omp's `prompt()` cancels the running turn when a second prompt arrives,
+    // and no handshake claim moves that: a busy send goes through steering.
     expect(OMP.queues({ agentCapabilities: { promptQueueing: true } })).toBe(false)
     expect(OMP.queues(undefined)).toBe(false)
   })
