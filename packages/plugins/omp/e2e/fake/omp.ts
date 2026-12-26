@@ -79,6 +79,10 @@
  *   both <id>     one line that runs two of olai's tools, a read and a write
  *   help          one line that only asks one of olai's tools for `--help`: a
  *                 usage printed, and nothing run
+ *   ask           omp's `ask`: one form elicitation with a one-of field and
+ *                 its `__other` string, the `ask` call announced behind it,
+ *                 and the call completed with the answer, which the turn says
+ *                 back; a declined form fails the call and cancels the turn
  *   permit        a `bash` line running one of olai's tools, and a permission
  *                 request for it — a person's to answer, as above
  *   nameless      a call announced with no `name` at all, and a permission
@@ -441,6 +445,29 @@ const runLine = async (invocations: ReadonlyArray<Invocation>): Promise<Record<s
   return results;
 };
 
+/** The form omp's `ask` was given, as the model writes one: what the call's
+ *  `rawInput` carries. */
+const ASK_FORM =
+  '<form>\n  <fieldset>\n    <legend>Which colour?</legend>\n' +
+  '    <label><input type="radio" name="colour" value="red"> red</label>\n' +
+  '    <label><input type="radio" name="colour" value="blue"> blue</label>\n' +
+  "  </fieldset>\n</form>";
+
+/** ... and the ONE elicitation it becomes on the wire, as recorded: a `string`
+ *  with `oneOf` for the one-of field, and the `<name>__other` string beside it
+ *  that lets a person answer in their own words. */
+const ASK_SCHEMA = {
+  type: "object",
+  properties: {
+    colour: {
+      type: "string",
+      title: "Which colour?",
+      oneOf: [{ const: "red", title: "red" }, { const: "blue", title: "blue" }],
+    },
+    colour__other: { type: "string", title: "Which colour? — Other", description: "Your own answer instead" },
+  },
+};
+
 /**
  * Act on what was steered in, INSIDE the turn that is still running — the turn
  * says the words, or for `done <id>` runs olai's write, before it looks for its
@@ -572,6 +599,63 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
     // A line that only asks for a usage: a help record, and nothing run.
     await runLine([{ help: "outlines_read" }]);
     say("read the usage");
+    return "end_turn";
+  }
+
+  if (said === "ask") {
+    // THE FORM FIRST, the way the recording has it: the elicitation is on the
+    // wire, naming no call, before the `ask` call is announced behind it.
+    const toolCallId = callId();
+    const asked = request("elicitation/create", {
+      mode: "form",
+      sessionId,
+      message: "Fill in the form",
+      requestedSchema: ASK_SCHEMA,
+    }) as Promise<{ action?: string; content?: Record<string, unknown> } | null>;
+    notify("session/update", {
+      sessionId,
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId,
+        name: "ask",
+        title: "ask",
+        kind: "other",
+        status: "pending",
+        rawInput: { html: ASK_FORM },
+      },
+    });
+    const answer = await asked;
+    if (answer?.action !== "accept") {
+      // Declined or cancelled: omp's `ask` aborts its turn (read from omp's
+      // source at `v19.8.6`, `tools/ask.ts`'s `cancelAsk`).
+      notify("session/update", {
+        sessionId,
+        update: {
+          sessionUpdate: "tool_call_update",
+          toolCallId,
+          status: "failed",
+          content: [{ type: "content", content: { type: "text", text: "Ask tool was cancelled by the user" } }],
+        },
+      });
+      throw new Cancelled();
+    }
+    const own = String(answer.content?.["colour__other"] ?? "").trim();
+    const colour = own === "" ? String(answer.content?.["colour"] ?? "") : own;
+    const text = `User answers:\n${JSON.stringify({ colour }, null, 2)}`;
+    notify("session/update", {
+      sessionId,
+      update: {
+        sessionUpdate: "tool_call_update",
+        toolCallId,
+        status: "completed",
+        content: [{ type: "content", content: { type: "text", text } }],
+        rawOutput: {
+          content: [{ type: "text", text }],
+          details: { answers: [{ name: "colour", question: "Which colour?", answer: colour }] },
+        },
+      },
+    });
+    say(`the colour is ${colour}`);
     return "end_turn";
   }
 

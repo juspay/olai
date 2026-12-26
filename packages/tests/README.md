@@ -77,7 +77,7 @@ This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entrie
 | `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
 | `git` | 9 | 41 | | `identity` | 2 | 9 |
 | `claude` | 5 | 39 | | `youtube` | 1 | 5 |
-| `hledger` | 7 | 38 | | `omp` | 2 | 7 |
+| `hledger` | 7 | 38 | | `omp` | 3 | 9 |
 | `layout` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
@@ -924,7 +924,9 @@ having:
   why olai steers every busy send here (`omp_steering.feature`). A prompt
   arriving during an AUTONOMOUS turn refuses instead — `-32000` `session_busy`
   with `data.hint = "steer|followUp|wait"` — which is the `busy` verb, and the
-  row that keeps the words.
+  row that keeps the words. `ask` is omp's question as it arrives: one form
+  elicitation (a one-of field and its `__other` string) sent before the `ask`
+  call it belongs to, which names no call.
 - **its terminals are olai's own processes.** With olai's `terminal: true` on
   the handshake, a plain `bash` command is spawned by the CLIENT — the fake
   announces the call, asks with `terminal/create`, names the process on the
@@ -935,7 +937,7 @@ having:
   watches stream under the row is the real child's real bytes.
 
 Behaviour is keyed on the prompt text (`hello`, `bash`, `context <id>`,
-`done <id>`, `both <id>`, `help`, `permit`, `nameless`, `slow`,
+`done <id>`, `both <id>`, `help`, `ask`, `permit`, `nameless`, `slow`,
 `fail steering`, `slow steering`, `hush`, `silent`, `error-silent`, `busy`), it honours the shared `MARKER.holdOpen`, `MARKER.holdLoad` and
 `MARKER.release` markers exactly as the opencode-shaped one does, and with
 `OLAI_FAKE_OMP_STORED` set it stores one conversation — `an Oh My Pi

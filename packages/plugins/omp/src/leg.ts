@@ -369,6 +369,12 @@ export const OMP: Leg = {
   toolNameIn,
   // The id is the model provider's tool-use id (`toolu_…`) and names nothing.
   toolNameOf: () => null,
+  // omp's `ask` puts its question to olai as ONE `elicitation/create` in form
+  // mode (olai advertises `elicitation.form`): a field per question, a
+  // `<name>__other` string beside a choice. The form is the question, so the
+  // call's own row is not drawn as a second card. The form arrives before the
+  // call is announced and names no call; the name decides, not the order.
+  asksThroughForm: (name) => name === "ask",
   allowedWithoutAsking,
   // Nothing on an omp frame says who made a call, so nothing here says it
   // either. A fan-out renders flat.

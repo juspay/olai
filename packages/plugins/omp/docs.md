@@ -16,11 +16,11 @@ With omp's default `tools.commands` setting, each of olai's tools is a command o
 
 ## Sending a message while it works
 
-A message you send while omp is working goes into the reply in progress, and omp takes it into account before it finishes.[^replace] The **Interrupt** control does the same.[^steering]
+A message you send while omp is working goes into the reply in progress.[^replace] The **Interrupt** control does the same.[^steering]
 
 ## What you see while it answers
 
-Shell commands run as olai's own processes, started in the directory olai serves, and olai is what stops them.[^terminal] omp names each call when it starts it, as in `bash` or `ask`.[^naming] Subagents are drawn in one column rather than side by side.[^flat]
+Shell commands run as olai's own processes, started in the directory olai serves, and olai is what stops them.[^terminal] omp names each call when it starts it, as in `bash` or `ask`.[^naming] A question omp asks you is one form in the conversation.[^form] Subagents are drawn in one column rather than side by side.[^flat]
 
 ## Models, saved conversations, and when it does not appear
 
@@ -49,6 +49,8 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 [^terminal]: olai tells omp that it can run terminals, omp asks olai to create one, and the tool call carries that terminal. The output you watch arrive under the line comes from a process started in the directory olai serves, and olai is what stops it when you cancel or the conversation ends. A line of olai's tools runs inside omp instead, and what it printed is shown as text.
 
 [^naming]: omp says a call's name only in its first message about the call, so olai remembers it for the rest of the call, a permission request included. The call id is the model provider's own and names nothing. The title is the `$ <command>` line for a `bash`, so the title never names the tool, and a call omp started with no name is a call you are asked about.
+
+[^form]: omp's `ask` tool sends its question to olai as one form, with a choice per question and a box for your own answer beside each, so olai draws the form and not the `ask` call as a second card. Your answer goes back to omp. Dismissing the form cancels the call, and omp ends its reply.
 
 [^flat]: Nothing in what omp sends says which call started a subagent, so every call is drawn in one column instead of a column per subagent.
 

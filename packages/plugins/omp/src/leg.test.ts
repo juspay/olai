@@ -278,6 +278,18 @@ describe("which permissions are answered without asking", () => {
   })
 })
 
+describe("a question it asks", () => {
+  test("is a form when the call is omp's `ask`, and nothing else is", () => {
+    expect(OMP.asksThroughForm?.("ask")).toBe(true)
+    // Every other call is drawn: a call hidden for looking like a question is
+    // a transcript that lies about what the agent did.
+    expect(OMP.asksThroughForm?.("bash")).toBe(false)
+    expect(OMP.asksThroughForm?.("Ask")).toBe(false)
+    expect(OMP.asksThroughForm?.("AskUserQuestion")).toBe(false)
+    expect(OMP.asksThroughForm?.("mcp__olai_ask")).toBe(false)
+  })
+})
+
 describe("a message sent while it works", () => {
   const steering = OMP.steering!
 
