@@ -248,11 +248,6 @@ let currentMode = "default";
 let currentModel = "litellm/kimi-k3";
 let currentThinking = "auto";
 
-/** What has been steered into the turn in flight and not yet acted on, in the
- *  order it arrived ({@link takeSteering}). Emptied when that turn ends or is
- *  cancelled: words steered into a turn belong to it and to no later one. */
-const steered: string[] = [];
-
 /** Whether `_session/steering` answers `failed` from here on (`fail steering`). */
 let steerFails = false;
 
@@ -513,8 +508,8 @@ const ASK_SCHEMA = {
  * of its own: nothing here may hold, or a steer could wedge the turn it was
  * steering.
  */
-const takeSteering = async (): Promise<void> => {
-  for (const text of steered.splice(0)) {
+const takeSteering = async (mine: Turn): Promise<void> => {
+  for (const text of mine.steered.splice(0)) {
     const said = commandLine(text);
     if (said.startsWith("done ")) {
       const node = said.slice("done ".length).trim();
@@ -572,19 +567,18 @@ const askPermission = async (
  *  this one streams — reaches in, and nothing else. */
 interface Turn {
   cancelled: boolean;
+  /** What has been steered into this turn and not yet acted on, in the order
+   *  it arrived ({@link takeSteering}). The turn's own: words steered into a
+   *  turn go with it and reach no later one. */
+  readonly steered: string[];
   /** Settled when the turn has stopped — ended, or been cancelled — which is
    *  what a `slow steering` answer waits on. */
   readonly stopped: PromiseWithResolvers<void>;
 }
 
-/** A turn, before it has done anything. */
-const aTurn = (): Turn => ({ cancelled: false, stopped: Promise.withResolvers<void>() });
-
-/** The turn stops being one a steer can join: cancelled, and anything steered
- *  into it dropped with it. */
-const stop = (turn: Turn): void => {
+/** The turn is cancelled, and stops being one a steer can join. */
+const cancel = (turn: Turn): void => {
   turn.cancelled = true;
-  steered.splice(0);
   turn.stopped.resolve();
 };
 
@@ -771,7 +765,7 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
         await dropCommand(toolCallId, created.terminalId);
         throw new Cancelled();
       }
-      await takeSteering();
+      await takeSteering(mine);
       await sleep(100);
     }
     await finishCommand(toolCallId, command, created.terminalId);
@@ -1151,7 +1145,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           respond(id, { outcome: "promptRequired", queue: "steering" });
           return;
         }
-        steered.push(words);
+        streaming.steered.push(words);
         respond(id, { outcome: "injected", queue: "steering" });
       };
       const aimed = streaming;
@@ -1186,8 +1180,8 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // what "omp does not queue" means, and it is not `session/cancel` with a
       // different trigger: the cancelled turn gives up at its next tick and
       // answers `cancelled`, and this prompt is answered once that is done.
-      const mine = aTurn();
-      if (streaming !== null) stop(streaming);
+      const mine: Turn = { cancelled: false, steered: [], stopped: Promise.withResolvers<void>() };
+      if (streaming !== null) cancel(streaming);
       streaming = mine;
 
       answering = answering.then(async () => {
@@ -1208,7 +1202,6 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           respond(id, { stopReason: cause instanceof Cancelled ? "cancelled" : "refusal" });
         } finally {
           if (streaming === mine) streaming = null;
-          steered.splice(0);
           mine.stopped.resolve();
         }
       });
@@ -1220,7 +1213,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // to DO. There is nothing queued on this wire, so this is exactly what a
       // second prompt does minus the second prompt: the turn in flight gives up
       // at its next tick and answers `stopReason: "cancelled"`.
-      if (streaming !== null) stop(streaming);
+      if (streaming !== null) cancel(streaming);
       return;
 
     default:

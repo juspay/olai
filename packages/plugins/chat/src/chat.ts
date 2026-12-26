@@ -94,7 +94,7 @@
  *     landed — so the whole path from browser to agent stays a string, and the
  *     one place that knows otherwise is the module that owns that directory.
  */
-import { type Advertised, type CompactAt, type Compaction, type HarnessStep, type ToolServer } from "@olai/plugin-api/services"
+import { type CompactAt, type Compaction, type HarnessStep, type ToolServer } from "@olai/plugin-api/services"
 
 import { type Attached, type AttachChunk, CHAT_OFF, type ChatEntry, type ChatState, type Wake, type NodeContext, type Listed, type Talking } from "olai-plugin-chat/wire"
 import type { PlanStep, Usage } from "@kolu/acp/wire"
@@ -110,7 +110,6 @@ import {
   type Change,
   type Harness,
   type HarnessChange,
-  type HarnessOptions,
   HarnessRefused,
   type HarnessState,
   HarnessUnavailable,
@@ -146,7 +145,7 @@ import { annotated } from "./prompt.ts"
 import type { Probe } from "@kolu/acp-client"
 import type { Scoped, Scopes } from "./scopes.ts"
 import { succeeded } from "./succession.ts"
-import { readCall as readToolCall } from "./read-call.ts"
+import { type Advertising, readCall } from "./read-call.ts"
 import { remindingFor, teachingFor } from "./teaching.ts"
 import { sameWatching, watching } from "./watching.ts"
 
@@ -306,7 +305,7 @@ export interface PanelOptions {
    *  whose integrations are fibers answers a different list per conversation, so
    *  this side holds no copy of one. Omitting it is a chat that asks this
    *  machine nothing. */
-  readonly advertised?: (server: string, tool: string) => Advertised | null
+  readonly advertised?: Advertising
   readonly probes?: () => Effect.Effect<ReadonlyArray<Probe>>
   /**
    * WHERE THE DOORBELL PICKS ARE KEPT — which conversations somebody pointed a
@@ -2096,12 +2095,7 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *  this panel's log annotations into whatever they say. */
     const alongside = (work: Effect.Effect<void>): void => tell(aside(work))
 
-    /** WHAT A TOOL CALL IS, AS OLAI READS IT, with this panel's own
-     *  advertisement of olai's tools ({@link ./read-call.ts}). */
-    const readCall: HarnessOptions<ChatEntry>["readCall"] = (frame, held) =>
-      readToolCall(frame, held, options.advertised)
-
-    /** ... and WRITING DOWN which conversation this directory is in, with the
+    /** WRITING DOWN which conversation this directory is in, with the
      *  model under it. The CALLER'S now: the conversation is told which one to
      *  open and remembers nothing itself, so the note a boot reads back is
      *  written here, at the one moment the answer changes. */
@@ -2508,7 +2502,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
               // its own pin at the door, and this is the durable place it
               // never had to put one.
               ...(options.models === undefined ? {} : { models: options.models }),
-              readCall,
+              // WHAT A TOOL CALL IS, AS OLAI READS IT, with this panel's own
+              // advertisement of olai's tools (`./read-call.ts`).
+              readCall: (frame, held) => readCall(frame, held, options.advertised),
               // The row's NAME comes off the advertisement in `readCall`'s own
               // `extra`, which is why no `retitle` rule is passed: olai's
               // friendly title is composed afresh from the same advertisement

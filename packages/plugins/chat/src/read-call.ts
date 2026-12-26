@@ -64,12 +64,12 @@ import type { Json } from "./json.ts"
 
 /** What olai advertises one of its own tools as, or `null` for a tool that is
  *  not one of olai's — the composition root's lookup, handed through. */
-export type Advertising = ((server: string, tool: string) => Advertised | null) | undefined
+export type Advertising = (server: string, tool: string) => Advertised | null
 
 export const readCall = (
   frame: ToolFrame,
   held: RowPatch<ChatEntry, "tool"> | undefined,
-  advertised: Advertising,
+  advertised: Advertising | undefined,
 ): ToolReading<ChatEntry> | undefined => {
   if (frame.terminals !== undefined) {
     return frame.terminals.length === 0 && held?.terminals === undefined

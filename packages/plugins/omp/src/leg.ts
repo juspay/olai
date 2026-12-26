@@ -174,7 +174,7 @@ const byName = mcpCallBy(spelling)
  * names nothing, which costs a row its friendly name until the line ends and
  * never more.
  */
-export const finishedIn = (rawOutput: unknown): Record<string, unknown> | undefined => {
+const finishedIn = (rawOutput: unknown): Record<string, unknown> | undefined => {
   const details = record(record(rawOutput)?.["details"])
   if (details === undefined) return undefined
   if (typeof details["wallTimeNoticeEmitted"] !== "boolean" || "async" in details) return undefined
@@ -194,7 +194,7 @@ export const finishedIn = (rawOutput: unknown): Record<string, unknown> | undefi
  * row after the part of a list that looked familiar is claiming the rest did
  * not happen.
  */
-export const executedIn = (rawOutput: unknown): ReadonlyArray<{ tool: string; inner: unknown }> | null => {
+const executedIn = (rawOutput: unknown): ReadonlyArray<{ tool: string; inner: unknown }> | null => {
   const details = finishedIn(rawOutput)
   if (details === undefined) return null
   const list = details["toolCommands"] ?? []
@@ -285,21 +285,20 @@ const textReply = (blocks: unknown): Record<string, unknown> | undefined => {
  * answers and which one a row should draw is not said, so more than one
  * execute record — or none — answers `undefined`.
  *
- * The `tools.commands: false` shape has no records: the call is top-level and
- * its result's `details.rawContent` is the tool's own blocks, read as text.
+ * Any other frame is read as the `tools.commands: false` shape, which has no
+ * records: the call is top-level and its result's `details.rawContent` is the
+ * tool's own blocks, read as text. A `bash` frame carries no `rawContent`, so
+ * a live line falls through to nothing; the one test is {@link finishedIn}.
  *
  * Read POSITIVELY at every step for the reason every reader here is: a shape
  * that is not the one this expects answers `undefined` rather than a guess.
  */
 export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined {
-  const details = record(record(rawOutput)?.["details"])
-  if (details !== undefined && ("toolCommands" in details || "wallTimeNoticeEmitted" in details)) {
-    const ran = executedIn(rawOutput)
-    if (ran === null || ran.length !== 1) return undefined
-    const inner = record(ran[0]!.inner)
-    return record(inner?.["structuredContent"]) ?? textReply(inner?.["rawContent"])
-  }
-  return textReply(details?.["rawContent"])
+  const ran = executedIn(rawOutput)
+  if (ran === null) return textReply(record(record(rawOutput)?.["details"])?.["rawContent"])
+  if (ran.length !== 1) return undefined
+  const inner = record(ran[0]!.inner)
+  return record(inner?.["structuredContent"]) ?? textReply(inner?.["rawContent"])
 }
 
 // ── which permissions are answered without asking ──────────────────────

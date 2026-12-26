@@ -14,13 +14,13 @@ Feature: Oh My Pi's question is drawn once, as a form
     Then the chat shows a question
     And the question offers "red"
     And the question offers "blue"
-    And the conversation draws no tool call
+    And the chat shows 0 tool calls
     When I choose "blue"
     And I answer the question
     Then the agent's answer mentions "the colour is blue"
     And the agent is idle
     And the question has been answered
-    And the conversation draws no tool call
+    And the chat shows 0 tool calls
 
   Scenario: Declining the form ends omp's call, and the conversation goes on
     When I ask the agent "ask"
