@@ -38,9 +38,8 @@ import { volatile } from "./memory.ts"
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "doorbell-agent.ts")
 
-/** A leg that advertises steering, so the three kinds `mid-turn.ts` names are
- *  all reachable: a queue (`QUEUES`), a steer (this one), and neither — which
- *  is the plugin's own word, below. */
+/** A leg that advertises steering, so the three kinds a busy send has are all
+ *  reachable: a queue (`QUEUES`), a steer (this one), and neither, below. */
 const STEERS: Leg = {
   ...QUEUES,
   steering: {
@@ -52,7 +51,7 @@ const STEERS: Leg = {
   },
 }
 
-const row = (leg: Leg, midTurn?: "ends", queue = false, record = false): Installed => ({
+const row = (leg: Leg, queue = false, record = false): Installed => ({
   id: "opencode",
   name: "opencode",
   adapter: {
@@ -61,16 +60,16 @@ const row = (leg: Leg, midTurn?: "ends", queue = false, record = false): Install
   },
   leg,
   prompt: { kind: "first-turn" },
-  ...(midTurn === undefined ? {} : { midTurn }),
 })
 
 /** The three arms of a message sent while an agent works. */
-const KEEPS = row(QUEUES, undefined, true)
+const KEEPS = row(QUEUES, true)
 /** ... and `KEEPS` with the fixture's record on: what the tests that ask in
  *  what ORDER a message reached the agent run on (`--record`). */
-const KEEPS_RECORDED = row(QUEUES, undefined, true, true)
+const KEEPS_RECORDED = row(QUEUES, true, true)
 const TAKES = row(STEERS)
-const ENDS = row({ ...QUEUES, steering: null }, "ends")
+/** ... and an agent that says neither. */
+const NEITHER = row({ ...QUEUES, steering: null })
 
 const KOLU = "kolu"
 const RANG = "olai · kolu · one terminal waiting · 14:32"
@@ -226,7 +225,7 @@ describe("who opened the turn", () => {
   // THE THREE ARMS OF A BUSY SEND, and all three end the same way now: what the
   // agent advertises about a mid-turn message is not reached, because the words
   // never go to it while olai's turn runs.
-  for (const [flavour, installed] of [["keeps", KEEPS], ["takes", TAKES], ["ends", ENDS]] as const) {
+  for (const [flavour, installed] of [["keeps", KEEPS], ["takes", TAKES], ["says neither", NEITHER]] as const) {
     test(`a message sent during a plugin's turn waits, and is answered in the person's turn (${flavour})`, async () => {
       const chat = await panel(installed)
       await closing(chat, async () => {

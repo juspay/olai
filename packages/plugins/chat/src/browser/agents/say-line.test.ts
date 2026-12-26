@@ -15,14 +15,13 @@ test("the box holds one set of choices whole, and not one whose options carry pr
   expect(heldWhole(question([choice("oak", "  | drawer |"), choice("birch", null)]))).toBeNull()
 })
 
-test("the line above Enter has seven meanings, from how the chat stands and what its agent said", () => {
+test("the line above Enter has six meanings, from how the chat stands and what its agent said", () => {
   const nothing = { queues: false, steers: false } as const
   const queues = { queues: true, steers: false } as const
   const steers = { queues: false, steers: true } as const
-  const ends = { ...nothing, midTurn: "ends" } as const
   expect(sayMeaning("idle", queues)).toBe("idle")
   expect(sayMeaning("waking", null)).toBe("idle")
-  expect(sayMeaning("needs-you", ends)).toBe("asking")
+  expect(sayMeaning("needs-you", nothing)).toBe("asking")
   expect(sayMeaning("asleep", queues)).toBe("asleep")
   expect(sayMeaning("gone", queues)).toBe("asleep")
   expect(sayMeaning(undefined, null)).toBe("asleep")
@@ -31,16 +30,12 @@ test("the line above Enter has seven meanings, from how the chat stands and what
   expect(sayMeaning("working", queues)).toBe("kept")
   expect(sayMeaning("working", { queues: true, steers: true })).toBe("kept")
   expect(sayMeaning("working", steers)).toBe("taken")
-  // THE PLUGIN'S WORD says only what the handshake cannot, and never over it.
-  expect(sayMeaning("working", ends)).toBe("ends")
-  expect(sayMeaning("working", { ...queues, midTurn: "ends" })).toBe("kept")
-  expect(sayMeaning("working", { ...steers, midTurn: "ends" })).toBe("taken")
-  // NOTHING SAID, by the agent or its plugin — or a conversation not held yet.
+  // NOTHING SAID by the agent — or a conversation not held yet.
   expect(sayMeaning("working", nothing)).toBe("unsaid")
   expect(sayMeaning("working", null)).toBe("unsaid")
 })
 
-test("every line names the chat, the working ones name the agent, and two cannot be missed", () => {
+test("every line names the chat, the working ones name the agent, and one cannot be missed", () => {
   const said = (meaning: Parameters<typeof sayLine>[0]) => {
     const line = sayLine(meaning, "Garden beds", "Codex")
     return { text: `${line.before}${line.chat}${line.after}`, loud: line.loud }
@@ -49,7 +44,6 @@ test("every line names the chat, the working ones name the agent, and two cannot
   expect(said("asking")).toEqual({ text: "Garden beds is waiting on your answer.", loud: false })
   expect(said("kept")).toEqual({ text: "Garden beds is working. Codex keeps your message and answers it when this turn is over.", loud: false })
   expect(said("taken")).toEqual({ text: "Garden beds is working. Your message goes into what Codex is doing now.", loud: false })
-  expect(said("ends")).toEqual({ text: "Garden beds is working. Codex stops what it is doing and answers this instead.", loud: true })
   expect(said("unsaid")).toEqual({ text: "Garden beds is working. Codex has not said what it does with a message while it works.", loud: true })
   expect(said("asleep")).toEqual({ text: "Garden beds is asleep. Enter wakes it and sends this.", loud: false })
 })

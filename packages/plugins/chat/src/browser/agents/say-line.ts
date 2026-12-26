@@ -3,7 +3,7 @@
  * quick send draws above its foot while it is aimed at a chat
  * (`./say.tsx`).
  *
- * Seven meanings, decided here as a pure function of how the chat stands and
+ * Six meanings, decided here as a pure function of how the chat stands and
  * what the server publishes about a busy send, so the table is a bun test
  * rather than a face's guess. The chat is named in every one of them; the
  * agent where what happens depends on it.
@@ -13,22 +13,20 @@
  * goes into the running turn where that is what it says (`@kolu/acp-harness`'s
  * busy send; the box sends no files, which are never steered). While the turn
  * in flight is olai's own, the server says it is kept, for every agent
- * (`chat.ts`'s `bound`). The plugin's declared word (`midTurn`) decides only
- * what neither can say, today that the turn ends. Anything else is "has not
- * said", drawn loud.
+ * (`chat.ts`'s `bound`). Anything else is "has not said", drawn loud.
  *
- * TWO ARE DRAWN SO THEY CANNOT BE MISSED: an agent that ends the turn it is
- * running, and one that has not said what it does. Both are a send whose
- * effect a person could not have guessed.
+ * ONE IS DRAWN SO IT CANNOT BE MISSED: an agent that has not said what it
+ * does with a message mid-turn, which is a send whose effect a person could
+ * not have guessed.
  */
 import type { AgentStanding, AskEntry, ChatEntry } from "olai-plugin-chat/wire"
 
 import { awake } from "../../attention.ts"
 import { midTurnOf, type SaidMidTurn } from "../chat/mid-turn.ts"
 
-export type SayMeaning = "idle" | "asking" | "kept" | "taken" | "ends" | "unsaid" | "asleep"
+export type SayMeaning = "idle" | "asking" | "kept" | "taken" | "unsaid" | "asleep"
 
-/** Which of the seven this chat is in now. A chat that is not running at all —
+/** Which of the six this chat is in now. A chat that is not running at all —
  *  asleep, or its process gone — is `asleep`: a send asks for it to be opened,
  *  which wakes it. A chat still starting takes the message as an idle one does. */
 export const sayMeaning = (standing: AgentStanding | undefined, said: SaidMidTurn | null): SayMeaning => {
@@ -38,7 +36,7 @@ export const sayMeaning = (standing: AgentStanding | undefined, said: SaidMidTur
   const midTurn = midTurnOf(said)
   if (midTurn.kept) return "kept"
   if (midTurn.taken) return "taken"
-  return midTurn.word ?? "unsaid"
+  return "unsaid"
 }
 
 export interface SayLine {
@@ -60,7 +58,6 @@ export const sayLine = (meaning: SayMeaning, chat: string, agent: string): SayLi
     case "asking": return line("", " is waiting on your answer.")
     case "kept": return line("", ` is working. ${agent} keeps your message and answers it when this turn is over.`)
     case "taken": return line("", ` is working. Your message goes into what ${agent} is doing now.`)
-    case "ends": return line("", ` is working. ${agent} stops what it is doing and answers this instead.`, true)
     case "unsaid": return line("", ` is working. ${agent} has not said what it does with a message while it works.`, true)
     case "asleep": return line("", " is asleep. Enter wakes it and sends this.")
   }
