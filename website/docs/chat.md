@@ -12,7 +12,7 @@ A conversation is one chat with one agent, drawn on its own page, which a pane s
 | [Codex](plugins/codex.md) | nothing: olai ships its adapter |
 | [OpenCode](plugins/opencode.md) | `opencode` on the server's `PATH` |
 | [Pi](plugins/pi.md) | `pi` on the server's `PATH` |
-| [Oh My Pi](plugins/omp.md) | `omp` on the server's `PATH` |
+| [Oh My Pi](plugins/omp.md) | nothing: olai downloads it |
 | [Antigravity CLI](plugins/antigravity.md) | `agy` on olai's `PATH` |
 
 With none installed, the conversation says **No agent yet.** and lists what to install.[^none]

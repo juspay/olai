@@ -2137,10 +2137,25 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *
      * A call nothing recognised answers nothing at all, which is what lets a
      * background task's own report stay a report rather than minting a card for
-     * a call nobody made.
+     * a call nobody made — except its ARGUMENTS, for an engine whose ownership
+     * arrives a frame AFTER them. Oh My Pi announces a `bash` line with its
+     * command and says which of olai's tools it ran only on the updates that
+     * follow, which carry no input; without the input kept from the arming
+     * frame, the fold of the row olai then owns would fall back to the engine's
+     * own, which repeats the answer. It is kept only from a frame that carries
+     * an input and no output, where it is exactly the fold the conversation
+     * draws anyway, so a row nobody ever owns looks the same — and never over
+     * a call's panes, which are the reading a later frame must still find.
      */
     const readCall: HarnessOptions<ChatEntry>["readCall"] = (frame, held) => {
-      if (frame.terminals !== undefined) return { extra: { terminals: frame.terminals } }
+      // An EMPTY pane list for a call that never had a pane says nothing — the
+      // client reports one for every frame whose content names no terminal —
+      // and answering it would replace what this call was last read as.
+      if (frame.terminals !== undefined) {
+        return frame.terminals.length === 0 && held?.terminals === undefined
+          ? undefined
+          : { extra: { terminals: frame.terminals } }
+      }
       const owned = frame.mcp.map((one) => options.advertised?.(one.server, one.tool) ?? null)
       const ours = owned.length > 0 && owned.every((one) => one !== null)
         ? {
@@ -2158,9 +2173,15 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
       // written on both arms below rather than only on the owned one.
       const asking = frame.asksThroughForm === true ? { asksThroughForm: true as const } : undefined
       if (ours === null) {
-        return asking === undefined && frame.called === undefined
+        const arming = frame.input !== undefined && frame.input !== null
+            && (frame.answer === undefined || frame.answer === null)
+            && held?.terminals === undefined
+          ? { detail: JSON.stringify(frame.input, null, 2) }
+          : undefined
+        const extra = arming === undefined && asking === undefined ? undefined : { ...arming, ...asking }
+        return extra === undefined && frame.called === undefined
           ? undefined
-          : { ...(asking === undefined ? {} : { extra: asking }), ...named }
+          : { ...(extra === undefined ? {} : { extra }), ...named }
       }
       // THE INPUT ALONE, as the agent wrote it — or what this call was last
       // read as, for the frame that carries only the answer: the arming frame

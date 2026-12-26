@@ -1,34 +1,27 @@
 /**
  * omp's bets, over values — and the fail-safe rule, pinned.
  *
- * The payloads are what omp 18.1.21 actually sends (the spike, 2026-09-14): a
- * `write` call whose `rawInput.path` is `xd://mcp__olai_<tool>`, its completion
- * wrapping the tool's own result under `details.xdev.inner`, call ids of the
- * shape `write:0` and `bash:3`, permission options that lead with an ALLOW, and
- * not one `_meta` on any frame.
+ * The payloads are what omp 19.8.6 actually sends, reduced (`./testlib.ts`): a
+ * `bash` call named on its announcement, whose updates carry
+ * `rawOutput.details.toolCommands` — one record per command the line ran, each
+ * an execute or a help, an execute of an MCP tool carrying that tool's own
+ * content under `inner` — call ids that are the model provider's own, and
+ * permission options that lead with an ALLOW.
  *
  * MOST OF THIS FILE IS ABOUT WHAT MUST NOT HAPPEN, deliberately. A reader that
- * recognised a call loosely would relabel somebody's ordinary `write` as one of
+ * recognised a call loosely would relabel somebody's ordinary command as one of
  * olai's tools, and the reading it feeds is the one that draws a reply, an
- * outline and a story — so the near misses are the subject: a path outside the
- * `xd://` scheme, a name that merely CONTAINS a server's, a name that is the
- * prefix with nothing after it. They are cheap as values and expensive to
+ * outline and a story — so the near misses are the subject: a line that only
+ * asked for help, a line that also ran somebody else's tool, a name that is
+ * the prefix with nothing after it. They are cheap as values and expensive to
  * stage.
- *
- * TWO READERS GET MORE ATTENTION THAN THE REST because they are the two this
- * engine does differently from every other leg: what a call is aimed at is in
- * the path of a `write` rather than in the call's own name, and what it
- * answered is nested inside that `write`'s result. Both read the OTHER shape
- * too — the one a session with `tools.xdev: false` sends — and both are pinned
- * on it here, because which shape a wire is, is a setting on somebody else's
- * machine.
  */
 
 import type { PermissionOption } from "@agentclientprotocol/sdk"
 import { describe, expect, test } from "bun:test"
 
-import { allowedWithoutAsking, OMP, toolNameOf } from "./leg.ts"
-import { announced, wrapped } from "./testlib.ts"
+import { allowedWithoutAsking, OMP } from "./leg.ts"
+import { announced, commandFor, executed, helped, ran } from "./testlib.ts"
 
 /** The servers a session is handed: olai's own, and an optional one when a
  *  probe answered — called `alpha`, because this package may not spell an
@@ -48,121 +41,186 @@ const ASKED: ReadonlyArray<PermissionOption> = [
 ]
 
 describe("which tool a call is", () => {
-  test("is the head of the call id, which is the only name that holds still", () => {
-    // A `write` call's title is the INTENT — a sentence the model wrote about
-    // what it is doing, rewritten while the call runs. The id is minted once.
-    expect(toolNameOf("write:0")).toBe("write")
-    expect(toolNameOf("bash:3")).toBe("bash")
-    expect(toolNameOf("mcp__olai_outlines_read:0")).toBe("mcp__olai_outlines_read")
+  test("is the frame's own name, and the id says nothing", () => {
+    // The announcement carries `name`; the id is the model provider's own
+    // tool-use id, which names no tool.
+    expect(OMP.toolNameIn(undefined, announced("ls"))).toBe("bash")
+    expect(OMP.toolNameIn(undefined, { name: "ask", title: "ask" })).toBe("ask")
+    expect(OMP.toolNameOf("toolu_01VGVo3hKL8FDjU15Kc639TP")).toBeNull()
+    expect(OMP.toolNameOf("bash:3")).toBeNull()
   })
 
-  test("takes the FIRST separator, so a colon in a name under-reads", () => {
-    // Under-reading a name costs a question; over-reading one could cost an
-    // approval.
-    expect(toolNameOf("weird:name:0")).toBe("weird")
-  })
-
-  test("answers nothing for an id that is not one", () => {
-    expect(toolNameOf("bash")).toBeNull()
-    expect(toolNameOf(":0")).toBeNull()
-    expect(toolNameOf("")).toBeNull()
-  })
-
-  test("is what the leg reads, and the leg reads nothing off a frame", () => {
-    expect(OMP.toolNameOf("write:0")).toBe("write")
-    // This wire carries no `_meta` at all, so there is no corner for a name to
-    // arrive in — and answering `null` off a frame is also what keeps the call
-    // registry empty for this agent: what the ID says needs no remembering.
-    expect(OMP.toolNameIn({ claudeCode: { toolName: "Bash" } })).toBeNull()
+  test("is nothing for a frame that does not say it", () => {
+    // The updates carry `name: null`, and a permission request's `toolCall`
+    // carries none: the client remembers the announcement's answer instead.
+    expect(OMP.toolNameIn(undefined, { name: null, title: null })).toBeNull()
+    expect(OMP.toolNameIn(undefined, { name: "" })).toBeNull()
+    expect(OMP.toolNameIn(undefined, { title: "$ ls" })).toBeNull()
+    expect(OMP.toolNameIn(undefined, undefined)).toBeNull()
+    // The title is not a name, and neither is a `_meta` corner.
+    expect(OMP.toolNameIn({ intent: "bash" }, { title: "bash" })).toBeNull()
   })
 })
 
-describe("an olai call, through the door this engine dispatches it", () => {
-  test("is named by the `xd://` PATH of the `write` that carries it", () => {
-    // THE DEFAULT SHAPE, and the one this leg exists for: the call is a
-    // `write`, its id says `write:0`, and the tool actually being called is
-    // named only inside the arguments.
-    expect(OMP.mcpCall(announced("olai", "outlines_done", { id: "order" }), GIVEN))
+/** One of olai's answers, as its MCP server publishes it: the data, and the
+ *  same object as text. */
+const answer = (data: Record<string, unknown>) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(data) }],
+  structuredContent: data,
+})
+const reply = { id: "order", title: "order cabinets", file: "house.olai", sort: "done" }
+
+/** A `bash` frame as the client hands it to the leg: the remembered name, and
+ *  the update's own output. */
+const bash = (...records: Parameters<typeof ran>[1]) => ({
+  name: "bash",
+  rawOutput: ran("…", records, "").rawOutput,
+})
+
+describe("an olai call, through the `bash` that ran it", () => {
+  test("is named by the execute record the line left", () => {
+    expect(OMP.mcpCall(bash(executed("olai", "outlines_done", { id: "order" }, answer(reply))), GIVEN))
       .toEqual([{ server: "olai", tool: "outlines_done" }])
-    expect(OMP.mcpCall(announced("alpha", "outlines_read", { id: "order" }), GIVEN))
+    expect(OMP.mcpCall(bash(executed("alpha", "outlines_read", { id: "order" }, answer(reply))), GIVEN))
       .toEqual([{ server: "alpha", tool: "outlines_read" }])
   })
 
+  test("names every tool a line ran, in order", () => {
+    const frame = bash(
+      executed("olai", "outlines_read", { id: "order" }, answer(reply)),
+      executed("olai", "markdown_read", { id: "notes" }, answer(reply)),
+    )
+    expect(OMP.mcpCall(frame, GIVEN)).toEqual([
+      { server: "olai", tool: "outlines_read" },
+      { server: "olai", tool: "markdown_read" },
+    ])
+  })
+
+  test("a help record is no call, beside one or alone", () => {
+    // `mcp-olai --help; mcp-olai outlines read --id order`: the help printed a
+    // usage, and the read is the registry name whatever the shell called it.
+    const both = bash(helped("mcp-olai"), executed("olai", "outlines_read", { id: "order" }, answer(reply)))
+    expect(OMP.mcpCall(both, GIVEN)).toEqual([{ server: "olai", tool: "outlines_read" }])
+    expect(OMP.mcpCall(bash(helped("mcp__olai_outlines_read")), GIVEN)).toEqual([])
+    expect(OMP.mcpCall(bash(helped("mcp-olai")), GIVEN)).toEqual([])
+  })
+
+  test("one record that is not ours makes the whole line not ours", () => {
+    // A foreign server's tool, or one of omp's own commands, in the same line:
+    // a row named after the part it recognised would hide the rest.
+    const foreign = bash(
+      executed("olai", "outlines_read", { id: "order" }, answer(reply)),
+      executed("other", "read", {}, answer(reply)),
+    )
+    expect(OMP.mcpCall(foreign, GIVEN)).toEqual([])
+    const builtin = bash(
+      executed("olai", "outlines_read", { id: "order" }, answer(reply)),
+      { tool: "todo", mode: "execute", exitCode: 0 },
+    )
+    expect(OMP.mcpCall(builtin, GIVEN)).toEqual([])
+  })
+
+  test("a list it cannot read in full names nothing", () => {
+    const ours = executed("olai", "outlines_read", { id: "order" }, answer(reply))
+    for (const odd of [{ tool: 7, mode: "execute" }, { tool: "mcp__olai_x", mode: "run" }, "mcp__olai_x", null]) {
+      const frame = { name: "bash", rawOutput: { details: { toolCommands: [ours, odd] } } }
+      expect(OMP.mcpCall(frame, GIVEN)).toEqual([])
+    }
+    expect(OMP.mcpCall({ name: "bash", rawOutput: { details: { toolCommands: "many" } } }, GIVEN)).toEqual([])
+  })
+
+  test("the announcement, and a plain command, name nothing", () => {
+    // No records yet: the client keeps whatever a later frame recognises.
+    const line = commandFor("olai", "outlines_read", { id: "order" })
+    expect(OMP.mcpCall({ ...announced(line) }, GIVEN)).toEqual([])
+    // A plain command's result carries no `toolCommands` at all.
+    expect(OMP.mcpCall({ name: "bash", rawOutput: { content: [], details: { wallTimeMs: 6 } } }, GIVEN)).toEqual([])
+  })
+
+  test("never reads the command text, whatever it says", () => {
+    // The title and the command are the model's words: a line that only typed
+    // a tool's name ran nothing, and one that mixed a tool with plain shell is
+    // named by the record alone.
+    const typed = { ...announced("echo mcp__olai_outlines_done"), rawOutput: ran("…", [], "").rawOutput }
+    expect(OMP.mcpCall(typed, GIVEN)).toEqual([])
+    const mixed = {
+      ...announced("mcp__olai_outlines_read --id order && echo ok"),
+      ...bash(executed("olai", "outlines_read", { id: "order" }, answer(reply))),
+    }
+    expect(OMP.mcpCall(mixed, GIVEN)).toEqual([{ server: "olai", tool: "outlines_read" }])
+  })
+
   test("... and by its own name when the session dispatches it top-level", () => {
-    // The other shape, and the reason this reader is not just the `xd://` one:
-    // a session with omp's `tools.xdev` off announces the minted name as an
-    // ordinary call and puts the arguments where every other agent puts them.
-    // That IS the shared rule, so it is spelled once in `@kolu/acp/engine`.
-    expect(OMP.mcpCall({ title: "mcp__olai_outlines_read", rawInput: { id: "order" } }, GIVEN))
+    // The `tools.commands: false` shape: the call IS the minted name, which is
+    // the shared rule, spelled once in `@kolu/acp/engine`.
+    expect(OMP.mcpCall({ name: "mcp__olai_outlines_read", rawInput: { id: "order" } }, GIVEN))
       .toEqual([{ server: "olai", tool: "outlines_read" }])
   })
 
-  test("reads the path FIRST, so an intent text cannot rename a call", () => {
-    // A title is display text a model composes. A model that wrote
-    // `mcp__olai_outlines_done` as the opening of its intent sentence would
-    // otherwise have renamed its own call into one of ours — and the readings
-    // that hang off this one draw a reply, an outline and a story.
-    const frame = {
-      ...announced("olai", "outlines_read", { id: "order" }),
-      title: "mcp__olai_outlines_done",
-    }
-    expect(OMP.mcpCall(frame, GIVEN)).toEqual([{ server: "olai", tool: "outlines_read" }])
-  })
-
   test("and NOTHING else is — these are the near misses that must stay misses", () => {
-    // A path that is not the dispatch scheme: a real file, which is what most
-    // `write` calls are.
-    expect(OMP.mcpCall({ rawInput: { path: "house.olai", content: "{…}" } }, GIVEN)).toEqual([])
-    // The scheme, and then somebody else's namespace.
-    expect(OMP.mcpCall({ rawInput: { path: "xd://lsp" } }, GIVEN)).toEqual([])
     // A server we were never given, by either road.
-    expect(OMP.mcpCall({ rawInput: { path: "xd://mcp__other_read" } }, GIVEN)).toEqual([])
-    expect(OMP.mcpCall({ title: "mcp__other_read" }, GIVEN)).toEqual([])
-    // The prefix with NOTHING after it. `startsWith(prefix)` would take it;
-    // requiring the name to continue does not.
-    expect(OMP.mcpCall({ rawInput: { path: "xd://mcp__olai_" } }, GIVEN)).toEqual([])
-    expect(OMP.mcpCall({ title: "mcp__olai_" }, GIVEN)).toEqual([])
-    // A name that merely CONTAINS one of ours, in either direction.
-    expect(OMP.mcpCall({ title: "elsewhere_mcp__olai_read" }, GIVEN)).toEqual([])
-    expect(OMP.mcpCall({ title: "x_mcp__olai_read" }, GIVEN)).toEqual([])
-    // A longer server-shaped name, which is what a rule widened to the bare
-    // server name would let through.
-    expect(OMP.mcpCall({ title: "mcp__olaix_read" }, GIVEN)).toEqual([])
-    // A path that is not a string, and a frame with no arguments at all.
-    expect(OMP.mcpCall({ rawInput: { path: 7 } }, GIVEN)).toEqual([])
-    expect(OMP.mcpCall({ title: "write", rawInput: { command: "ls" } }, GIVEN)).toEqual([])
+    expect(OMP.mcpCall(bash(executed("other", "read", {}, answer(reply))), GIVEN)).toEqual([])
+    expect(OMP.mcpCall({ name: "mcp__other_read" }, GIVEN)).toEqual([])
+    // The prefix with NOTHING after it.
+    expect(OMP.mcpCall(bash({ tool: "mcp__olai_", mode: "execute", exitCode: 0 }), GIVEN)).toEqual([])
+    expect(OMP.mcpCall({ name: "mcp__olai_" }, GIVEN)).toEqual([])
+    // A name that merely CONTAINS one of ours, and a longer server-shaped one.
+    expect(OMP.mcpCall(bash({ tool: "x_mcp__olai_read", mode: "execute", exitCode: 0 }), GIVEN)).toEqual([])
+    expect(OMP.mcpCall({ name: "elsewhere_mcp__olai_read" }, GIVEN)).toEqual([])
+    expect(OMP.mcpCall({ name: "mcp__olaix_read" }, GIVEN)).toEqual([])
+    // Records on a call that is not a `bash` are not this wire's.
+    expect(OMP.mcpCall({ name: "eval", rawOutput: bash(executed("olai", "outlines_read", {}, answer(reply))).rawOutput }, GIVEN))
+      .toEqual([])
     // With no servers handed over, nothing is ours.
-    expect(OMP.mcpCall(announced("olai", "outlines_done", {}), [])).toEqual([])
+    expect(OMP.mcpCall(bash(executed("olai", "outlines_done", {}, answer(reply))), [])).toEqual([])
   })
 })
 
 describe("what an olai call answered", () => {
-  const reply = { id: "order", title: "order cabinets", file: "house.olai", sort: "done" }
-  const result = { content: [{ type: "text" as const, text: JSON.stringify(reply) }], structuredContent: reply }
+  test("is read from the one execute record's own content", () => {
+    expect(OMP.replyIn(bash(executed("olai", "outlines_done", { id: "order" }, answer(reply))).rawOutput))
+      .toEqual(reply)
+    // A help beside it changes nothing: it answered nobody.
+    const helpedFirst = bash(helped("mcp-olai"), executed("olai", "outlines_read", { id: "order" }, answer(reply)))
+    expect(OMP.replyIn(helpedFirst.rawOutput)).toEqual(reply)
+  })
 
-  test("is read from inside the `write` that dispatched it", () => {
-    expect(OMP.replyIn(wrapped(result).rawOutput)).toEqual(reply)
+  test("is nothing for a line that ran two tools, or none", () => {
+    // Two answers, and which one a row should draw is not said.
+    const two = bash(
+      executed("olai", "outlines_read", { id: "order" }, answer(reply)),
+      executed("olai", "markdown_read", { id: "notes" }, answer({ text: "notes" })),
+    )
+    expect(OMP.replyIn(two.rawOutput)).toBeUndefined()
+    expect(OMP.replyIn(bash(helped("mcp-olai")).rawOutput)).toBeUndefined()
+  })
+
+  test("keeps the story an olai refusal tells", () => {
+    const refused = {
+      isError: true,
+      content: [{ type: "text" as const, text: "surface-mcp: `mail_archive` was refused (usage): this thread is not in you@gmail.com" }],
+    }
+    expect(OMP.replyIn(bash(executed("olai", "mail_archive", {}, refused)).rawOutput))
+      .toEqual({ kind: "usage", reason: "this thread is not in you@gmail.com" })
   })
 
   test("... and from a top-level completion, which nests it one level up", () => {
-    // The `tools.xdev: false` shape: there is no `write` to wrap it, so the
-    // tool's own blocks are the result's own content.
-    const output = { content: [{ type: "text", text: JSON.stringify(reply) }], details: { rawContent: result.content } }
+    // The `tools.commands: false` shape: no records, the tool's own blocks on
+    // the result's details.
+    const output = { content: [{ type: "text", text: JSON.stringify(reply) }], details: { rawContent: answer(reply).content } }
     expect(OMP.replyIn(output)).toEqual(reply)
   })
 
-  test("is nothing at all for a refusal, a foreign tool, or anything unparseable", () => {
-    // A refusal is prose: the words are the agent's, and there is no JSON here
-    // for a row to draw as data.
-    const refused = { content: [{ type: "text" as const, text: "permission denied" }] }
-    expect(OMP.replyIn(wrapped(refused).rawOutput)).toBeUndefined()
-    // A foreign MCP server, whose content is its own business.
-    expect(OMP.replyIn({ content: [{ type: "text", text: "wrote a file" }] })).toBeUndefined()
-    // Whatever this is, it is not a wrapped completion.
+  test("is nothing at all for prose, a foreign tool, or anything unparseable", () => {
+    const prose = { content: [{ type: "text" as const, text: "permission denied" }] }
+    expect(OMP.replyIn(bash(executed("olai", "outlines_read", {}, prose)).rawOutput)).toBeUndefined()
+    // A plain command's output, which is the shell's business.
+    expect(OMP.replyIn({ content: [{ type: "text", text: "notes.md\n" }], details: { wallTimeMs: 6 } })).toBeUndefined()
     expect(OMP.replyIn("permission denied")).toBeUndefined()
     expect(OMP.replyIn(null)).toBeUndefined()
-    expect(OMP.replyIn({ details: { xdev: { inner: { rawContent: [] } } } })).toBeUndefined()
-    expect(OMP.replyIn({ details: { xdev: { inner: { rawContent: [{ type: "image", data: "…" }] } } } }))
+    expect(OMP.replyIn(bash({ tool: "mcp__olai_x", mode: "execute", exitCode: 0, inner: { rawContent: [] } }).rawOutput))
+      .toBeUndefined()
+    expect(OMP.replyIn(bash({ tool: "mcp__olai_x", mode: "execute", exitCode: 0, inner: { rawContent: [{ type: "image", data: "…" }] } }).rawOutput))
       .toBeUndefined()
     // JSON that is not an object is not a reply either: a row draws a record.
     expect(OMP.replyIn({ details: { rawContent: [{ type: "text", text: "[1,2,3]" }] } })).toBeUndefined()
@@ -187,7 +245,8 @@ describe("which permissions are answered without asking", () => {
     // the match ever widened to the bare server name, which is the likeliest
     // way somebody would try to simplify this rule.
     expect(allowedWithoutAsking("mcp__olaix_read", GIVEN, ASKED)).toBeNull()
-    // An ordinary builtin, and the four omp gates by name.
+    // An ordinary builtin — and `bash`, which is the name a request about one
+    // of olai's tools run as a command arrives under: a person's question.
     expect(allowedWithoutAsking("bash", GIVEN, ASKED)).toBeNull()
     expect(allowedWithoutAsking("edit", GIVEN, ASKED)).toBeNull()
     expect(allowedWithoutAsking("write", GIVEN, ASKED)).toBeNull()
@@ -227,9 +286,8 @@ describe("what omp does not do", () => {
     expect(OMP.taskNotification("<task-notification>x</task-notification>", null)).toBeNull()
   })
 
-  test("has no bypass mode to ask for and no way to steer a running turn", () => {
-    // Both are requests omp refuses with `-32603`, so olai sends neither — see
-    // the leg. `null` here is what stops them being sent.
+  test("has no bypass mode to ask for, and does not steer yet", () => {
+    // `bypassPermissions` is refused with `-32603`, so olai never asks.
     expect(OMP.bypassMode).toBeNull()
     expect(OMP.steering).toBeNull()
   })
@@ -247,8 +305,8 @@ describe("what omp does not do", () => {
 
   test("forwards no messages of its own", () => {
     expect(OMP.rawMessages).toBeNull()
-    // The protocol's own number: a server that fails fails `session/new`
-    // outright, so there is no per-server report to read anywhere.
+    // A server that fails to connect is said as an ordinary message, in omp's
+    // own words, and there is no per-server report to read anywhere.
     expect(OMP.serversInUpdate).toBeUndefined()
   })
 
@@ -269,7 +327,7 @@ describe("what omp does not do", () => {
     // What an open sends is `available_commands_update` and a
     // `session_info_update` about the session — never the session's own words
     // arriving twice, so nothing is ever dropped from the transcript.
-    expect(OMP.prologueIn({ _meta: { piAcp: { startupInfo: "omp v18.1.21" } } })).toBeNull()
+    expect(OMP.prologueIn({ _meta: { piAcp: { startupInfo: "omp v19.8.6" } } })).toBeNull()
   })
 
   test("advertises no terminal-output extension the wire does not write", () => {
@@ -290,8 +348,3 @@ describe("what omp does not do", () => {
   })
 })
 
-
-test("MCP refusal text retains its story through omp's xdev wrapper", () => {
-  const result = { isError: true, content: [{ type: "text" as const, text: "surface-mcp: `mail_archive` was refused (usage): this thread is not in you@gmail.com" }] }
-  expect(OMP.replyIn(wrapped(result).rawOutput)).toEqual({ kind: "usage", reason: "this thread is not in you@gmail.com" })
-})

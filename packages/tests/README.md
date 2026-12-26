@@ -890,41 +890,48 @@ olai looks on no `PATH` for an agent, so a machine with a real `omp` installed
 must not run a different suite than a CI lane does. It answers `--version`
 before anything else, for the reason the opencode-shaped one does.
 
-Its differences from the two files above are omp 18.1.21's own, captured live:
-no `_meta` on any frame, so a tool's name is the head of the `toolCallId`
-(`write:0`, `bash:3`) and the `title` moves under a running call; MCP tools
-spelled `mcp__<server>_<tool>`; permission options that lead with an ALLOW;
-`session/set_mode` and `_session/steering` refused; the model, mode and thinking
-level in `configOptions`, a change answered in the method response AND pushed
-back as a `config_option_update`. Three of its behaviours are not that shape at
-all, and they are why a third file is worth having:
+Its differences from the two files above are omp 19.8.6's own, recorded live:
+a call's `name` rides its announcement and no later frame, and its id is the
+model provider's own (`toolu_…`), which names nothing; the `title` of a command
+is its `$ <command>` line and does not move; MCP tools spelled
+`mcp__<server>_<tool>`; permission options that lead with an ALLOW, and a
+request's `toolCall` that carries no name; `session/set_mode` refused; the
+model, mode and thinking level in `configOptions`, a change answered in the
+method response AND pushed back as a `config_option_update`. Three of its
+behaviours are not that shape at all, and they are why a third file is worth
+having:
 
-- **an olai tool is dispatched through omp's own `write`.** With omp's default
-  `tools.xdev` on, `mcp__olai_outlines_read` is not announced as itself: the
-  frame is a `write` whose `rawInput.path` is `xd://mcp__olai_outlines_read`, and
-  the tool's result comes back nested under `details.xdev.inner`. The fake stages
-  both halves through the engine's own fixtures (`plugins/omp/src/testlib.ts`'s
-  `announced` and `wrapped`), which is what keeps the panel's reading of the path
-  — rather than a hand-written shape that agrees with it — the thing under test.
+- **an olai tool runs as a command of omp's own shell.** With omp's default
+  `tools.commands` on, `mcp__olai_outlines_read` is not announced as itself:
+  the frame is a `bash` whose command line names the tool, run on omp's own
+  shell rather than a client terminal, and what the line ran comes back on
+  every update as `rawOutput.details.toolCommands` — one record per command,
+  the tool's own result under each execute record's `inner`. The fake stages
+  every frame through the engine's own fixtures (`plugins/omp/src/testlib.ts`'s
+  `announced`, `executed`, `helped` and `ran`), which is what keeps the panel's
+  reading of the records — rather than a hand-written shape that agrees with it
+  — the thing under test. `both <id>` runs two tools on one line and `help`
+  only asks one for its usage.
 - **a mid-turn send CANCELS the running turn.** omp advertises no prompt queue:
   a `session/prompt` arriving while a turn streams makes omp cancel that turn and
-  run the new one, and the cancelled prompt request answers `stopReason:
-  "cancelled"`. The scenario that says a mid-turn message ends the running turn
+  run the new one: the running call ends `failed`, its terminal is killed, and
+  the cancelled prompt request answers `stopReason: "cancelled"`. The scenario that says a mid-turn message ends the running turn
   is a property of this wire and of no other. A prompt arriving during an
   AUTONOMOUS turn refuses instead — `-32000` `session_busy` with `data.hint =
   "steer|followUp|wait"` — which is the `busy` verb, and the row that keeps the
   words.
 - **its terminals are olai's own processes.** With olai's `terminal: true` on
-  the handshake, a `bash` command is spawned by the CLIENT — the fake asks with
-  `terminal/create`, names it on the call's `{ type: "terminal", terminalId }`
-  content block, and waits, drains and releases it the way the real one does.
+  the handshake, a plain `bash` command is spawned by the CLIENT — the fake
+  announces the call, asks with `terminal/create`, names the process on the
+  call's first update in a `{ type: "terminal", terminalId }` content block, and
+  waits, drains and releases it the way the real one does.
   There is no `terminal_info` / `terminal_output` / `terminal_exit` `_meta` to
   read, because nothing in omp's ACP mapper writes one: the output a scenario
   watches stream under the row is the real child's real bytes.
 
 Behaviour is keyed on the prompt text (`hello`, `bash`, `context <id>`,
-`done <id>`, `permit`, `nameless`, `slow`, `hush`, `silent`, `error-silent`,
-`busy`), it honours the shared `MARKER.holdOpen`, `MARKER.holdLoad` and
+`done <id>`, `both <id>`, `help`, `permit`, `nameless`, `slow`, `hush`,
+`silent`, `error-silent`, `busy`), it honours the shared `MARKER.holdOpen`, `MARKER.holdLoad` and
 `MARKER.release` markers exactly as the opencode-shaped one does, and with
 `OLAI_FAKE_OMP_STORED` set it stores one conversation — `an Oh My Pi
 conversation` — whose `session/list` entry carries a real `{ messageCount: 21,
