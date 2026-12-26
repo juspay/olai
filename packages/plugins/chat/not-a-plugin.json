@@ -47,7 +47,8 @@
   },
   "//mcp": "The word is the PROTOCOL'S — which MCP server and tool a frame's call was positively recognised as (`@kolu/acp-harness`'s `ToolFrame`), read so that a card can say which of olai's own tools a call was about. There is no `mcp` plugin and nothing here reaches one.",
   "mcp": {
-    "src/chat.ts": 3,
+    "src/chat.ts": 1,
+    "src/read-call.ts": 2,
     "src/server.ts": 1
   },
   "navigation": {

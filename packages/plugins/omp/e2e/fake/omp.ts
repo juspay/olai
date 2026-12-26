@@ -24,12 +24,15 @@
  *     `tools.commands`, `mcp__olai_outlines_read` is a command of omp's
  *     embedded shell: the call is a `bash` whose command line names the tool,
  *     the line runs on omp's shell rather than a client terminal, and what it
- *     ran comes back as records on every update after the announcement —
- *     `rawOutput.details.toolCommands`, the MCP tool's own content under each
- *     record's `inner`. Every frame of that is built by
- *     `olai-plugin-omp/testlib` — `announced`, `executed`, `helped`, `ran`,
- *     the same fixtures the leg's own bench uses — so a fake cannot drift from
- *     the reader about what a record says.
+ *     ran comes back as records — `rawOutput.details.toolCommands`, the MCP
+ *     tool's own result under each record's `inner` — on a LIVE update per
+ *     command, carrying the records so far, and on the FINISHED line's result
+ *     last, carrying them all. Every frame of that is built by
+ *     `olai-plugin-omp/testlib` — `announced`, `executed`, `helped`, `live`,
+ *     `finished`, the same fixtures the leg's own bench uses — so a fake cannot
+ *     drift from the reader about what a record says. A refused tool's record
+ *     exits 1, and a line whose last command it was fails (read from omp's
+ *     source at `v19.8.6`).
  *   - **no bypass mode**: `session/set_mode` answers `-32603` with
  *     `data.details "Unsupported ACP mode: …"` (the modes are `default` and
  *     `plan`).
@@ -38,6 +41,9 @@
  *     then says the steered words before it ends ({@link takeSteering}) — and
  *     `promptRequired` when nothing does. `fail steering` and `slow steering`
  *     stage the other two answers a client must survive.
+ *   - **`authenticate` answers `{}`** for a method it listed — `agent`, and
+ *     `terminal` for a client advertising `auth.terminal` — and refuses any
+ *     other (`acp-agent.ts`'s `authenticate`, read from source at `v19.8.6`).
  *   - **permission options lead with an ALLOW** (`allow_once`, `allow_always`,
  *     `reject_once`, `reject_always`), where the Claude adapter's list leads
  *     with the refusal — so nothing in olai may read "the first option". And a
@@ -76,7 +82,9 @@
  *                 prose
  *   done <id>     the same for a write, which is the one olai call that CHANGES
  *                 something
- *   both <id>     one line that runs two of olai's tools, a read and a write
+ *   both <id>     one line that runs two of olai's tools, a write and a read
+ *   todo <id>     one line that runs one of olai's tools and then a tool
+ *                 command of omp's own, which is not olai's
  *   help          one line that only asks one of olai's tools for `--help`: a
  *                 usage printed, and nothing run
  *   ask           omp's `ask`: one form elicitation with a one-of field and
@@ -91,8 +99,9 @@
  *                 when, so a mid-turn message lands on a turn anybody can see;
  *                 what is steered into it is said, or done, while it runs
  *   fail steering every `_session/steering` from here on answers `failed`
- *   slow steering every `_session/steering` from here on answers two seconds
- *                 late, read at the answer — so a steer can outlive its turn
+ *   slow steering every `_session/steering` from here on is answered only once
+ *                 the turn it arrived in has ended or been cancelled — so a
+ *                 steer outlives its turn, decided by order and not by time
  *   hush          a hold with NOTHING announced — the turn a person cancels
  *                 before the agent has said a word
  *   silent        one `usage_update` and a successful end of turn, nothing else
@@ -129,7 +138,7 @@
  * argument the fake `kolu` next door makes.
  */
 
-import { announced, commandFor, executed, helped, ran, type CallToolResult, type ToolCommand } from "olai-plugin-omp/testlib";
+import { announced, commandFor, executed, finished, helped, live, type CallToolResult, type ToolCommand } from "olai-plugin-omp/testlib";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
@@ -240,17 +249,20 @@ let currentModel = "litellm/kimi-k3";
 let currentThinking = "auto";
 
 /** What has been steered into the turn in flight and not yet acted on, in the
- *  order it arrived ({@link takeSteering}). */
+ *  order it arrived ({@link takeSteering}). Emptied when that turn ends or is
+ *  cancelled: words steered into a turn belong to it and to no later one. */
 const steered: string[] = [];
 
 /** Whether `_session/steering` answers `failed` from here on (`fail steering`). */
 let steerFails = false;
 
-/** How long `_session/steering` sits on a steer before answering (`slow
- *  steering`) — long enough for the turn it was aimed at to end under it, or
- *  for a cancel to overtake it. */
-let steerDelayMs = 0;
-const SLOW_STEER_MS = 2000;
+/** Whether `_session/steering` waits for the turn it arrived in to stop before
+ *  answering (`slow steering`). */
+let steerSlow = false;
+
+/** Whether the client said, at `initialize`, that it can run a terminal
+ *  sign-in, which is what makes `terminal` one of this agent's methods. */
+let terminalAuthOffered = false;
 
 // ── talking to olai's own MCP server ───────────────────────────────────
 
@@ -403,25 +415,32 @@ const heldCommand = (): string => {
 };
 
 /** One command on a tool-command line: one of olai's tools run with its
- *  arguments, or a tool asked for its usage. */
+ *  arguments, a tool asked for its usage, or a tool command of omp's own,
+ *  which olai's MCP server never sees. */
 type Invocation =
   | { readonly tool: string; readonly args: Record<string, unknown> }
-  | { readonly help: string };
+  | { readonly help: string }
+  | { readonly builtin: string; readonly line: string };
 
 /**
  * A line of tool commands, the way this agent runs one: a `bash` call whose
  * command names the tools, run on omp's own shell — no `terminal/create`, which
- * the real one never sends for such a line — then each tool REALLY called over
- * HTTP, with an update after every command carrying every record so far, and
- * a last one that settles the call. The commands are joined by `; `, the way
- * a model joins them.
+ * the real one never sends for such a line — then each of olai's tools REALLY
+ * called over HTTP, with a LIVE update after every command carrying the
+ * records so far, and the FINISHED line's result last, on the update that
+ * settles the call. The commands are joined by `; `, the way a model joins
+ * them; the line exits as its last command did, and fails when that is not 0.
  *
- * Answers what each executed tool returned, in order.
+ * Answers what each of olai's tools returned, in order.
  */
 const runLine = async (invocations: ReadonlyArray<Invocation>): Promise<Record<string, unknown>[]> => {
   const server = mcp?.name ?? "olai";
   const command = invocations
-    .map((one) => "help" in one ? `${commandFor(server, one.help, {})} --help` : commandFor(server, one.tool, one.args))
+    .map((one) =>
+      "help" in one ? `${commandFor(server, one.help, {})} --help`
+      : "builtin" in one ? one.line
+      : commandFor(server, one.tool, one.args)
+    )
     .join("; ");
   const toolCallId = callId();
   notify("session/update", {
@@ -436,6 +455,9 @@ const runLine = async (invocations: ReadonlyArray<Invocation>): Promise<Record<s
       const name = commandFor(server, one.help, {});
       records.push(helped(name));
       output += `Usage: ${name} [FLAGS]\n`;
+    } else if ("builtin" in one) {
+      records.push({ tool: one.builtin, mode: "execute", exitCode: 0 });
+      output += `${one.builtin}: ok\n`;
     } else {
       const result = await callMcp("tools/call", { name: one.tool, arguments: one.args });
       results.push(result);
@@ -445,16 +467,17 @@ const runLine = async (invocations: ReadonlyArray<Invocation>): Promise<Record<s
     }
     notify("session/update", {
       sessionId,
-      update: { sessionUpdate: "tool_call_update", toolCallId, status: "in_progress", ...ran(command, records, output) },
+      update: { sessionUpdate: "tool_call_update", toolCallId, status: "in_progress", ...live(command, records, output) },
     });
   }
+  const exitCode = records.at(-1)?.exitCode ?? 0;
   notify("session/update", {
     sessionId,
     update: {
       sessionUpdate: "tool_call_update",
       toolCallId,
-      status: results.some((result) => result["isError"] === true) ? "failed" : "completed",
-      ...ran(command, records, output),
+      status: exitCode === 0 ? "completed" : "failed",
+      ...finished(command, records, output, exitCode),
     },
   });
   return results;
@@ -549,7 +572,21 @@ const askPermission = async (
  *  this one streams — reaches in, and nothing else. */
 interface Turn {
   cancelled: boolean;
+  /** Settled when the turn has stopped — ended, or been cancelled — which is
+   *  what a `slow steering` answer waits on. */
+  readonly stopped: PromiseWithResolvers<void>;
 }
+
+/** A turn, before it has done anything. */
+const aTurn = (): Turn => ({ cancelled: false, stopped: Promise.withResolvers<void>() });
+
+/** The turn stops being one a steer can join: cancelled, and anything steered
+ *  into it dropped with it. */
+const stop = (turn: Turn): void => {
+  turn.cancelled = true;
+  steered.splice(0);
+  turn.stopped.resolve();
+};
 
 const turn = async (text: string, mine: Turn): Promise<string> => {
   const said = commandLine(text);
@@ -600,13 +637,26 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
 
   if (said.startsWith("both ")) {
     // TWO of olai's tools on one line, which a model writes whenever it can:
-    // one call, two records, and the row named after both.
+    // one call, two records, and the row named after both. The WRITE first, so
+    // a row that drew the first record's answer would show its story.
     const node = said.slice("both ".length).trim();
     await runLine([
-      { tool: "outlines_read", args: { id: node } },
       { tool: "outlines_done", args: { id: node } },
+      { tool: "outlines_read", args: { id: node } },
     ]);
     say(`ran two tools on ${node}`);
+    return "end_turn";
+  }
+
+  if (said.startsWith("todo ")) {
+    // One of olai's tools, and then a tool command of omp's own: a line that
+    // is not all olai's, so its row is not olai's either.
+    const node = said.slice("todo ".length).trim();
+    await runLine([
+      { tool: "outlines_read", args: { id: node } },
+      { builtin: "todo", line: "todo --op view" },
+    ]);
+    say(`read ${node} and the todo list`);
     return "end_turn";
   }
 
@@ -737,7 +787,7 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
   }
 
   if (said === "slow steering") {
-    steerDelayMs = SLOW_STEER_MS;
+    steerSlow = true;
     say("steering will answer slowly from here on.");
     return "end_turn";
   }
@@ -930,6 +980,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
   switch (method) {
     case "initialize":
+      terminalAuthOffered = terminalAuth(params);
       respond(id, {
         protocolVersion: 1,
         agentInfo: { name: "omp", title: "omp", version: "19.8.6" },
@@ -939,7 +990,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         // setup, launched with the flag the real one names.
         authMethods: [
           { id: "agent", name: "Use existing local credentials", description: "Authenticate via the provider keys/OAuth state already configured under ~/.omp." },
-          ...(terminalAuth(params)
+          ...(terminalAuthOffered
             ? [{ type: "terminal", id: "terminal", name: "Set up omp in terminal", description: "Launch the omp TUI to add provider keys and select models.", args: ["--acp-terminal-auth"] }]
             : []),
         ],
@@ -1073,24 +1124,38 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       return;
     }
 
+    case "authenticate": {
+      // `{}` for a method it listed, and a refusal for any other — the real
+      // one's whole answer (`acp-agent.ts`'s `authenticate`, read from source
+      // at `v19.8.6`): it signs nobody in here, the credentials are what is
+      // already on the machine.
+      const methodId = String(params["methodId"]);
+      if (methodId === "agent" || (methodId === "terminal" && terminalAuthOffered)) respond(id, {});
+      else refuse(id, -32603, `Unknown ACP auth method: ${methodId}`);
+      return;
+    }
+
     case "_session/steering": {
       // WHETHER A TURN IS RUNNING IS READ WHEN THE ANSWER IS SENT, which with
-      // `slow steering` armed is a different moment from the request's: the
-      // turn may have ended, or been cancelled, under the steer.
+      // `slow steering` armed is after the turn the steer arrived in has
+      // stopped — ended or cancelled — so the answer is decided by order.
       const words = promptText(params);
-      const answer = (): void => {
+      const answer = (aimedStopped = false): void => {
         if (steerFails) {
-          respond(id, { outcome: "failed", queue: "steering", reason: "the running turn could not take the message" });
+          // `failed` carries the reason and no queue (`acp-agent.ts`, read from
+          // source at `v19.8.6`).
+          respond(id, { outcome: "failed", reason: "the running turn could not take the message" });
           return;
         }
-        if (streaming === null || streaming.cancelled) {
+        if (aimedStopped || streaming === null || streaming.cancelled) {
           respond(id, { outcome: "promptRequired", queue: "steering" });
           return;
         }
         steered.push(words);
         respond(id, { outcome: "injected", queue: "steering" });
       };
-      if (steerDelayMs > 0) setTimeout(answer, steerDelayMs);
+      const aimed = streaming;
+      if (steerSlow && aimed !== null) void aimed.stopped.promise.then(() => answer(true));
       else answer();
       return;
     }
@@ -1121,8 +1186,8 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // what "omp does not queue" means, and it is not `session/cancel` with a
       // different trigger: the cancelled turn gives up at its next tick and
       // answers `cancelled`, and this prompt is answered once that is done.
-      const mine: Turn = { cancelled: false };
-      if (streaming !== null) streaming.cancelled = true;
+      const mine = aTurn();
+      if (streaming !== null) stop(streaming);
       streaming = mine;
 
       answering = answering.then(async () => {
@@ -1143,6 +1208,8 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           respond(id, { stopReason: cause instanceof Cancelled ? "cancelled" : "refusal" });
         } finally {
           if (streaming === mine) streaming = null;
+          steered.splice(0);
+          mine.stopped.resolve();
         }
       });
       return;
@@ -1153,7 +1220,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // to DO. There is nothing queued on this wire, so this is exactly what a
       // second prompt does minus the second prompt: the turn in flight gives up
       // at its next tick and answers `stopReason: "cancelled"`.
-      if (streaming !== null) streaming.cancelled = true;
+      if (streaming !== null) stop(streaming);
       return;
 
     default:

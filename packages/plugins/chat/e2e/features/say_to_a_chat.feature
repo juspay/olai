@@ -454,9 +454,9 @@ Feature: Saying something to a chat without opening it
     Then the agent's answer mentions "steered mid-turn: hello"
     And the agent is working
 
-  # NOTHING SAID, by the agent or its plugin: a Claude Code stand-in whose
-  # handshake advertises nothing. Its plugin declares nothing either, so the
-  # box makes no promise for it — the same rule the composer keeps.
+  # NOTHING SAID by the agent: a Claude Code stand-in whose handshake
+  # advertises neither a queue nor steering, so the box makes no promise for
+  # it — the same rule the composer keeps.
   Scenario: A chat whose agent said nothing about a message mid-turn: the line says so, loudly
     When the agent advertises nothing about itself
     And I open the "claude" agent on node "install"

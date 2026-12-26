@@ -989,17 +989,35 @@ Feature: Choosing a node agent's engine
     # ONE `bash` call, TWO records — a model joins commands on a line whenever
     # it can, so a row that could only name a line that ran exactly one would
     # lose the friendly title for the commonest case there is. The row is
-    # composed out of both, and the line itself stays underneath.
+    # composed out of both, once the line has finished, and the line itself
+    # stays underneath. The WRITE runs first, so a row that took the first
+    # record's answer off a live frame would show the write's story.
     And I ask the agent "both order"
     Then the chat eventually shows "ran two tools on order"
     And node "order" is done
-    And the chat shows a tool call named "Read a node · Mark done"
-    # ... and NO write story: a story is drawn off the REPLY, two records are
-    # two answers, and which one a row should draw is said nowhere.
+    And the chat shows a tool call named "Mark done · Read a node"
+    # ... and NO outline link and NO write story: both are drawn off the
+    # REPLY, two records are two answers, and which one a row should draw is
+    # said nowhere.
     And the chat shows no story under the call
+    And the tool call shows no outline
     When I unfold the tool call
-    Then the tool call is called "$ mcp__olai_outlines_read --id order; mcp__olai_outlines_done --id order" underneath
+    Then the tool call is called "$ mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order" underneath
     And the chat shows no question
+
+  @omp @scratch:chat
+  Scenario: A shell line that runs one of olai's tools and then one of omp's own is the command it looks like
+    When I open the "Oh My Pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # ALL OF THEM OR NONE: the line's first update records only olai's read,
+    # and its finished result records omp's own `todo` after it. Only the
+    # finished line is read, so the row is never olai's, even for a moment —
+    # a row named after the part of a line olai recognised would hide the rest.
+    And I ask the agent "todo order"
+    Then the chat eventually shows "read order and the todo list"
+    And the tool call's title is exactly "$ mcp__olai_outlines_read --id order; todo --op view"
+    And the chat shows no story under the call
+    And the tool call shows no outline
 
   @omp @scratch:chat
   Scenario: A shell line that only asked one of olai's tools for help is not one of its calls

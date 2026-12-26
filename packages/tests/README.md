@@ -77,7 +77,7 @@ This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entrie
 | `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
 | `git` | 9 | 41 | | `identity` | 2 | 9 |
 | `claude` | 5 | 39 | | `youtube` | 1 | 5 |
-| `hledger` | 7 | 38 | | `omp` | 4 | 10 |
+| `hledger` | 7 | 38 | | `omp` | 4 | 11 |
 | `layout` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
@@ -906,19 +906,24 @@ having:
 - **an olai tool runs as a command of omp's own shell.** With omp's default
   `tools.commands` on, `mcp__olai_outlines_read` is not announced as itself:
   the frame is a `bash` whose command line names the tool, run on omp's own
-  shell rather than a client terminal, and what the line ran comes back on
-  every update as `rawOutput.details.toolCommands` — one record per command,
-  the tool's own result under each execute record's `inner`. The fake stages
-  every frame through the engine's own fixtures (`plugins/omp/src/testlib.ts`'s
-  `announced`, `executed`, `helped` and `ran`), which is what keeps the panel's
-  reading of the records — rather than a hand-written shape that agrees with it
-  — the thing under test. `both <id>` runs two tools on one line and `help`
-  only asks one for its usage.
+  shell rather than a client terminal, and what the line ran comes back as
+  `rawOutput.details.toolCommands` — one record per command, the tool's own
+  result under each execute record's `inner` — on a live update per command
+  (the records so far) and on the finished line's result last (all of them,
+  beside `wallTimeNoticeEmitted`, which only a finished line carries). The
+  fake stages every frame through the engine's own fixtures
+  (`plugins/omp/src/testlib.ts`'s `announced`, `executed`, `helped`, `live`
+  and `finished`), which is what keeps the panel's reading of the records —
+  rather than a hand-written shape that agrees with it — the thing under test.
+  `both <id>` runs two of olai's tools on one line, the write first; `todo
+  <id>` runs one of olai's and then a tool command of omp's own; `help` only
+  asks one for its usage.
 - **it steers, and a plain mid-turn prompt CANCELS the running turn.** omp
   advertises steering and no prompt queue: `_session/steering` answers
   `injected` while a turn streams, and the turn says the steered words before
-  it ends; `promptRequired` when nothing streams; `failed` once `fail steering`
-  is asked for, and two seconds late once `slow steering` is. A plain
+  it ends; `promptRequired` when nothing streams; `failed`, with a reason and no
+  queue, once `fail steering` is asked for; and, once `slow steering` is, only
+  after the turn the steer arrived in has ended or been cancelled. A plain
   `session/prompt` arriving while a turn streams makes omp cancel that turn and
   run the new one: the running call ends `failed`, its terminal is killed, and
   the cancelled prompt request answers `stopReason: "cancelled"` — which is
@@ -931,7 +936,7 @@ having:
   `auth.terminal` it lists omp's `terminal` sign-in method, and started with
   that method's `--acp-terminal-auth` it writes `.omp-setup-ran` in the
   directory it was started in and exits, so a scenario can say olai started no
-  sign-in.
+  sign-in. `authenticate` answers `{}` for a method it listed.
 - **its terminals are olai's own processes.** With olai's `terminal: true` on
   the handshake, a plain `bash` command is spawned by the CLIENT — the fake
   announces the call, asks with `terminal/create`, names the process on the
@@ -942,7 +947,7 @@ having:
   watches stream under the row is the real child's real bytes.
 
 Behaviour is keyed on the prompt text (`hello`, `bash`, `context <id>`,
-`done <id>`, `both <id>`, `help`, `ask`, `permit`, `nameless`, `slow`,
+`done <id>`, `both <id>`, `todo <id>`, `help`, `ask`, `permit`, `nameless`, `slow`,
 `fail steering`, `slow steering`, `hush`, `silent`, `error-silent`, `busy`), it honours the shared `MARKER.holdOpen`, `MARKER.holdLoad` and
 `MARKER.release` markers exactly as the opencode-shaped one does, and with
 `OLAI_FAKE_OMP_STORED` set it stores one conversation — `an Oh My Pi

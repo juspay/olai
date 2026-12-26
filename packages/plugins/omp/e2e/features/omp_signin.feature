@@ -22,3 +22,17 @@ Feature: Signing in to Oh My Pi from inside olai
     # ... and the chooser stays what it is: nothing is running, so there is no
     # output, no paste box and nothing to cancel.
     And the panel offers a sign-in
+
+  Scenario: Using the credentials already on the machine is answered, and the conversation goes on
+    # omp's other method, `agent`, signs nobody in: it says to use what is
+    # already configured, and omp answers it `{}`. So pressing it closes the
+    # chooser, and the conversation talks to omp as before.
+    When I type "/login" into the chat
+    And I send the chat message
+    Then the panel offers a sign-in
+    And the sign-in offers "agent"
+    When I press the sign-in for "agent"
+    Then the panel offers no sign-in
+    And omp's own setup was not started
+    When I ask the agent "hello"
+    Then the agent's answer mentions "omp says: hello"

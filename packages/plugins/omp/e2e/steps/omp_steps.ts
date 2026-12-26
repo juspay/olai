@@ -23,6 +23,15 @@ Then("the conversation draws no tool call", async function (this: OlaiWorld) {
   assert.equal(await this.chat(selector(TESTID.chatTool)).count(), 0, "the conversation draws a tool call card")
 })
 
+/** The row's drawn TITLE, exactly — not the line around it, which also says,
+ *  for a reader of the screen, what the agent called the call. A row olai
+ *  named would read its friendly title here instead. */
+Then("the tool call's title is exactly {string}", async function (this: OlaiWorld, title: string) {
+  const text = this.chat(selector(TESTID.chatToolText)).first()
+  await text.waitFor({ state: "visible" })
+  assert.equal((await text.innerText()).trim(), title)
+})
+
 Then("omp's own setup was not started", function (this: OlaiWorld) {
   const ran = path.join(this.scratch(), SETUP_RAN)
   assert.ok(!fs.existsSync(ran), `omp's setup ran: ${ran} exists`)

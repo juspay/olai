@@ -3,10 +3,11 @@
  *
  * The payloads are what omp 19.8.6 actually sends, reduced (`./testlib.ts`): a
  * `bash` call named on its announcement, whose updates carry
- * `rawOutput.details.toolCommands` — one record per command the line ran, each
- * an execute or a help, an execute of an MCP tool carrying that tool's own
- * content under `inner` — call ids that are the model provider's own, and
- * permission options that lead with an ALLOW.
+ * `rawOutput.details.toolCommands` — one record per command the line ran so
+ * far, each an execute or a help, an execute of an MCP tool carrying that
+ * tool's own result under `inner` — and whose FINISHED result alone is read;
+ * call ids that are the model provider's own; and permission options that
+ * lead with an ALLOW.
  *
  * MOST OF THIS FILE IS ABOUT WHAT MUST NOT HAPPEN, deliberately. A reader that
  * recognised a call loosely would relabel somebody's ordinary command as one of
@@ -21,7 +22,7 @@ import type { PermissionOption } from "@agentclientprotocol/sdk"
 import { describe, expect, test } from "bun:test"
 
 import { allowedWithoutAsking, OMP } from "./leg.ts"
-import { announced, commandFor, executed, helped, ran } from "./testlib.ts"
+import { announced, commandFor, executed, finished, helped, live } from "./testlib.ts"
 
 /** The servers a session is handed: olai's own, and an optional one when a
  *  probe answered — called `alpha`, because this package may not spell an
@@ -70,11 +71,18 @@ const answer = (data: Record<string, unknown>) => ({
 })
 const reply = { id: "order", title: "order cabinets", file: "house.olai", sort: "done" }
 
-/** A `bash` frame as the client hands it to the leg: the remembered name, and
- *  the update's own output. */
-const bash = (...records: Parameters<typeof ran>[1]) => ({
+/** A FINISHED `bash` line as the client hands it to the leg: the remembered
+ *  name, and the line's final result. */
+const bash = (...records: Parameters<typeof finished>[1]) => ({
   name: "bash",
-  rawOutput: ran("…", records, "").rawOutput,
+  rawOutput: finished("…", records, "").rawOutput,
+})
+
+/** ... and the same line while it still runs: an update with the records so
+ *  far. */
+const running = (...records: Parameters<typeof live>[1]) => ({
+  name: "bash",
+  rawOutput: live("…", records, "").rawOutput,
 })
 
 describe("an olai call, through the `bash` that ran it", () => {
@@ -94,6 +102,40 @@ describe("an olai call, through the `bash` that ran it", () => {
       { server: "olai", tool: "outlines_read" },
       { server: "olai", tool: "markdown_read" },
     ])
+  })
+
+  test("is read off the finished line only: a live update names nothing", () => {
+    // omp sends an update per command with the records SO FAR, and the client
+    // never takes back what a frame recognised — so the first record of a
+    // line that goes on to run something else must name nothing.
+    const read = executed("olai", "outlines_read", { id: "order" }, answer(reply))
+    expect(OMP.mcpCall(running(read), GIVEN)).toEqual([])
+    expect(OMP.mcpCall(running(read, executed("olai", "outlines_done", { id: "order" }, answer(reply))), GIVEN))
+      .toEqual([])
+    // ... and a line the shell moved to the background has not finished, even
+    // carrying the finished line's fields.
+    const backgrounded = { wallTimeNoticeEmitted: false, toolCommands: [read], async: { state: "running", jobId: "1", type: "bash" } }
+    expect(OMP.mcpCall({ name: "bash", rawOutput: { details: backgrounded } }, GIVEN)).toEqual([])
+    expect(OMP.mcpCall({ name: "bash", rawOutput: { details: { ...backgrounded, async: { state: "completed" } } } }, GIVEN))
+      .toEqual([])
+    // A `wallTimeNoticeEmitted` that is not the boolean the source writes is
+    // not the mark.
+    expect(OMP.mcpCall({ name: "bash", rawOutput: { details: { wallTimeNoticeEmitted: "no", toolCommands: [read] } } }, GIVEN))
+      .toEqual([])
+  })
+
+  test("the finished line names all of what it ran, or none, whatever the live frames said", () => {
+    // The sequence omp sends for `<olai tool>; <a tool command not olai's>`:
+    // the live frame names nothing (so nothing is kept), and the finished one
+    // names nothing because one record is not ours.
+    const read = executed("olai", "outlines_read", { id: "order" }, answer(reply))
+    const todo = { tool: "todo", mode: "execute" as const, exitCode: 0 }
+    expect([running(read), running(read, todo), bash(read, todo)].map((frame) => OMP.mcpCall(frame, GIVEN)))
+      .toEqual([[], [], []])
+    // ... and for two of olai's tools, the row is named after both, once.
+    const done = executed("olai", "outlines_done", { id: "order" }, answer(reply))
+    expect([running(done), running(done, read), bash(done, read)].map((frame) => OMP.mcpCall(frame, GIVEN)))
+      .toEqual([[], [], [{ server: "olai", tool: "outlines_done" }, { server: "olai", tool: "outlines_read" }]])
   })
 
   test("a help record is no call, beside one or alone", () => {
@@ -123,25 +165,26 @@ describe("an olai call, through the `bash` that ran it", () => {
   test("a list it cannot read in full names nothing", () => {
     const ours = executed("olai", "outlines_read", { id: "order" }, answer(reply))
     for (const odd of [{ tool: 7, mode: "execute" }, { tool: "mcp__olai_x", mode: "run" }, "mcp__olai_x", null]) {
-      const frame = { name: "bash", rawOutput: { details: { toolCommands: [ours, odd] } } }
+      const frame = { name: "bash", rawOutput: { details: { wallTimeNoticeEmitted: false, toolCommands: [ours, odd] } } }
       expect(OMP.mcpCall(frame, GIVEN)).toEqual([])
     }
-    expect(OMP.mcpCall({ name: "bash", rawOutput: { details: { toolCommands: "many" } } }, GIVEN)).toEqual([])
+    expect(OMP.mcpCall({ name: "bash", rawOutput: { details: { wallTimeNoticeEmitted: false, toolCommands: "many" } } }, GIVEN))
+      .toEqual([])
   })
 
   test("the announcement, and a plain command, name nothing", () => {
     // No records yet: the client keeps whatever a later frame recognises.
     const line = commandFor("olai", "outlines_read", { id: "order" })
     expect(OMP.mcpCall({ ...announced(line) }, GIVEN)).toEqual([])
-    // A plain command's result carries no `toolCommands` at all.
-    expect(OMP.mcpCall({ name: "bash", rawOutput: { content: [], details: { wallTimeMs: 6 } } }, GIVEN)).toEqual([])
+    // A plain command's finished result carries no `toolCommands` at all.
+    expect(OMP.mcpCall({ name: "bash", rawOutput: finished("ls", [], "notes.md\n").rawOutput }, GIVEN)).toEqual([])
   })
 
   test("never reads the command text, whatever it says", () => {
     // The title and the command are the model's words: a line that only typed
     // a tool's name ran nothing, and one that mixed a tool with plain shell is
     // named by the record alone.
-    const typed = { ...announced("echo mcp__olai_outlines_done"), rawOutput: ran("…", [], "").rawOutput }
+    const typed = { ...announced("echo mcp__olai_outlines_done"), rawOutput: finished("…", [], "").rawOutput }
     expect(OMP.mcpCall(typed, GIVEN)).toEqual([])
     const mixed = {
       ...announced("mcp__olai_outlines_read --id order && echo ok"),
@@ -177,6 +220,25 @@ describe("an olai call, through the `bash` that ran it", () => {
 })
 
 describe("what an olai call answered", () => {
+  test("is the record's own data, where the tool returned it", () => {
+    // `inner.structuredContent` is the data; the text beside it is the same
+    // object serialized, and is not read when the data is there.
+    const data = { ...answer(reply), content: [{ type: "text" as const, text: "{\"id\":\"other\"}" }] }
+    expect(OMP.replyIn(bash(executed("olai", "outlines_done", { id: "order" }, data)).rawOutput)).toEqual(reply)
+  })
+
+  test("falls back to the text where there is no data that is a record", () => {
+    const text = { content: [{ type: "text" as const, text: JSON.stringify(reply) }] }
+    expect(OMP.replyIn(bash(executed("olai", "outlines_done", { id: "order" }, text)).rawOutput)).toEqual(reply)
+    const listed = { ...text, structuredContent: [1, 2] as unknown as Record<string, unknown> }
+    expect(OMP.replyIn(bash(executed("olai", "outlines_done", { id: "order" }, listed)).rawOutput)).toEqual(reply)
+  })
+
+  test("is nothing while the line runs", () => {
+    expect(OMP.replyIn(running(executed("olai", "outlines_done", { id: "order" }, answer(reply))).rawOutput))
+      .toBeUndefined()
+  })
+
   test("is read from the one execute record's own content", () => {
     expect(OMP.replyIn(bash(executed("olai", "outlines_done", { id: "order" }, answer(reply))).rawOutput))
       .toEqual(reply)
@@ -311,7 +373,8 @@ describe("a message sent while it works", () => {
   test("went into the running turn only when omp says `injected`", () => {
     expect(steering.taken({ outcome: "injected", queue: "steering" })).toBe(true)
     // An idle session's answer, a failure, and anything unknown hand the words
-    // back, to go as an ordinary prompt once the turn is over.
+    // back to olai, which sends them as an ordinary prompt: the next turn
+    // after `promptRequired`, and mid-turn after a `failed` the turn outlives.
     expect(steering.taken({ outcome: "promptRequired", queue: "steering" })).toBe(false)
     expect(steering.taken({ outcome: "failed", queue: "steering", reason: "aborted" })).toBe(false)
     expect(steering.taken({ outcome: "queued" })).toBe(false)

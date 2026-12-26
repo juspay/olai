@@ -34,12 +34,28 @@ import { refusalIn } from "@olai/surface"
  *     `{ tool, mode: "help" | "execute", exitCode, args?, tier?, readOnlyHint?,
  *     inner? }`, where `tool` is the tool's registry name
  *     (`mcp__olai_outlines_read`, also when it was reached through
- *     `mcp-olai outlines read`) and `inner.rawContent` the MCP tool's own
- *     content blocks. So a call of ours is named by its RECORDS ({@link
- *     mcpCall}) and what it answered is read out of its one record ({@link
- *     replyIn}). The COMMAND TEXT IS NEVER PARSED: a line that mixes one of
- *     olai's tools with plain shell (`… && echo ok`) records only the tool, and
- *     the row is named after it. Both readers also take the shape a session
+ *     `mcp-olai outlines read`) and `inner` the MCP tool's own result: its
+ *     content blocks and its `structuredContent`. So a call of ours is named by
+ *     its RECORDS ({@link mcpCall}) and what it answered is read out of its one
+ *     record ({@link replyIn}). The COMMAND TEXT IS NEVER PARSED: a line that
+ *     mixes one of olai's tools with plain shell (`… && echo ok`) records only
+ *     the tool, and the row is named after it.
+ *
+ *     THE RECORDS ARE READ OFF THE FINISHED LINE ONLY. omp sends an update per
+ *     command, each carrying the records SO FAR (recorded), and the client keeps
+ *     what a frame recognised and never takes it back (`@kolu/acp-client`'s
+ *     `calls.ts`: a frame refines, never retracts) — so a reading taken off a
+ *     live frame is one a later frame cannot correct: a line's first record
+ *     would name the row and draw its answer whatever the line ran next. The
+ *     finished line's result is told positively by `details.wallTimeNoticeEmitted`,
+ *     which `tools/bash.ts`'s `#buildCompletedResult` always sets and a live
+ *     frame (`withLiveDetails`: the trace and the records so far) never carries;
+ *     a line moved to the background carries `details.async` and has not
+ *     answered its call (read from source at `v19.8.6`, not recorded; the
+ *     recorded frames agree: only the frames carrying the line's final result
+ *     had the field). Until the line ends, the row is the plain command.
+ *
+ *     Both readers also take the shape a session
  *     with `tools.commands: false` sends — a top-level `mcp__<server>_<tool>`
  *     call whose result carries `details.rawContent` — because that is a setting
  *     on somebody else's machine. Such a line never goes to a client terminal:
@@ -146,8 +162,30 @@ export const spelling = (server: string) => `mcp__${server}_`
 const byName = mcpCallBy(spelling)
 
 /**
- * The EXECUTE records a `bash` result carries, in invocation order — or `null`
- * for a result carrying no record list, or a list this cannot read in full.
+ * The `details` of a `bash` line that has FINISHED, or `undefined` for any
+ * other frame: a live update of a line still running, a line moved to the
+ * background, a frame of any other shape.
+ *
+ * TOLD POSITIVELY, by the one field only a finished line's result carries:
+ * `wallTimeNoticeEmitted`, a boolean `tools/bash.ts`'s `#buildCompletedResult`
+ * always sets, and `withLiveDetails` never does; and no `async`, which a line
+ * the shell moved to the background carries on every later frame (read from
+ * source at `v19.8.6`, not recorded). A frame this cannot tell is a frame that
+ * names nothing, which costs a row its friendly name until the line ends and
+ * never more.
+ */
+export const finishedIn = (rawOutput: unknown): Record<string, unknown> | undefined => {
+  const details = record(record(rawOutput)?.["details"])
+  if (details === undefined) return undefined
+  if (typeof details["wallTimeNoticeEmitted"] !== "boolean" || "async" in details) return undefined
+  return details
+}
+
+/**
+ * The EXECUTE records of a FINISHED `bash` line, in invocation order — or
+ * `null` for a frame that is not a finished line ({@link finishedIn}), or one
+ * whose list this cannot read in full. A finished line that ran no tool
+ * command carries no list, which is no records.
  *
  * `help` records are left out: `mcp__olai_outlines_read --help` or `mcp-olai
  * --help` printed a usage and ran nothing, which is not a call of anybody's.
@@ -157,7 +195,9 @@ const byName = mcpCallBy(spelling)
  * not happen.
  */
 export const executedIn = (rawOutput: unknown): ReadonlyArray<{ tool: string; inner: unknown }> | null => {
-  const list = record(record(rawOutput)?.["details"])?.["toolCommands"]
+  const details = finishedIn(rawOutput)
+  if (details === undefined) return null
+  const list = details["toolCommands"] ?? []
   if (!Array.isArray(list)) return null
   const ran: { tool: string; inner: unknown }[] = []
   for (const entry of list) {
@@ -181,13 +221,15 @@ export const executedIn = (rawOutput: unknown): ReadonlyArray<{ tool: string; in
  *
  * TWO SHAPES, and both are omp's:
  *
- *   - **a `bash` call's records**, the DEFAULT one: the execute records on its
- *     result, each ours when its `tool` is `mcp__<server>_<tool>` for a server
- *     this session was handed. ALL OF THEM OR NONE — a line that also ran a
- *     foreign server's tool, or an omp tool command of its own, is not a row of
- *     olai's. The announcement carries no records yet and answers none; the
- *     client keeps what a later frame recognised (a frame refines, never
- *     retracts), so the row is named from the first update on.
+ *   - **a finished `bash` line's records**, the DEFAULT one: the execute
+ *     records on the line's final result, each ours when its `tool` is
+ *     `mcp__<server>_<tool>` for a server this session was handed. ALL OF THEM
+ *     OR NONE — a line that also ran a foreign server's tool, or an omp tool
+ *     command of its own, is not a row of olai's. Only the FINISHED line is
+ *     read: the client never takes back what a frame recognised, so a live
+ *     frame's records so far — the first tool of two — would be an answer no
+ *     later frame could correct. The row is the plain command until the line
+ *     ends.
  *   - **the top-level name**, which a session with `tools.commands: false`
  *     sends: a call named `mcp__olai_outlines_read` whose `rawInput` is the
  *     tool's arguments — the shape the shared rule reads, spelled once in
@@ -213,45 +255,51 @@ export const mcpCall: Leg["mcpCall"] = (frame, servers) => {
 
 // ── what an olai call answered ─────────────────────────────────────────
 
-/**
- * What one of olai's tools answered, out of the frame of the `bash` call that
- * ran it — or `undefined` for a frame that carries no such thing.
- *
- * THE ONE EXECUTE RECORD'S OWN CONTENT. A tool command's record carries the MCP
- * tool's content blocks untouched, and the reply a panel draws is the first
- * text block of them:
- *
- *   `rawOutput.details.toolCommands[i].inner.rawContent[0].text`
- *
- * with `details.rawContent[0].text` for the `tools.commands: false` shape,
- * where the call is top-level. A line that ran TWO tools has two answers and
- * which one a row should draw is not said, so more than one execute record —
- * or none — answers `undefined`.
- *
- * The text is PARSED AS JSON because olai's own MCP server publishes every
- * answer twice: `structuredContent` is the data and the text block beside it is
- * that same object serialized. A refusal of olai's is prose in olai's own
- * words, which {@link refusalIn} reads; anything else that does not parse is a
- * reply the row does not draw.
- *
- * Read POSITIVELY at every step for the reason every reader here is: a shape
- * that is not the one this expects answers `undefined` rather than a guess.
- */
-export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined {
-  const ran = executedIn(rawOutput)
-  if (ran !== null && ran.length !== 1) return undefined
-  const blocks = ran === null
-    ? record(record(rawOutput)?.["details"])?.["rawContent"]
-    : record(ran[0]!.inner)?.["rawContent"]
+/** The reply in a tool's first text block: the JSON olai's MCP server writes
+ *  beside its `structuredContent`, or olai's own refusal in prose. */
+const textReply = (blocks: unknown): Record<string, unknown> | undefined => {
   const text = Array.isArray(blocks) ? record(blocks[0])?.["text"] : undefined
   if (typeof text !== "string") return undefined
   try {
     return record(JSON.parse(text))
   } catch {
-    // olai's refusals are prose, and omp forwards the text without its
-    // structuredContent.
+    // olai's refusals are prose, and carry no structuredContent.
     return refusalIn(text)
   }
+}
+
+/**
+ * What one of olai's tools answered, out of the frame of the `bash` call that
+ * ran it — or `undefined` for a frame that carries no such thing.
+ *
+ * THE ONE EXECUTE RECORD OF THE FINISHED LINE. A tool command's record carries
+ * the MCP tool's own result under `inner`, and the reply a panel draws is its
+ * data:
+ *
+ *   `rawOutput.details.toolCommands[i].inner.structuredContent`
+ *
+ * — recorded, where the tool returned it — and otherwise the first text block
+ * of `inner.rawContent`, parsed as JSON, which is where a refusal of olai's is
+ * (prose, with no structuredContent; {@link refusalIn} reads it). A live frame
+ * answers nothing ({@link finishedIn}), and a line that ran TWO tools has two
+ * answers and which one a row should draw is not said, so more than one
+ * execute record — or none — answers `undefined`.
+ *
+ * The `tools.commands: false` shape has no records: the call is top-level and
+ * its result's `details.rawContent` is the tool's own blocks, read as text.
+ *
+ * Read POSITIVELY at every step for the reason every reader here is: a shape
+ * that is not the one this expects answers `undefined` rather than a guess.
+ */
+export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined {
+  const details = record(record(rawOutput)?.["details"])
+  if (details !== undefined && ("toolCommands" in details || "wallTimeNoticeEmitted" in details)) {
+    const ran = executedIn(rawOutput)
+    if (ran === null || ran.length !== 1) return undefined
+    const inner = record(ran[0]!.inner)
+    return record(inner?.["structuredContent"]) ?? textReply(inner?.["rawContent"])
+  }
+  return textReply(details?.["rawContent"])
 }
 
 // ── which permissions are answered without asking ──────────────────────

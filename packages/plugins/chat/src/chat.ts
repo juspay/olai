@@ -140,13 +140,13 @@ import * as Attachments from "./attachments.ts"
 import * as Context from "./context.ts"
 import type { Stored } from "@kolu/acp-client"
 import { lastSaid } from "./heard.ts"
-import type { Json } from "./json.ts"
 import * as Listings from "./listings.ts"
 import type { Models } from "@kolu/acp-client"
 import { annotated } from "./prompt.ts"
 import type { Probe } from "@kolu/acp-client"
 import type { Scoped, Scopes } from "./scopes.ts"
 import { succeeded } from "./succession.ts"
+import { readCall as readToolCall } from "./read-call.ts"
 import { remindingFor, teachingFor } from "./teaching.ts"
 import { sameWatching, watching } from "./watching.ts"
 
@@ -2096,110 +2096,10 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
      *  this panel's log annotations into whatever they say. */
     const alongside = (work: Effect.Effect<void>): void => tell(aside(work))
 
-    /**
-     * WHAT A TOOL CALL IS, AS OLAI READS IT — the product's half of the row,
-     * and the only thing about a call that is not the protocol's.
-     *
-     * THREE THINGS, and each is a different kind of answer:
-     *
-     *   - the agent's own PANES for a `terminal/*` call, which arrive as a
-     *     frame carrying nothing else. They are the call's own output as it
-     *     runs, so they are the row's and nobody else's.
-     *   - WHAT OLAI ADVERTISES THE CALL AS. A frame is one row however many
-     *     calls it made, so the row is composed rather than picked: a Code Mode
-     *     `execute` that ran three of olai's tools is three advertised titles
-     *     on one line, and a row that showed the first of them would be
-     *     claiming the other two did not happen. The OWNER is taken only where
-     *     they agree — two plugins' tools in one script is one row that is not
-     *     either of theirs, so it draws neither one's face rather than half of
-     *     one — and the REPLY is single-call only, because that is the wire
-     *     rather than a choice: a script returns ONE value, and which of three
-     *     calls it belongs to is not said anywhere.
-     *   - the ENGINE'S OWN SPELLING of the call, which is `untilNamed`'s whole
-     *     reason: it is taken while the row has no name and never again, so the
-     *     friendly title that arrives with the ownership a frame later cannot
-     *     be overwritten by the raw label repeating itself.
-     *   - WHAT IS WORTH FOLDING UNDER IT, which for a call of olai's own is
-     *     what was ASKED and never the answer again: the reply is drawn by the
-     *     owning plugin's own face, and a fold repeating it underneath says the
-     *     same thing twice. The conversation's default fold is the call's input
-     *     AND its output together (`@kolu/acp-client`'s `detailOf`, which can
-     *     only leave the output out for a call it was TOLD olai owns — and the
-     *     harness builds its agent without that advertisement, since olai's
-     *     ownership is read here instead). So the fold is written here, on
-     *     every frame of the call, because the harness's own `detail` is
-     *     applied before this reading and would otherwise bring the answer back
-     *     with the frame that settles the call.
-     *
-     * A call nothing recognised answers nothing at all, which is what lets a
-     * background task's own report stay a report rather than minting a card for
-     * a call nobody made — except its ARGUMENTS, for an engine whose ownership
-     * arrives a frame AFTER them. Oh My Pi announces a `bash` line with its
-     * command and says which of olai's tools it ran only on the updates that
-     * follow, which carry no input; without the input kept from the arming
-     * frame, the fold of the row olai then owns would fall back to the engine's
-     * own, which repeats the answer. It is kept only from a frame that carries
-     * an input and no output, where it is exactly the fold the conversation
-     * draws anyway, so a row nobody ever owns looks the same — and never over
-     * a call's panes, which are the reading a later frame must still find.
-     */
-    const readCall: HarnessOptions<ChatEntry>["readCall"] = (frame, held) => {
-      // An EMPTY pane list for a call that never had a pane says nothing — the
-      // client reports one for every frame whose content names no terminal —
-      // and answering it would replace what this call was last read as.
-      if (frame.terminals !== undefined) {
-        return frame.terminals.length === 0 && held?.terminals === undefined
-          ? undefined
-          : { extra: { terminals: frame.terminals } }
-      }
-      const owned = frame.mcp.map((one) => options.advertised?.(one.server, one.tool) ?? null)
-      const ours = owned.length > 0 && owned.every((one) => one !== null)
-        ? {
-          title: [...new Set(owned.map((one) => one!.title))].join(" · "),
-          owner: new Set(owned.map((one) => one!.owner)).size === 1 ? owned[0]!.owner : undefined,
-        }
-        : null
-      const reply = ours === null || frame.mcp.length !== 1 ? undefined : frame.answer as Json
-      const named = frame.called === undefined ? {} : { untilNamed: { called: frame.called } }
-      // HOW THIS CALL'S QUESTION REACHES A PERSON — the one thing olai reads
-      // off a frame for a call that is NOT one of its own: the agent's built-in
-      // "ask the human" tool belongs to no plugin here, and the row it would
-      // draw sits directly above the form it opened
-      // ({@link ./wire/members.ts}'s `ToolEntry.asksThroughForm`). So it is
-      // written on both arms below rather than only on the owned one.
-      const asking = frame.asksThroughForm === true ? { asksThroughForm: true as const } : undefined
-      if (ours === null) {
-        const arming = frame.input !== undefined && frame.input !== null
-            && (frame.answer === undefined || frame.answer === null)
-            && held?.terminals === undefined
-          ? { detail: JSON.stringify(frame.input, null, 2) }
-          : undefined
-        const extra = arming === undefined && asking === undefined ? undefined : { ...arming, ...asking }
-        return extra === undefined && frame.called === undefined
-          ? undefined
-          : { ...(extra === undefined ? {} : { extra }), ...named }
-      }
-      // THE INPUT ALONE, as the agent wrote it — or what this call was last
-      // read as, for the frame that carries only the answer: the arming frame
-      // is where the arguments are, so a reading taken off the frame in front
-      // of us alone would empty the fold at the moment the call settles.
-      const asked = frame.input === undefined || frame.input === null
-        ? held?.detail
-        : JSON.stringify(frame.input, null, 2)
-      return {
-        extra: {
-          // THE NAME OLAI GIVES IT, which arrives with the ownership and
-          // replaces the engine's raw label exactly once: every later frame of
-          // this call composes the same title out of the same advertisement.
-          text: ours.title,
-          ...(ours.owner === undefined ? {} : { row: ours.owner }),
-          ...(reply === undefined ? {} : { reply }),
-          ...(asked === undefined ? {} : { detail: asked }),
-          ...asking,
-        },
-        ...named,
-      }
-    }
+    /** WHAT A TOOL CALL IS, AS OLAI READS IT, with this panel's own
+     *  advertisement of olai's tools ({@link ./read-call.ts}). */
+    const readCall: HarnessOptions<ChatEntry>["readCall"] = (frame, held) =>
+      readToolCall(frame, held, options.advertised)
 
     /** ... and WRITING DOWN which conversation this directory is in, with the
      *  model under it. The CALLER'S now: the conversation is told which one to

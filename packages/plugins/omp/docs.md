@@ -40,7 +40,7 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
 [^yolo]: `--approval-mode yolo` still asks before a command omp counts as critical, a command matching a prompt pattern in omp's `bash.patterns`, and an edit that deletes, moves or renames a file. A `tools.approval` rule of your own, in omp's settings, narrows what it covers, and olai never answers more than that rule allows.
 
-[^commands]: omp reports every tool a shell line ran, and olai reads that report, never the command text. It gives the line the tool's friendly name, the link to the outline and the summary of what was written. A line that ran two of olai's tools is named after both and shows no single answer. A line that only asked for `--help` stays a plain command. With `tools.commands: false`, omp sends the tools directly, and olai reads that too.
+[^commands]: When a shell line finishes, omp reports every tool it ran, and olai reads that report, never the command text. Until then the line is the plain command. The report gives it the tool's friendly name, outline link and summary. A line that ran two of olai's tools is named after both, with no single answer. A line that only asked for `--help`, or also ran a tool that is not olai's, stays a plain command.
 
 [^asks]: omp asks about the `bash` call the line rides in, so `bash` is the only name olai has for it, and olai does not read the command to find out which tool it runs. A call olai cannot identify for certain is one it asks you about. With `--approval-mode yolo` that rarely happens; a `tools.approval` rule of your own is what would bring it up.
 
@@ -48,7 +48,7 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
 [^steering]: omp says it takes steering when olai connects, so the composer offers **Interrupt** while a reply runs. A steer omp answers after its reply has ended is sent as a new message. One answered after you pressed **Cancel** is marked as not sent, and starts nothing.
 
-[^terminal]: olai tells omp that it can run terminals, omp asks olai to create one, and the tool call carries that terminal. The output you watch arrive under the line comes from a process started in the directory olai serves, and olai is what stops it when you cancel or the conversation ends. A line of olai's tools runs inside omp instead, and what it printed is shown as text.
+[^terminal]: omp asks olai to create a terminal for a command, and the call carries it. The output you watch arrive comes from a process started in the directory olai serves, and olai stops it when you cancel or the conversation ends. When the command ends, the live terminal goes, and what it printed stays under the line as text. A line of olai's tools runs inside omp instead, and its output is shown as text.
 
 [^naming]: omp says a call's name only in its first message about the call, so olai remembers it for the rest of the call, a permission request included. The call id is the model provider's own and names nothing. The title is the `$ <command>` line for a `bash`, so the title never names the tool, and a call omp started with no name is a call you are asked about.
 
