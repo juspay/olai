@@ -369,6 +369,15 @@ export const OMP: Leg = {
   toolNameIn,
   // The id is the model provider's tool-use id (`toolu_…`) and names nothing.
   toolNameOf: () => null,
+  // omp's sign-in is its own TUI: the `terminal` method it lists for a client
+  // advertising `auth.terminal` launches omp's setup screens (`Setup step 1
+  // of 5`, a provider picker driven by arrow keys), which a pipe and a paste
+  // box cannot drive. So the card shows the command instead of running it:
+  // the copy olai resolved, then these words, which open that setup in a
+  // terminal (checked on 19.8.6 in a throwaway home). The method's own
+  // `args` are omp's launch flag alone; the subcommand is what makes it this
+  // engine's setup.
+  terminalAuth: { byHand: ["acp", "--acp-terminal-auth"] },
   // omp's `ask` puts its question to olai as ONE `elicitation/create` in form
   // mode (olai advertises `elicitation.form`): a field per question, a
   // `<name>__other` string beside a choice. The form is the question, so the

@@ -130,11 +130,12 @@
  */
 
 import { announced, commandFor, executed, helped, ran, type CallToolResult, type ToolCommand } from "olai-plugin-omp/testlib";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
 import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripted.ts";
+import { SETUP_RAN } from "./marks.ts";
 
 /** THE FIRST THING A FETCHED COPY IS ASKED, and so the first thing this file
  *  answers: agent-distro runs `<program> --version` on a copy it has just put
@@ -144,6 +145,20 @@ import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripte
 if (process.argv.includes("--version")) {
   process.stdout.write("omp 0.0.0-fake\n");
   process.exit(0);
+}
+
+/** STARTED AS ITS OWN SETUP — the command the `terminal` sign-in method names.
+ *  The real one opens its setup screens, which need a person at a terminal;
+ *  olai only ever SHOWS that command, so this copy LEAVES A MARK in the
+ *  directory it was started in, and the scenario beside it can pass only if
+ *  olai never starts it. */
+if (process.argv.includes("--acp-terminal-auth")) {
+  try {
+    writeFileSync(`${process.cwd()}/${SETUP_RAN}`, process.argv.join(" "));
+  } catch {
+    // A directory that cannot be written to is not this fake's business.
+  }
+  process.exit(1);
 }
 
 /** The wire, and what an agent puts on it — the transport this file shares with

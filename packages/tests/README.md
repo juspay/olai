@@ -77,7 +77,7 @@ This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entrie
 | `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
 | `git` | 9 | 41 | | `identity` | 2 | 9 |
 | `claude` | 5 | 39 | | `youtube` | 1 | 5 |
-| `hledger` | 7 | 38 | | `omp` | 3 | 9 |
+| `hledger` | 7 | 38 | | `omp` | 4 | 10 |
 | `layout` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
@@ -926,7 +926,11 @@ having:
   with `data.hint = "steer|followUp|wait"` — which is the `busy` verb, and the
   row that keeps the words. `ask` is omp's question as it arrives: one form
   elicitation (a one-of field and its `__other` string) sent before the `ask`
-  call it belongs to, which names no call.
+  call it belongs to, which names no call. To a client advertising
+  `auth.terminal` it lists omp's `terminal` sign-in method, and started with
+  that method's `--acp-terminal-auth` it writes `.omp-setup-ran` in the
+  directory it was started in and exits, so a scenario can say olai started no
+  sign-in.
 - **its terminals are olai's own processes.** With olai's `terminal: true` on
   the handshake, a plain `bash` command is spawned by the CLIENT — the fake
   announces the call, asks with `terminal/create`, names the process on the

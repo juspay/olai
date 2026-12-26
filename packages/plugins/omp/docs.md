@@ -4,7 +4,7 @@ olai runs Oh My Pi as `omp --approval-mode yolo acp`, downloading it the first t
 
 ## What olai runs
 
-It runs the downloaded copy, unless `OLAI_OMP` names one of your own.[^path] omp works in the directory olai serves.[^cwd] There is no mode here that turns permission questions off.[^bypass] Its switch is on the **Plugins** panel.[^off]
+It runs the downloaded copy, unless `OLAI_OMP` names one of your own.[^path] omp works in the directory olai serves.[^cwd] No mode here turns permission questions off.[^bypass] `/login` shows how to open omp's setup.[^login] Its switch is on the **Plugins** panel.[^off]
 
 > `--approval-mode yolo` means omp asks you nothing, except before a command omp counts as critical, a deletion, a move or a rename.[^yolo]
 
@@ -33,6 +33,8 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 [^cwd]: Nothing on the command line tells omp where to work. It reads the directory it was started in, which is the directory olai serves, and its own calls carry a full path of their own.
 
 [^bypass]: omp's two modes are `default` and `plan`, and asking for `session/set_mode "bypassPermissions"` answers `-32603` with *Unsupported ACP mode: bypassPermissions*.
+
+[^login]: omp lists a sign-in method that opens its setup screens, where you pick providers with the arrow keys. olai cannot drive those screens. So `/login` shows the command to run in a terminal on the server: the path of the copy olai runs, then `acp --acp-terminal-auth`. olai starts nothing itself.
 
 [^off]: Switch the plugin off either by putting `on: no` on the `omp` node in `_olai/Settings.olai`, or with its switch on the **Plugins** panel, the list of olai's parts ([choosing what runs](../settings.md)).
 
