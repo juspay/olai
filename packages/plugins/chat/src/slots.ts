@@ -36,11 +36,13 @@ export interface Typing {
   /** Type at the caret: the text, or a function of the text before the caret
    *  that answers it. It reaches the box the way taking a completion does. */
   readonly insert: (text: string | ((before: string) => string)) => void
-  /** Whether the box holds the document's caret: focus moving to anything else
-   *  lets go of it, the window going to the background does not. */
+  /** Whether the box holds the document's caret, on a page that is shown:
+   *  another element on the page taking the focus lets go of it; the window
+   *  going to the background, a click on empty space and a modal dialog over
+   *  the page do not. */
   readonly held: Accessor<boolean>
   /** Put the caret in the box. */
-  readonly hold?: () => void
+  readonly hold: () => void
 }
 export type TypingTool = (props: Typing) => JSX.Element
 

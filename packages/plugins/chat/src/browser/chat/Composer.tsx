@@ -758,30 +758,6 @@ export function Composer(props: {
   const releaseInsert = props.onInsert?.(insertCarried)
   onCleanup(() => releaseInsert?.())
 
-  /**
-   * WHETHER THIS BOX HOLDS THE DOCUMENT'S CARET, for a plugin typing into it
-   * from beside the attach button (`conversation.typing`). Focus moving to
-   * anything else lets go of it — another element, or the page itself when
-   * empty space is clicked. The window going to the background does not: the
-   * box loses focus then too, but the document has lost it with the box, and
-   * the caret is still here when the window comes back.
-   */
-  const [held, setHeld] = createSignal(false)
-  onSettled(() => {
-    const box = input
-    if (box === undefined) return
-    const took = () => setHeld(true)
-    const left = (event: FocusEvent) => {
-      if (event.relatedTarget !== null || document.hasFocus()) setHeld(false)
-    }
-    setHeld(document.activeElement === box)
-    box.addEventListener("focus", took)
-    box.addEventListener("blur", left)
-    return () => {
-      box.removeEventListener("focus", took)
-      box.removeEventListener("blur", left)
-    }
-  })
   const typing = () => faces().hung("conversation.typing")
 
   /**
@@ -873,7 +849,26 @@ export function Composer(props: {
    *  one of several retained folds can offer a completion at once, and only
    *  the one somebody is typing in takes keys. */
   const shown = useShown()
-  const [focused, setFocused] = createSignal(false)
+  /**
+   * WHERE THE CARET IS, as this box sees it — one reading, kept by one pair of
+   * listeners (below), and read two ways.
+   *
+   *   - `here`: the box has the focus. The completion's keys are answered only
+   *     then (`focused`).
+   *   - `kept`: the box let go of the focus and nothing on the page has taken
+   *     it since. The window went to the background, empty space was clicked,
+   *     or a modal dialog over the page took the keyboard (the palette, which
+   *     gives it back when it closes). The caret is still the box's.
+   *   - `away`: another element on the page took the focus.
+   *
+   * WHETHER THE BOX HOLDS THE CARET (`held`), for a plugin typing into it from
+   * beside the attach button (`conversation.typing`), is `here` or `kept` on a
+   * page that is shown: a box behind another tab holds nothing, so nothing is
+   * typed into it unseen.
+   */
+  const [caretAt, setCaretAt] = createSignal<"here" | "kept" | "away">("away")
+  const focused = () => caretAt() === "here"
+  const held = () => caretAt() !== "away" && shown()
   const topmost = topmostWhileOpen(() => shown() && focused() && open())
 
   /** The key is the list's, and nothing else on the page gets to see it: the
@@ -957,15 +952,23 @@ export function Composer(props: {
   onSettled(() => {
     const box = input
     if (box === undefined) return
-    const gained = () => setFocused(true)
-    const lost = () => setFocused(false)
-    setFocused(document.activeElement === box)
-    box.addEventListener("focus", gained)
-    box.addEventListener("blur", lost)
+    // FOCUS ARRIVING: at the box, inside a modal dialog over the page (which
+    // leaves the caret where it was), or anywhere else on the page.
+    const took = (event: FocusEvent) => {
+      if (event.target === box) setCaretAt("here")
+      else if (!(event.target instanceof Element && event.target.closest("dialog")?.matches(":modal") === true)) setCaretAt("away")
+    }
+    // ...and LEAVING the box, which says nothing yet about where it went.
+    const left = (event: FocusEvent) => {
+      if (event.target === box) setCaretAt("kept")
+    }
+    setCaretAt(document.activeElement === box ? "here" : "away")
+    document.addEventListener("focusin", took, true)
+    document.addEventListener("focusout", left, true)
     document.addEventListener("keydown", onListKey, true)
     return () => {
-      box.removeEventListener("focus", gained)
-      box.removeEventListener("blur", lost)
+      document.removeEventListener("focusin", took, true)
+      document.removeEventListener("focusout", left, true)
       document.removeEventListener("keydown", onListKey, true)
     }
   })

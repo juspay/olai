@@ -118,8 +118,8 @@ export interface Typing {
    *  caret that answers it. A row a moment away from being drawn gets it once
    *  its box is there; it never lands in another row. */
   readonly insert: (text: Insertion) => void
-  /** Whether a row of this page is open for typing, read from the page's
-   *  editor rather than from focus. */
+  /** Whether a row of this page is open for typing on a page that is shown,
+   *  read from the page's editor rather than from focus. */
   readonly held: Accessor<boolean>
 }
 export type TypingTool = (props: Typing) => JSX.Element
@@ -165,5 +165,5 @@ export const slotContracts = {
   "outline.row.action": slotContract<RowActions>("outline.row.action","nothing",
     "A function handed a row's id that answers a list of entries for its ••• menu, each `{ id, label, writes, run, confirm? }`, or a group `{ id, label, writes, choices }`; `run` is handed the row's id."),
   "outline.typing": slotContract<TypingTool>("outline.typing", "plugin",
-    "A component handed `{ insert, held }`, drawn once per editable page at the bottom-right corner of its pane: `insert` types text, or a function of the text before the caret that answers it, at the caret of the row being typed in, waiting for that row's box when it has none yet; `held` reads whether a row of the page is open for typing."),
+    "A component handed `{ insert, held }`, drawn once per editable page at the bottom-right corner of its pane: `insert` types text, or a function of the text before the caret that answers it, at the caret of the row being typed in, waiting for that row's box when it has none yet; `held` reads whether a row of the page is open for typing while the page is shown."),
 } as const

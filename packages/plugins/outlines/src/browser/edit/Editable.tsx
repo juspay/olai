@@ -171,9 +171,11 @@ function EditablePage(props: EditableProps) {
     },
   }
   const editor = createEditor(page, selection, moving, zooming, memory)
-  /** Whether a row of this page is open for typing — the editor's answer, not
-   *  focus's: a row between its write and its box still is. */
-  const typing = createMemo(() => editor.draft() !== null)
+  /** Whether a row of this page is open for typing, on a page that is shown —
+   *  the editor's answer, not focus's: a row between its write and its box
+   *  still is, and a row on a page behind another tab is not, so nothing is
+   *  typed into it unseen. */
+  const typing = createMemo(() => editor.draft() !== null && shown())
   const dragging = createDragging({ selection })
   const sweeping = createSweeping(selection, () => surface)
 
