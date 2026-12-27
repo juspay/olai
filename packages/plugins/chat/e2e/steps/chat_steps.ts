@@ -38,6 +38,7 @@ import { retypedAndTaken } from "@olai/tests/harness/atonce.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { SESSION_STORE_MARKER } from "@olai/tests/agent/session-store.ts";
 import { keysSettled } from "@olai/tests/harness/settling.ts";
+import { saveWindowScreenshot } from "@olai/tests/harness/screenshot.ts";
 import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts";
 import { saysThat } from "@olai/tests/harness/said.ts";
 import { answered } from "@olai/tests/harness/shortlist.ts";
@@ -1205,6 +1206,29 @@ Then(
   },
 );
 
+/** A picture of the conversation as a person sees it: the window as it
+ *  stands, which a conversation that is following keeps at its latest
+ *  message, with the box beneath it. Nothing is scrolled first: a scroll the
+ *  conversation did not make tells it the reader moved away. */
+Then("I save a picture of the chat as {string}", async function (this: OlaiWorld, name: string) {
+  await saveWindowScreenshot(this, name);
+});
+
+/** Two things the agent said, drawn as two answers: the one that says
+ *  `later` does not also carry `earlier`, which is what a late chunk glued
+ *  onto the previous reply's paragraph would look like. */
+Then(
+  "the agent's answer {string} is drawn apart from {string}",
+  async function (this: OlaiWorld, later: string, earlier: string) {
+    const answer = this.chat(CHAT_SAID).filter({ hasText: later }).last();
+    await answer.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    assert.ok(
+      !(await answer.innerText()).includes(earlier),
+      `the answer saying ${JSON.stringify(later)} also says ${JSON.stringify(earlier)}`,
+    );
+  },
+);
+
 Then("my message sits to the right of the agent's", async function (this: OlaiWorld) {
   // Alignment is a property no attribute can carry: `data-kind="user"` already
   // says who spoke, and a class is a styling decision a refactor may change.
@@ -1702,6 +1726,15 @@ When("I choose {string}", async function (this: OlaiWorld, label: string) {
     .locator(CHAT_ASK_CHOICE, { hasText: label })
     .first()
     .click();
+});
+
+/** ... and, by the same `data-value`, that one choice is there and another is
+ *  not: an option the agent left out is one a person cannot press. */
+Then("the question offers {string} but not {string}", async function (this: OlaiWorld, offered: string, absent: string) {
+  await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", offered)}`)
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", absent)}`).count(), 0,
+    `the question offers ${JSON.stringify(absent)}`);
 });
 
 When(
@@ -5429,6 +5462,13 @@ Then("the tool call's reply is shown once", async function (this: OlaiWorld) {
   assert.equal(reply.file, "house.olai");
   const input = await tool.locator(CHAT_TOOL_DETAIL).innerText();
   assert.ok(!input.includes(reply.summary ?? reply.file), "reply leaked into the input detail");
+});
+/** What the open row draws, counted over its rendered text: a line drawn in a
+ *  terminal and again as text under it reads twice. */
+Then("the tool call shows {string} once", async function (this: OlaiWorld, words: string) {
+  const tool = heldTool(this);
+  await this.waitUntil(async () => (await tool.innerText()).split(words).length - 1 === 1,
+    `the tool call to show ${JSON.stringify(words)} exactly once`, HYDRATION_TIMEOUT);
 });
 Then("the chat shows no story under the call", async function (this: OlaiWorld) {
   assert.equal(await heldTool(this).locator(OUTLINES_STORY).count(), 0);

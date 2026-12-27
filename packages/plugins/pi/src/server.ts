@@ -54,6 +54,13 @@ export const PI_AGENT_ENV = "OLAI_ACP_PI"
  *  adapter's own name for it; spelled once, beside the probe that fills it. */
 const WRAPS = "PI_ACP_PI_COMMAND"
 
+/** ...and the one that turns pi's own update check off. olai keeps pi up to
+ *  date itself (agent-distro), so the adapter's `npm view` on every
+ *  `session/new` and its "New version available" notice are off: pi-acp 0.0.36
+ *  skips both under any `PI_SKIP_VERSION_CHECK` (its README, "Environment
+ *  variables"; `isUpdateCheckEnabled`, read from source, not recorded). */
+const SKIP_UPDATE_CHECK = "PI_SKIP_VERSION_CHECK"
+
 /** WHICH `pi` THE ADAPTER WRAPS: unset is agent-distro's, fetched on first
  *  use; a path is that copy; empty — or nothing but whitespace — is this
  *  engine switched off (issue #748's rule). */
@@ -87,7 +94,7 @@ export const ENGINE: Registering = {
     if (own === "") return OFF
     const bin = own ?? where.found(HARNESS)
     if (bin === null) return INSTALL
-    return { ...adapter, env: { [WRAPS]: bin } }
+    return { ...adapter, env: { [WRAPS]: bin, [SKIP_UPDATE_CHECK]: "1" } }
   },
   // pi-acp carries no system-prompt field either, so the standing instruction
   // rides the first turn, like every engine olai ships (`@kolu/acp/engine`'s

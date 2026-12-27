@@ -1,8 +1,9 @@
 /**
  * Opencode's bets, over values — and the fail-safe rule, pinned.
  *
- * The payloads are what **opencode 2.2.7** actually sends (captured live,
- * 2026-11-11): a `name` on every frame, opaque `chatcmpl-tool-<hex>` ids,
+ * The payloads are what **opencode 2.6.7** sends (captured live against 2.2.7
+ * on 2026-11-11, read again from source at `v2.6.7`): a `name` on the frame
+ * that announces a call, opaque `chatcmpl-tool-<hex>` ids,
  * olai's tools reachable only as JavaScript inside one `execute`, permission
  * options that lead with an ALLOW rather than with the refusal, and a
  * child-session notification of opencode's own.
@@ -412,7 +413,7 @@ describe("child sessions", () => {
 describe("steering, and what replaced queueing", () => {
   const HANDSHAKE = {
     protocolVersion: 1,
-    agentInfo: { name: "OpenCode", version: "2.2.7" },
+    agentInfo: { name: "OpenCode", version: "2.6.7" },
     agentCapabilities: { loadSession: true, _meta: { "opencode/child-session-updates": true } },
     _meta: { steering: { supported: true } },
   }
@@ -457,9 +458,9 @@ describe("what opencode still does not do", () => {
   test("the picker offers the ids it reports", () => {
     expect(OPENCODE.models?.config).toBe("model")
     expect(OPENCODE.models?.nameIn(
-      new Map([["opencode/claude-sonnet-5", "opencode/Claude Sonnet 5"]]),
+      new Map([["opencode/claude-sonnet-5", "Invented Provider / Claude Sonnet 5"]]),
       "opencode/claude-sonnet-5",
-    )).toBe("opencode/Claude Sonnet 5")
+    )).toBe("Invented Provider / Claude Sonnet 5")
     expect(OPENCODE.models?.nameIn(new Map(), "opencode/kimi-k3")).toBeNull()
   })
 })

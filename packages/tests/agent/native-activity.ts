@@ -18,6 +18,40 @@ export const nativeActivity = async (
       terminal_output: { terminal_id: "shared-terminal", data: `${title} output` },
       terminal_exit: { terminal_id: "shared-terminal", exit_code: 0, signal: null } },
   })
+  /**
+   * A COMMAND WHOSE STREAMED OUTPUT FELL SHORT OF ITS WHOLE OUTPUT, as
+   * codex-acp 2.18.0 finishes it for a client on the AIR tool call contract
+   * that reads `terminal_output` (read from source at `v2.18.0`,
+   * `src/tool-calls/AcpToolCallRenderer.ts` and `reporters/CommandReporter.ts`;
+   * not recorded). The completion carries `terminal_exit` and the whole output
+   * again: as the one `terminal_output` chunk when nothing streamed
+   * (`recovered unstreamed`), else as a text `content` block, because appending
+   * the whole text to a terminal would repeat what streamed (`recovered
+   * partly`). Only the second is new: 2.16.0 already sent the one chunk when
+   * nothing streamed, and sent only `terminal_exit` when part had.
+   */
+  if (argument.startsWith("recovered")) {
+    const id = "recovered-call"
+    const output = "first half\nsecond half\n"
+    update(root, {
+      sessionUpdate: "tool_call", toolCallId: id, title: "make check", kind: "execute", status: "in_progress",
+      rawInput: { command: "make check", cwd: "." },
+      content: [{ type: "terminal", terminalId: id }],
+      _meta: { terminal_info: { cwd: ".", terminal_id: id } },
+    })
+    const partly = argument.split(" ")[1] === "partly"
+    if (partly) {
+      update(root, { sessionUpdate: "tool_call_update", toolCallId: id,
+        _meta: { terminal_output: { terminal_id: id, data: "first half\n" } } })
+    }
+    const exit = { terminal_exit: { exit_code: 0, signal: null, terminal_id: id } }
+    update(root, partly
+      ? { sessionUpdate: "tool_call_update", toolCallId: id, status: "completed",
+        content: [{ type: "content", content: { type: "text", text: output } }], _meta: exit }
+      : { sessionUpdate: "tool_call_update", toolCallId: id, status: "completed",
+        _meta: { terminal_output: { terminal_id: id, data: output }, ...exit } })
+    return
+  }
   if (argument === "child-watch") {
     const child = `${root}:watcher`
     spawn(root, child, "supervise files")

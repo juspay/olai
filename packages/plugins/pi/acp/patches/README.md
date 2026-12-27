@@ -2,7 +2,8 @@
 
 ## Where these live, and why here
 
-One patch applies to the pinned `pi-acp` 0.0.33 — to its **compiled**
+One patch applies to the pinned `pi-acp` 0.0.36, driving pi 1.12.0, both read
+from source at their tags and not recorded — to its **compiled**
 `dist/index.js`, because npm is the only channel the adapter ships through
 (`default.nix` beside this plugin reaches `kit.npmAdapter`, kolu's
 `nix/npm-adapter.nix`, for exactly the reason that pin is npm-shaped). It is
@@ -23,13 +24,17 @@ shim and its two patches are kolu's, in `@kolu/acp-claude`'s `adapter/`.
 # `pi-mcp-servers.patch` — the session pi-acp was handed its servers to
 
 Route A of the host's MCP bridge (proposed and chosen in juspay/olai#422):
-this pin is olai's own answer to *pi has no MCP client* — which is by
-the harness's own design decision (its README says so in so many words),
-not an accident to wait out upstream of anyone.
+this pin is olai's own answer to *the adapter hands pi no MCP servers*.
+pi 1.x has an MCP client of its own (`packages/mcp`, `mcp.json`,
+`pi.registerMcpServer`, exposing tools through code mode by default), but
+the pinned pi-acp still accepts a session's `mcpServers` and hands them
+nowhere (`src/acp/agent.ts`: "Pi doesn't support mcpServers, but we accept
+and store"). So the bridge stays, and moving pi to its own MCP client is not
+this pin's.
 
 ## What it patches, and what it never touches
 
-pi-acp 0.0.33 (its `dist/index.js` was read, not guessed at):
+The pinned pi-acp (its `dist/index.js` was read, not guessed at):
 
 - `session/new` *and* `session/load` receive the ACP request's
   `mcpServers` and **store them on the session** — and then the field is
@@ -38,8 +43,12 @@ pi-acp 0.0.33 (its `dist/index.js` was read, not guessed at):
   response answers `{ http: false, sse: false }` — which pi-acp never
   raises when something does answer.
 - `PiRpcProcess.spawn` runs pi as `pi --mode rpc --no-themes`, one process
-  per session, `env: process.env` — the whole injection seam, and one a
-  patch can't spoil because it is so small.
+  per session, through `start(cmd, args, { cwd, stdio, env: process.env })`
+  (`src/pi-rpc/process.ts`) — the whole injection seam, and one a patch
+  can't spoil because it is so small. Both of its call sites (`session/new`'s
+  `sessions.create` and `session/load`'s restore) are where the servers ride
+  in, and `mcpCapabilities` sits in `agentCapabilities` beside the
+  `initialize` answer's new top-level `_meta`.
 
 The patch therefore has two halves, one small each:
 

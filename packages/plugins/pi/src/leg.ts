@@ -2,132 +2,97 @@
  * What PI-ACP means by what it sends — the third leg (`@kolu/acp/engine`'s
  * `Leg`).
  *
- * Every reading here was captured live against **pi-acp 0.0.33**
- * (svkozak/pi-acp @ d1cffc047ab37a096ee70ca39cfc1de463db8d12 — two commits
- * past the v0.0.33 tag, and the delta is `README.md` alone, so the revision
- * this file was spiked against and the 0.0.33 the pin ships ARE the same
- * wire) driving **pi 0.84.2** as `pi --mode rpc
- * --no-themes` (the spike, 2026-08-28: the adapter was spawned over stdio and
- * spoken to the way olai speaks — `fs` off, no terminal capability, a plain
- * `session/prompt` stream, a held turn, a mid-turn message, a `session/list`,
- * a `session/load`). It is ACP over stdio with the standard frame kinds and
- * most of it needs nothing said: the sessions, the model picker, the edits and
- * the queueing are the protocol's own and are read where the protocol is read.
- * THESE ARE NOT, and they are this file:
+ * Written against **pi-acp 0.0.36** driving **pi 1.12.0** as `pi --mode rpc
+ * --no-themes`, read from source at `v0.0.36` (svkozak/pi-acp) and `v1.12.0`
+ * (earendil-works/pi), not recorded. What was first captured live against
+ * pi-acp 0.0.33 and pi 0.84.2 (the spike, 2026-08-28: the adapter spawned over
+ * stdio and spoken to the way olai speaks) is kept below where the source at
+ * the new tags says it still holds. It is ACP over stdio with the standard
+ * frame kinds and most of it needs nothing said: the sessions, the model
+ * picker, the edits and the queueing are the protocol's own and are read where
+ * the protocol is read. THESE ARE NOT, and they are this file:
  *
- *   - **olai's MCP servers reach pi through the bridge.** Its declared
- *     spelling is for display; pi's own settings still answer approval.
- *   - **the programmatic tool name is the `toolCallId` PREFIX**: `bash:0`,
- *     `edit:1`. Nothing on any frame says it —
- *     a bash call's `_meta` corners are its terminal bookkeeping
- *     (`terminal_info`, `terminal_output`, `terminal_exit`), and the name is
- *     minted into the id and never moves.
- *   - **there is no bypass mode and no steering.** `session/set_mode`
- *     `"bypassPermissions"` is refused (`-32602`; the modes are the thinking
- *     levels `off`…`xhigh`), and `_session/steering` does not exist
- *     (`-32601`). Both are `null` here rather than requests that fail.
+ *   - **olai's MCP servers reach pi through the bridge.** pi 1.x has an MCP
+ *     client of its own, and pi-acp still hands the session's servers nowhere
+ *     (`mcpCapabilities: { http: false, sse: false }`), so the pin's patch and
+ *     its bridge stay (`../acp/patches/README.md`). Its declared spelling is
+ *     for display; pi's own settings still answer approval.
+ *   - **nothing names a tool but the announcement's TITLE.** The call id is
+ *     the model provider's own, passed through (`session.ts`: `toolCall.id`),
+ *     so it says nothing about the tool, and {@link Leg.toolNameOf} answers
+ *     `null`. For every call but `bash` the announcement's `title` is the
+ *     tool's name (`title: toolName`), which is what kolu's `mcpCallBy` falls
+ *     back to; `bash`'s title is its command.
+ *   - **steering exists**: `initialize` answers
+ *     `_meta.steering.supported: true`, and `_session/steering` takes
+ *     `{ sessionId, prompt }` and answers `injected` while a turn runs,
+ *     `failed` when pi would not take it, and — under the opt-in olai sends —
+ *     `promptRequired` when idle ({@link PI}'s `steering`).
+ *   - **there is no bypass mode.** `session/set_mode "bypassPermissions"` is
+ *     refused (the modes are the thinking levels), so it is `null` here.
  *   - **a session's open DOUBLES its prologue as utterance.** `session/new`
  *     answers `_meta.piAcp.startupInfo` — a banner for an editor (pi's
- *     version, a "New version available" nag; a Zed block by the adapter's own
- *     README) — and then emits THE SAME TEXT as one ordinary
- *     `agent_message_chunk`, so that clients that draw no such block still
- *     show it. The caller drops the doubled chunk ({@link Leg.prologueIn}); the
- *     response's own field is what makes the match exact rather than a guess
- *     at prose.
+ *     version, the sections it found) — and then emits THE SAME TEXT as one
+ *     ordinary `agent_message_chunk` when the session is announced, so that
+ *     clients that draw no such block still show it (`session.ts`'s
+ *     `sendStartupInfoIfPending`). The caller drops the doubled chunk
+ *     ({@link Leg.prologueIn}); the response's own field is what makes the
+ *     match exact rather than a guess at prose.
  *
- * And the floors the spike established, which the capability claims below are
- * the shape of:
+ * And the rest the capability claims below are the shape of:
  *
- *   - **queueing is real and client-visible — and it is the word, not a
- *     stand-in for the interruption this adapter has no verb for.** A
- *     `session/prompt` sent while a turn runs is accepted and held in the
- *     adapter's own turn queue: it announces "Queued message (position 1)."
- *     and a `session_info_update` carrying `_meta.piAcp.{queueDepth,
- *     running}`, and the REQUEST answers when its turn comes — verified with
- *     a 12-second held turn, the message run after it, in order. Not
- *     advertised at `initialize` anywhere; established against 0.0.33 on the
- *     wire, the way every capability claim in this tree is. Nothing on this
- *     wire will steer a running turn: see `steering: null` below, and
- *     `website/docs/chat.md` for the statement a person gets.
- *   - **an error inside a turn is silent.** A provider pi cannot reach maps to
- *     `stopReason: "end_turn"` with not one frame — no prose, no tool, and no
- *     usage either (pi-acp never sends `usage_update`). Olai's silence arm is
- *     the whole of what a person gets, which is the other half of why the
- *     prologue may not render: it would be the one chunk a silent first turn
- *     "said".
- *   - **bash output stays in a corner olai does not read.** A command's
- *     content is a `terminal` block and its output an extension `_meta`; the
- *     standard fields the transcript draws from (progress, diffs) say nothing
- *     about it. pi's EDITS arrive as structured `diff` blocks with
- *     `path:line` locations and draw fully; the floor is the command's output.
+ *   - **queueing is the adapter's own, and nothing advertises it.** A
+ *     `session/prompt` sent while a turn runs is held in the adapter's turn
+ *     queue: it announces "Queued message (position n)." and a
+ *     `session_info_update` carrying `_meta.piAcp.{queueDepth, running}`, and
+ *     the REQUEST answers when its turn comes. {@link PI}'s `queues` is this
+ *     leg's word for it.
+ *   - **a failed turn is an error with pi's words**. A model error
+ *     answers `session/prompt` with a JSON-RPC error (`prompt-error.ts`'s
+ *     `toPromptError`): internal error with the provider's message, or
+ *     auth-required with the sign-in methods when the message reads like a
+ *     credential failure.
+ *   - **usage is reported**: a `usage_update` after each turn, on
+ *     `session/new` and on `session/load` (`session.ts`'s `toUsageUpdate`).
+ *   - **shell output is read**: a `bash` call's content is a `terminal` block
+ *     and its output rides the terminal corners (`terminal_info`,
+ *     `terminal_output`, `terminal_exit`), which this leg reads
+ *     ({@link PI}'s `terminalOutput`). pi's EDITS arrive as structured `diff`
+ *     blocks with `path:line` locations.
  *   - **`session/list` is exact-cwd and says nothing extra.** The request's
- *     `cwd` is honoured by string equality (olai's client-side narrowing
- *     still reads the same rows), rows are the protocol's four fields and
- *     `_meta` is an empty object at response level, never a corner on a row.
- *     Titles are pi's own: the first user message. PAGINATION the spike saw
- *     only one end of: a directory with one stored conversation answers it
- *     and a `null` cursor; the page size is the adapter's own word
- *     (`PAGE_SIZE = 50` in the pin's source, with `nextCursor` a real offset
- *     thereafter), not a wire observation of this repo's, and olai sends no
- *     limit and follows no cursor — a directory with more than fifty stored
- *     pi conversations draws the newest page and loses the rest. That is the
- *     AGREED posture, not a follow-up parked in code: the picker's promise is
- *     how-one-reaches-recent-conversations, and `website/docs/chat.md` answers the
+ *     `cwd` is honoured by string equality, rows are the protocol's four
+ *     fields and `_meta` is an empty object at response level, never a corner
+ *     on a row. Titles are pi's own. The page size is the adapter's
+ *     (`PAGE_SIZE = 50`, with `nextCursor` a real offset thereafter), and olai
+ *     sends no limit and follows no cursor — a directory with more than fifty
+ *     stored pi conversations draws the newest page and loses the rest. That
+ *     is the AGREED posture, and `website/docs/chat.md` answers the
  *     size-of-the-page question the way the other pi characteristics live
  *     there.
  *   - **`session/load` replays — by the adapter's own map, not pi's store.**
- *     pi-acp keeps a session map of its own (`~/.pi/pi-acp/session-map.json`)
- *     and PREFERS it, spawning a fresh `pi --session <file>` at the mapped
- *     path sight-unseen: a map hit whose file is gone (a deleted session, a
- *     moved store) is the adapter failing to start pi, which olai draws with
- *     its generic refusal face — what pi's store would have said about it
- *     never gets asked (unspiked; the scripted adapter always replays). A
+ *     pi-acp keeps a session map of its own (`session-map.json` in its own
+ *     directory) and PREFERS it, spawning a fresh `pi --session <file>` at the
+ *     mapped path sight-unseen: a map hit whose file is gone is the adapter
+ *     failing to start pi, which olai draws with its generic refusal face. A
  *     live load replays user and agent messages and completed tool rows, then
- *     answers with `configOptions` and a `null` prologue. The ids are pi's
- *     uuids; the memory's note is what a boot follows.
+ *     answers with `configOptions` and a `null` prologue.
  *   - **nothing says whose a call was, or that one went BACKGROUND.** pi has
  *     no subagent stamp and no task registry on this wire, so {@link
  *     Leg.parentToolUse}, {@link Leg.spawned} and {@link Leg.backgroundTask}
  *     answer `null` for everything — the losing direction, as it is on omp's
  *     wire too.
  *
- * Two quirks of the adapter's authentication worth a reader's time, both
- * established on the wire rather than read off its README: an unauthenticated
- * pi is refused AT `session/new` (`-32000`, "Authentication required") — the
- * panel's refused-conversation face, with `reopen` — and `initialize`
- * advertises a terminal `authMethods` (`pi-acp --terminal-login`), which olai
- * neither draws nor needs: pi is configured in a terminal, and this panel
- * inherits that the way it inherits opencode's `opencode.json`.
+ * Authentication: an unauthenticated pi is refused AT `session/new`
+ * (`-32000`, "Authentication required") — the panel's refused-conversation
+ * face, with `reopen` — and `initialize` advertises one terminal
+ * `authMethods` entry (`pi-acp --terminal-login`, which starts pi's own
+ * screen), with a `_meta["terminal-auth"]` launch line when the client asks
+ * for one. No `terminalAuth.byHand` is declared here: a by-hand line would
+ * read `<adapter> --terminal-login`, which looks for `pi` on the person's
+ * `PATH` and so fails for a downloaded pi.
  */
 
 import { mcpCallBy, type Leg, namedExactly } from "@kolu/acp/engine"
-
-// ── which tool a call is ───────────────────────────────────────────────
-
-/**
- * The programmatic name of a tool, out of the head of its own call id.
- *
- * THE SAME MINT TWO OTHER WIRES USE (omp's, and opencode's own before its 2.x
- * line stopped putting a name in the id), and this file keeps its own copy of
- * these four lines on purpose: each is written against its own spike, and a
- * shared helper would make pi-acp's facts quietly depend on what somebody
- * else's agent was seen to do. What is true here is said here: the id is
- * minted once and never moves; the TITLE is a display string a client may not
- * name a row by (`bash:0`'s title is the COMMAND, `edit:1`'s the tool's bare
- * name); and the FIRST separator is taken, so a name with a colon in it
- * under-reads rather than over-reads — the split every leg that reads an id
- * argues, at the same weight, for the same reason.
- *
- * A `null` here is the same `null` the other legs' is: an extension UI request
- * (`pi-ui-<n>`, the only permission request this adapter makes) carries no
- * name in its id, and a call nobody named is a call a person is asked about
- * ({@link Leg.toolNameOf}).
- */
-export const toolNameOf = (toolCallId: string): string | null => {
-  const at = toolCallId.indexOf(":")
-  if (at <= 0) return null
-  return toolCallId.slice(0, at)
-}
 
 // ── which permissions are answered without asking ──────────────────────
 
@@ -163,26 +128,48 @@ export const prologueIn = (opened: unknown): string | null => {
   return typeof said === "string" && said !== "" ? said : null
 }
 
+// ── steering ───────────────────────────────────────────────────────────
+
+/** The opt-in olai sends with every steer: a steer that finds no turn leaves
+ *  the message with olai, which sends it as its own prompt. Without it pi-acp
+ *  starts the turn itself (`startedNewTurn`, `detached: true`). */
+const STEER_WHEN_IDLE = { steering: { idleBehavior: "promptRequired" } }
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+}
+
+/**
+ * Only `injected` put the message into the running turn. `failed` (pi would
+ * not take it) and `promptRequired` (no turn was running, under
+ * {@link STEER_WHEN_IDLE}) are not taken, and nor is anything unknown, so olai
+ * sends the words as an ordinary prompt — which, mid-turn, pi queues.
+ */
+export const steerTaken = (answered: unknown): boolean => record(answered)?.["outcome"] === "injected"
+
+/** The extension is advertised at the initialize response's top-level meta. */
+export const steeringAdvertised = (initialized: unknown): boolean =>
+  record(record(record(initialized)?.["_meta"])?.["steering"])?.["supported"] === true
+
 // ── the leg ────────────────────────────────────────────────────────────
 
 /**
  * pi-acp's answers, beside `olai-plugin-omp`'s `leg.ts`'s: nearest of the legs
- * to that one (plain ACP, the same call-id mint, the same two refused
- * extensions) and deliberately not sharing its files. Each `null` was a
- * request that would otherwise be sent and refused — a `session/set_mode` per
- * session, a `_session/steering` per deliberate interruption — and the one YES
- * is the wire-established queueing, not an advertisement.
+ * to that one (plain ACP, steering through the same extension) and
+ * deliberately not sharing its files. The `null` bypass is a request that
+ * would otherwise be sent and refused, a `session/set_mode` per session.
  */
 export const PI: Leg = {
   spelling,
   mcpCall: mcpCallBy(spelling),
   replyIn,
-  // Nothing is read off a frame — the name corners this adapter writes are
-  // its terminal bookkeeping, and `title` on this wire is display text — so
-  // nothing about a call is remembered either: the name is in the key the
-  // question arrives under (`olai-plugin-chat`'s `calls.ts`).
+  // Nothing is read off a frame — the corners this adapter writes are its
+  // terminal bookkeeping and its queue, and `title` on this wire is display
+  // text that `mcpCall` alone reads, for display.
   toolNameIn: () => null,
-  toolNameOf,
+  // The call id is the model provider's own, passed through, so it says
+  // nothing about the tool. Reading one would name a call after a number.
+  toolNameOf: () => null,
   allowedWithoutAsking,
   // No attribution, no spawn flag, no task registry: a fan-out renders flat
   // and a background-looking call is a call that finished.
@@ -195,7 +182,7 @@ export const PI: Leg = {
   listedIn: () => null,
   prologueIn,
   // The handed servers REACH pi: the pin's adapter ships the bridge —
-  // pi-acp (patched, `../patches/README.md`'s `pi-mcp-servers` section)
+  // pi-acp (patched, `../acp/patches/README.md`'s `pi-mcp-servers` section)
   // spawns every session's pi with `-e <bridge>` and the session's servers
   // in its env, and pi's own registerTool API makes them real, callable
   // tools. Standing here is therefore the same as the other legs': what
@@ -205,14 +192,16 @@ export const PI: Leg = {
   // is the conversation every leg has with its adapter.
   // auto-approval for pi lives in its own settings, outside ACP.
   bypassMode: null,
-  // Refused (`-32601`): `/steering` in this adapter is a SLASH COMMAND about
-  // pi's own message delivery, not the ACP extension of the same name — the
-  // one collision of vocabularies the spike was built to catch, and the
-  // gesture this panel therefore does not draw, as a permanent word rather
-  // than a pending one.
-  steering: null,
-  // YES, from what the spike established rather than from the handshake: the
-  // queue is the adapter's own, and it announces and answers in order.
+  steering: {
+    method: "_session/steering",
+    meta: STEER_WHEN_IDLE,
+    timeout: "30 seconds",
+    taken: steerTaken,
+    advertised: steeringAdvertised,
+  },
+  // YES, and it is THIS LEG'S WORD: nothing at `initialize` advertises a
+  // queue. The queue is the adapter's own, and it announces and answers in
+  // order.
   queues: () => true,
   // pi-acp forwards no agent-private channel: the model is the `configOptions`
   // picker's, and a change comes back in the method response and a
@@ -225,11 +214,6 @@ export const PI: Leg = {
   // picker offers `sonnet` for `claude-sonnet-5`) is not this adapter's and is
   // not on the path a pi conversation's model name is read through.
   models: { config: "model", nameIn: namedExactly },
-}
-  // is the conversation every leg has with its adapter.
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined
 }
 
 export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined {

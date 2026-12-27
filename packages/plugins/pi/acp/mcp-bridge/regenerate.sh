@@ -5,22 +5,28 @@ set -euo pipefail
 #
 # Same discipline as the sibling rig (`@kolu/acp-claude`'s adapter/session-list-info/regenerate.sh —
 # its header names the failures this shape exists to answer): the patch is
-# machine-diffed against pi-acp's PRISTINE dist/index.js after the four
+# machine-diffed against pi-acp's PRISTINE dist/index.js after the five
 # splices below land by ANCHOR, never by line number; `patch -p1 -F0` at
 # the build is the promise that a pin bump fails HERE rather than wires
 # half silently.
 #
-# The four splice points, all against the pinned 0.0.33 bundle:
+# The five splices, all against the pinned 0.0.36 bundle (its source is
+# `src/pi-rpc/process.ts` and `src/acp/agent.ts` at `v0.0.36`), each with a
+# marker the guard below checks in the rebuild:
 #
-#   1. `PiRpcProcess.spawn` — after the args line: this pin's bridge is
+#   1. `PiRpcProcess.spawn`'s args line, and 2. the `env` of its
+#      `start(cmd, args, { cwd, stdio, env })`: this pin's bridge is
 #      `PI_ACP_MCP_EXTENSION` (set by the pi plugin's `default.nix` wrapper): when it
 #      names a file and the request handed mcpServers, pi gets `-e <file>`
 #      and the session's process env carries PI_ACP_MCP_SERVERS as JSON —
 #      the same hand-off the seeded SKILL/AGENT env uses, one process per
 #      session being exactly the shape that makes per-session env safe.
-#   2. `sessions.create` — pass `params.mcpServers` into that spawn.
-#   3. `session/load`'s restore — same, from `opts?.mcpServers`.
-#   4. `initialize` — `mcpCapabilities: { http, sse }` answers true when
+#   3. `sessions.create` — pass `params.mcpServers` into that spawn: the
+#      `cwd: params.cwd,` line of one `PiRpcProcess.spawn({` call.
+#   4. `session/load`'s restore — same, from `opts?.mcpServers`: the `cwd,`
+#      line of the other `PiRpcProcess.spawn({` call.
+#   5. `initialize` — `mcpCapabilities: { http, sse }`, in `agentCapabilities`
+#      beside the new top-level `_meta`, answers true when
 #      the bridge is armed, because that is when the adapter honors them;
 #      without the env the pin answers false-false, which stays a fact.
 #
@@ -49,7 +55,7 @@ echo "source bundle: pristine pi-acp $version"
 
 cp "$bundle" "$work/original.js"
 
-# ── the spliced text: four blocks, each pulled in by anchor at rebuild ──
+# ── the spliced text: two blocks, each pulled in by anchor at rebuild ──
 
 cat > "$work/spawnHead.js" <<'BLOCK'
     const args = ["--mode", "rpc", "--no-themes"];
@@ -59,7 +65,7 @@ cat > "$work/spawnHead.js" <<'BLOCK'
     // carries the servers as JSON. mcpServers beyond this point have
     // reached pi; what pi does with the bridge's registerTool'd surface is
     // the agent's own answer. Regenerate with
-    // `bash packages/plugins/pi/packages/plugins/pi/acp/mcp-bridge/regenerate.sh` — editing this text in the patch
+    // `bash packages/plugins/pi/acp/mcp-bridge/regenerate.sh` — editing this text in the patch
     // file is the drift the tooling exists to remove.
     const mcpExtension = typeof process.env.PI_ACP_MCP_EXTENSION === "string" ? process.env.PI_ACP_MCP_EXTENSION : "";
     const mcpServers = Array.isArray(params.mcpServers) ? params.mcpServers : [];
@@ -72,7 +78,7 @@ cat > "$work/spawnHead.js" <<'BLOCK'
 BLOCK
 
 cat > "$work/envLine.js" <<'BLOCK'
-      env: childEnv ?? process.env,
+      env: childEnv ?? process.env
 BLOCK
 
 # ── splice by ANCHOR ──
@@ -88,24 +94,33 @@ awk -v spawnHead="$work/spawnHead.js" -v envLine="$work/envLine.js" '
     printf "%s", spawn_block
     next
   }
-  # 1b. the env the child inherits: the wired one when armed.
-  /^      env: process\.env,$/ {
+  # 2. the env the child inherits: the wired one when armed. It is the last
+  # option of the spawn, `start(cmd, args, { … })`, so it has no comma.
+  /^      env: process\.env$/ {
     printf "%s", env_block
     next
   }
-  # 2. session/new: the servers ride into the spawn.
-  /^        cwd: params\.cwd,$/ {
+  # 3 and 4. the two `PiRpcProcess.spawn({` calls: the servers ride into
+  # each, on the line after the `cwd` of the call. session/new spells it
+  # `cwd: params.cwd,` and hands the servers of the request; the restore of
+  # session/load spells it `cwd,` and hands them from its options.
+  /PiRpcProcess\.spawn\(\{$/ { print; in_spawn = 1; next }
+  in_spawn && /^ *cwd: params\.cwd,$/ {
     print
-    print "        mcpServers: params.mcpServers,"
+    match($0, /^ */)
+    print substr($0, 1, RLENGTH) "mcpServers: params.mcpServers,"
+    in_spawn = 0
     next
   }
-  # 3. session/load: same, from the request options.
-  /^          cwd,$/ {
+  in_spawn && /^ *cwd,$/ {
     print
-    print "          mcpServers: opts?.mcpServers,"
+    match($0, /^ */)
+    print substr($0, 1, RLENGTH) "mcpServers: opts?.mcpServers,"
+    in_spawn = 0
     next
   }
-  # 4. the advertised capabilities are the bridge arming, put in writing:
+  in_spawn { in_spawn = 0 }
+  # 5. the advertised capabilities are the bridge arming, put in writing:
   # when the wrapper named no extension the adapter keeps answering false,
   # and `no` written in the capability is still a fact.
   /mcpCapabilities: \{ http: false, sse: false \},/ {
@@ -116,7 +131,7 @@ awk -v spawnHead="$work/spawnHead.js" -v envLine="$work/envLine.js" '
 ' "$work/original.js" > "$work/rebuilt.js"
 
 # The upstream bundle ends WITHOUT a trailing newline and awk's `print`
-# writes one every line: trim the byte back so the diff carries the four
+# writes one every line: trim the byte back so the diff carries the five
 # splices and nothing else.
 if [ -z "$(tail -c1 "$work/original.js")" ]; then
   :  # ends in a newline — awk's print matches it exactly
@@ -127,7 +142,10 @@ else
   truncate -s -1 "$work/rebuilt.js"
 fi
 
-for marker in PI_ACP_MCP_SERVERS '"-e", mcpExtension' 'mcpServers: params.mcpServers' 'mcpServers: opts?.mcpServers' 'PI_ACP_MCP_EXTENSION !== ""'; do
+# One marker per splice. `childEnv ?? process.env` is the env splice's: without
+# it a rebuild whose env anchor moved would arm `-e <bridge>` and hand pi no
+# servers, and every other marker would still pass.
+for marker in '"-e", mcpExtension' 'childEnv ?? process.env' 'mcpServers: params.mcpServers' 'mcpServers: opts?.mcpServers' 'PI_ACP_MCP_EXTENSION !== ""'; do
   count="$(grep -c "$marker" "$work/rebuilt.js" || true)"
   if [[ "$count" -lt 1 ]]; then
     echo "anchor missed: '$marker' is not in the rebuild — the anchor moved; fix the script's anchors." >&2

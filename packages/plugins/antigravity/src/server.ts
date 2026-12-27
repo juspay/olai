@@ -14,9 +14,12 @@
  * ## WHAT IS STARTED: `agy acp --process-per-session`
  *
  * `agy acp` is the ACP server over stdio (since 1.5.0, Google's release notes).
- * The flag is there because olai hands its own tools as an HTTP MCP server
- * (`olai-plugin-chat`'s `chat.ts`), and Google's page says of it: "Required for
- * HTTP MCP servers that your editor configures."
+ * Google's ACP page says the flag serves "each session from an isolated worker
+ * process (used by default for ACP Registry installs)". olai hands its tools as
+ * an HTTP MCP server (`olai-plugin-chat`'s `chat.ts`), which `agy` takes
+ * without the flag since 1.5.26 (its changelog). olai keeps it because it is
+ * the command line Google's own registry installs run, and the one under
+ * which the shapes `./leg.ts` reads were sampled.
  * No `--dangerously-skip-permissions`: Google's page limits it to "a sandboxed
  * or disposable environment".
  *

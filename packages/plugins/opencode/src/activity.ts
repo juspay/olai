@@ -2,10 +2,11 @@
  * OPENCODE 2'S CHILD SESSIONS, as a dialect of `@kolu/acp`'s one native
  * activity channel ({@link NativeActivity}).
  *
- * Captured live against **opencode 2.2.7** (2026-11-11). A `subagent` call
- * starts a SESSION of its own — not a tool that happens to think — and opencode
- * narrates that session on a notification of its own rather than in the
- * ordinary stream:
+ * Captured live against **opencode 2.2.7** (2026-11-11) and read again from
+ * source at **`v2.6.7`** (`packages/cli/src/acp/child.ts`, unchanged; not
+ * recorded). A `subagent` call starts a SESSION of its own — not a tool that
+ * happens to think — and opencode narrates that session on a notification of
+ * its own rather than in the ordinary stream:
  *
  *     opencode/session/child_update {
  *       rootSessionId, childSessionId, parentSessionId, depth, title,
@@ -15,6 +16,13 @@
  *     opencode/session/child_update {
  *       …the same five, type: "update", update: <an ordinary session update>
  *     }
+ *
+ * A CHILD OUTLIVES THE TURN THAT SENT IT. The `subagent` call completes at
+ * once, the turn may end, and the channel goes on narrating the
+ * child — `running` again when it starts a later round of work — until its
+ * terminal status, with no prompt unanswered (`turn.ts`'s background consumer).
+ * Nothing here depends on a turn being open: a lane opens and closes on the
+ * channel alone.
  *
  * ASKED FOR, OR IT DOES NOT HAPPEN. opencode sends these only to a client
  * whose `initialize` advertised
@@ -28,7 +36,7 @@
  * THREE THINGS THIS TRANSLATES, and each is a fact about opencode's spelling
  * rather than a policy about transcripts (which is `olai-plugin-chat`'s):
  *
- *   1. `created` opens a lane and the four TERMINAL statuses close it;
+ *   1. `created` opens a lane and the three TERMINAL statuses close it;
  *      `running` is opencode telling us the child started working, which the
  *      lane already said, so it moves nothing.
  *   2. a nested `update` is UNWRAPPED and re-stamped with the child's own
@@ -65,10 +73,11 @@ const CHILD_STAMP = "opencode/child-session"
  * lane ENDED in olai's word, or nothing at all.
  *
  * `created` and `running` are both "open", and only one of them opens the
- * lane: `running` says what the lane already said. opencode's four terminal
- * words map onto the channel's three: a child that was `interrupted` ended
- * the way a cancelled one did, which is the word the channel has for a child
- * somebody stopped. One reader, so a sixth word has one place to be read in.
+ * lane: `running` says what the lane already said. opencode's three terminal
+ * words map onto three of the channel's four (`disconnected` is not
+ * opencode's): a child that was `interrupted` ended the way a cancelled one
+ * did, which is the word the channel has for a child somebody stopped. One
+ * reader, so a sixth word has one place to be read in.
  */
 const means = (status: unknown): "created" | "completed" | "failed" | "cancelled" | null =>
   status === "created" || status === "completed" || status === "failed"

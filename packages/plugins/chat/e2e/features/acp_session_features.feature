@@ -13,7 +13,7 @@ Feature: Agent session controls and progress
     And I set session setting "Reasoning" to "high"
     And I set session setting "Mode" to "plan"
     And I enable fast mode
-    And I save a screenshot as "acp-session-settings.png"
+    And I save a picture of the chat as "acp-session-settings.png"
     And I open the session settings
     And I ask the agent "settings"
     Then the agent's answer mentions "reasoning=high, mode=plan, fast=true"
@@ -50,7 +50,7 @@ Feature: Agent session controls and progress
     When I ask the agent "execution-plan"
     Then the execution plan contains "Inspect the outline" as "in_progress"
     And the execution plan contains "Old next step" as "pending"
-    When I save a screenshot as "acp-execution-plan.png"
+    When I save a picture of the chat as "acp-execution-plan.png"
     And the agent is released
     Then the agent is idle
     And the execution plan contains "Verify the changes" as "completed"
@@ -63,7 +63,7 @@ Feature: Agent session controls and progress
     Then terminal output contains "stdout ready"
     And terminal output contains "stderr ready"
     And terminal output contains "Running"
-    When I save a screenshot as "acp-terminal-output.png"
+    When I save a picture of the chat as "acp-terminal-output.png"
     And the agent is released
     Then the agent is idle
     And terminal output contains "SIGTERM"

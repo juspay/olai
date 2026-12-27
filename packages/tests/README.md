@@ -57,30 +57,31 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entries, 78 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 353 of the 374 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
+This suite is 382 features and 3100 Gherkin `Scenario`/`Scenario Outline` entries, 80 of them outlines. It is 178 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 361 of the 382 and 163 of the 178, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
-| `chat` | 85 | 845 | | `plugin-inspector` | 4 | 33 |
+| `chat` | 87 | 887 | | `plugin-inspector` | 4 | 33 |
 | `outlines` | 65 | 597 | | `search` | 9 | 32 |
-| `navigation` | 16 | 192 | | `vault` | 5 | 31 |
-| `markdown` | 19 | 183 | | `codex` | 6 | 30 |
-| `journal` | 9 | 106 | | `agent-distro` | 8 | 25 |
-| *the app itself* | 21 | 101 | | `kolu` | 3 | 24 |
-| `vault-plugins` | 11 | 84 | | `theme` | 4 | 24 |
-| `now` | 15 | 83 | | `trash` | 3 | 22 |
-| `tabs` | 13 | 80 | | `settings` | 4 | 18 |
+| `navigation` | 16 | 194 | | `vault` | 5 | 31 |
+| `markdown` | 20 | 191 | | `agent-distro` | 8 | 25 |
+| `journal` | 9 | 106 | | `kolu` | 3 | 24 |
+| *the app itself* | 21 | 102 | | `theme` | 4 | 24 |
+| `now` | 15 | 85 | | `trash` | 3 | 22 |
+| `vault-plugins` | 11 | 84 | | `settings` | 4 | 18 |
+| `tabs` | 13 | 80 | | `browsing` | 2 | 16 |
 | `google` | 10 | 74 | | `sidebar` | 3 | 16 |
-| `files` | 9 | 67 | | `browsing` | 2 | 16 |
-| `hypertext` | 1 | 50 | | `capture` | 3 | 12 |
+| `files` | 9 | 67 | | `capture` | 3 | 12 |
+| `hypertext` | 1 | 50 | | `antigravity` | 1 | 11 |
 | `link-preview` | 2 | 45 | | `odu` | 1 | 11 |
-| `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
-| `git` | 9 | 41 | | `identity` | 2 | 9 |
+| `git` | 9 | 41 | | `omp` | 4 | 11 |
+| `preferences` | 5 | 41 | | `identity` | 2 | 9 |
 | `claude` | 5 | 39 | | `youtube` | 1 | 5 |
-| `hledger` | 7 | 38 | | `omp` | 4 | 11 |
-| `layout` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
+| `hledger` | 7 | 38 | | `pi` | 1 | 4 |
+| `layout` | 9 | 38 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
+| `codex` | 6 | 33 | | | | |
 
-Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
+Two rows carry nearly half of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
 
 At the 2026-08-19 audit, 1401 of the then 1712 entries ran under a scratch copy. 37 features carried `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
 
@@ -818,10 +819,11 @@ copy of this same executable DOWNLOADED through the stand-in index. The fake
 Before anything else it does, it answers `--version` with one line and exit 0:
 that is the first thing agent-distro asks a copy it has just put in the store.
 
-Its differences from the file above are opencode 2.2.7's own, captured live,
-and the fake is only worth having while it keeps saying exactly what that wire
-says. The SHAPE it has to be faithful to: a tool's name is a `name` field on
-`tool_call`, `tool_call_update` and a permission request's `toolCall`, while
+Its differences from the file above are opencode's own, captured live against
+2.2.7 and read again from source at 2.6.7 (not recorded), and the fake is only
+worth having while it keeps saying exactly what that wire says. The SHAPE it
+has to be faithful to: a tool's name is a `name` field on `tool_call` and a
+permission request's `toolCall`, while
 the `toolCallId` is an opaque `chatcmpl-tool-<hex>` that says nothing (a child
 session's is that behind the child's own session id) and the `title` moves
 under a running call; olai's MCP tools never arrive as tool calls at all but
@@ -831,16 +833,21 @@ inside one `execute` whose `rawInput.code` is JavaScript against
 text block — with no `structuredContent` and no `output` anywhere, and more
 than one call in one script as an ordinary case rather than an exotic one;
 permission options that lead with an ALLOW (`once`/`always`/`reject`, kinds
-`allow_once`/`allow_always`/`reject_once`), asked ONCE PER INNER CALL with the
+`allow_once`/`allow_always`/`reject_once`, `always` left out of a request with
+nothing to save), asked ONCE PER INNER CALL with the
 same frame each time, a refusal coming back as `Permission.DeclinedError` on
 the `execute` rather than as a failed turn; `_session/steering` answered
 (`injected` mid-turn, `promptRequired` when idle) while a second
 `session/prompt` during a running turn is REFUSED outright; subagents as real
 child sessions on `opencode/session/child_update`, sent only to a client whose
 `initialize` asked for them, with a child's permission request stamped with the
-ROOT session and the child named in the call's own `_meta`; `session/set_mode`
-refused; and the model in `configOptions`, changes answered in the method
-response.
+ROOT session and the child named in the call's own `_meta`; a subagent that
+always runs in the background, its `subagent` call completing at once with the
+child `running`, the children working after the prompt is answered and the
+main agent's report arriving after them with no prompt unanswered;
+`session/set_mode` refused; the model in `configOptions`, labelled `<provider>
+/ <model>`, changes answered in the method response; and a `session/list` that
+marks a subagent's own conversation with `_meta["opencode/child-session"]`.
 
 Those are the facts a scenario about lanes, Code Mode rows or a refused busy
 send is actually asserting on, so a fake that drifted from any of them would
@@ -857,14 +864,16 @@ Code Mode), `batch <id>` (two of them in one script), `fail` (one of them
 refused by olai's own ops layer), `throw` (a script that gave up before any
 tool ran), `permit <id>` / `foreign` / `dynamic <id>` / `nameless` (the four
 doors of the auto-allow rule), `agents` / `agent-asks` / `agent-fails` /
-`agent-nests` / `agent-calls-olai` / `agents-slow` (a two-child fan-out, a
-child that stops to ask, children that end `failed` and `interrupted`, a child
-of a child at `depth: 2`, a child running one of olai's own tools, and a
-fan-out left running for a cancel to land in), `deaf` (a turn that goes idle
+`agent-nests` / `agent-calls-olai` / `agents-later` / `agents-slow` (a
+two-child fan-out, a child that stops to ask, children that end `failed` and
+`interrupted`, a child of a child at `depth: 2`, a child running one of olai's
+own tools, a child still out after the turn ended until `the agent is
+released`, and a turn that keeps working while its child is out, for a cancel
+to land in), `deaf` (a turn that goes idle
 in the instant a steer arrives, so the steer answers `promptRequired`),
 `slow` / `hush` (a held turn with and without something announced), `silent`
 (a turn that produced nothing) and `quota` (a
-provider failure as 2.2.7 really sends one). A message STEERED into a running
+provider out of quota, answered `-32003` as opencode does). A message STEERED into a running
 turn is acted on by that turn — `done <id>` marks the node before anything is
 released — which is the whole difference between the interrupting gesture and
 an ordinary send, and the one thing a fake that merely answered the steer
@@ -970,7 +979,10 @@ every MCP call with an allow option first and nothing naming the server apart
 from the tool (so olai answers none of them, and a scenario presses the
 card), the completion carries the tool's
 text rather than its structured answer, and the model is a `configOptions`
-select of category `model`. Every value in it is invented. `session/set_mode`,
+select of category `model`. Every value in it is invented. That is the shape of
+a tool `agy` loads up front; `agy` 1.6.4 loads olai's tools on demand through
+`call_mcp_tool`, whose frames nobody has recorded, so the stand-in does not
+speak it. `session/set_mode`,
 `session/load`, `session/cancel` and a mid-turn prompt are the ACP
 specification's plain shape, because the sample did not cover them. Every
 session opens in an ordinary mode, so a session found in `auto` is one olai

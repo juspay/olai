@@ -4,18 +4,18 @@ olai runs a coding agent beside your notes. Pick an agent, sign in once, then ty
 
 ## Pick an agent
 
-A conversation is one chat with one agent, drawn on its own page, which a pane shows.[^plugin] What each agent needs:[^path]
+A conversation is one chat with one agent, drawn on its own page, which a pane shows.[^plugin] You can talk to any of these agents:
 
-| Agent | Needs |
-| --- | --- |
-| [Claude Code](plugins/claude.md) | nothing: olai downloads it |
-| [Codex](plugins/codex.md) | nothing: olai ships its adapter |
-| [OpenCode](plugins/opencode.md) | `opencode` on the server's `PATH` |
-| [Pi](plugins/pi.md) | `pi` on the server's `PATH` |
-| [Oh My Pi](plugins/omp.md) | nothing: olai downloads it |
-| [Antigravity CLI](plugins/antigravity.md) | `agy` on olai's `PATH` |
+- [Claude Code](plugins/claude.md)
+- [Codex](plugins/codex.md)
+- [OpenCode](plugins/opencode.md)
+- [Pi](plugins/pi.md)
+- [Oh My Pi](plugins/omp.md)
+- [Antigravity CLI](plugins/antigravity.md)
 
-With none installed, the conversation says **No agent yet.** and lists what to install.[^none]
+There is nothing to install: olai downloads an agent the first time you talk to it. Claude Code, Codex and Pi also run through a helper program that comes with olai.[^path]
+
+With no agent available, the conversation says **No agent yet.** and lists why.[^none]
 
 <details>
 <summary>What differs between the agents</summary>
@@ -27,7 +27,7 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Claude Code | waits at the agent, marked *queued*, until the agent picks it up | **Interrupt** | their work opens behind a button of its own |
 | Codex | reaches the agent during the turn and changes what it is doing | **Interrupt** | their work opens behind a button of its own |
 | OpenCode | reaches the agent during the turn and changes what it is doing; a plain second message is refused with *Session already has an active ACP prompt* | **Interrupt** | their work opens behind a button of its own |
-| Pi | waits at the agent, which tells you its place in the queue | no control is drawn | every call is drawn in the main column |
+| Pi | waits at the agent, which tells you its place in the queue | **Interrupt** | every call is drawn in the main column |
 | Oh My Pi | reaches the agent during the turn and changes what it is doing | **Interrupt** | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
@@ -84,15 +84,15 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^plugin]: Each agent is a plugin, one of the parts the **Plugins** panel lists. Switching that plugin off takes away the choice of that agent and leaves the other agents alone ([choosing what runs](settings.md)). Which rows and documents can have a chat, and every way to start one, are on [node agents](node-agents.md).
 
-[^path]: Each of these agents is started by a helper program, called an adapter, and you can name a different one: `KOLU_ACP_AGENT` for Claude Code, `OLAI_ACP_CODEX` for Codex, `OLAI_ACP_PI` for Pi. An empty value for one of the three variables makes that agent unavailable, with an explanation, and leaves the other agents alone.
+[^path]: The helper program that starts Claude Code, Codex or Pi is an adapter, and you can name a different one: `KOLU_ACP_AGENT` for Claude Code, `OLAI_ACP_CODEX` for Codex, `OLAI_ACP_PI` for Pi. An empty value for one of the three variables makes that agent unavailable, with an explanation, and leaves the other agents alone.
 
     Each engine plugin also names the agent's own program in a variable of its own: `OLAI_CLAUDE`, `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI` and `OLAI_CODEX`. Unset, olai downloads that agent the first time you talk to it. A path runs that copy, and an empty value makes that agent unavailable ([agent downloads](plugins/agent-distro.md)).
 
-[^none]: Under **No agent yet.**, the heading **Install one of these to start an agent:** lists every agent whose plugin is on and whose command this machine has not got. Each entry says why that agent is unavailable, with a link where a link helps. The last line says your notes work without any agent. olai looks for each agent's command once when its plugin starts, so after installing a command, switch that plugin off and on again.
+[^none]: Under **No agent yet.**, the heading **Install one of these to start an agent:** lists every agent whose plugin is on and that cannot start. The **Agent downloads** plugin may be off, or the agent's own variable or its adapter's set empty. Each entry says why that agent is unavailable, with a link where a link helps. The last line says your notes work without any agent. Switching **Agent downloads** on makes every downloaded agent available again.
 
 [^methods]: You need not wait to be refused: as soon as the agent reports that nobody is signed in, the ways in are on screen. A refusal for want of a signature is the other door, and olai reads one as a request to sign in.
 
-    A row whose chat belongs to an agent whose plugin is off shows only that agent's reason, because a different agent may still be available. The **Plugins** panel says the same of an agent whose command is missing.
+    A row whose chat belongs to an agent whose plugin is off shows only that agent's reason, because a different agent may still be available. The **Plugins** panel says the same of an agent that cannot start.
 
 [^command]: A sign-in command, which Claude Code offers, runs in the directory olai serves. Its output appears in the conversation as it is printed, with any addresses in it clickable, and one line of it takes the code you type. Exit code 0 means it worked, even when you pressed cancel just before the command finished. Any other exit code leaves the output on screen with a way to try again.
 

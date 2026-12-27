@@ -1,6 +1,6 @@
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -133,11 +133,27 @@
+@@ -206,12 +206,28 @@
    static async spawn(params) {
      const cmd = getPiCommand(params.piCommand);
      const args = ["--mode", "rpc", "--no-themes"];
@@ -10,7 +10,7 @@
 +    // carries the servers as JSON. mcpServers beyond this point have
 +    // reached pi; what pi does with the bridge's registerTool'd surface is
 +    // the agent's own answer. Regenerate with
-+    // `bash acp/mcp-bridge/regenerate.sh` — editing this text in the patch
++    // `bash packages/plugins/pi/acp/mcp-bridge/regenerate.sh` — editing this text in the patch
 +    // file is the drift the tooling exists to remove.
 +    const mcpExtension = typeof process.env.PI_ACP_MCP_EXTENSION === "string" ? process.env.PI_ACP_MCP_EXTENSION : "";
 +    const mcpServers = Array.isArray(params.mcpServers) ? params.mcpServers : [];
@@ -21,15 +21,16 @@
 +      args.push("-e", mcpExtension);
 +    }
      if (params.sessionPath) args.push("--session", params.sessionPath);
-     const child = spawn(cmd, args, {
+     const start = shouldUseShellForPiCommand(cmd) ? crossSpawn : spawn;
+     const child = start(cmd, args, {
        cwd: params.cwd,
        stdio: "pipe",
--      env: process.env,
-+      env: childEnv ?? process.env,
-       shell: shouldUseShellForPiCommand(cmd)
+-      env: process.env
++      env: childEnv ?? process.env
      });
      try {
-@@ -714,6 +730,7 @@
+       await new Promise((resolve3, reject) => {
+@@ -791,6 +807,7 @@
      try {
        proc = await PiRpcProcess.spawn({
          cwd: params.cwd,
@@ -37,7 +38,7 @@
          piCommand: params.piCommand
        });
      } catch (e) {
-@@ -1888,6 +1905,7 @@
+@@ -2525,6 +2542,7 @@
        try {
          proc = await PiRpcProcess.spawn({
            cwd,
@@ -45,8 +46,8 @@
            sessionPath: stored.sessionFile,
            piCommand: process.env.PI_ACP_PI_COMMAND
          });
-@@ -1933,7 +1951,7 @@
-       }),
+@@ -2572,7 +2590,7 @@
+       _meta: { steering: { supported: true } },
        agentCapabilities: {
          loadSession: true,
 -        mcpCapabilities: { http: false, sse: false },

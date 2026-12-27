@@ -31,9 +31,13 @@ export const registerServerTools = async (pi, Type, client, plan) => {
         const answer = await client.callTool({ name: tool.name, arguments: args ?? {} });
         return {
           content: [{ type: "text", text: answerText(answer) }],
-          // pi 0.84.2 AgentToolResult<T>.details is its structured UI half;
-          // pi-acp 0.0.33 forwards this object as rawOutput.
+          // pi 1.12.0 AgentToolResult<T>.details is its structured UI half;
+          // pi-acp 0.0.36 forwards this object as rawOutput.
           ...(answer?.structuredContent === undefined ? {} : { details: answer.structuredContent }),
+          // A failure reported without throwing (pi 1.12.0's `isError`, "Report
+          // a failure without throwing"): the model reads `content` as an error,
+          // and pi-acp 0.0.36 ends the call `failed` rather than `completed`.
+          ...(answer?.isError === true ? { isError: true } : {}),
         };
       },
     });

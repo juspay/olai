@@ -30,32 +30,34 @@ opt-in olai sends, including while a plan approval is pending), and olai's own
 through a new and a loaded session to the next `turn/start`. A move that
 changes those contracts fails here, before any olai test runs.
 
-### What the move to 2.16.0 found (2026-12-15)
+### What the move to 2.18.0 found (2026-12-26)
 
-2.16.0 is the latest stable `@agentclientprotocol/codex-acp`. Its lockfile
-resolves Codex CLI **0.177.4** and ACP SDK 2.15.0 (1.13.1 had 0.156.1 and
-1.5.0). Both hashes were recalculated by Nix; the dependency hash covers the
-four native tarballs, as before.
+2.18.0 is the latest stable `@agentclientprotocol/codex-acp`. Its lockfile
+resolves Codex CLI **0.180.0** and ACP SDK 2.16.0 (2.16.0 had 0.177.4 and
+2.15.0), the Codex olai downloads today. Both hashes were recalculated by Nix;
+the dependency hash covers the four native tarballs, as before. The three
+Vitest files pass unchanged.
 
-**No patch is applied.** Upstream merged the steering opt-in as
-[PR #593](https://github.com/agentclientprotocol/codex-acp/pull/593)
-(released in 2.4.0), built on the commit of the closed
-[PR #441](https://github.com/agentclientprotocol/codex-acp/pull/441) that olai
-used to fetch. A steer sent with `_meta.steering.idleBehavior:
-"promptRequired"` that finds no turn answers
-`{outcome: "promptRequired", reason: "noRunningTurn"}`, consumes nothing and
-starts no turn, also while a plan approval is pending. Without the opt-in the
-adapter starts the turn itself (`startedNewTurn`).
+**No patch is applied.** The steering opt-in is upstream's since 2.4.0
+([PR #593](https://github.com/agentclientprotocol/codex-acp/pull/593)): a
+steer sent with `_meta.steering.idleBehavior: "promptRequired"` that finds no
+turn answers `{outcome: "promptRequired", reason: "noRunningTurn"}`, consumes
+nothing and starts no turn, also while a plan approval is pending. Without the
+opt-in the adapter starts the turn itself (`startedNewTurn`).
+
+Fixes a person feels, from `CHANGELOG.md`: a cancelled turn stops its
+foreground commands (2.16.2) and the subagents it started (2.18.0); an open
+session keeps working when reopening it fails; auth status updates stay in
+order with query answers.
 
 What changed for what olai reads, for a protocol-1 client sending the AIR
-client meta:
+client meta, read from source at `v2.16.0` and `v2.18.0`, not recorded:
 
-| Surface | 2.16.0 | olai |
+| Surface | 2.18.0 | olai |
 | --- | --- | --- |
-| steering reply | as above; `injected` is the only answer that took the message | `leg.ts` counts only `injected` |
-| MCP startup report | id is `mcp_startup.<encoded server>.<uuid>` (since 2.0.0); title unchanged | `serversInUpdate` reads the name from the title and checks the id |
-| MCP call title | `server: tool` for an AIR client (2.0.0 tool call contract) | fake and feature use the real title |
-| modes | `read-only` (now a read-only sandbox), `workspace-write` (new), `agent`, `agent-full-access`; a loaded session restores its saved permissions until a mode is set | unchanged: olai sets `agent-full-access` on every open |
-| read, search, list output | sent once as `rawOutput`, not as `terminal_output` chunks, to a client declaring only `terminal_output` | drawn in the call's details; shell commands still stream |
-| fast mode | a **Speed** select (off, fast, ultrafast) instead of a switch | drawn as a choice list |
-| auth methods, `_auth/status_update`, `_meta.steering.supported`, `CODEX_PATH`, `CODEX_CONFIG`, AIR activity updates, `model` config option | unchanged | unchanged |
+| a finished command whose streamed output fell short | when part had streamed, the completion now carries the whole output again as a text `content` block beside `terminal_exit` ([PR #830](https://github.com/agentclientprotocol/codex-acp/pull/830)); 2.16.0 sent only `terminal_exit` then, and lost the rest. When nothing streamed, both send the whole output as one `terminal_output` chunk | when nothing streamed, the output shows once, then the exit status; when part had streamed, the terminal keeps that part and the whole output is drawn under it, so that part shows twice |
+| token usage | `token_usage` per model call only to a client that advertises `tokenUsage`; `usage_update` unchanged | advertises none; reads `usage_update` |
+| modes | `AgentMode.all()` adds a fifth mode only under `CODEX_ACP_EXTERNAL_SANDBOX=true` | sets nothing there; sets `agent-full-access` on every open |
+| oldest Codex | `minimumCodexVersion: "0.166.0"` in `package.json` (2.17.0) | downloads 0.180.0 |
+| Codex sleep items | reported as tool calls (2.17.0) | drawn as ordinary tool calls |
+| steering reply, MCP startup report, MCP call title, read/search/list output, Speed select, auth methods, `_auth/status_update`, `_meta.steering.supported`, `CODEX_PATH`, `CODEX_CONFIG`, AIR activity updates, `model` config option | unchanged | unchanged |

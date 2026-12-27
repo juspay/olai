@@ -3,10 +3,11 @@
  * the frames a unit test asserts against and the frames a scenario actually
  * drives are the same frames.
  *
- * Every shape here was captured against **opencode 2.2.7**. The whole of the
- * MCP story on that wire is CODE MODE: a tool olai handed over never arrives
- * as a tool call of its own, only as a line of JavaScript inside one
- * `execute`, with the agent's account of what ran in the completion's
+ * Every shape here was captured against **opencode 2.2.7** and read again from
+ * source at `v2.6.7` (`packages/core/src/codemode/tool.ts`, not recorded). The
+ * whole of the MCP story on that wire is CODE MODE: a tool olai handed over
+ * never arrives as a tool call of its own, only as a line of JavaScript inside
+ * one `execute`, with the agent's account of what ran in the completion's
  * `rawOutput.metadata.toolCalls` and the script's value as a content block.
  */
 import type { ToolCall, ToolCallContent } from "@agentclientprotocol/sdk"
@@ -44,7 +45,8 @@ export const announced = (code: string | null): Partial<ToolCall> => ({
  *
  * `toolCalls` is the agent's own record of what the script ran — `<server>.<tool>`,
  * dotted — and `error` is set for a run in which anything threw or was refused.
- * There is no `structuredContent` and no `output` anywhere on this wire.
+ * There is no `structuredContent` and no `output` anywhere on this wire, and no
+ * `truncated`: Code Mode's metadata is `{ toolCalls, error?, files? }`.
  */
 export const ran = (
   calls: ReadonlyArray<{ tool: string; status?: "completed" | "error"; input?: unknown }>,
@@ -58,7 +60,6 @@ export const ran = (
         ...(one.input === undefined ? {} : { input: one.input }),
       })),
       ...(calls.some((one) => one.status === "error") ? { error: true } : {}),
-      truncated: false,
     },
   },
   content: [{
@@ -66,6 +67,27 @@ export const ran = (
     content: {
       type: "text",
       text: typeof returned === "string" ? returned : JSON.stringify(returned, null, 2),
+    },
+  }],
+})
+
+/**
+ * How a `subagent` call COMPLETES: AT ONCE, while the child it started goes on
+ * working. A subagent always runs in the background
+ * (`packages/core/src/tool/plugin/subagent.ts`: the `background` input is gone
+ * and `Output.status` is the literal `"running"`), so the completion names the
+ * child session and says it is running; the child's
+ * report reaches the main agent later, as a message no client is sent. The
+ * text is the first two of the tool's own sentences.
+ */
+export const spawnedInBackground = (child: string): { rawOutput: unknown; content: ToolCallContent[] } => ({
+  rawOutput: { metadata: { sessionID: child, status: "running" } },
+  content: [{
+    type: "content",
+    content: {
+      type: "text",
+      text: `The subagent is working in the background (sessionID: ${child}). You will receive a `
+        + `<background-result kind="subagent"> message when it goes idle, and again after each later round of work.`,
     },
   }],
 })

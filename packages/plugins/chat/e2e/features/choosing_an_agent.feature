@@ -1,4 +1,8 @@
 Feature: Choosing a node agent's engine
+  Each agent here is its stand-in, which speaks as the version olai
+  downloads. The stand-in's header names that version and how it was read;
+  a scenario's comment says what a person sees.
+
   Background:
     Given I open the outline "house.olai"
     And I show the done nodes
@@ -144,6 +148,8 @@ Feature: Choosing a node agent's engine
     # one calls a server olai never handed over.
     And I ask the agent "foreign"
     Then the chat shows a question
+    # A request with patterns to save offers to remember the answer.
+    And the question offers "always"
 
   @opencode @scratch:chat
   Scenario: A script olai cannot read in full reaches a person even when every tool in it is ours
@@ -168,6 +174,9 @@ Feature: Choosing a node agent's engine
     # asked about.
     And I ask the agent "nameless"
     Then the chat shows a question
+    # ... and a request about no tool has nothing to save, so opencode offers
+    # no "Always allow".
+    And the question offers "once" but not "always"
 
   @opencode @scratch:chat
   Scenario: The composer offers the interruption and promises no queue
@@ -338,18 +347,17 @@ Feature: Choosing a node agent's engine
   Scenario: A turn that failed after a usage frame is a message that did not land
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
-    # THE PROVIDER FAILURE, as opencode 2.2.7 really sends it: one usage frame
-    # and then a JSON-RPC error carrying the provider's own words. A usage
-    # report is not something a person can SEE, so the turn produced nothing —
-    # the words did not land, and the row has to say so and offer them again.
-    # The old single count read that frame as the agent having worked on the
-    # message and left it looking sent.
+    # A PROVIDER OUT OF QUOTA, as opencode sends it: one usage frame and then
+    # a JSON-RPC error `-32003` carrying the provider's own words. A usage
+    # report is not something a person can SEE, so the turn produced nothing
+    # — the words did not land, and the row has to say so and offer them
+    # again.
     And I ask the agent "quota"
     Then the chat shows my message "quota" as "refused"
     And the strip under my message "quota" reads "Not sent"
     # ... and it is the REFUSAL a person is told about, not a silence: the agent
     # answered, in its own words.
-    And the chat eventually shows "Insufficient balance"
+    And the chat eventually shows "Weekly limit reached"
 
   @opencode @scratch:chat
   Scenario: While a turn runs, the panel says so where a person is looking
@@ -486,66 +494,100 @@ Feature: Choosing a node agent's engine
   Scenario: A turn with pi, from the box to the answer — and the banner left out
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # pi-acp 0.0.33 opens a session by DOUBLING its editor-targeted startup
-    # banner as an ordinary agent chunk (the `session/new` answer's
+    # pi-acp opens a session by DOUBLING its editor-targeted startup banner as
+    # an ordinary agent chunk (the `session/new` answer's
     # `_meta.piAcp.startupInfo` carries the exact string). Olai drops the
     # double, matched on the answer's own text: a transcript is a
     # conversation, this is not one, and the banner is also the one chunk
-    # that could make a genuinely silent first turn look said.
+    # that could make a silent first turn look said. The banner names the
+    # stand-in pi's invented version, when the stub answers one, and always
+    # carries an invented context line, so the drop is held on both.
     Then the header names the agent "pi"
     And the header draws that agent's own mark
     When I ask the agent "hello"
     Then the chat eventually shows "pi says: hello"
-    And the chat does not yet show "pi v0.84.2"
+    And the chat does not yet show "pi v0.0.0-fake"
+    And the chat does not yet show "/served/AGENTS.md"
     And the page has not reloaded
 
   @pi @scratch:chat
-  Scenario: A silent turn behind the banner is still named
+  Scenario: A turn pi failed shows pi's words, and the message is marked not sent
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # The failure the banner-drop has to NOT make: pi-acp maps a model error
-    # to a plain `end_turn` and sends nothing — no prose, no tool, not even
-    # usage — so olai's silence arm is the whole of what a person gets. The
-    # banner chunk, drawn as speech, would have counted as something said and
-    # the arm would never fire on a conversation's FIRST turn, which is when
-    # an unconfigured provider fails.
+    # pi answers a model error as a JSON-RPC error carrying the provider's own
+    # words, which the row shows under a message marked not sent.
+    And I ask the agent "fail"
+    Then the chat shows my message "fail" as "refused"
+    And the strip under my message "fail" reads "Not sent"
+    And the chat eventually shows "out of credit"
+    And the chat does not yet show "pi v0.0.0-fake"
+    And the chat does not yet show "/served/AGENTS.md"
+
+  @pi @scratch:chat
+  Scenario: A turn pi ends having said nothing is still named behind the banner
+    When I open the "pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # A model can still finish with an empty answer, which pi-acp ends
+    # `end_turn` with only a usage report. The banner chunk, drawn as speech,
+    # would have counted as something said and the silence notice would never
+    # fire on a conversation's FIRST turn.
     And I ask the agent "silent"
     Then the chat eventually shows "ended the turn without saying anything"
-    And the chat does not yet show "pi v0.84.2"
+    And the chat does not yet show "pi v0.0.0-fake"
+    And the chat does not yet show "/served/AGENTS.md"
     And the agent is idle
+
+  @pi @scratch:chat
+  Scenario: After a turn, the agent line shows how much context pi holds
+    When I open the "pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # pi reports the context after each turn; the stand-in's numbers are
+    # invented.
+    When I ask the agent "hello"
+    Then the agent is idle
+    And the panel header says the context is "12k/200k"
 
   @pi @scratch:chat
   Scenario: pi works a tool olai handed its conversation
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # THE PIN'S BRIDGE, answered: pi-acp (0.0.33) stores the session's
-    # handed mcpServers and wires them nowhere — the pin patches its
-    # `session/new` spawn into `-e <bridge>` + the servers in the process
-    # env (packages/plugins/pi/acp/patches/README.md's pi-mcp-servers section), and the bridge
-    # registers them on pi's own extension API under the SAME names this
-    # surface already reads. The scenario mirrors the wire the patch mints:
-    # an `olai_outlines_read:0` call — pending, in_progress, completed, with
-    # the tool's answer riding its card. The round trip that is protocol-
-    # true lives down in packages/plugins/pi/acp/mcp-bridge/roundtrip.test.js, one SDK pair
-    # away from the real servers.
+    # THE PIN'S BRIDGE, answered: pi-acp stores the session's handed
+    # mcpServers and wires them nowhere — the pin patches its `session/new`
+    # spawn into `-e <bridge>` + the servers in the process env
+    # (packages/plugins/pi/acp/patches/README.md's pi-mcp-servers section),
+    # and the bridge registers them on pi's own extension API under the SAME
+    # names this surface already reads. The scenario mirrors the wire pi-acp
+    # sends for such a call: an invented opaque id, the tool's name
+    # `olai_outlines_read` as the title, and the tool's answer riding its
+    # card. The round trip that is protocol-true lives down in
+    # packages/plugins/pi/acp/mcp-bridge/roundtrip.test.js, one SDK pair away
+    # from the real servers.
     And I ask the agent "mcp read title install"
     Then the chat shows a completed tool call
     And the chat eventually shows "install the cabinets"
 
   @pi @scratch:chat
-  Scenario: A message sent mid-turn to pi queues, with no interruption to offer
+  Scenario: A tool of olai's that failed is drawn failed
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # The one YES pi-acp earns not by advertisement but by the wire (the
-    # spike): a prompt sent while a turn runs is held in the adapter's own
-    # queue and answered in order. There is no steering extension —
-    # `_session/steering` is -32601, and `/steering` in this adapter is a
-    # slash command about pi's own delivery mode — so the gesture the claude
-    # agent has is simply not drawn.
+    # The bridge hands pi an MCP error as a failure (`isError`), and pi-acp
+    # ends that call `failed`.
+    And I ask the agent "mcp fail"
+    Then the chat shows 1 failed tool calls
+    And the chat shows a tool call named "Mark done"
+
+  @pi @scratch:chat
+  Scenario: A message sent mid-turn to pi is queued and answered in order, and Interrupt is offered
+    When I open the "pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # A prompt sent while a turn runs is held in the adapter's own queue and
+    # answered in order — the leg's word, since nothing advertises it — and
+    # pi-acp advertises steering, so the interruption is drawn too. A plain
+    # send queues.
     And I ask the agent "slow"
     Then the chat shows a running tool call
     And the composer says a message would queue
-    And the composer offers no interruption
+    And the composer offers an interruption
     When I type "hello" into the chat
     And I send the chat message
     Then the chat shows my message "hello"
@@ -672,6 +714,8 @@ Feature: Choosing a node agent's engine
     # would draw all of it in one column under the main agent, with nobody's
     # work attributable to anybody — which is what this engine did before, and
     # what it would silently go back to if olai stopped asking for the channel.
+    # The children work after the reply that sent them ended, and the main
+    # agent's report arrives after them, outside any prompt.
     When I ask the agent "agents"
     Then the chat eventually shows "both subagents reported"
     And the agent is idle
@@ -715,21 +759,18 @@ Feature: Choosing a node agent's engine
   Scenario: A subagent that ends badly says so, in the word the agent used
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
-    # opencode closes a child with one of four words and the channel has
-    # three: an `interrupted` child is one somebody stopped, not one that
-    # worked. A lane that closed `completed` for all of them would be the
+    # opencode closes a child with one of three words (`completed`, `failed`,
+    # `interrupted`): an `interrupted` child is one somebody stopped, not one
+    # that worked. A lane that closed `completed` for all of them would be the
     # panel saying an agent that died came back.
     When I ask the agent "agent-fails"
     Then the chat eventually shows "both subagents ended badly"
     And the agent is idle
-    # The spawning rows end with the agent's own failure on them: on this wire
-    # a child that did not finish takes its `subagent` call down with it
-    # (`status: failed`, with the session it was about named in the error).
-    # FOUR rows end failed, and the count is the claim: each child's own card
-    # closes `failed` (the channel has three words where opencode has four, so
-    # an `interrupted` child is not a completed one), and each takes its
-    # spawning call down with it.
-    And the chat shows 4 failed tool calls
+    # TWO rows end failed, and the count is the claim: each child's own card
+    # closes `failed` (an `interrupted` child is not a completed one). The
+    # spawning calls do not: a `subagent` call completes at once, naming the
+    # child as running, and stays completed however the child ends.
+    And the chat shows 2 failed tool calls
 
   @opencode @scratch:chat
   Scenario: A child of a child stays inside its own parent's work
@@ -777,20 +818,22 @@ Feature: Choosing a node agent's engine
     And the node agent's fold is ready
     # A fan-out is the state a person is likeliest to press stop in, and the
     # one where a panel can be left saying an agent is still working after
-    # everything has stopped. Both the strip and the panel have to settle.
+    # everything has stopped. The main agent keeps working while its subagent
+    # is out, and the panel has to settle when the turn is cancelled.
     When I ask the agent "agents-slow"
     Then the agent is working
-    # TWO entries for ONE subagent, and the count is the honest record of a
-    # cost this wire imposes: the `subagent` call is the main agent's own row
-    # and the child session is a row of its own, and nothing joins them until
-    # the child is over (`rawOutput.metadata.sessionID` arrives on the
-    # terminal frame alone — `packages/plugins/opencode/docs.md`). Both are
-    # live, so both are on the strip.
-    And the strip lists 2 agents still out
+    # ONE entry for ONE subagent: the `subagent` call completes at once,
+    # naming the child, so only the child's own card is still out.
+    And the strip lists 1 agents still out
     When I cancel the turn
-    Then the agent is idle
+    Then the chat says the turn was cancelled
+    And the chat says it once
+    And the agent is idle
+    # A cancel interrupts the main session alone, so the subagent works on
+    # until it ends, and then the main agent is woken and reports.
+    When the agent is released
+    Then the chat eventually shows "the watcher reported after the cancel"
     And the strip lists no agent still out
-    And the chat says the turn was cancelled
 
   @opencode @scratch:chat
   Scenario: A steer that lost the race is sent again, and heard once
@@ -810,18 +853,109 @@ Feature: Choosing a node agent's engine
     And the agent is idle
     And the chat shows no refusal
 
+  @opencode @scratch:chat
+  Scenario: The main agent's report on a subagent arrives after its reply ended
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    # opencode runs every subagent in the background: the reply that sent one
+    # out ends while it works, and when it goes idle the main agent speaks
+    # again with no message of yours to answer. Those words belong in the
+    # conversation.
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    And the chat does not yet show "the watcher reported"
+    When the agent is released
+    Then the chat eventually shows "the watcher reported: the kitchen is quiet"
+
+  @opencode @scratch:chat
+  Scenario: While a subagent is out after the reply ended, the agent line says the agent is free
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    # No message of yours is being answered, so the agent line says what it
+    # says between turns, and the box takes your next message.
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    And the panel does not say it is busy
+    And the chat input takes typing
+
+  @opencode @scratch:chat
+  Scenario: A message sent while a subagent is out after the reply ended is answered, and the report still comes
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    # Nothing is running, so this is an ordinary message, not one steered into
+    # a turn: it is answered once and refused nowhere.
+    When I ask the agent "hello"
+    Then the agent has answered "opencode says: hello" exactly once
+    And the chat shows no refusal
+    When the agent is released
+    Then the chat eventually shows "the watcher reported: the kitchen is quiet"
+
+  # kolu: @kolu/acp-harness strands a still-running call when its turn ends, and
+  # a subagent's card is one, so it reads ended and leaves the strip (PR #827).
+  # The @skip comes off in the change that moves olai's kolu pin past the fix.
+  @opencode @scratch:chat @skip
+  Scenario: A subagent still out after the reply ended stays out until it ends
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    And the strip lists 1 agents still out
+    And the chat does not yet show "never reported back"
+    When the agent is released
+    Then the chat eventually shows "the watcher reported"
+    And the strip lists no agent still out
+
+  # kolu and opencode: no frame on opencode's wire says a background turn began
+  # or ended, so the late report has no turn to close it and stays streaming
+  # (PR #827). The @skip comes off in the change that moves olai's kolu pin
+  # past the fix, whether kolu decides alone or reads a new opencode frame.
+  @opencode @scratch:chat @skip
+  Scenario: The main agent's late report is a reply of its own, finished once the agent is idle
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    When the agent is released
+    Then the agent has answered "the watcher reported: the kitchen is quiet" exactly once
+    And the agent's answer "the watcher reported" is drawn apart from "a subagent is out"
+    And the agent is idle
+    And the chat is not streaming
+
+  # kolu: the same stranding at a cancel; the subagent works on (PR #827).
+  # The @skip comes off in the change that moves olai's kolu pin past the fix.
+  @opencode @scratch:chat @skip
+  Scenario: After a cancel, the strip keeps a subagent that is still working
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-slow"
+    Then the strip lists 1 agents still out
+    When I cancel the turn
+    Then the agent is idle
+    And the strip lists 1 agents still out
+    When the agent is released
+    Then the chat eventually shows "the watcher reported after the cancel"
+    And the strip lists no agent still out
+
   @opencode @agent-stored @scratch:chat
   Scenario: A reopened conversation keeps the spawning row and no lane
     Given node "kitchen" in "house.olai" is tied to the stored "opencode" conversation "an opencode conversation"
     When I press the agent "kitchen"
     And the node agent's fold is ready
     # WHAT A REPLAY CARRIES, captured rather than assumed: `session/load`
-    # replays the `subagent` call and its report and NOTHING on the
-    # child-session channel, so a conversation that had a fan-out comes back
-    # with the record of the delegation and no lane. That is honest — the
-    # child's own calls are not in the stored conversation at all — and it is
-    # better said here than discovered by somebody pressing a door onto
-    # nothing.
+    # replays the `subagent` call and NOTHING on the child-session channel, so
+    # a conversation that had a fan-out comes back with the record of the
+    # delegation and no lane. That is honest — the child's own calls are not
+    # in the stored conversation at all — and it is better said here than
+    # discovered by somebody pressing a door onto nothing. The call replays as
+    # it completed, at once, and the child's report is a message no client is
+    # sent, so it is not replayed either.
     Then the chat eventually shows "opencode remembers this conversation"
     And the chat shows a tool call named "subagent"
     And the call that spawned it offers no door yet
@@ -837,7 +971,7 @@ Feature: Choosing a node agent's engine
     When I press the node "order" in the write
     Then the node "order" is focused
     When I unfold the tool call
-    Then the tool call is called "olai: outlines_done" underneath
+    Then the tool call is called "olai_outlines_done" underneath
     And the tool call's reply is shown once
 
   @pi @scratch:chat

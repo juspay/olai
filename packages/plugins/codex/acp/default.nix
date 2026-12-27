@@ -11,7 +11,7 @@
 { lib, stdenv, buildNpmPackage, fetchFromGitHub, makeWrapper, nodejs }:
 
 let
-  adapterVersion = "2.16.0";
+  adapterVersion = "2.18.0";
   # The native package npm installs for each host, named in npm's platform
   # vocabulary: the one deleted below. An unsupported host fails at
   # evaluation rather than falling into another platform's branch.
@@ -31,9 +31,9 @@ buildNpmPackage {
     owner = "agentclientprotocol";
     repo = "codex-acp";
     rev = "v${adapterVersion}";
-    hash = "sha256-cOgsCHgUnJqVRF+5oGwS/OXMaUd3qkcSoPPmZnohPAI=";
+    hash = "sha256-RUTa9HQN/RbbyXUPglpIP+q7oWJFfQ3QltkC5G0ijrg=";
   };
-  npmDepsHash = "sha256-X/GsVNJuaasyvit9rzEXDFjvMPXYjZumARPWLDdmiVA=";
+  npmDepsHash = "sha256-NLokPSwkfIlYUYeKsS7ysEHb7N6aQhhRdpMu+fZScc4=";
 
   doCheck = true;
   checkPhase = ''
