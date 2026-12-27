@@ -1,6 +1,6 @@
 # The browser tests
 
-olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 3,028 entries in 374 feature files.
+olai's browser suite starts a real server and a real Chromium and drives them through Cucumber features, covering 3,132 entries in 388 feature files.
 
 ## Run the suite
 
@@ -33,7 +33,7 @@ Each scenario is served one of the directories of test files under `packages/tes
 
 ## What the suite covers
 
-Cucumber runs those 3,028 entries as about 3,200 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
+Cucumber runs those 3,132 entries as about 3,300 cases.[^count] What each group of features proves, which unit tests the browser tests repeat, what a run costs, and what nothing tests at all are in the closed blocks at the foot of this page.
 
 [^e2e]: `just e2e` and `just e2e-shipped` are jobs `just check` runs. The suite picks how many workers to run from the machine: the number of cores minus one, up to four, and from twenty cores up, one worker per four cores, up to eight.
 
@@ -138,6 +138,7 @@ One row per group of feature files.
 | The shell, on a desk and on a phone | 68 | The header, the health dot, the bar at the bottom of a phone screen, keyboard chords, reduced motion, and an entry point that fails to load. |
 | Staying live | 24 | Going offline and reconnecting, writes from outside, a half-open socket, drafts that survive an outage, and what the server's log says about each way a connection drops. |
 | Link previews | 45 | The hover card for a node, a document and a conversation link, a hover that wakes no sleeping chat, and the kinds that offer none. |
+| Dictation | 30 | The microphone in the chat box and at an outline page's corner, phrases typed at the caret and into the next row, where the audio goes, every refusal, the key, and one microphone per tab. |
 | The Now page | 78 | The front page before an agent is picked, what its agent is handed, recorded widgets, the timer, a failed update, its chat that changes in your own turn, and a plugin with two lists. |
 
 </details>
@@ -195,6 +196,7 @@ The suite passing is necessary, and it does not show that something nothing test
 - Two machines sharing one directory invalidating each other's session references.
 - A conversation whose node agent is evicted between a line being heard and the tab acknowledging it.
 - Live model output: every scenario drives a scripted agent.
+- A real microphone and the browser's own speech recognition: its permission prompt, how well it hears, Chrome's speech-pack download, and Safari and Firefox. A scenario that dictates drives a scripted recogniser, and every other scenario runs in a browser with none.
 - A live `claude auth login` or Codex device-code sign-in, and the sign-in card's colours and phone layout.
 - A real `omp` or `agy` process: everything the tests know about how either talks comes from its stand-in.
 - The memory-tidying pass, run against a real agent.

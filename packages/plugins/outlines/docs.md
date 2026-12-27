@@ -116,6 +116,7 @@ A read never walks into a mirror, because a mirror is a second view of a row tha
 | `outline.page.head`, `outline.page.foot` | something drawn above and below a page's rows |
 | `outline.row.chip`, `outline.row.pane`, `outline.row.block` | how one kind of property is drawn, keyed by kind |
 | `outline.row.placement` | whether a kind of property is drawn among the rows |
+| `outline.typing` | one component per plugin, drawn once at the bottom-right corner of a page, handed a way to type at the caret of the row being typed in and whether one is. [Dictation](dictation.md) draws its microphone there |
 | `outlines.title` | one plugin only, which draws a row's title |
 | `outlines.dated-row` | one plugin only, which draws a row that has a date |
 | `outlines.page-view` | one plugin only, which wraps a page's body |

@@ -63,14 +63,14 @@ A plugin that goes away takes its own state and leaves unrelated work standing.
 
 | Owner | Slots |
 | --- | --- |
-| Outlines | `outline.row.chip`, `.pane`, `.block`, `.placement`, `.aside`, `.fold`, `.action`, `outline.crumb.aside`, `outline.page.head`, `.foot` |
+| Outlines | `outline.row.chip`, `.pane`, `.block`, `.placement`, `.aside`, `.fold`, `.action`, `outline.crumb.aside`, `outline.page.head`, `.foot`, `outline.typing` |
 | Outlines | `outlines.dated-row`, `outlines.page-view`, `outlines.title`, `outlines.property-route` |
 | Navigation | `app.route`, `app.keys`, `app.palette` |
 | Navigation | `navigation.content`, `navigation.front-page`, `navigation.pages`, `navigation.palette-adapters`, `navigation.link-previews` |
 | Layout | `app.header`, `app.banner`, `app.viewer`, `app.mount` |
 | Layout | `layout.sidebar`, `layout.strip`, `layout.tools`, `layout.thumbs`, `layout.overlays`, `layout.content-status` |
 | Sidebar | `sidebar.entry`, `sidebar.section`, `sidebar.regions`, `sidebar.rail` |
-| Chat | `conversation.wake`, `delivery.mark`, `tool.reply` |
+| Chat | `conversation.wake`, `delivery.mark`, `tool.reply`, `conversation.typing` |
 | Markdown | `markdown.body`, `markdown.properties`, `markdown.note-line` |
 | Files | `files.types`, `files.kinds`, and the `files.state` service |
 | Preferences | `preferences.sections` |
@@ -167,6 +167,19 @@ A contribution is one component, drawn as a single line at the top of a note's p
 - The chat plugin fills it with how that note's chat stands and **Open beside ›**, or with a box that starts a chat where there is none.
 - The contribution lives for the life of its own activation, so a plugin that leaves takes the line with it and the page is whole.
 - No other page has one. An outline, a day, the Trash and the page of a kind olai only shows draw nothing here.
+
+### `conversation.typing` and `outline.typing`
+
+Each takes one component per plugin: a control that types at a caret, handed `{ insert, held, hold? }`. Dictation's microphone is one ([dictation.md](../plugins/dictation.md)).
+
+| Slot | Drawn | `hold` |
+| --- | --- | --- |
+| `conversation.typing` | in the chat box's row of controls, beside the attach button | present: it puts the caret in the box |
+| `outline.typing` | once per editable outline page, at the bottom-right corner of its pane | absent, so a control there draws itself only while `held()` |
+
+- `insert` takes text, or a function of the text before the caret that answers it, and types it at the caret the way the field's own typing does.
+- `held` reads whether the field holds the caret: the chat box's focus, or whether a row of that page is open for typing.
+- In an outline, `insert` waits behind the keys already pressed, and text for a row whose box is not drawn yet waits for that box.
 
 ### `navigation.front-page`
 

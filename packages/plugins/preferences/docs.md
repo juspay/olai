@@ -9,7 +9,7 @@ Preferences is the one panel where you change how olai is set up.[^open] Each li
 | **Appearance** | **Theme**, **Font** and **Size**, from [theme.md](theme.md) |
 | **Outlines** | **Row density** (**Compact**, **Cozy**, **Open**) and **Show finished**, from [outlines.md](outlines.md) |
 | **Notifications** | **Alerts** and **Sound** from [alerts.md](alerts.md), **Reminders** from [journal.md](journal.md) |
-| a plugin's own name | the settings that plugin asks to have shown here, drawn by [plugin-inspector.md](plugin-inspector.md) |
+| a plugin's own name | its own lines, such as **Dictation** ([dictation.md](dictation.md)), or the settings it asks to have shown here ([plugin-inspector.md](plugin-inspector.md)) |
 
 The **Show finished** setting says what every page does until the finished box on that page says otherwise. A control you cannot change is drawn dimmed rather than taken away, which is what happens to **Sound** and **Reminders** while **Alerts** is off.[^line]
 

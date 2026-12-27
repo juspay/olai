@@ -107,6 +107,8 @@ Set `on: no` on the `chat` node in `_olai/Settings.olai`, or use its switch in t
 
 Where a pane already holds a conversation, the fold under its row, that row's page and the Now page's card take you to it.
 
+Another plugin can type into the box you type in, at its caret, from beside **+**, as [dictation](dictation.md) does with a microphone.
+
 On a phone the chat page fills the screen; [the chat on a phone](../chat-on-a-phone.md) says what it draws there and how to leave it.
 
 An agent that is working or starting shows a dot that pulses, with a ring around it, so a computer set to reduce motion still shows what the agent is doing. On a screen that forces its own colours, these marks are drawn in your colours rather than olai's ([theme](theme.md)). The words beside them say the same thing either way.
