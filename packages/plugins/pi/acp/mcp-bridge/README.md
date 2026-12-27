@@ -34,7 +34,7 @@ Bump the `pi-acp` line in `acp/shim/package.json`. Then:
    re-baseline.
 3. Set `npmDepsHash` to `lib.fakeHash` in `default.nix` beside this plugin
    (the `npm-adapter.nix` call), build, paste the hash it prints.
-4. Re-verify the four anchors the patch notes (the spawn args, both spawn call sites, mcpCapabilities) and the tests.
+4. Re-verify the five anchors the patch notes (the spawn args, the spawn's `env`, both spawn call sites, mcpCapabilities) and the tests. `regenerate.sh` refuses a rebuild missing any of the five markers.
 
 **`-F0` at the build is the guarantee**: it fails loudly on the moved anchor instead of glue-pasting it somewhere nearby.
 

@@ -32,13 +32,16 @@
  *     protocol-true half is `packages/plugins/pi/acp/mcp-bridge/roundtrip.test.js`.
  *   - **it steers** (0.0.36): `initialize` answers
  *     `_meta.steering.supported: true`; `_session/steering` answers
- *     `injected` while a turn runs — the turn then says the steered words —
- *     and, under the opt-in olai sends, `promptRequired` when idle.
+ *     `injected` while a turn runs and, under the opt-in olai sends,
+ *     `promptRequired` when idle. The source shows only that injected words
+ *     go into the running run (`proc.steer`); that this turn then SAYS them
+ *     is the stand-in's staging, so a scenario can see they arrived.
  *     `fail steering` and `slow steering` arm the two other answers.
  *   - **a mid-turn `session/prompt` is held, announced, and answered in
  *     order** — for real, one at a time: "Queued message (position 1).", a
- *     `session_info_update` carrying `_meta.piAcp.{queueDepth, running}`, and
- *     the request answered when its turn comes.
+ *     `session_info_update` carrying `_meta.piAcp.{queueDepth, running}`,
+ *     "Starting queued message. (n remaining)" when its turn comes
+ *     (`session.ts`'s `startNextQueuedTurn`), and the request answered then.
  *   - **a failed turn is a JSON-RPC error with pi's words** (0.0.36's
  *     `toPromptError`), and a `usage_update` follows every turn, `session/new`
  *     and `session/load`.
@@ -576,12 +579,14 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       }
       queue = queue
         .then(async () => {
-          if (waiting > 0) waiting -= 1;
+          const queued = waiting > 0;
+          if (queued) waiting -= 1;
           if (cancelled) {
             info(false, waiting);
             respond(id, { stopReason: "cancelled" });
             return;
           }
+          if (queued) say(`Starting queued message. (${waiting} remaining)`);
           const mine: Turn = { cancelled: false, steered: [], stopped: Promise.withResolvers<void>() };
           current = mine;
           try {
@@ -594,7 +599,10 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           } finally {
             mine.stopped.resolve();
             current = null;
-            info(false, waiting);
+            // With nothing waiting the queue says it is empty; otherwise the
+            // next turn's "Starting queued message" is what follows
+            // (`startNextQueuedTurn`).
+            if (waiting === 0) info(false, 0);
           }
         });
       return;
@@ -603,6 +611,11 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
     case "session/cancel":
       cancelled = true;
       if (current !== null) current.cancelled = true;
+      // A cancel clears what waits, and says so (`session.ts`'s `cancel`).
+      if (waiting > 0) {
+        say("Cleared queued prompts.");
+        info(current !== null, 0);
+      }
       void queue.then(() => {
         cancelled = false;
       });

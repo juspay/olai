@@ -53,7 +53,7 @@ You sign in and configure pi by running it in a terminal on the server.[^login] 
 
 [^memory]: pi's memory across conversations comes from packages it loads from its own configuration, and olai installs none. The rows under the node the chat hangs from are the conversation's only memory.
 
-[^login]: Signing in is done in pi itself: run the `pi` copy olai runs in a terminal on the server, and sign in or set its keys there. `/login` shows **Launch pi in the terminal**, the adapter's one method, `pi-acp --terminal-login`. The panel runs it without a terminal, which is not tried here. A `pi` that is not signed in refuses to open a conversation with `-32000 "Authentication required"`, shown as a refused conversation you can open again.
+[^login]: Signing in is done in pi itself, in a terminal on the server. The copy olai runs is the path in `OLAI_PI` when set, or else agent-distro's, at `~/.local/state/olai/agent-distro/roots/held/pi/bin/pi` (under `$XDG_STATE_HOME/olai` when that is set). olai shows its version, not its path. `/login` shows **Launch pi in the terminal**, the adapter's `pi-acp --terminal-login`, which the panel runs without a terminal, untried here. A `pi` not signed in refuses a conversation with `-32000 "Authentication required"`.
 
 [^missing]: An agent that cannot be started is not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. Switch the plugin off and on to look again; an environment change needs a restart.
 
