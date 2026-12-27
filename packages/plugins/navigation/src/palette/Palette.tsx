@@ -1063,7 +1063,9 @@ export function Palette(props: {
         // and a `close` fired on the way out is news about the OLD element.
         // Answering it would shut a palette the reader still has open, which
         // is the one thing a rebuild is supposed to survive.
-        if (modal !== undefined && !modal.isConnected) return
+        // A run chosen in that palette goes with it: a microphone, or anything
+        // else about the caret, never starts from an old intent.
+        if (modal !== undefined && !modal.isConnected) { atCaret = undefined; return }
         close()
         // THE CARET GOES BACK HERE, from the one place that knows the panel
         // is really gone — and the sheet, if it was asked for, opens after it

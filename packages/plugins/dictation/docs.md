@@ -44,7 +44,7 @@ One sentence beside the button says why, until you start again.[^refusals]
 
 [^phrase]: A phrase gets a space before it when the text before the caret does not already end in a space or an opening bracket or quote. Nothing else is added: no capital, no full stop. Before any words, the line reads `Listening…`.
 
-[^stops]: Listening also stops when the field lets go of the caret: another control takes it, the row closes, or its page goes behind another tab. A click on empty space, the window going to the background, or the palette over the page leaves the caret in the chat box, so listening there carries on. Nothing is ever typed into a field you cannot see.
+[^stops]: Listening also stops when the field lets go of the caret: another control takes it, a page drawn inside this one does (an HTML file beside the chat), the row closes, or its page goes behind another tab. A click on empty space, the window going to the background, or the palette over the page leaves the caret in the chat box, so listening there carries on. Nothing is ever typed into a field you cannot see.
 
 [^rows]: A phrase finished while the row you left is still saving lands in the row `Enter` opened, never in another one. What you dictate into a row is saved as typing is, so `Cmd` + `Z` after you leave the row takes it back.
 

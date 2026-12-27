@@ -37,9 +37,9 @@ export interface Typing {
    *  that answers it. It reaches the box the way taking a completion does. */
   readonly insert: (text: string | ((before: string) => string)) => void
   /** Whether the box holds the document's caret, on a page that is shown:
-   *  another element on the page taking the focus lets go of it; the window
-   *  going to the background, a click on empty space and a modal dialog over
-   *  the page do not. */
+   *  another element on the page, or a frame drawn in it, taking the focus
+   *  lets go of it; the window going to the background, a click on empty
+   *  space and a modal dialog over the page do not. */
   readonly held: Accessor<boolean>
   /** Put the caret in the box. */
   readonly hold: () => void

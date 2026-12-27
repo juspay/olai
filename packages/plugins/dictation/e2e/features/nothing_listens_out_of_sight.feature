@@ -5,7 +5,8 @@ Feature: Nothing listens out of sight
   another tab still keeps the row being typed in, or the chat box, as it was,
   so switching tabs stops listening: no microphone is left listening where no
   button shows it, and coming back finds the field as it was and the
-  microphone idle.
+  microphone idle. The keyboard going into a page drawn inside this one, such
+  as an HTML file beside the chat, stops it too.
 
   The browser's recogniser is a scripted stand-in (`../steps/dictation_steps.ts`).
 
@@ -48,4 +49,19 @@ Feature: Nothing listens out of sight
     Then the chat input reads "buy"
     And the microphone in the chat is not pressed
     And the page has not reloaded
+    And there should be no page errors
+
+  Scenario: A click inside an HTML page beside the chat box stops listening
+    Given the vault holds "page.html" saying "<p>Measure the alcove twice.</p>"
+    And I open the address "/s/house.olai/page.html"
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I type "buy" into the chat
+    And I click the microphone in the chat
+    Then the microphone in the chat is pressed
+    When I click inside the HTML page
+    Then the recogniser was aborted
+    And the recogniser is not listening
+    And no microphone anywhere is pressed
+    And the chat input reads "buy"
     And there should be no page errors

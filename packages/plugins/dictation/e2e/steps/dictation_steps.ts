@@ -310,6 +310,14 @@ Then(new RegExp(`^the line beside the microphone ${PLACE} says "([^"]*)"$`), asy
     `the line beside the microphone ${place} to say ${JSON.stringify(text)}`);
 });
 
+/** A press inside an embedded page on the same page — the frame a `.html`
+ *  file is drawn in — which takes the keyboard into that frame's document. */
+When("I click inside the HTML page", async function (this: OlaiWorld) {
+  const frame = this.frontLane().locator(selector(PLUGIN_TESTID.hypertextPreview));
+  await frame.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.frontLane().frameLocator(selector(PLUGIN_TESTID.hypertextPreview)).locator("body").click();
+});
+
 // ── what the app asked of the recogniser ───────────────────────────────
 
 Then("the recogniser was started {int} time(s)", async function (this: OlaiWorld, count: number) {

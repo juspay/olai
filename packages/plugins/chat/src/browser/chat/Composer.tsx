@@ -859,7 +859,8 @@ export function Composer(props: {
    *     it since. The window went to the background, empty space was clicked,
    *     or a modal dialog over the page took the keyboard (the palette, which
    *     gives it back when it closes). The caret is still the box's.
-   *   - `away`: another element on the page took the focus.
+   *   - `away`: another element on the page took the focus, or a page drawn
+   *     inside this one did (an embedded frame).
    *
    * WHETHER THE BOX HOLDS THE CARET (`held`), for a plugin typing into it from
    * beside the attach button (`conversation.typing`), is `here` or `kept` on a
@@ -962,13 +963,24 @@ export function Composer(props: {
     const left = (event: FocusEvent) => {
       if (event.target === box) setCaretAt("kept")
     }
+    // ...and THIS DOCUMENT LETTING GO OF THE KEYBOARD: to another window, which
+    // leaves the caret where it was, or into a page drawn inside this one (an
+    // HTML file's frame beside the chat), which no `focusin` here reports — the
+    // frame's own document has the focus now, and the frame element is this
+    // document's active element. That is another element taking the caret.
+    const gone = () => {
+      const at = document.activeElement
+      if (at instanceof HTMLIFrameElement || at instanceof HTMLObjectElement || at instanceof HTMLEmbedElement) setCaretAt("away")
+    }
     setCaretAt(document.activeElement === box ? "here" : "away")
     document.addEventListener("focusin", took, true)
     document.addEventListener("focusout", left, true)
+    window.addEventListener("blur", gone)
     document.addEventListener("keydown", onListKey, true)
     return () => {
       document.removeEventListener("focusin", took, true)
       document.removeEventListener("focusout", left, true)
+      window.removeEventListener("blur", gone)
       document.removeEventListener("keydown", onListKey, true)
     }
   })
