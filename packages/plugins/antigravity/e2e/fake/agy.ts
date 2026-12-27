@@ -8,10 +8,11 @@
  * **`agy` 1.6.4, one turn recorded on 2026-12-27** — an MCP tool loaded on
  * demand, which is how `agy` loads olai's tools by default:
  *
- *   - before a tool's first use in a session, two `read_file` lookups of
- *     `agy`'s own copy of the server's `instructions.md` and the tool's
- *     `<tool>.json`, announced together and completed together (`lookup`,
- *     `lookedUp`), never asked about;
+ *   - before the call, two `read_file` lookups of `agy`'s own copy of the
+ *     server's `instructions.md` and the tool's `<tool>.json`, announced
+ *     together and completed together (`lookup`, `lookedUp`), not asked about
+ *     in `auto`. The one recorded turn called one tool once, so every call
+ *     here makes them;
  *   - the call itself through the builtin `call_mcp_tool`, kind `execute`,
  *     with `{ Arguments, ServerName, ToolName }` under `rawInput` and `args`
  *     (`onDemand`), in this order: `in_progress`; `pending` with `ESCALATED`
@@ -126,9 +127,6 @@ const STORED_SESSION = "fake-agy-stored";
 let sessionId = "";
 let nextCall = 0;
 let mcp: { url: string; headers: Record<string, string>; name: string } | null = null;
-/** `<server>/<tool>` pairs whose descriptions this session has looked up:
- *  `agy` reads them before a tool's FIRST use only. */
-const lookedUpTools = new Set<string>();
 
 // ── the session's options ──────────────────────────────────────────────
 
@@ -208,13 +206,11 @@ const allowed = (answer: unknown): boolean => {
 };
 
 /**
- * The two lookups `agy` 1.6.4 makes before a tool's first use in a session:
- * its own copy of the server's instructions and of the tool's description,
- * announced together and completed together. Never asked about.
+ * The two lookups `agy` 1.6.4 made before calling a tool on demand: its own
+ * copy of the server's instructions and of the tool's description, announced
+ * together and completed together, not asked about in `auto`.
  */
 const lookUp = (server: string, tool: string): void => {
-  if (lookedUpTools.has(`${server}/${tool}`)) return;
-  lookedUpTools.add(`${server}/${tool}`);
   const reads = [
     { path: `${LOOKUP_DIR}/${server}/instructions.md`, text: "# Invented instructions\n\nAn invented line about this server." },
     { path: `${LOOKUP_DIR}/${server}/${tool}.json`, text: JSON.stringify({ name: tool, description: "An invented description." }, null, 2) },
@@ -239,24 +235,25 @@ interface Announced {
   readonly args: unknown;
 }
 
+/** The olai tool a call to `server` runs here: the stand-in knows, and the real
+ *  agent does not, that the server `session/new` handed is reached at its URL
+ *  under the tool's jointless name. A call to any other server, or to none,
+ *  reaches nothing here. */
+const reaching = (server: string | undefined, tool: string, args: Record<string, unknown>) =>
+  server !== undefined && server === mcp?.name ? { tool, args } : null;
+
 /**
- * One MCP tool call the way `agy` makes it: announce, ask, and only on an allow
- * call the tool and complete. A refusal ends the call `failed`.
- *
- * `escalated` is the on-demand call's `_meta` (1.6.4), on the `pending` update
- * and beside the request's `toolCall`; the up-front call (1.5.19) carried none.
- *
- * `reaches` is what the stand-in knows and the real agent does not: the olai
- * tool to run at the URL `session/new` carried, under its jointless name; or
- * `null` for any other server's, which nothing here may call.
+ * One MCP tool call, the part both ways share: announce, ask, and only on an
+ * allow call the tool and complete. A refusal ends the call `failed`. `meta`
+ * is what the way it was loaded puts on the `pending` update and beside the
+ * request's `toolCall`.
  */
-const toolCall = async (
+const askThenComplete = async (
   frame: Announced,
+  meta: { readonly _meta?: typeof ESCALATED },
   reaches: { tool: string; args: Record<string, unknown> } | null,
-  escalated: boolean,
 ): Promise<Record<string, unknown> | null> => {
   const toolCallId = `call_fake_${++nextCall}`;
-  const meta = escalated ? { _meta: ESCALATED } : {};
   notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "in_progress" } });
   notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "pending", ...meta } });
   const answer = await request("session/request_permission", {
@@ -293,6 +290,19 @@ const toolCall = async (
   return result;
 };
 
+/** A call ON DEMAND, as `agy` 1.6.4 was recorded making one: the lookups (for a
+ *  call that names a server to look up), then `call_mcp_tool` with
+ *  `ESCALATED` as its `_meta`. */
+const callOnDemand = (server: string | undefined, tool: string, args: Record<string, unknown>) => {
+  if (server !== undefined) lookUp(server, tool);
+  return askThenComplete(onDemand(server, tool, args), { _meta: ESCALATED }, reaching(server, tool, args));
+};
+
+/** A call UP FRONT, as `agy` 1.5.19 made one and Google's page still documents
+ *  for an eager tool: `mcp_<server>_<tool>`, no lookups, no `_meta`. */
+const callUpFront = (server: string, tool: string, args: Record<string, unknown>) =>
+  askThenComplete(upFront(server, tool, args), {}, reaching(server, tool, args));
+
 // ── turns ──────────────────────────────────────────────────────────────
 
 const turn = async (text: string): Promise<string> => {
@@ -311,21 +321,17 @@ const turn = async (text: string): Promise<string> => {
     return "end_turn";
   }
 
-  // ON DEMAND, as 1.6.4 calls olai's tools by default: the lookups on a
-  // tool's first use, then `call_mcp_tool` naming the handed server.
+  // ON DEMAND, as 1.6.4 calls olai's tools by default, naming the handed
+  // server.
   if (said.startsWith("done ")) {
     const node = said.slice("done ".length).trim();
-    const server = mcp?.name ?? "olai";
-    lookUp(server, "outlinesDone");
-    const args = { id: node };
-    const result = await toolCall(onDemand(server, "outlinesDone", args), { tool: "outlinesDone", args }, true);
+    const result = await callOnDemand(mcp?.name ?? "olai", "outlinesDone", { id: node });
     say(result === null ? `not allowed to mark ${node} done` : `marked ${node} done`);
     return "end_turn";
   }
 
   if (said === "foreign") {
-    lookUp("elsewhere", "outlinesDone");
-    const result = await toolCall(onDemand("elsewhere", "outlinesDone", { id: "kitchen" }), null, true);
+    const result = await callOnDemand("elsewhere", "outlinesDone", { id: "kitchen" });
     say(result === null ? "the other server's call was refused" : "the other server's call ran");
     return "end_turn";
   }
@@ -333,17 +339,15 @@ const turn = async (text: string): Promise<string> => {
   // NO SERVER STATED: nothing recorded such a call, and nothing here knows
   // where it would go.
   if (said === "nameless") {
-    const result = await toolCall(onDemand(undefined, "outlinesDone", { id: "kitchen" }), null, true);
+    const result = await callOnDemand(undefined, "outlinesDone", { id: "kitchen" });
     say(result === null ? "the nameless call was refused" : "the nameless call ran");
     return "end_turn";
   }
 
-  // UP FRONT, as 1.5.19 called a tool and as Google's page still documents for
-  // an eager one: the name `mcp_<server>_<tool>`, no lookups, no `_meta`.
+  // UP FRONT, olai's own tool under its jointless name.
   if (said.startsWith("eager done ")) {
     const node = said.slice("eager done ".length).trim();
-    const args = { id: node };
-    const result = await toolCall(upFront(mcp?.name ?? "olai", "outlinesDone", args), { tool: "outlinesDone", args }, false);
+    const result = await callUpFront(mcp?.name ?? "olai", "outlinesDone", { id: node });
     say(result === null ? `not allowed to mark ${node} done` : `marked ${node} done`);
     return "end_turn";
   }
@@ -353,7 +357,7 @@ const turn = async (text: string): Promise<string> => {
   // `olai_outlines`. Nothing here may call a tool of olai's.
   if (said.startsWith("eager shadow ")) {
     const node = said.slice("eager shadow ".length).trim();
-    const result = await toolCall(upFront("olai_outlines", "done", { id: node }), null, false);
+    const result = await callUpFront("olai_outlines", "done", { id: node });
     say(result === null ? `not allowed to mark ${node} done` : "the other server's call ran");
     return "end_turn";
   }
@@ -414,7 +418,6 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // NEW EVERY TIME, as a real agent's is: every chat runs a process of
       // its own, and olai remembers what it told a conversation by its id.
       sessionId = `fake-agy-session-${randomUUID()}`;
-      lookedUpTools.clear();
       // Every session opens in the ordinary mode, so `auto` is olai's doing.
       values["mode"] = "standard";
       respond(id, { sessionId, ...opening() });
@@ -431,7 +434,6 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
     case "session/load": {
       sessionId = String(params["sessionId"]);
-      lookedUpTools.clear();
       values["mode"] = "standard";
       notify("session/update", { sessionId, update: { sessionUpdate: "user_message_chunk", content: { type: "text", text: "what did we say" } } });
       say("agy remembers this conversation");
