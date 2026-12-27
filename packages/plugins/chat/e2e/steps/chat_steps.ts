@@ -2246,6 +2246,29 @@ Then(
   },
 );
 
+/** EVERY TOOL CALL'S LINE, IN ORDER, and no more of them: the step above reads
+ *  the first row only, and an agent can make calls of its own before the one a
+ *  scenario is about. `|` separates what each row's line mentions. */
+Then(
+  "the chat's tool calls mention, in order, {string}",
+  async function (this: OlaiWorld, list: string) {
+    const wanted = list.split("|");
+    const lines = this.chat(`${CHAT_TOOL} ${CHAT_TOOL_FOLD}`);
+    await this.waitUntil(
+      async () => (await lines.count()) === wanted.length,
+      `the chat to show ${wanted.length} tool calls`,
+      HYDRATION_TIMEOUT,
+    );
+    const said = (await lines.allInnerTexts()).map(oneLine);
+    wanted.forEach((words, at) => {
+      assert.ok(
+        said[at]?.includes(words),
+        `tool call ${at + 1} to mention ${JSON.stringify(words)}, and it reads ${JSON.stringify(said[at])}`,
+      );
+    });
+  },
+);
+
 Then("the chat shows a running tool call", async function (this: OlaiWorld) {
   await this.expectAttribute(this.chatSelector(CHAT_TOOL),
     "data-tool-status",
