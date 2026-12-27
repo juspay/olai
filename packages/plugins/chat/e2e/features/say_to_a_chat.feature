@@ -436,26 +436,27 @@ Feature: Saying something to a chat without opening it
     Then the agent's answer mentions "steered mid-turn: second message"
     And the agent is working
 
-  # THE PLUGIN'S WORD, where the handshake says nothing: Oh My Pi advertises
-  # neither a queue nor steering, and its plugin declares the turn ends.
+  # THE AGENT'S OWN WORD AT ITS HANDSHAKE, a second time: the Oh My Pi
+  # stand-in advertises steering and no queue, and a plain prompt mid-turn
+  # would cancel its turn, so a busy send is steered into the running turn.
   @omp
-  Scenario: A chat whose agent ends the running turn: the line says so, loudly, and the turn ends for the message
+  Scenario: A chat whose agent would cancel for a plain prompt: the line says the message goes in, and it does
     When I open the "Oh My Pi" agent on node "install"
     And the node agent's fold is ready
     And I ask the agent "slow"
     Then the chat shows a running tool call
     When I press Say on the Chats row "install"
-    Then the line above Enter means "ends"
-    And the line above Enter reads "install the cabinets is working. Oh My Pi stops what it is doing and answers this instead."
-    And the line above Enter is drawn so it cannot be missed
+    Then the line above Enter means "taken"
+    And the line above Enter reads "install the cabinets is working. Your message goes into what Oh My Pi is doing now."
+    And the line above Enter is drawn plain
     When I type "hello" into the palette
     And I press "Enter"
-    Then the chat says the turn was cancelled
-    And the chat eventually shows "omp says: hello"
+    Then the agent's answer mentions "steered mid-turn: hello"
+    And the agent is working
 
-  # NOTHING SAID, by the agent or its plugin: a Claude Code stand-in whose
-  # handshake advertises nothing. Its plugin declares nothing either, so the
-  # box makes no promise for it — the same rule the composer keeps.
+  # NOTHING SAID by the agent: a Claude Code stand-in whose handshake
+  # advertises neither a queue nor steering, so the box makes no promise for
+  # it — the same rule the composer keeps.
   Scenario: A chat whose agent said nothing about a message mid-turn: the line says so, loudly
     When the agent advertises nothing about itself
     And I open the "claude" agent on node "install"

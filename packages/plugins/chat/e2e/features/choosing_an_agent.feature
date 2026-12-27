@@ -910,29 +910,28 @@ Feature: Choosing a node agent's engine
     # tool name and then rewrites the title under the call (which is why the
     # shape of that row is "picked once"), this mapper's title for a command
     # tool is its `$ <command>` start text from the FIRST frame and it does
-    # not move (`acp-event-mapper.ts`'s `buildToolTitle`). With no `_meta`
-    # anywhere to read a name off, the row a person reads IS that first title —
-    # which is why the id's head is what a permission rule must ask about
-    # (the `nameless` scenario below): on this wire the row can say what the
-    # call did without ever saying which tool did it.
+    # not move (`acp-event-mapper.ts`'s `buildToolTitle`). The tool's name —
+    # `bash` — rides that first frame and no other, so it is remembered there
+    # for whatever asks about the call later; the row a person reads is the
+    # command, and the terminal block arrives with the call's first update.
     And I ask the agent "bash"
     Then the chat shows a tool call named "$ ls"
     And the chat shows a completed tool call
 
   @omp @scratch:chat
-  Scenario: The write through omp's own dispatch door reaches the outline
+  Scenario: The write through omp's own shell reaches the outline
     When I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
     # THE DOOR THIS WIRE HAS AND NO OTHER DOES, and the reason "asks nobody" is
     # true here in a stronger sense than on opencode: with omp's default
-    # `tools.xdev`, one of olai's tools is never announced as itself. The call is
-    # omp's own `write`, and the tool is named only inside `rawInput.path` —
-    # `xd://mcp__olai_outlines_done`. Nothing about that path decides a
-    # permission (the leg says so where it reads it: display only), and nothing
-    # needs to: `--approval-mode yolo` skips omp's ACP gate for everything but
-    # bash, edit, delete and move, none of which are olai's tools, so no
-    # `session/request_permission` is ever issued for this call at all. What the
-    # path DOES buy is the row — and the write still goes through the real ops
+    # `tools.commands`, one of olai's tools is never announced as itself. The
+    # call is omp's own `bash`, its line is `mcp__olai_outlines_done --id
+    # order`, and what it ran is said only in the records on its result. Nothing
+    # about those records decides a permission (the leg says so where it reads
+    # them: display only), and nothing needs to: `--approval-mode yolo` lets a
+    # line made only of tool commands through omp's gate, so no
+    # `session/request_permission` is issued for this call at all. What the
+    # records DO buy is the row — and the write still goes through the real ops
     # layer, which is the checkbox in front of a person moving.
     And I ask the agent "done order"
     Then the chat eventually shows "marked order done"
@@ -944,32 +943,29 @@ Feature: Choosing a node agent's engine
   Scenario: omp's olai write has its title, outline, clickable story and one reply
     When I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # WHAT THE PATH BUYS, walked as one row: because the leg recognises the
-    # `xd://mcp__olai_outlines_done` the `write` was dispatched through, this
-    # call is drawn as olai's own tool rather than as a file write — the
-    # friendly title in place of the model's intent sentence, the outline it
-    # touched, a story whose node can be pressed through, and the tool's answer
-    # read out of the nesting the `write` wrapped it in
-    # (`details.xdev.inner.rawContent`). Nothing else on this wire says the
-    # tool's name at all, so the row is the reading.
+    # WHAT THE RECORDS BUY, walked as one row: because the leg reads the one
+    # execute record the `bash` line left — `mcp__olai_outlines_done` — this
+    # call is drawn as olai's own tool rather than as a shell command — the
+    # friendly title in place of the command line, the outline it touched, a
+    # story whose node can be pressed through, and the tool's answer read out of
+    # the record's own content (`toolCommands[0].inner.rawContent`). The name
+    # arrives with the first update rather than the announcement, so the turn
+    # is let finish before the row is read.
     When I ask the agent "done order"
-    Then the chat shows a tool call named "Mark done"
+    Then the chat eventually shows "marked order done"
+    And the chat shows a tool call named "Mark done"
     And the tool call says which outline it touched
     And the chat says the write "Done"
     When I press the node "order" in the write
     Then the node "order" is focused
     When I unfold the tool call
     # ... and the reply is asserted ONCE, with no progress line under it: the
-    # inner text is parsed and drawn as the tool's own answer, and a row that
-    # also showed the wrapping `write`'s raw output would be saying the same
-    # thing twice.
-    #
-    # NOT asserted: the name the call is "called" underneath. On the other legs
-    # that name is a tool's programmatic name arriving in a `_meta`; here there
-    # is no `_meta` on any frame, and what omp puts in `title` is the intent
-    # sentence its model wrote — so a scenario pinning a string there would be
-    # pinning another engine's shape onto this wire.
+    # record's text is parsed and drawn as the tool's own answer, and a row that
+    # also showed the line's printed output would be saying the same thing
+    # twice. Underneath is what the agent called the call: the command line its
+    # first frame minted, which is what actually ran.
     And the tool call's reply is shown once
+    And the tool call is called "$ mcp__olai_outlines_done --id order" underneath
 
   @omp @scratch:chat
   Scenario: omp's olai read has a title and outline with no write story
@@ -987,26 +983,75 @@ Feature: Choosing a node agent's engine
     And the chat shows no story under the call
 
   @omp @scratch:chat
-  Scenario: A call olai recognises by its path is still a person's question here
+  Scenario: A shell line that runs two of olai's tools names both of them
+    When I open the "Oh My Pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # ONE `bash` call, TWO records — a model joins commands on a line whenever
+    # it can, so a row that could only name a line that ran exactly one would
+    # lose the friendly title for the commonest case there is. The row is
+    # composed out of both, once the line has finished, and the line itself
+    # stays underneath. The WRITE runs first, so a row that took the first
+    # record's answer off a live frame would show the write's story.
+    And I ask the agent "both order"
+    Then the chat eventually shows "ran two tools on order"
+    And node "order" is done
+    And the chat shows a tool call named "Mark done · Read a node"
+    # ... and NO outline link and NO write story: both are drawn off the
+    # REPLY, two records are two answers, and which one a row should draw is
+    # said nowhere.
+    And the chat shows no story under the call
+    And the tool call shows no outline
+    When I unfold the tool call
+    Then the tool call is called "$ mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order" underneath
+    And the chat shows no question
+
+  @omp @scratch:chat
+  Scenario: A shell line that runs one of olai's tools and then one of omp's own is the command it looks like
+    When I open the "Oh My Pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # ALL OF THEM OR NONE: the line's first update records only olai's read,
+    # and its finished result records omp's own `todo` after it. Only the
+    # finished line is read, so the row is never olai's, even for a moment —
+    # a row named after the part of a line olai recognised would hide the rest.
+    And I ask the agent "todo order"
+    Then the chat eventually shows "read order and the todo list"
+    And the tool call's title is exactly "$ mcp__olai_outlines_read --id order; todo --op view"
+    And the chat shows no story under the call
+    And the tool call shows no outline
+
+  @omp @scratch:chat
+  Scenario: A shell line that only asked one of olai's tools for help is not one of its calls
+    When I open the "Oh My Pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # `--help` printed a usage and ran nothing, and omp records it as a HELP
+    # record, not an execute. So the row is the command it looks like — no
+    # friendly title, no outline, no story — rather than an olai tool that
+    # never answered.
+    And I ask the agent "help"
+    Then the chat eventually shows "read the usage"
+    And the chat shows a tool call named "$ mcp__olai_outlines_read --help"
+    And the chat shows no story under the call
+    And the tool call shows no outline
+
+  @omp @scratch:chat
+  Scenario: A shell line that runs one of olai's tools is still a person's question here
     When I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
     # THE TRAP IN THE DOOR, and the one ruling that is this wire's own rather
     # than every wire's. Olai answers a permission request for one of ITS tools
     # without asking anybody — `allowedWithoutAsking` matches the name the wire
     # gives the call against the servers this session was handed. On this wire
-    # the name is `write`: the request's `toolCallId` is `write:0`, and that the
-    # call is really `mcp__olai_outlines_add` lives in the `rawInput.path` and
-    # nowhere the approval rule looks. So the rule cannot fire, and the request
-    # lands on a person — which is the losing direction and the right one: a
-    # path is minted by the agent and may be believed for DISPLAY, but an
-    # approval read off one would be approving in the model's name. The
-    # `tools.xdev: false` shape, whose id head IS the minted `mcp__<server>_…`
-    # name, is where this leg's auto-allow is actually reachable; the default
-    # shape is here. One honesty note about the witness: the REAL omp never
-    # sends this request at all for `write` — its gate's list is
-    # `bash`/`edit`/`delete`/`move` — so what is being witnessed on this wire
-    # is olai's rule and the person it puts in front of one, not a frame omp
-    # was captured sending.
+    # the name is `bash`, remembered off the call's announcement, and that the
+    # line runs `mcp__olai_outlines_add` is in the model's own command text,
+    # which the approval rule never reads. So the rule cannot fire, and the
+    # request lands on a person — the losing direction and the right one: an
+    # approval read off a command line would be approving in the model's name.
+    # The `tools.commands: false` shape, whose call IS named `mcp__<server>_…`,
+    # is where this leg's auto-allow is reachable. One honesty note about the
+    # witness: the REAL omp gates a line made only of tool commands on each
+    # tool's own policy rather than on `bash`'s, so it is unlikely to send this
+    # request for this line — what is witnessed is olai's rule and the person
+    # it puts in front of one, on a frame omp can send.
     And I ask the agent "permit"
     Then the chat shows a question
     And the question offers "allow_once"
@@ -1019,36 +1064,35 @@ Feature: Choosing a node agent's engine
     When I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
     # The fail-safe rule at the one place it can be walked end to end. The call
-    # id is `:<n>` — no name half at all — and `toolNameOf` answers `null` for
-    # exactly that shape (`at <= 0`), so nothing can say which tool this is. A
-    # tool olai cannot name is one a PERSON is asked about; a rule that widened
-    # here would be approving somebody's permissions on their behalf, and the
-    # branch that answers `null` is all that stands between them.
+    # is announced with no `name`, and its id is the provider's, which names
+    # nothing — so nothing can say which tool this is. A tool olai cannot name
+    # is one a PERSON is asked about; a rule that widened here would be
+    # approving somebody's permissions on their behalf, and the `null` the leg
+    # answers is all that stands between them.
     And I ask the agent "nameless"
     Then the chat shows a question
 
   @omp @scratch:chat
-  Scenario: The composer promises nothing about a mid-turn message, because a send ends the turn
+  Scenario: A message sent while omp works goes into the reply in progress
     When I open the "Oh My Pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # THE ONE ENGINE OLAI TALKS TO WHERE A SEND IS NOT A QUEUE. omp advertises
-    # no `promptQueueing`, and it does not need to: a `session/prompt` arriving
-    # while a turn streams CANCELS that turn and runs what was just typed. So
-    # the composer has nothing true to promise about a message sent mid-turn —
-    # nowhere to say "queued behind this one", and no interruption to offer
-    # either, because a send already IS one (`_session/steering` is -32603).
-    # Both absences are asserted, and then the wire's own answer is: the held
-    # turn ends `cancelled` — the same stop reason a person gets from the
-    # button, with the notice that goes with it — and the second turn answers.
+    # omp advertises steering and no queue, and a plain `session/prompt`
+    # arriving while a turn streams CANCELS that turn — so a busy send is
+    # steered, never sent plain. The composer offers the interruption it
+    # advertised and promises no queue; the message goes into the running turn,
+    # which says it and goes on working rather than ending cancelled.
     And I ask the agent "slow"
     Then the chat shows a running tool call
     And the composer says nothing about queueing
-    And the composer offers no interruption
+    And the composer offers an interruption
     When I type "hello" into the chat
     And I send the chat message
     Then the chat shows my message "hello"
-    And the chat says the turn was cancelled
-    And the chat eventually shows "omp says: hello"
+    And the agent's answer mentions "steered mid-turn: hello"
+    And the agent is working
+    And the chat does not yet show "cancelled"
+    When the agent is released
+    Then the chat eventually shows "done dawdling"
     And the agent is idle
 
   @omp @scratch:chat
@@ -1057,11 +1101,11 @@ Feature: Choosing a node agent's engine
     And the node agent's fold is ready
     # The scope of the button on a wire that never has two turns to reach. On
     # opencode a cancel is about everything in flight, because a message sent
-    # mid-turn is sitting behind the running one; here a send has already
-    # replaced the running turn, so the press has exactly one thing to stop and
-    # exactly one thing to report. `the chat says it once` is the half that
-    # would catch a panel reporting the conversation's history rather than the
-    # press — a notice for every turn that ever ended would be a transcript of
+    # mid-turn is sitting behind the running one; here a send goes into the
+    # running turn, so the press has exactly one thing to stop and exactly one
+    # thing to report. `the chat says it once` is the half that would catch a
+    # panel reporting the conversation's history rather than the press — a
+    # notice for every turn that ever ended would be a transcript of
     # cancellations.
     And I ask the agent "slow"
     Then the chat shows a running tool call
@@ -1182,22 +1226,25 @@ Feature: Choosing a node agent's engine
     # The same REGION the pi corner feeds, fed the other way on this wire: no
     # `terminal_output` `_meta` ever arrives, because the process being watched
     # is olai's own — spawned by the agent through `terminal/create` (olai
-    # advertised `terminal: true`), named on the call's `{type: "terminal"}`
-    # block, and drained through `terminal/output` at the end. Two of the lines
-    # asserted here are olai's own rendering ("Running", "Exit 0") and two are
-    # the command's real bytes — the point being that the first pair can only
-    # be true of a process olai is RUNNING, rather than of a transcript an
-    # adapter happened to carry.
+    # advertised `terminal: true`) and named on the call's first update in a
+    # `{type: "terminal"}` block. "Running" is olai's own rendering and the
+    # rest are the command's real bytes — the point being that the first can
+    # only be true of a process olai is RUNNING, rather than of a transcript an
+    # adapter happened to carry. The region keeps its element while the command
+    # runs. omp's completion then REPLACES the call's content with the command
+    # line and what it printed, naming no terminal, so the finished row reads
+    # the output as text.
     And I ask the agent "slow"
     Then terminal output contains "omp command started"
     And terminal output contains "Running"
     When I mark the terminal output element
-    And the agent is released
-    Then the agent is idle
-    And terminal output contains "Exit 0"
-    And terminal output contains "omp command started"
-    And terminal output contains "omp command done"
+    Then terminal output contains "output line 59"
     And the terminal output keeps its element
+    When the agent is released
+    Then the agent is idle
+    And the chat shows a completed tool call
+    When I unfold the tool call
+    Then the chat eventually shows "omp command done"
 
   @omp @agent-stored @scratch:chat
   Scenario: Reopening the conversation talks to the agent that has it

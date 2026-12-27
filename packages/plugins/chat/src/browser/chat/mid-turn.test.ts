@@ -14,11 +14,10 @@ test.each([
   [true, true, { kept: true, taken: true }, "kept"],
 ] as const)("queues %p, steers %p", (queues, steers, facts, meaning) => {
   const said = { queues, steers }
-  expect(midTurnOf(said)).toEqual({ ...facts, word: undefined })
+  expect(midTurnOf(said)).toEqual(facts)
   expect(sayMeaning("working", said)).toBe(meaning)
 })
 
-test("the plugin's word is carried, and nothing said is no fact", () => {
-  expect(midTurnOf({ queues: false, steers: false, midTurn: "ends" }).word).toBe("ends")
-  expect(midTurnOf(null)).toEqual({ kept: false, taken: false, word: undefined })
+test("nothing said is no fact", () => {
+  expect(midTurnOf(null)).toEqual({ kept: false, taken: false })
 })

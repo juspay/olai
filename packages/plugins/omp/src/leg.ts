@@ -3,67 +3,92 @@ import { refusalIn } from "@olai/surface"
  * What OH-MY-PI means by what it sends — the fifth leg (`@kolu/acp/engine`'s
  * `Leg`).
  *
- * Every reading here was captured live against **omp 18.1.21** running
- * `omp --approval-mode yolo acp` (the spike, 2026-09-14: the handshake,
- * `session/new`, `session/list`, `session/set_mode`, `_session/steering`, and
- * one real turn through a stub `olai` MCP server). It is plain ACP over stdio
- * and most of it needs nothing said: the sessions, the permission round trip
- * and the model picker are the protocol's own and are read where the protocol
- * is read — and the terminals are the protocol's too, on the CLIENT'S side of
- * it: because olai advertises `terminal: true`, a `bash` call is announced with
- * a `{ type: "terminal", terminalId }` block naming a handle omp asked the
- * client for (`terminal/create`), so a command's output is olai's own process
- * drawing itself. What this wire does NOT do is write the `_meta.terminal_*`
- * corner pi's adapter writes, so this leg declares no `terminalOutput` — with
- * it, `olai-plugin-chat`'s `agent.ts` would advertise
- * `_meta.terminal_output: true` for an extension nobody answers.
+ * Every reading here was recorded live against **omp 19.8.6** — the copy
+ * agent-distro published on 2026-12-26 — running `omp --approval-mode yolo
+ * acp` with the client capabilities olai really sends: the handshake,
+ * `session/new`, `session/list`, `session/set_mode`, `_session/steering` idle
+ * and mid-turn, a server nothing listens on, and turns through a stub `olai`
+ * MCP server of three tools and of fourteen. What was READ from omp's source at
+ * tag `v19.8.6` rather than recorded is marked so where it is used.
+ *
+ * It is plain ACP over stdio and most of it needs nothing said: the sessions,
+ * the permission round trip and the model picker are the protocol's own. The
+ * terminals are the protocol's too, on the CLIENT'S side: because olai
+ * advertises `terminal: true`, an ordinary command is run through
+ * `terminal/create` and the call's first update carries a `{ type: "terminal",
+ * terminalId }` block, so the output a person watches is olai's own process.
+ * omp writes none of the `_meta.terminal_*` corner pi's adapter writes, so this
+ * leg declares no `terminalOutput`.
  *
  * THREE THINGS ARE NOT, and they are this file:
  *
- *   - **olai's MCP tools are DISPATCHED THROUGH THIS AGENT'S OWN `write`
- *     TOOL.** omp mints an MCP server's tools as `mcp__<server>_<tool>` —
- *     lowercase, `[^a-z_]` folded to `_`, a tool whose own name starts
- *     `<server>_` stripped of that prefix, capped at 64 characters with a hash
- *     — and with its default `tools.xdev: true` it exposes them discoverably
- *     and CALLS them by writing to an `xd://` pseudo-path:
- *     `tool_call { toolCallId: "write:0", title: <intent>, kind: "execute",
- *     rawInput: { path: "xd://mcp__olai_outlines_read", content: "{\"id\":…}" } }`.
- *     So a call of ours is named by its PATH rather than by its title ({@link
- *     mcpCall}), and what it answered is nested inside the `write` tool's own
- *     result ({@link replyIn}). Both readers take the other shape as well — a
- *     session with `tools.xdev: false` announces the bare
- *     `mcp__<server>_<tool>:<n>` call with the args as its `rawInput` and answers
- *     top-level — because which of the two a wire is is a setting on somebody
- *     else's machine.
- *   - **`_meta` never appears on any frame.** So the two questions the Claude
- *     leg answers out of one — which tool, and whose call — have to be answered
- *     some other way or not at all. The first is the call id below; the second
- *     is not answerable, and says so.
- *   - **there is no bypass mode and no steering**, and there IS a refusal worth
- *     reading: `session/set_mode "bypassPermissions"` answers `-32603
- *     "Unsupported ACP mode"` (the modes are `default` and `plan`),
- *     `_session/steering` answers `-32603 "Unknown ACP ext method"`, and a
- *     `session/prompt` that arrives during an AUTONOMOUS omp turn — one no
- *     client prompt owns — answers `-32000 session_busy`. All three are `null`
- *     or `false` here rather than requests that fail, so olai sends none of
- *     them: the first would cost a refusal per session and the second a
- *     person's words on every mid-turn message.
+ *   - **olai's MCP tools RIDE omp's OWN `bash`.** With omp's default
+ *     `tools.commands` on, an MCP tool is a command of omp's embedded shell
+ *     named `mcp__<server>_<tool>` — or, for a server of more than twelve tools,
+ *     a sub-command of one `mcp-<server>` command. A call of ours is therefore a
+ *     `bash` call whose command names the tool:
+ *     `tool_call { name: "bash", title: "$ mcp__olai_outlines_read --id garden",
+ *     rawInput: { command: … } }`. What it ran is on the result, not the
+ *     command: every update after the announcement carries
+ *     `rawOutput.details.toolCommands`, one record per invocation in order —
+ *     `{ tool, mode: "help" | "execute", exitCode, args?, tier?, readOnlyHint?,
+ *     inner? }`, where `tool` is the tool's registry name
+ *     (`mcp__olai_outlines_read`, also when it was reached through
+ *     `mcp-olai outlines read`) and `inner` the MCP tool's own result: its
+ *     content blocks and its `structuredContent`. So a call of ours is named by
+ *     its RECORDS ({@link mcpCall}) and what it answered is read out of its one
+ *     record ({@link replyIn}). The COMMAND TEXT IS NEVER PARSED: a line that
+ *     mixes one of olai's tools with plain shell (`… && echo ok`) records only
+ *     the tool, and the row is named after it.
  *
- * And one that is a LIVE DEFECT in the arrangement rather than a gap: **a busy
- * send CANCELS the turn in flight.** omp's `prompt()` begins a cancel cleanup
- * when `record.session.isStreaming`, so a message typed while a turn runs does
- * not queue behind it — it replaces it. There is no capability to read and no
- * method to call that would make it otherwise, which is what {@link Leg.queues}
- * answering `false` is FOR: the composer promises nothing, and the plain
- * statement of what a mid-turn message does is `docs.md`'s. The turn that was
- * cancelled ends `stopReason: "cancelled"`, which is a stop reason and not an
- * error, so the panel draws it the way it draws any stopped turn.
+ *     THE RECORDS ARE READ OFF THE FINISHED LINE ONLY. omp sends an update per
+ *     command, each carrying the records SO FAR (recorded), and the client keeps
+ *     what a frame recognised and never takes it back (`@kolu/acp-client`'s
+ *     `calls.ts`: a frame refines, never retracts) — so a reading taken off a
+ *     live frame is one a later frame cannot correct: a line's first record
+ *     would name the row and draw its answer whatever the line ran next. The
+ *     finished line's result is told positively by `details.wallTimeNoticeEmitted`,
+ *     which `tools/bash.ts`'s `#buildCompletedResult` always sets and a live
+ *     frame (`withLiveDetails`: the trace and the records so far) never carries;
+ *     a line moved to the background carries `details.async` and has not
+ *     answered its call (read from source at `v19.8.6`, not recorded; the
+ *     recorded frames agree: only the frames carrying the line's final result
+ *     had the field). Until the line ends, the row is the plain command.
+ *
+ *     Both readers also take the shape a session
+ *     with `tools.commands: false` sends — a top-level `mcp__<server>_<tool>`
+ *     call whose result carries `details.rawContent` — because that is a setting
+ *     on somebody else's machine. Such a line never goes to a client terminal:
+ *     omp keeps it on its embedded shell, so no `terminal/create` is sent.
+ *   - **the name rides the frame, the id is the provider's.** `tool_call`
+ *     carries `name` beside the title; the updates carry none, and the
+ *     `toolCall` inside `session/request_permission` carries none (read from
+ *     source at `v19.8.6`, `acp-client-bridge.ts`). The call id is the model
+ *     provider's own opaque id, which says nothing about the tool,
+ *     so the name is REMEMBERED off the announcement ({@link toolNameIn}) and
+ *     nothing is read off the id. No `_meta` rode any recorded call frame; omp
+ *     stamps `_meta.intent` only when the model wrote an intent (read from
+ *     source), and nothing here reads it.
+ *   - **there is no bypass mode**, and there IS a refusal worth reading:
+ *     `session/set_mode "bypassPermissions"` answers `-32603` with
+ *     `data.details "Unsupported ACP mode: bypassPermissions"` (the modes are
+ *     `default` and `plan`), so this is `null` here rather than a request that
+ *     fails per session.
+ *
+ * And one that decides where a message sent mid-turn goes: **omp steers, and
+ * it does not queue.** `initialize` answers `_meta.steering.supported: true`,
+ * and `_session/steering` during a turn answered `{ outcome: "injected", queue:
+ * "steering" }` and the running turn said the steered words ({@link STEERING}).
+ * A plain `session/prompt` arriving while a client-owned turn streams is the
+ * other thing it does: omp fails the running call, kills its terminal and
+ * answers the first prompt `stopReason: "cancelled"`. So a busy send must go
+ * through steering, and with steering advertised and no queue promised
+ * ({@link Leg.queues} `false`), that is what olai's client does with every one.
  *
  * And one that is deliberately nothing: omp's **fan-outs carry no parent
  * attribution** — nothing on any of its frames names who spawned what — so
  * {@link Leg.parentToolUse} and {@link Leg.spawned} answer `null` for
- * everything and a fan-out renders flat. That is the losing direction this can
- * afford, and it is the direction it loses in: a call drawn in the main agent's
+ * everything and a fan-out renders flat. A call drawn in the main agent's
  * column is a call nobody is misattributed for, and no permission form is drawn
  * in a subagent's name that is not one.
  */
@@ -83,54 +108,43 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 // ── which tool a call is ───────────────────────────────────────────────
 
-/** What separates a tool's name from the rest of a call id. omp mints
- *  `<tool>:<n>` — `write:0`, `bash:3` — and the number is the call's, not the
- *  tool's. */
-const AT = ":"
-
 /**
- * The programmatic name of a tool, out of the head of its own call id.
+ * The programmatic name of a tool, out of the FIELD the frame carries it in.
  *
- * THE STABLE NAME, and the reason the title is not it: omp's `write` call is
- * announced with the INTENT as its title — a sentence the model wrote about
- * what it is doing — and rewrites that title while the call runs, so a client
- * reading the title has a different answer depending on when it looked. The id
- * is minted once and never moves.
+ * omp's `tool_call` carries `name` beside the title — `bash`, `ask`, or the
+ * minted `mcp__<server>_<tool>` of a session that dispatches MCP tools
+ * top-level — and the title is not it: a command's title is `$ <command>`, and
+ * a tool's is display text. Only the announcement says it; the updates carry
+ * `name: null` and a permission request's `toolCall` carries no `name`, which
+ * is why the client REMEMBERS what this answers per call
+ * (`@kolu/acp-client`'s `calls.ts`) rather than asking each frame.
  *
- * NOTHING IS READ OFF A FRAME, and unlike the other legs this one has nothing
- * to read even if it wanted to: there is no `_meta` on any frame this agent
- * sends.
- *
- * A `null` here is the same `null` the other legs' is: a call nobody named is
- * a call a person is asked about ({@link Leg.toolNameOf}). It is answered for an
- * id with no separator in it — and for an id whose name half is empty (`:0`).
- * Neither guesses; a name this cannot read is a name it does not have.
- *
- * The FIRST separator, not the last: a tool whose own name contained a colon
- * would be one this under-reads rather than over-reads, and under-reading a
- * name costs a question where over-reading one could cost an approval.
+ * Only a non-empty string is believed; a frame with no `name` is a call this
+ * cannot name, which is a call a person is asked about ({@link Leg.toolNameIn}).
+ * The `_meta` argument is unread: the only corner a call frame of omp's can
+ * carry is `intent`, which is the model's sentence and not a name.
  */
-export const toolNameOf = (toolCallId: string): string | null => {
-  const at = toolCallId.indexOf(AT)
-  if (at <= 0) return null
-  return toolCallId.slice(0, at)
+export const toolNameIn = (_meta: unknown, frame?: unknown): string | null => {
+  const named = record(frame)?.["name"]
+  return typeof named === "string" && named !== "" ? named : null
 }
 
-// ── an olai call, out of the door this engine dispatches it through ────
+// ── an olai call, out of the records of the `bash` that ran it ──────────
 
-/** The pseudo-scheme omp's `write` tool takes as a dispatch door. A path under
- *  it names an INTERNAL tool rather than a file, which is why it is the one
- *  string on this wire that may be believed. */
-const XD = "xd://"
+/** The builtin every tool command rides — omp's `TOOL_COMMAND_TRANSPORT_TOOLS`
+ *  is this one name. */
+const BASH = "bash"
 
 /**
  * The programmatic prefix an MCP server's tools carry on this wire.
  *
- * `mcp__<server>_<tool>` — and the shape is worth reading carefully, because
- * the two halves are separated differently: a DOUBLE underscore after `mcp`,
- * and a SINGLE one between the server and the tool. `mcp__olai_outlines_read`
- * is olai's `outlines_read`; the server name is the name olai itself handed
- * over, never one a person or an agent chose.
+ * `mcp__<server>_<tool>` — a DOUBLE underscore after `mcp`, and a SINGLE one
+ * between the server and the tool. `mcp__olai_outlines_read` is olai's
+ * `outlines_read`; the server name is the name olai itself handed over, never
+ * one a person or an agent chose. It is the registry name of the tool, which is
+ * what a record's `tool` says and what a top-level call's `name` says — and it
+ * stays the registry name when the server is large enough that the shell
+ * reaches it as `mcp-<server> <group> <command>`.
  *
  * omp FOLDS the name it mints — lowercase, anything outside `[a-z_]` becomes
  * `_`, a tool whose own name already begins `<server>_` has that prefix
@@ -142,87 +156,149 @@ const XD = "xd://"
  */
 export const spelling = (server: string) => `mcp__${server}_`
 
-/** The shared rule, read for what a frame NAMES a call — the programmatic name
- *  it carries (the `tools.xdev: false` shape) or its title. */
+/** The shared rule: a name is ours when it begins `spelling(server)` for a
+ *  server this session was handed AND continues past it. Read here over a
+ *  record's `tool` and over a top-level call's `name`. */
 const byName = mcpCallBy(spelling)
 
 /**
- * Which of olai's tools this frame is about, or `null` for a call that is not
- * one of ours — the question the panel's TITLE, OUTLINE and REPLY all hang off.
+ * The `details` of a `bash` line that has FINISHED, or `undefined` for any
+ * other frame: a live update of a line still running, a line moved to the
+ * background, a frame of any other shape.
+ *
+ * TOLD POSITIVELY, by the one field only a finished line's result carries:
+ * `wallTimeNoticeEmitted`, a boolean `tools/bash.ts`'s `#buildCompletedResult`
+ * always sets, and `withLiveDetails` never does; and no `async`, which a line
+ * the shell moved to the background carries on every later frame (read from
+ * source at `v19.8.6`, not recorded). A frame this cannot tell is a frame that
+ * names nothing, which costs a row its friendly name until the line ends and
+ * never more.
+ */
+const finishedIn = (rawOutput: unknown): Record<string, unknown> | undefined => {
+  const details = record(record(rawOutput)?.["details"])
+  if (details === undefined) return undefined
+  if (typeof details["wallTimeNoticeEmitted"] !== "boolean" || "async" in details) return undefined
+  return details
+}
+
+/**
+ * The EXECUTE records of a FINISHED `bash` line, in invocation order — or
+ * `null` for a frame that is not a finished line ({@link finishedIn}), or one
+ * whose list this cannot read in full. A finished line that ran no tool
+ * command carries no list, which is no records.
+ *
+ * `help` records are left out: `mcp__olai_outlines_read --help` or `mcp-olai
+ * --help` printed a usage and ran nothing, which is not a call of anybody's.
+ * A list with one entry that is not a record of the recorded shape — a `tool`
+ * string and a `mode` of the two — is unreadable as a whole, because naming a
+ * row after the part of a list that looked familiar is claiming the rest did
+ * not happen.
+ */
+const executedIn = (rawOutput: unknown): ReadonlyArray<{ tool: string; inner: unknown }> | null => {
+  const details = finishedIn(rawOutput)
+  if (details === undefined) return null
+  const list = details["toolCommands"] ?? []
+  if (!Array.isArray(list)) return null
+  const ran: { tool: string; inner: unknown }[] = []
+  for (const entry of list) {
+    const one = record(entry)
+    const tool = one?.["tool"]
+    if (typeof tool !== "string") return null
+    if (one!["mode"] === "execute") ran.push({ tool, inner: one!["inner"] })
+    else if (one!["mode"] !== "help") return null
+  }
+  return ran
+}
+
+/**
+ * Which of olai's tools this frame is about — every one of them, in the order
+ * the line ran them, and empty for a call that is not one of ours.
  *
  * DISPLAY ONLY. {@link allowedWithoutAsking} is the approval rule and is asked
- * a different question; this one decides what a row is CALLED. A tool nothing
- * here recognises is drawn as the ordinary call it looks like, which is the
+ * a different question; this one decides what a row is CALLED. A call nothing
+ * here recognises is drawn as the ordinary command it looks like, which is the
  * losing direction this can afford.
  *
  * TWO SHAPES, and both are omp's:
  *
- *   - **the `xd://` path**, which is the DEFAULT one — omp's own `tools.xdev`
- *     on — and the reason this is not just `mcpCallBy`. The call is a `write`,
- *     its `toolCallId` says `write:0`, and the thing actually being called is
- *     named only inside `rawInput.path`.
- *   - **the programmatic name**, which is what a session with `tools.xdev: false`
- *     sends instead: a top-level `mcp__olai_outlines_read:0` whose `rawInput` is
- *     the tool's arguments. That is the same shape the shared rule reads, so it
- *     is spelled once, in `@kolu/acp/engine`, and read here.
+ *   - **a finished `bash` line's records**, the DEFAULT one: the execute
+ *     records on the line's final result, each ours when its `tool` is
+ *     `mcp__<server>_<tool>` for a server this session was handed. ALL OF THEM
+ *     OR NONE — a line that also ran a foreign server's tool, or an omp tool
+ *     command of its own, is not a row of olai's. Only the FINISHED line is
+ *     read: the client never takes back what a frame recognised, so a live
+ *     frame's records so far — the first tool of two — would be an answer no
+ *     later frame could correct. The row is the plain command until the line
+ *     ends.
+ *   - **the top-level name**, which a session with `tools.commands: false`
+ *     sends: a call named `mcp__olai_outlines_read` whose `rawInput` is the
+ *     tool's arguments — the shape the shared rule reads, spelled once in
+ *     `@kolu/acp/engine`.
  *
- * The path is asked FIRST and the name second, so a `write` whose intent text
- * happens to begin like one of our tool names is still read as the tool its
- * path points at. The path is MINTED BY THE AGENT rather than written by the
- * model — `write` takes `{ path, content }`, and the `xd://` prefix is omp's
- * own dispatch convention — while a title is display text the model composes,
- * which is why the structural half goes first. Both readers require the name to
- * CONTINUE past the prefix (`mcp__olai_` alone names no tool) and to be a
- * PREFIX rather than a substring (`elsewhere_mcp__olai_x` is not ours), so
- * nothing is recognised loosely in either direction. A call whose path is not a
- * string, or names nothing after the scheme, is a call nothing has named.
+ * WHAT RAN, NEVER WHAT WAS TYPED: the command text is the model's and is not
+ * parsed, so `mcp__olai_outlines_read --id x && echo ok` is named after the
+ * one tool its records report — the shell around it ran nothing anybody's MCP
+ * server answered.
  */
 export const mcpCall: Leg["mcpCall"] = (frame, servers) => {
-  const path = record(frame.rawInput)?.["path"]
-  const aimed = typeof path === "string" && path.startsWith(XD) ? path.slice(XD.length) : null
-  const dispatched = aimed === null ? [] : byName({ title: aimed }, servers)
-  return dispatched.length > 0 ? dispatched : byName(frame, servers)
+  if (frame.name !== BASH) return byName(frame, servers)
+  const ran = executedIn(frame.rawOutput)
+  if (ran === null || ran.length === 0) return []
+  const called: { server: string; tool: string }[] = []
+  for (const one of ran) {
+    const ours = byName({ name: one.tool }, servers)
+    if (ours.length === 0) return []
+    called.push(...ours)
+  }
+  return called
 }
 
 // ── what an olai call answered ─────────────────────────────────────────
 
-/**
- * What one of olai's tools answered, out of the completion frame of the `write`
- * call that dispatched it — or `undefined` for a frame that carries no such
- * thing.
- *
- * THE NESTING IS THE PRICE OF THE DISPATCH. What a person sees as one call is
- * two tools at the far end: omp's `write`, and the MCP tool its `xd://` path
- * named. The result comes back wearing both, and the reply a panel draws is the
- * INNERMOST text block:
- *
- *   `rawOutput.details.xdev.inner.rawContent[0].text`
- *
- * with `details.rawContent[0].text` as the fallback for the `tools.xdev: false`
- * shape, where the call is top-level and there is no `write` to wrap it.
- *
- * The text is PARSED AS JSON because olai's own MCP server publishes every
- * answer twice: `structuredContent` is the data and the text block beside it is
- * that same object serialized. A server that answers in prose — a foreign one,
- * or one of ours refusing — has no JSON here, and this answers `undefined`,
- * which is the honest reading: a reply this cannot parse is a reply the row
- * does not draw.
- *
- * Read POSITIVELY at every step for the reason every reader here is: a shape
- * that is not the one this expects answers `undefined` rather than a guess.
- */
-export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined {
-  const details = record(record(rawOutput)?.["details"])
-  const inner = record(record(details?.["xdev"])?.["inner"])
-  const blocks = inner?.["rawContent"] ?? details?.["rawContent"]
+/** The reply in a tool's first text block: the JSON olai's MCP server writes
+ *  beside its `structuredContent`, or olai's own refusal in prose. */
+const textReply = (blocks: unknown): Record<string, unknown> | undefined => {
   const text = Array.isArray(blocks) ? record(blocks[0])?.["text"] : undefined
   if (typeof text !== "string") return undefined
   try {
     return record(JSON.parse(text))
   } catch {
-    // This adapter also forwards MCP text without structuredContent.
+    // olai's refusals are prose, and carry no structuredContent.
     return refusalIn(text)
   }
+}
+
+/**
+ * What one of olai's tools answered, out of the frame of the `bash` call that
+ * ran it — or `undefined` for a frame that carries no such thing.
+ *
+ * THE ONE EXECUTE RECORD OF THE FINISHED LINE. A tool command's record carries
+ * the MCP tool's own result under `inner`, and the reply a panel draws is its
+ * data:
+ *
+ *   `rawOutput.details.toolCommands[i].inner.structuredContent`
+ *
+ * — recorded, where the tool returned it — and otherwise the first text block
+ * of `inner.rawContent`, parsed as JSON, which is where a refusal of olai's is
+ * (prose, with no structuredContent; {@link refusalIn} reads it). A live frame
+ * answers nothing ({@link finishedIn}), and a line that ran TWO tools has two
+ * answers and which one a row should draw is not said, so more than one
+ * execute record — or none — answers `undefined`.
+ *
+ * Any other frame is read as the `tools.commands: false` shape, which has no
+ * records: the call is top-level and its result's `details.rawContent` is the
+ * tool's own blocks, read as text. A `bash` frame carries no `rawContent`, so
+ * a live line falls through to nothing; the one test is {@link finishedIn}.
+ *
+ * Read POSITIVELY at every step for the reason every reader here is: a shape
+ * that is not the one this expects answers `undefined` rather than a guess.
+ */
+export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined {
+  const ran = executedIn(rawOutput)
+  if (ran === null) return textReply(record(record(rawOutput)?.["details"])?.["rawContent"])
+  if (ran.length !== 1) return undefined
+  const inner = record(ran[0]!.inner)
+  return record(inner?.["structuredContent"]) ?? textReply(inner?.["rawContent"])
 }
 
 // ── which permissions are answered without asking ──────────────────────
@@ -251,18 +327,18 @@ export function replyIn(rawOutput: unknown): Record<string, unknown> | undefined
  *
  * IN PRACTICE A PERSON IS RARELY ASKED ON THIS WIRE AT ALL, and that is not
  * this rule's doing: olai starts omp with `--approval-mode yolo`, which skips
- * omp's ACP permission gate for everything but `bash`, `edit`, `delete` and
- * `move` — and olai's MCP tools are none of those. But this is not dead code
- * either, and the shape it is live for is worth being exact about: a request
- * that DOES arrive for a call dispatched through `write` arrives under the name
- * `write` ({@link toolNameOf} reads the id head), which is nobody's MCP tool
- * and therefore a person's question. What this rule can still answer is the
- * `tools.xdev: false` shape, where the call id head IS the minted
- * `mcp__<server>_<tool>` name — plus any other olai engine's request, which is
- * not this leg's to read. Writing it for the default shape anyway is the
- * point rather than an oversight: the rule is the leg's declaration about what
- * an approval may be granted on, and it must not depend on which of an agent's
- * settings a person happens to have.
+ * omp's own prompts and the ACP client gate except where a critical command, an
+ * explicit prompt pattern, a person's own `tools.approval` rule or the
+ * delete/move/rename gate asks for one. But this is not dead code either, and
+ * the shape it is live for is worth being exact about: a request that DOES
+ * arrive for one of olai's tools run as a command arrives about a call named
+ * `bash`, which is nobody's MCP tool and therefore a person's question — the
+ * rule is not widened to read the line, because the line is the model's text.
+ * What this rule can still answer is the `tools.commands: false` shape, where
+ * the call's own name IS the minted `mcp__<server>_<tool>`. Writing it for the
+ * default shape anyway is the point rather than an oversight: the rule is the
+ * leg's declaration about what an approval may be granted on, and it must not
+ * depend on which of an agent's settings a person happens to have.
  */
 export const allowedWithoutAsking = allowingOurs(spelling)
 
@@ -288,37 +364,73 @@ export const listedIn = (meta: Meta): ListedFacts | null => {
   return { messageCount: typeof count === "number" ? count : null, supersededBy: null }
 }
 
+// ── a message sent while it works ──────────────────────────────────────
+
+/**
+ * omp's steering extension, as recorded.
+ *
+ * ADVERTISED at the top of the `initialize` answer — `_meta: { steering: {
+ * supported: true } }` — and read exactly there and positively: anything else
+ * is an agent that did not claim it, which draws no gesture.
+ *
+ * TAKEN only for `outcome: "injected"`, the one answer that says the words
+ * went into the running turn. `promptRequired` is what an idle session always
+ * answers (the turn ended under the steer), and `failed` carries a `reason`;
+ * both, and anything unknown, hand the words back, and olai's client sends
+ * them as an ordinary prompt. After `promptRequired` that is the next turn;
+ * after a `failed` that arrives while the turn still runs, it is a plain
+ * prompt mid-turn, which omp answers by cancelling that turn.
+ *
+ * NO `_meta` on the request: omp's idle answer is `promptRequired` without
+ * being asked for it, which is the opt-in codex-acp needs and omp does not.
+ */
+const STEERING: NonNullable<Leg["steering"]> = {
+  method: "_session/steering",
+  meta: undefined,
+  timeout: "30 seconds",
+  taken: (answered) => record(answered)?.["outcome"] === "injected",
+  advertised: (initialized) =>
+    record(record(record(initialized)?.["_meta"])?.["steering"])?.["supported"] === true,
+}
+
 // ── the leg ────────────────────────────────────────────────────────────
 
 /**
  * omp's answers, beside `olai-plugin-opencode`'s so the difference can be read
- * in one screen — and the difference is no longer only inside two readers:
- * both rows are found rather than shipped and both are plain ACP, but opencode
- * 2 names a tool on the frame, dispatches every MCP tool through one Code Mode
- * script, steers and runs child sessions, where this row mints the name into
- * the call id and refuses both extensions.
+ * in one screen: both rows are found rather than shipped, both are plain ACP,
+ * both name a tool on the frame, both steer, and both carry olai's tools inside
+ * one builtin whose own report says what ran — opencode's Code Mode `execute`,
+ * omp's `bash`. Where they part is that opencode runs child sessions, and this
+ * row does not.
  *
- * Every `null` here was a request that would otherwise be sent and refused, and
- * every one of them is the losing direction this can afford: a
- * `session/set_mode` refused per session, a `_session/steering` refused per
- * deliberate interruption, a `_meta` subscription nothing subscribes to.
- *
- * `queues: () => false` is the one that is not merely an absence, and it is
- * answering from the wire rather than from a handshake: omp advertises no
- * queueing capability and its `prompt()` CANCELS the running turn when a second
- * prompt arrives. A composer that promised a queue here would be promising
- * something this agent does the opposite of — see the file header and
- * `docs.md`.
+ * Every `null` here is a request that would otherwise be sent and refused, or
+ * a corner nothing writes: a `session/set_mode` refused per session, a `_meta`
+ * subscription nothing subscribes to.
  */
 export const OMP: Leg = {
   spelling,
   mcpCall,
   replyIn,
-  // NOTHING is read off a frame — there is no `_meta` on this wire at all, and
-  // the `title` moves — so nothing about a call is remembered either: the name
-  // is in the key the question arrives under (`olai-plugin-chat`'s `calls.ts`).
-  toolNameIn: () => null,
-  toolNameOf,
+  // The announcement's own `name`, remembered for the frames and the question
+  // that do not carry it (`@kolu/acp-client`'s `calls.ts`).
+  toolNameIn,
+  // The id is the model provider's own opaque id and names nothing.
+  toolNameOf: () => null,
+  // omp's sign-in is its own TUI: the `terminal` method it lists for a client
+  // advertising `auth.terminal` launches omp's setup screens (`Setup step 1
+  // of 5`, a provider picker driven by arrow keys), which a pipe and a paste
+  // box cannot drive. So the card shows the command instead of running it:
+  // the copy olai resolved, then these words, which open that setup in a
+  // terminal (checked on 19.8.6 in a throwaway home). The method's own
+  // `args` are omp's launch flag alone; the subcommand is what makes it this
+  // engine's setup.
+  terminalAuth: { byHand: ["acp", "--acp-terminal-auth"] },
+  // omp's `ask` puts its question to olai as ONE `elicitation/create` in form
+  // mode (olai advertises `elicitation.form`): a field per question, a
+  // `<name>__other` string beside a choice. The form is the question, so the
+  // call's own row is not drawn as a second card. The form arrives before the
+  // call is announced and names no call; the name decides, not the order.
+  asksThroughForm: (name) => name === "ask",
   allowedWithoutAsking,
   // Nothing on an omp frame says who made a call, so nothing here says it
   // either. A fan-out renders flat.
@@ -338,29 +450,22 @@ export const OMP: Leg = {
   // `session_info_update`, after a short race-guard delay — an update about the
   // session, never the session's own words arriving twice.
   prologueIn: () => null,
-  // `-32603 "Unsupported ACP mode"`: the modes are `default` and `plan`, and
-  // `plan` is offered only where omp's own `plan.enabled` says so. Unattended
-  // approval for omp is the `--approval-mode yolo` on its command line
-  // (`./server.ts`), which olai chose at SPAWN time — not something this end
-  // widens at session time.
+  // `-32603`, `"Unsupported ACP mode: bypassPermissions"`: the modes are
+  // `default` and `plan`. Unattended approval for omp is the `--approval-mode
+  // yolo` on its command line (`./server.ts`), which olai chose at SPAWN time —
+  // not something this end widens at session time.
   bypassMode: null,
-  // `-32603 "Unknown ACP ext method"`, so there is no interrupting gesture to
-  // offer here. A mid-turn message is still a plain `session/prompt` — and on
-  // this wire that is not a queued message but a REPLACEMENT of the turn in
-  // flight, which is what `queues: false` below stops the composer promising
-  // anything about.
-  steering: null,
-  // NO. A `session/prompt` arriving while a turn streams makes omp cancel that
-  // turn and run the new prompt (`acp-agent.ts`'s `prompt()`), and no
-  // capability in its `initialize` says otherwise. So the composer promises
-  // nothing about a mid-turn message and `docs.md` says what actually happens;
-  // what a person gets on this wire is the first row stopped and the second
-  // one answered.
+  steering: STEERING,
+  // NO. omp advertises no queue, and a `session/prompt` arriving while a turn
+  // streams makes it cancel that turn (`acp-agent.ts`'s `prompt()`). With
+  // steering advertised and no queue, olai's client steers every busy send.
   queues: () => false,
   // omp forwards no agent-private channel, so there is nothing about its own
-  // MCP connections to read off one. A server that fails to connect fails
-  // `session/new` OUTRIGHT, which is a different and louder answer than a
-  // per-server report: the servers strip stays at *handed* for every row.
+  // MCP connections to read off one. A server that fails to connect no longer
+  // fails `session/new`: the session opens, and omp says so as an ordinary
+  // message in the conversation (`MCP server "olai" failed to connect: …`).
+  // That is the agent's words, drawn as its words; the servers strip stays at
+  // *handed* for every row.
   rawMessages: null,
   // THE PICKER, READ EXACTLY. omp puts the model in the entry every agent olai
   // talks to puts it in, its values ARE the `provider/id` strings it reports,

@@ -1205,17 +1205,6 @@ export const Talking = Schema.Union([
      */
     queues: Schema.Boolean,
     /**
-     * ... and what the agent PLUGIN declared about a plain message sent while
-     * it works, where the handshake cannot say it (`@olai/plugin-api`'s
-     * `Registering.midTurn`): today only that the running turn `ends` and the
-     * new message is answered. Absent is "not declared".
-     *
-     * Read only where {@link queues} and {@link steers} say nothing: what the
-     * running agent advertised decides first, so the palette's quick send never
-     * says more about a conversation than its own agent said.
-     */
-    midTurn: Schema.optionalKey(Schema.Literal("ends")),
-    /**
      * HOW TO SIGN IN, when the agent offers a way at all — the handshake's
      * `authMethods`, as `@kolu/acp/wire` spells it ({@link AuthMethod}).
      *

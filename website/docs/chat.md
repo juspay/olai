@@ -12,7 +12,7 @@ A conversation is one chat with one agent, drawn on its own page, which a pane s
 | [Codex](plugins/codex.md) | nothing: olai ships its adapter |
 | [OpenCode](plugins/opencode.md) | `opencode` on the server's `PATH` |
 | [Pi](plugins/pi.md) | `pi` on the server's `PATH` |
-| [Oh My Pi](plugins/omp.md) | `omp` on the server's `PATH` |
+| [Oh My Pi](plugins/omp.md) | nothing: olai downloads it |
 | [Antigravity CLI](plugins/antigravity.md) | `agy` on olai's `PATH` |
 
 With none installed, the conversation says **No agent yet.** and lists what to install.[^none]
@@ -28,10 +28,10 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Codex | reaches the agent during the turn and changes what it is doing | **Interrupt** | their work opens behind a button of its own |
 | OpenCode | reaches the agent during the turn and changes what it is doing; a plain second message is refused with *Session already has an active ACP prompt* | **Interrupt** | their work opens behind a button of its own |
 | Pi | waits at the agent, which tells you its place in the queue | no control is drawn | every call is drawn in the main column |
-| Oh My Pi | replaces the turn: the running turn ends *cancelled* and your new message is answered | no control is drawn | every call is drawn in the main column |
+| Oh My Pi | reaches the agent during the turn and changes what it is doing | **Interrupt** | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 
-What a message sent mid-turn does follows what the running agent said about itself when olai connects: a queue keeps your message, and steering with no queue takes it into the running turn. An agent that says neither falls back to its plugin's word: Oh My Pi's says the turn ends.
+What a message sent mid-turn does follows what the agent said about itself when olai connected. A queue keeps your message, and steering with no queue takes it into the running turn. olai promises nothing for an agent that says neither.
 
 An update, a [wake](attention.md) or a [sleep](node-agents.md) is a turn olai starts: your message waits, marked *Queued*, until that turn ends, and **Interrupt** is hidden.
 

@@ -97,6 +97,3 @@ describe("which omp this engine starts", () => {
   })
 })
 
-test("a message sent while omp works is declared to end the running turn", () => {
-  expect(ENGINE.midTurn).toBe("ends")
-})

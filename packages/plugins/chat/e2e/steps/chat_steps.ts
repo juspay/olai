@@ -5399,6 +5399,14 @@ Then("the tool call says which outline it touched", async function (this: OlaiWo
   await file.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
   assert.equal(await file.innerText(), "house.olai");
 });
+/** The row's drawn TITLE, exactly — not its line, which also says underneath
+ *  what the agent called the call. A row olai named reads its friendly title
+ *  here instead. */
+Then("the tool call's title is exactly {string}", async function (this: OlaiWorld, title: string) {
+  const text = heldTool(this).locator(CHAT_TOOL_TEXT);
+  await text.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal((await text.innerText()).trim(), title);
+});
 Then("the tool call is called {string} underneath", async function (this: OlaiWorld, called: string) {
   const tool = heldTool(this);
   assert.equal(await tool.locator(CHAT_TOOL_CALLED).innerText(), called);

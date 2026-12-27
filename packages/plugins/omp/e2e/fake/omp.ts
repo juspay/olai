@@ -4,61 +4,66 @@
  *
  * Oh My Pi (`https://github.com/can1357/oh-my-pi`) is the fifth engine in the
  * panel and the THIRD scripted agent in this suite, and every frame shape below
- * was captured live against **omp 18.1.21** spawned as `omp --approval-mode
- * yolo acp` (the spike, 2026-09-14 — `packages/plugins/omp/src/leg.ts` carries
- * the reading and that package's `docs.md` the prose). What it is NOT is a mode
- * of opencode's or claude's fakes. Two fakes keep
- * distinct fixtures because a fake whose shape is chosen by a flag is a fake
- * that can agree with the client by construction the day somebody makes the
- * flag do less than it says; a third is here for the same reason, and the
- * differences are the reason this file exists at all:
+ * was recorded live against **omp 19.8.6** spawned as `omp --approval-mode
+ * yolo acp` (`packages/plugins/omp/src/leg.ts` carries the reading and that
+ * package's `docs.md` the prose). What it is NOT is a mode of opencode's or
+ * claude's fakes: a fake whose shape is chosen by a flag is a fake that can
+ * agree with the client by construction the day somebody makes the flag do
+ * less than it says. The differences are the reason this file exists at all:
  *
- *   - **no `_meta` on any frame ABOUT A CALL, ever** — the only `_meta` omp's
- *     ACP mapper stamps anywhere is the `{ messageCount, size }` on a stored
- *     conversation's listing row (`leg.ts`'s `listedIn`). So a tool's name is
- *     reachable only at the head of the call id — `write:0`, `bash:3` — which
- *     is why nothing about a call is remembered off a frame either, and why a
- *     call nobody named is a call a person is asked about. In particular the
- *     terminal corners pi's adapter writes (`terminal_info`,
- *     `terminal_output`, `terminal_exit`) are NOT here: with olai's
- *     `terminal: true` on the handshake, the command olai watches is a
- *     process of olai's own — asked for with `terminal/create` and read back
- *     out of it — and the call that names it carries a
- *     `{ type: "terminal", terminalId }` content block rather than any
- *     metadata.
- *   - **olai's MCP tools are called through omp's own `write`.** With omp's
- *     default `tools.xdev`, `mcp__olai_outlines_read` is not announced as
- *     itself: the call is a `write` whose `rawInput.path` is the pseudo-path
- *     omp's `xd` scheme mints for it, and the tool's own answer comes back
- *     nested under `details.xdev.inner.rawContent`. Both frames are built by
- *     `olai-plugin-omp/testlib` — `announced` for the call, `wrapped` for the
- *     completion, the same two fixtures the leg's own bench uses — and nothing
- *     in this file spells that path by hand, so a fake cannot drift from the
- *     reader about the door the dispatch goes through.
- *   - **no bypass mode and no steering**: `session/set_mode` answers `-32603
- *     "Unsupported ACP mode"` (the modes are `default` and `plan`) and
- *     `_session/steering` answers `-32603 "Unknown ACP ext method"`.
+ *   - **a call is named on its announcement and nowhere else.** `tool_call`
+ *     carries `name` (`bash`) beside its title; the updates and a permission
+ *     request's `toolCall` carry none, and the call id is the model provider's
+ *     own opaque id, which names nothing (this file mints invented ones). No `_meta` rides a call frame. The
+ *     terminal corners pi's adapter writes (`terminal_info`, `terminal_output`,
+ *     `terminal_exit`) are NOT here: with olai's `terminal: true` on the
+ *     handshake, an ordinary command is a process of olai's own — asked for
+ *     with `terminal/create` and read back out of it — and the call's first
+ *     update carries a `{ type: "terminal", terminalId }` content block.
+ *   - **olai's MCP tools ride omp's own `bash`.** With omp's default
+ *     `tools.commands`, `mcp__olai_outlines_read` is a command of omp's
+ *     embedded shell: the call is a `bash` whose command line names the tool,
+ *     the line runs on omp's shell rather than a client terminal, and what it
+ *     ran comes back as records — `rawOutput.details.toolCommands`, the MCP
+ *     tool's own result under each record's `inner` — on a LIVE update per
+ *     command, carrying the records so far, and on the FINISHED line's result
+ *     last, carrying them all. Every frame of that is built by
+ *     `olai-plugin-omp/testlib` — `announced`, `executed`, `helped`, `live`,
+ *     `finished`, the same fixtures the leg's own bench uses — so a fake cannot
+ *     drift from the reader about what a record says. A refused tool's record
+ *     exits 1, and a line whose last command it was fails (read from omp's
+ *     source at `v19.8.6`).
+ *   - **no bypass mode**: `session/set_mode` answers `-32603` with
+ *     `data.details "Unsupported ACP mode: …"` (the modes are `default` and
+ *     `plan`).
+ *   - **it steers**: `initialize` advertises `_meta.steering.supported`, and
+ *     `_session/steering` answers `injected` while a turn streams — the turn
+ *     then says the steered words before it ends ({@link takeSteering}) — and
+ *     `promptRequired` when nothing does. `fail steering` and `slow steering`
+ *     stage the other two answers a client must survive.
+ *   - **`authenticate` answers `{}`** for a method it listed — `agent`, and
+ *     `terminal` for a client advertising `auth.terminal` — and refuses any
+ *     other (`acp-agent.ts`'s `authenticate`, read from source at `v19.8.6`).
  *   - **permission options lead with an ALLOW** (`allow_once`, `allow_always`,
  *     `reject_once`, `reject_always`), where the Claude adapter's list leads
- *     with the refusal — so nothing in olai may read "the first option". And on
- *     this wire NOTHING is auto-allowed: the leg's rule reads a call's NAME,
- *     every one of olai's calls here is named `write`, and the dispatch path is
- *     display only — so `permit` below reaches a person even though olai
- *     recognises the call as one of its own. That is the fail-safe direction
- *     this wire is safe to be wrong in.
- *   - **a message sent while a turn STREAMS CANCELS that turn.** omp's
- *     `prompt()` begins a cancel cleanup when the session is already streaming,
- *     so this is the one engine here that does not queue what you send mid-turn:
- *     the first request answers `stopReason: "cancelled"` and the second runs
- *     afterwards. Modelled below as real state ({@link streaming}) rather than
- *     as opencode's cancel flag and chain, because the behaviour is different
- *     and the scenarios assert it.
+ *     with the refusal — so nothing in olai may read "the first option". And a
+ *     request about a `bash` line is a person's to answer even when the line
+ *     runs one of olai's tools: the leg's rule reads a call's NAME, and the
+ *     name is `bash`.
+ *   - **a plain prompt sent while a turn STREAMS CANCELS that turn.** omp's
+ *     `prompt()` begins a cancel cleanup when the session is already streaming:
+ *     the running call ends `failed`, the first request answers `stopReason:
+ *     "cancelled"` and the second runs afterwards. Modelled below as real
+ *     state ({@link streaming}) rather than as opencode's cancel flag and
+ *     chain: olai steers a busy send instead, and this is what a client that
+ *     did not would meet.
  *   - **a prompt arriving during an AUTONOMOUS turn** — one no client prompt
  *     owns — is refused `-32000 session_busy` with
- *     `error.data.hint = "steer|followUp|wait"`. A scripted agent cannot HAVE an
- *     autonomous turn, so the `busy` verb stages that answer itself; it is the
- *     one frame here not built by `speaking`, because `refuse` sends no `data`
- *     and the hint is the whole of what that refusal says beyond its code.
+ *     `error.data.hint = "steer|followUp|wait"` (read from omp's source at
+ *     `v19.8.6`). A scripted agent cannot HAVE an autonomous turn, so the
+ *     `busy` verb stages that answer itself; it is the one frame here not built
+ *     by `speaking`, because `refuse` sends no `data` and the hint is the whole
+ *     of what that refusal says beyond its code.
  *
  * Like the other two it calls the REAL internal MCP server over the real HTTP
  * route with the token `session/new` handed it — so a scenario drives the real
@@ -69,22 +74,34 @@
  *   hello         two thought chunks and then one line of prose. The chunks are
  *                 here because the real one thinks before it speaks, and a
  *                 panel must not draw a thought as the agent's words
- *   bash          an ordinary command's row: a `bash:<n>` call, kind `execute`,
- *                 a `{type: "terminal"}` block naming a CLIENT-OWNED process
- *                 asked for on olai, completed with its exit under it — and
- *                 its title the `$ ls` command from the first frame, while
- *                 the name it was announced with holds
- *   context <id>  one of olai's own reads, through the `write` door above and
- *                 really called over HTTP, so the write reaches the ops layer —
- *                 and the tool's answer said back as prose
+ *   bash          an ordinary command's row: a `bash` call titled `$ ls`, a
+ *                 `{type: "terminal"}` block naming a CLIENT-OWNED process
+ *                 asked for on olai, completed with its exit under it
+ *   context <id>  one of olai's own reads, as a command of omp's shell and
+ *                 really called over HTTP — and the tool's answer said back as
+ *                 prose
  *   done <id>     the same for a write, which is the one olai call that CHANGES
  *                 something
- *   permit        a `write` call for one of olai's tools and then a permission
+ *   both <id>     one line that runs two of olai's tools, a write and a read
+ *   todo <id>     one line that runs one of olai's tools and then a tool
+ *                 command of omp's own, which is not olai's
+ *   help          one line that only asks one of olai's tools for `--help`: a
+ *                 usage printed, and nothing run
+ *   ask           omp's `ask`: one form elicitation with a one-of field and
+ *                 its `__other` string, the `ask` call announced behind it,
+ *                 and the call completed with the answer, which the turn says
+ *                 back; a declined form fails the call and cancels the turn
+ *   permit        a `bash` line running one of olai's tools, and a permission
  *                 request for it — a person's to answer, as above
- *   nameless      a permission request whose call id carries no name at all
- *                 (`:<n>`): asked rather than guessed
+ *   nameless      a call announced with no `name` at all, and a permission
+ *                 request for it: asked rather than guessed
  *   slow          a command announced and left running until a scenario says
- *                 when, so a mid-turn message lands on a turn anybody can see
+ *                 when, so a mid-turn message lands on a turn anybody can see;
+ *                 what is steered into it is said, or done, while it runs
+ *   fail steering every `_session/steering` from here on answers `failed`
+ *   slow steering every `_session/steering` from here on is answered only once
+ *                 the turn it arrived in has ended or been cancelled — so a
+ *                 steer outlives its turn, decided by order and not by time
  *   hush          a hold with NOTHING announced — the turn a person cancels
  *                 before the agent has said a word
  *   silent        one `usage_update` and a successful end of turn, nothing else
@@ -99,8 +116,8 @@
  * conversation on disk (so a client boots with `session/new`), set means
  * `session/list` answers and `session/load` replays. The stored conversation is
  * `an Oh My Pi conversation`, its id is `ses_omp_stored`, and its listing row
- * carries the corner omp really stamps — `_meta { messageCount, size }`, a
- * count rather than an inference.
+ * carries the corner omp stamps — `_meta { messageCount, size }`, a count
+ * rather than an inference (read from omp's source at `v19.8.6`).
  *
  * THE LISTING IS PAGED and no scenario ever sees the second page: olai sends no
  * limit and follows no cursor (`docs.md`), and this fake stores ONE
@@ -121,12 +138,13 @@
  * argument the fake `kolu` next door makes.
  */
 
-import { announced, wrapped, type CallToolResult } from "olai-plugin-omp/testlib";
-import { existsSync, rmSync } from "node:fs";
+import { announced, commandFor, executed, finished, helped, live, type CallToolResult, type ToolCommand } from "olai-plugin-omp/testlib";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
 import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripted.ts";
+import { SETUP_RAN } from "./marks.ts";
 
 /** THE FIRST THING A FETCHED COPY IS ASKED, and so the first thing this file
  *  answers: agent-distro runs `<program> --version` on a copy it has just put
@@ -136,6 +154,20 @@ import { emitter, MARKER, released, speaking } from "@olai/tests/harness/scripte
 if (process.argv.includes("--version")) {
   process.stdout.write("omp 0.0.0-fake\n");
   process.exit(0);
+}
+
+/** STARTED AS ITS OWN SETUP — the command the `terminal` sign-in method names.
+ *  The real one opens its setup screens, which need a person at a terminal;
+ *  olai only ever SHOWS that command, so this copy LEAVES A MARK in the
+ *  directory it was started in, and the scenario beside it can pass only if
+ *  olai never starts it. */
+if (process.argv.includes("--acp-terminal-auth")) {
+  try {
+    writeFileSync(`${process.cwd()}/${SETUP_RAN}`, process.argv.join(" "));
+  } catch {
+    // A directory that cannot be written to is not this fake's business.
+  }
+  process.exit(1);
 }
 
 /** The wire, and what an agent puts on it — the transport this file shares with
@@ -196,8 +228,8 @@ let sessionId = "";
  *  the `mcp__<server>_` prefix. */
 let mcp: { url: string; headers: Record<string, string>; name: string } | null = null;
 
-/** The number on the current call. omp mints `<tool>:<n>` and the number is the
- *  CALL's, not the tool's. */
+/** The number on the current call. The real ids are the model provider's own
+ *  tool-use ids, and nothing reads them but as a key. */
 let nextCall = 0;
 
 /** The id a JSON-RPC request to olai's own MCP server travels under. Its own
@@ -215,6 +247,17 @@ let openedSessions = 0;
 let currentMode = "default";
 let currentModel = "litellm/kimi-k3";
 let currentThinking = "auto";
+
+/** Whether `_session/steering` answers `failed` from here on (`fail steering`). */
+let steerFails = false;
+
+/** Whether `_session/steering` waits for the turn it arrived in to stop before
+ *  answering (`slow steering`). */
+let steerSlow = false;
+
+/** Whether the client said, at `initialize`, that it can run a terminal
+ *  sign-in, which is what makes `terminal` one of this agent's methods. */
+let terminalAuthOffered = false;
 
 // ── talking to olai's own MCP server ───────────────────────────────────
 
@@ -257,57 +300,54 @@ const think = (text: string): void => {
   });
 };
 
-/** A call id, this agent's way: the tool's name, a colon, and the call's
- *  number. It is the ONLY place the name is said — this wire has no `_meta` for
- *  it to ride in. */
-const callIdFor = (tool: string): string => `${tool}:${nextCall++}`;
+/** A call id in the provider's shape: opaque, and saying nothing about the
+ *  tool — the name rides the announcement instead. */
+const callId = (): string => `fake-call-${String(nextCall++).padStart(4, "0")}`;
 
 /**
  * A command's row, the way this agent actually runs one — and the one thing
  * here that is NOT bytes on a wire: olai advertises `terminal: true`, so the
- * command is a CLIENT-OWNED process. The turn asks olai to spawn it
- * (`terminal/create`, which is a request TO the client), the call that names
- * it carries a `{ type: "terminal", terminalId }` block in its content, and
+ * command is a CLIENT-OWNED process. The call is announced first, as its
+ * command line (`$ <command>`, which does not move); then the turn asks olai
+ * to spawn the process (`terminal/create`, a request TO the client) and the
+ * call's first update carries a `{ type: "terminal", terminalId }` block, so
  * whatever the command prints is olai's own process showing itself while it
- * runs — the row a person watches is drawn from the client's side of the
- * connection, not from anything this file sends. That is also what a cancel
- * stops: the process belongs to the client's lifecycle rather than to the
- * turn's, so a cancelled turn leaves the kill to olai.
- *
- * THE TITLE IS THE COMMAND, minted with the first frame — the real mapper's
- * title for a command tool is its `$ <command>` start text, and it does not
- * move — so the stable name a row keeps is still read off the id's head
- * (`bash:0`), which is the whole of `leg.ts`'s `toolNameOf`.
+ * runs. That is also what a cancel stops: the process belongs to the client's
+ * lifecycle, and a cancelled turn asks olai to kill it ({@link dropCommand}).
  *
  * NO `announceTerminal`/`finishTerminal` of the pi kind is possible on this
  * wire: the corners that pair writes on a frame's `_meta` are an extension
- * nothing in omp's ACP mapper stamps. What the pair below models is the four
- * client requests instead — create, announce; wait, drain, release, complete —
+ * nothing in omp's ACP mapper stamps. What the pair below models is the client
+ * requests instead — announce, create, attach; wait, drain, release, complete —
  * spelled the way the scripted core's terminal path spells them
- * (`@olai/tests/agent/scripted-acp.ts`),
- * because that is the way the real one does.
+ * (`@olai/tests/agent/scripted-acp.ts`), in the order the real one sends them.
  */
 const announceCommand = async (
   toolCallId: string,
   command: string,
   script: string,
 ): Promise<{ terminalId: string }> => {
+  notify("session/update", {
+    sessionId,
+    update: { sessionUpdate: "tool_call", toolCallId, status: "pending", ...announced(command) },
+  });
   const created = (await request("terminal/create", {
     sessionId,
     command: "node",
     args: ["-e", script],
     cwd,
-    outputByteLimit: 65536,
+    outputByteLimit: 51200,
   })) as { terminalId: string };
   notify("session/update", {
     sessionId,
     update: {
-      sessionUpdate: "tool_call",
+      sessionUpdate: "tool_call_update",
       toolCallId,
-      title: `$ ${command}`,
-      kind: "execute",
       status: "in_progress",
-      content: [{ type: "terminal", terminalId: created.terminalId }],
+      content: [
+        { type: "content", content: { type: "text", text: `$ ${command}` } },
+        { type: "terminal", terminalId: created.terminalId },
+      ],
     },
   });
   return created;
@@ -315,18 +355,38 @@ const announceCommand = async (
 
 /** ... and its completion, asked of the client in the same order the real one
  *  asks: the exit is waited on, the bytes are drained, the handle is released,
- *  and only then does the row settle. What is NOT here is a kill: a turn
- *  cancelled mid-command throws `Cancelled` past this and leaves the process
- *  to olai, whose client-owned terminals die with their turn. */
-const finishCommand = async (toolCallId: string, terminalId: string): Promise<void> => {
+ *  and only then does the row settle — with the command and what it printed as
+ *  text, and no terminal block, which is what the real completion carries. */
+const finishCommand = async (toolCallId: string, command: string, terminalId: string): Promise<void> => {
   const params = { sessionId, terminalId };
   await request("terminal/wait_for_exit", params);
-  await request("terminal/output", params);
+  const printed = (await request("terminal/output", params)) as { output?: string };
   await request("terminal/release", params);
+  const output = printed.output ?? "";
   notify("session/update", {
     sessionId,
-    update: { sessionUpdate: "tool_call_update", toolCallId, status: "completed" },
+    update: {
+      sessionUpdate: "tool_call_update",
+      toolCallId,
+      status: "completed",
+      content: [
+        { type: "content", content: { type: "text", text: `$ ${command}` } },
+        ...(output === "" ? [] : [{ type: "content", content: { type: "text", text: output } }]),
+      ],
+    },
   });
+};
+
+/** ... or its end when the turn is cancelled under it: the call fails, and the
+ *  process is killed and released — what the real one sends when a second
+ *  prompt or a cancel lands mid-command. */
+const dropCommand = async (toolCallId: string, terminalId: string): Promise<void> => {
+  notify("session/update", {
+    sessionId,
+    update: { sessionUpdate: "tool_call_update", toolCallId, status: "failed" },
+  });
+  await request("terminal/kill", { sessionId, terminalId });
+  await request("terminal/release", { sessionId, terminalId });
 };
 
 /** A command that is done when it starts: one line and an exit, for a row the
@@ -349,46 +409,116 @@ const heldCommand = (): string => {
   );
 };
 
+/** One command on a tool-command line: one of olai's tools run with its
+ *  arguments, a tool asked for its usage, or a tool command of omp's own,
+ *  which olai's MCP server never sees. */
+type Invocation =
+  | { readonly tool: string; readonly args: Record<string, unknown> }
+  | { readonly help: string }
+  | { readonly builtin: string; readonly line: string };
+
 /**
- * One of olai's own tools, through the door this agent dispatches it: a `write`
- * call whose `rawInput.path` is the pseudo-path `announced` mints, then the
- * REAL MCP call over HTTP, then the completion `wrapped` nests the tool's own
- * result inside `write`'s.
+ * A line of tool commands, the way this agent runs one: a `bash` call whose
+ * command names the tools, run on omp's own shell — no `terminal/create`, which
+ * the real one never sends for such a line — then each of olai's tools REALLY
+ * called over HTTP, with a LIVE update after every command carrying the
+ * records so far, and the FINISHED line's result last, on the update that
+ * settles the call. The commands are joined by `; `, the way a model joins
+ * them; the line exits as its last command did, and fails when that is not 0.
  *
- * The title is the INTENT — a sentence about what the call is doing, which is
- * this wire's convention for a `write` and the reason the call's id rather than
- * its title is what names it. The path is the agent's own mint rather than
- * anything a model wrote, which is what makes it the one string here that may
- * be believed.
+ * Answers what each of olai's tools returned, in order.
  */
-const runOurTool = async (
-  tool: string,
-  args: Record<string, unknown>,
-  intent: string,
-): Promise<Record<string, unknown>> => {
+const runLine = async (invocations: ReadonlyArray<Invocation>): Promise<Record<string, unknown>[]> => {
   const server = mcp?.name ?? "olai";
-  const toolCallId = callIdFor("write");
+  const command = invocations
+    .map((one) =>
+      "help" in one ? `${commandFor(server, one.help, {})} --help`
+      : "builtin" in one ? one.line
+      : commandFor(server, one.tool, one.args)
+    )
+    .join("; ");
+  const toolCallId = callId();
   notify("session/update", {
     sessionId,
-    update: {
-      sessionUpdate: "tool_call",
-      toolCallId,
-      title: intent,
-      status: "in_progress",
-      ...announced(server, tool, args),
-    },
+    update: { sessionUpdate: "tool_call", toolCallId, status: "pending", ...announced(command) },
   });
-  const result = await callMcp("tools/call", { name: tool, arguments: args });
+  const records: ToolCommand[] = [];
+  const results: Record<string, unknown>[] = [];
+  let output = "";
+  for (const one of invocations) {
+    if ("help" in one) {
+      const name = commandFor(server, one.help, {});
+      records.push(helped(name));
+      output += `Usage: ${name} [FLAGS]\n`;
+    } else if ("builtin" in one) {
+      records.push({ tool: one.builtin, mode: "execute", exitCode: 0 });
+      output += `${one.builtin}: ok\n`;
+    } else {
+      const result = await callMcp("tools/call", { name: one.tool, arguments: one.args });
+      results.push(result);
+      const answered = result as unknown as CallToolResult;
+      records.push(executed(server, one.tool, one.args, answered));
+      output += `${answered.content?.[0]?.text ?? ""}\n`;
+    }
+    notify("session/update", {
+      sessionId,
+      update: { sessionUpdate: "tool_call_update", toolCallId, status: "in_progress", ...live(command, records, output) },
+    });
+  }
+  const exitCode = records.at(-1)?.exitCode ?? 0;
   notify("session/update", {
     sessionId,
     update: {
       sessionUpdate: "tool_call_update",
       toolCallId,
-      status: result["isError"] === true ? "failed" : "completed",
-      ...wrapped(result as unknown as CallToolResult),
+      status: exitCode === 0 ? "completed" : "failed",
+      ...finished(command, records, output, exitCode),
     },
   });
-  return result;
+  return results;
+};
+
+/** The form omp's `ask` was given, as the model writes one: what the call's
+ *  `rawInput` carries. */
+const ASK_FORM =
+  '<form>\n  <fieldset>\n    <legend>Which colour?</legend>\n' +
+  '    <label><input type="radio" name="colour" value="red"> red</label>\n' +
+  '    <label><input type="radio" name="colour" value="blue"> blue</label>\n' +
+  "  </fieldset>\n</form>";
+
+/** ... and the ONE elicitation it becomes on the wire, as recorded: a `string`
+ *  with `oneOf` for the one-of field, and the `<name>__other` string beside it
+ *  that lets a person answer in their own words. */
+const ASK_SCHEMA = {
+  type: "object",
+  properties: {
+    colour: {
+      type: "string",
+      title: "Which colour?",
+      oneOf: [{ const: "red", title: "red" }, { const: "blue", title: "blue" }],
+    },
+    colour__other: { type: "string", title: "Which colour? — Other", description: "Your own answer instead" },
+  },
+};
+
+/**
+ * Act on what was steered in, INSIDE the turn that is still running — the turn
+ * says the words, or for `done <id>` runs olai's write, before it looks for its
+ * release. A steered message is followed as an instruction, not run as a turn
+ * of its own: nothing here may hold, or a steer could wedge the turn it was
+ * steering.
+ */
+const takeSteering = async (mine: Turn): Promise<void> => {
+  for (const text of mine.steered.splice(0)) {
+    const said = commandLine(text);
+    if (said.startsWith("done ")) {
+      const node = said.slice("done ".length).trim();
+      await runLine([{ tool: "outlines_done", args: { id: node } }]);
+      say(` — steered mid-turn: marked \`${node}\` done.`);
+      continue;
+    }
+    say(` — steered mid-turn: ${text}`);
+  }
 };
 
 /** omp's own option list for a permission request, in its own order — ALLOW
@@ -407,12 +537,13 @@ const OPTIONS = [
 /**
  * Announce a call and then ask about it, correlated by the call id — which is
  * the only correlation this wire has, and the key the panel's own registry is
- * already holding whatever it knows about the call under.
+ * already holding whatever it knows about the call under. The request's
+ * `toolCall` carries the id and the title and NO `name`, as the real one's does
+ * (`acp-client-bridge.ts`'s `requestPermission`): what a call is called is what
+ * its announcement said.
  *
- * `extra` is what the announcement carries beyond the title, and the one verb
- * that needs it is `permit`: its call is a `write` aimed at one of olai's
- * tools, so the frame carries the `announced` door rather than being a call
- * with no arguments at all.
+ * `extra` is what the announcement carries beyond the title — for `permit`,
+ * the `bash` call's name and command line; for `nameless`, nothing.
  */
 const askPermission = async (
   toolCallId: string,
@@ -436,7 +567,20 @@ const askPermission = async (
  *  this one streams — reaches in, and nothing else. */
 interface Turn {
   cancelled: boolean;
+  /** What has been steered into this turn and not yet acted on, in the order
+   *  it arrived ({@link takeSteering}). The turn's own: words steered into a
+   *  turn go with it and reach no later one. */
+  readonly steered: string[];
+  /** Settled when the turn has stopped — ended, or been cancelled — which is
+   *  what a `slow steering` answer waits on. */
+  readonly stopped: PromiseWithResolvers<void>;
 }
+
+/** The turn is cancelled, and stops being one a steer can join. */
+const cancel = (turn: Turn): void => {
+  turn.cancelled = true;
+  turn.stopped.resolve();
+};
 
 const turn = async (text: string, mine: Turn): Promise<string> => {
   const said = commandLine(text);
@@ -473,51 +617,134 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
 
   if (said.startsWith("context ")) {
     const node = said.slice("context ".length).trim();
-    const result = await runOurTool("outlines_read", { id: node }, `read ${node} from the outline`);
+    const [result] = await runLine([{ tool: "outlines_read", args: { id: node } }]);
     say(JSON.stringify(result));
     return "end_turn";
   }
 
   if (said.startsWith("done ")) {
     const node = said.slice("done ".length).trim();
-    await runOurTool("outlines_done", { id: node }, `mark ${node} done`);
+    await runLine([{ tool: "outlines_done", args: { id: node } }]);
     say(`marked ${node} done`);
     return "end_turn";
   }
 
+  if (said.startsWith("both ")) {
+    // TWO of olai's tools on one line, which a model writes whenever it can:
+    // one call, two records, and the row named after both. The WRITE first, so
+    // a row that drew the first record's answer would show its story.
+    const node = said.slice("both ".length).trim();
+    await runLine([
+      { tool: "outlines_done", args: { id: node } },
+      { tool: "outlines_read", args: { id: node } },
+    ]);
+    say(`ran two tools on ${node}`);
+    return "end_turn";
+  }
+
+  if (said.startsWith("todo ")) {
+    // One of olai's tools, and then a tool command of omp's own: a line that
+    // is not all olai's, so its row is not olai's either.
+    const node = said.slice("todo ".length).trim();
+    await runLine([
+      { tool: "outlines_read", args: { id: node } },
+      { builtin: "todo", line: "todo --op view" },
+    ]);
+    say(`read ${node} and the todo list`);
+    return "end_turn";
+  }
+
+  if (said === "help") {
+    // A line that only asks for a usage: a help record, and nothing run.
+    await runLine([{ help: "outlines_read" }]);
+    say("read the usage");
+    return "end_turn";
+  }
+
+  if (said === "ask") {
+    // THE FORM FIRST, the way the recording has it: the elicitation is on the
+    // wire, naming no call, before the `ask` call is announced behind it.
+    const toolCallId = callId();
+    const asked = request("elicitation/create", {
+      mode: "form",
+      sessionId,
+      message: "Fill in the form",
+      requestedSchema: ASK_SCHEMA,
+    }) as Promise<{ action?: string; content?: Record<string, unknown> } | null>;
+    notify("session/update", {
+      sessionId,
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId,
+        name: "ask",
+        title: "ask",
+        kind: "other",
+        status: "pending",
+        rawInput: { html: ASK_FORM },
+      },
+    });
+    const answer = await asked;
+    if (answer?.action !== "accept") {
+      // Declined or cancelled: omp's `ask` aborts its turn (read from omp's
+      // source at `v19.8.6`, `tools/ask.ts`'s `cancelAsk`).
+      notify("session/update", {
+        sessionId,
+        update: {
+          sessionUpdate: "tool_call_update",
+          toolCallId,
+          status: "failed",
+          content: [{ type: "content", content: { type: "text", text: "Ask tool was cancelled by the user" } }],
+        },
+      });
+      throw new Cancelled();
+    }
+    const own = String(answer.content?.["colour__other"] ?? "").trim();
+    const colour = own === "" ? String(answer.content?.["colour"] ?? "") : own;
+    const text = `User answers:\n${JSON.stringify({ colour }, null, 2)}`;
+    notify("session/update", {
+      sessionId,
+      update: {
+        sessionUpdate: "tool_call_update",
+        toolCallId,
+        status: "completed",
+        content: [{ type: "content", content: { type: "text", text } }],
+        rawOutput: {
+          content: [{ type: "text", text }],
+          details: { answers: [{ name: "colour", question: "Which colour?", answer: colour }] },
+        },
+      },
+    });
+    say(`the colour is ${colour}`);
+    return "end_turn";
+  }
+
   if (said === "permit") {
-    // One of olai's own, asked about anyway — and on this wire that is the
-    // ordinary case rather than the fallback. The row is a `write` whose path
-    // names `mcp__olai_outlines_add`, so olai recognises it; the PERMISSION is
-    // read off the call's name, which is `write`, so a person is asked. The two
-    // facts are deliberately in one scenario: a path that names one of ours
-    // decides what a row is CALLED and never what is approved.
-    const toolCallId = callIdFor("write");
-    const title = "add a node to the outline";
+    // One of olai's own, asked about anyway. The request is about a call named
+    // `bash`, which is nobody's MCP tool, so a person is asked — the leg never
+    // reads the line to find out which tool it will run. The real one gates a
+    // line of tool commands on each tool's own policy rather than on `bash`'s,
+    // so what is being witnessed here is olai's rule and the person it puts in
+    // front of one, staged on a frame the real one can send.
     const server = mcp?.name ?? "olai";
-    const answered = await askPermission(
-      toolCallId,
-      title,
-      announced(server, "outlines_add", { title: "a node worth adding" }),
-    );
+    const command = commandFor(server, "outlines_add", { title: "a node worth adding" });
+    const answered = await askPermission(callId(), `$ ${command}`, announced(command));
     say(`permission: ${JSON.stringify(answered)}`);
     return "end_turn";
   }
 
   if (said === "nameless") {
-    // A call id with no name in it at all. There is nothing to recognise, so
-    // nothing is allowed without a person — which is the fail-safe half of the
-    // rule, and the id is announced first so a question has a row to arrive
-    // under.
-    const answered = await askPermission(`:${nextCall++}`, "do something unnamed");
+    // A call announced with no `name` at all. There is nothing to recognise —
+    // the id names nothing on this wire either — so nothing is allowed without
+    // a person, which is the fail-safe half of the rule.
+    const answered = await askPermission(callId(), "do something unnamed");
     say(`permission: ${JSON.stringify(answered)}`);
     return "end_turn";
   }
 
   if (said === "bash") {
-    const toolCallId = callIdFor("bash");
+    const toolCallId = callId();
     const created = await announceCommand(toolCallId, "ls", DONE_CMD);
-    await finishCommand(toolCallId, created.terminalId);
+    await finishCommand(toolCallId, "ls", created.terminalId);
     say("ran it");
     return "end_turn";
   }
@@ -529,16 +756,33 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
     // that helper removes what it sees, and the CLIENT-OWNED child polls the
     // same file: the two of them must both see it, so the removal is this
     // verb's own, after the child has finished on it.
-    const toolCallId = callIdFor("bash");
-    const created = await announceCommand(toolCallId, "sleep 30", heldCommand());
+    const toolCallId = callId();
+    const command = "sleep 30";
+    const created = await announceCommand(toolCallId, command, heldCommand());
     const marker = `${cwd}/${MARKER.release}`;
     while (!existsSync(marker)) {
-      give();
+      if (mine.cancelled) {
+        await dropCommand(toolCallId, created.terminalId);
+        throw new Cancelled();
+      }
+      await takeSteering(mine);
       await sleep(100);
     }
-    await finishCommand(toolCallId, created.terminalId);
+    await finishCommand(toolCallId, command, created.terminalId);
     rmSync(marker, { force: true });
     say("done dawdling");
+    return "end_turn";
+  }
+
+  if (said === "fail steering") {
+    steerFails = true;
+    say("steering fails from here on.");
+    return "end_turn";
+  }
+
+  if (said === "slow steering") {
+    steerSlow = true;
+    say("steering will answer slowly from here on.");
     return "end_turn";
   }
 
@@ -710,6 +954,13 @@ const pageStart = (cursor: unknown): number => {
   return Number.isFinite(at) && at > 0 ? Math.floor(at) : 0;
 };
 
+/** Whether the client said, at `initialize`, that it can run a terminal
+ *  sign-in — the one thing the real one lists its `terminal` method for. */
+const terminalAuth = (params: Record<string, unknown>): boolean => {
+  const capabilities = params["clientCapabilities"] as { auth?: { terminal?: unknown } } | undefined;
+  return capabilities?.auth?.terminal === true;
+};
+
 const handle = async (message: Record<string, unknown>): Promise<void> => {
   const id = message["id"];
   const method = message["method"];
@@ -723,29 +974,30 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
   switch (method) {
     case "initialize":
+      terminalAuthOffered = terminalAuth(params);
       respond(id, {
         protocolVersion: 1,
-        agentInfo: { name: "oh-my-pi", version: "18.1.21" },
-        // The one method the capture records, named the way the real one
-        // names it — the credentials already on this machine, described in
-        // the real one's own sentence. The `terminal` method alongside it is
-        // what a client advertising `auth.terminal` is offered, and olai is
-        // not one. A person is never sent here by this fake — nothing in the
-        // suite signs in — but a handshake that promised nothing an editor
-        // can act on would be a different agent.
-        authMethods: [{ id: "agent", name: "Use existing local credentials", description: "Authenticate via the provider keys/OAuth state already configured under ~/.omp." }],
+        agentInfo: { name: "omp", title: "omp", version: "19.8.6" },
+        // The methods the recording lists, named the way the real one names
+        // them: the credentials already on this machine, and — only for a
+        // client that advertises `auth.terminal`, which olai does — omp's own
+        // setup, launched with the flag the real one names.
+        authMethods: [
+          { id: "agent", name: "Use existing local credentials", description: "Authenticate via the provider keys/OAuth state already configured under ~/.omp." },
+          ...(terminalAuthOffered
+            ? [{ type: "terminal", id: "terminal", name: "Set up omp in terminal", description: "Launch the omp TUI to add provider keys and select models.", args: ["--acp-terminal-auth"] }]
+            : []),
+        ],
         agentCapabilities: {
           loadSession: true,
           mcpCapabilities: { http: true, sse: true },
           promptCapabilities: { embeddedContext: true, image: true },
           sessionCapabilities: { list: {}, fork: {}, resume: {}, close: {} },
         },
-        // NOTHING ABOUT QUEUEING, deliberately: this is the one agent here that
-        // does not hold a message sent while it works, and the absence is what
-        // its own handshake says about that. olai does not trust the absence
-        // either (`leg.ts`'s `queues` answers `false` whatever a handshake
-        // claims) — but a fake that advertised a queue would be saying
-        // something the real one never says.
+        // STEERING, at the top of the answer where the real one puts it, and
+        // NOTHING ABOUT QUEUEING: this agent does not hold a message sent while
+        // it works, and its handshake says so by saying nothing.
+        _meta: { steering: { supported: true } },
       });
       return;
 
@@ -837,8 +1089,12 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
     case "session/set_mode":
       // The two modes are offered as a config option and a mode list, and this
       // method is not how they move: anything asked for here — `bypassPermissions`
-      // most of all — is refused with the answer the capture records.
-      refuse(id, -32603, "Unsupported ACP mode");
+      // most of all — is refused with the answer the recording holds.
+      emit({
+        jsonrpc: "2.0",
+        id,
+        error: { code: -32603, message: "Internal error", data: { details: `Unsupported ACP mode: ${String(params["modeId"])}` } },
+      });
       return;
 
     case "session/set_config_option": {
@@ -862,11 +1118,41 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       return;
     }
 
-    case "_session/steering":
-      // No such method on this wire — and no need for one, since a plain send
-      // already replaces the turn in flight (see `session/prompt` below).
-      refuse(id, -32603, "Unknown ACP ext method");
+    case "authenticate": {
+      // `{}` for a method it listed, and a refusal for any other — the real
+      // one's whole answer (`acp-agent.ts`'s `authenticate`, read from source
+      // at `v19.8.6`): it signs nobody in here, the credentials are what is
+      // already on the machine.
+      const methodId = String(params["methodId"]);
+      if (methodId === "agent" || (methodId === "terminal" && terminalAuthOffered)) respond(id, {});
+      else refuse(id, -32603, `Unknown ACP auth method: ${methodId}`);
       return;
+    }
+
+    case "_session/steering": {
+      // WHETHER A TURN IS RUNNING IS READ WHEN THE ANSWER IS SENT, which with
+      // `slow steering` armed is after the turn the steer arrived in has
+      // stopped — ended or cancelled — so the answer is decided by order.
+      const words = promptText(params);
+      const answer = (aimedStopped = false): void => {
+        if (steerFails) {
+          // `failed` carries the reason and no queue (`acp-agent.ts`, read from
+          // source at `v19.8.6`).
+          respond(id, { outcome: "failed", reason: "the running turn could not take the message" });
+          return;
+        }
+        if (aimedStopped || streaming === null || streaming.cancelled) {
+          respond(id, { outcome: "promptRequired", queue: "steering" });
+          return;
+        }
+        streaming.steered.push(words);
+        respond(id, { outcome: "injected", queue: "steering" });
+      };
+      const aimed = streaming;
+      if (steerSlow && aimed !== null) void aimed.stopped.promise.then(() => answer(true));
+      else answer();
+      return;
+    }
 
     case "session/prompt": {
       const text = promptText(params);
@@ -894,8 +1180,8 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // what "omp does not queue" means, and it is not `session/cancel` with a
       // different trigger: the cancelled turn gives up at its next tick and
       // answers `cancelled`, and this prompt is answered once that is done.
-      const mine: Turn = { cancelled: false };
-      if (streaming !== null) streaming.cancelled = true;
+      const mine: Turn = { cancelled: false, steered: [], stopped: Promise.withResolvers<void>() };
+      if (streaming !== null) cancel(streaming);
       streaming = mine;
 
       answering = answering.then(async () => {
@@ -916,6 +1202,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           respond(id, { stopReason: cause instanceof Cancelled ? "cancelled" : "refusal" });
         } finally {
           if (streaming === mine) streaming = null;
+          mine.stopped.resolve();
         }
       });
       return;
@@ -926,7 +1213,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // to DO. There is nothing queued on this wire, so this is exactly what a
       // second prompt does minus the second prompt: the turn in flight gives up
       // at its next tick and answers `stopReason: "cancelled"`.
-      if (streaming !== null) streaming.cancelled = true;
+      if (streaming !== null) cancel(streaming);
       return;
 
     default:
