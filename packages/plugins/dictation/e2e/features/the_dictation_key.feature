@@ -46,6 +46,40 @@ Feature: The dictation key
     And the page has not reloaded
     And there should be no page errors
 
+  Scenario: Choosing the command in the palette starts and stops dictation where the caret was
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I type "note" into the chat
+    And I press the palette shortcut
+    And I type "dictation" into the palette
+    And I choose "Start or stop dictation" from the palette
+    Then the command palette is closed
+    And the microphone in the chat is pressed
+    And the caret is in the chat box
+    When the recogniser settles on "this down"
+    Then the chat input reads "note this down"
+    When I press the palette shortcut
+    Then the microphone in the chat is pressed
+    When I type "dictation" into the palette
+    And I choose "Start or stop dictation" from the palette
+    Then the command palette is closed
+    And the microphone in the chat is not pressed
+    And the recogniser was stopped
+    And the recogniser was started 1 time
+    And the caret is in the chat box
+    And there should be no page errors
+
+  Scenario: From a row, the palette's command finds no field: opening the palette closed the row
+    When I click the title of "hinges"
+    And I press the palette shortcut
+    And I type "dictation" into the palette
+    And I choose "Start or stop dictation" from the palette
+    Then the command palette is closed
+    And no row is being edited
+    And the recogniser was asked nothing
+    And no microphone anywhere is pressed
+    And there should be no page errors
+
   Scenario: The palette offers the command, and the shortcut list shows the key
     When I press the palette shortcut
     And I type "dictation" into the palette

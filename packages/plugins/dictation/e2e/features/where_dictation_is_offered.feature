@@ -45,6 +45,10 @@ Feature: Where dictation is offered, as Preferences says it
     When I click the title of "hinges"
     Then the title of "hinges" is being typed
     And there is no microphone on the page
+    When I click away from the editor
+    And I press the palette shortcut
+    And I type "dictation" into the palette
+    Then the palette lists no row "dictation-toggle"
     And there should be no page errors
 
   @phone
@@ -55,7 +59,10 @@ Feature: Where dictation is offered, as Preferences says it
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     Then the chat input takes typing
-    And the preferences say speech is recognised "Nowhere: on a touch screen, use your keyboard's own microphone key instead."
     And there is no microphone in the chat
+    When I tap the title of "hinges"
+    Then the title of "hinges" is being typed
+    And there is no microphone on the page
     And the recogniser was asked nothing
+    And the preferences say speech is recognised "Nowhere: on a touch screen, use your keyboard's own microphone key instead."
     And there should be no page errors

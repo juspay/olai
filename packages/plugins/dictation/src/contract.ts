@@ -27,6 +27,9 @@ export interface Target {
 }
 
 export interface Voice {
+  /** Whether this browser has speech recognition at all, which is known when
+   *  the plugin starts and does not change. */
+  readonly recognises: boolean
   /** Whether dictation is offered here: a recogniser exists, and a finger is
    *  not the main pointer. No button is drawn where it is not. */
   readonly offered: Accessor<boolean>

@@ -244,8 +244,10 @@ export const isEditingTarget = (target: EventTarget | null): boolean => {
  *     `done` not being on it).
  *   - `duplicate` — `⌘⇧D` / `Ctrl+⇧D`: copy this row and everything under it,
  *     as the sibling below. Workflowy's own chord for the same verb, and the
- *     SHIFT is what keeps it: bare `⌘D` is the bookmark key in every browser
- *     this app is read in, and a duplicate is not worth stealing it. Dead in a
+ *     SHIFT is what keeps it a key of its own: bare `⌘D` is dictation's
+ *     (`olai-plugin-dictation`'s command, which answers while typing, in a
+ *     browser with speech recognition), and is the browser's bookmark key
+ *     wherever there is none. Dead in a
  *     note, like the mark keys, and it has no twin on the selection layer —
  *     duplicating a PICK is a bulk verb, and this app puts those behind a
  *     button rather than a chord (below).
@@ -378,7 +380,8 @@ export const editKey = (
   // them: every branch below is a more specific reading of a key a later branch
   // also matches, and this one shares its key with nothing. The letter IS
   // claimed one modifier down, though, which is why Shift is required rather
-  // than tolerated — bare ⌘D stays the bookmark it has always been.
+  // than tolerated — bare ⌘D is dictation's key (a plugin command answered
+  // while typing), and the browser's bookmark where no recogniser is.
   if (
     (event.key === "d" || event.key === "D") && (event.ctrlKey || event.metaKey) &&
     event.shiftKey && !event.altKey

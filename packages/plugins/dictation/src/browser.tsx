@@ -63,16 +63,20 @@ export const components = {
     })
   }) }),
   // `Cmd`/`Ctrl` + `D` AND ITS PALETTE ROW: start or stop dictation in the
-  // field that holds the caret. The browser's own use of the chord (bookmark
-  // this page) is not reached while olai's page has the key.
+  // field that holds the caret. The row runs once the palette has given the
+  // caret back (`atCaret`), since the palette holds it while open. Registered
+  // only where the browser has speech recognition at all, which is known when
+  // the plugin starts: elsewhere the key stays the browser's bookmark key.
   command: definePlugin({ name: "command", needs: [voice, Slots], apply: Effect.gen(function*() {
     const held = yield* voice
+    if (!held.recognises) return
     yield* (yield* Slots).register("app.command", {
       id: "dictation-toggle",
       label: "Start or stop dictation",
       hint: "Type what you say where the caret is",
       search: "dictate dictation voice speech microphone talk",
       chord: { key: "d", whileEditing: true },
+      atCaret: true,
       run: () => held.toggle(),
     })
   }) }),

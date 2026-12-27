@@ -562,6 +562,9 @@ export function Palette(props: {
    *  records THAT control as its own hand-back rather than an input that is
    *  about to unmount with this panel. */
   let wantKeys = false
+  /** A command about the field the caret is in, to run once the caret is back
+   *  there (`AppCommand.atCaret`). */
+  let atCaret: (() => void) | undefined
   const whereabouts = (): string => router.routes.href(router.route())
   /** Give the caret back, unless the reader moved, something else has taken it
    *  since, or the control they left is no longer in the page. */
@@ -741,6 +744,7 @@ export function Palette(props: {
     // control it records as ITS hand-back is the one the reader came from
     // rather than an input that unmounts a moment later (`handBack`).
     else if (action.kind === "shortcuts") wantKeys = true
+    else if (action.kind === "at-caret") atCaret = action.run
     else if (action.kind === "toggle-sidebar") props.toggleDirectory()
     else if (action.kind === "reset-sidebar-width") resetSidebarWidth()
     else if (action.kind === "close-pane") router.close()
@@ -1053,7 +1057,7 @@ export function Palette(props: {
         // Writing the signal there would shut the palette the reader has just
         // reopened, with nothing but a flicker to show for it. The element is
         // the fact: if it is open, this news is about a palette that is gone.
-        if (modal?.open === true) return
+        if (modal?.open === true) { atCaret = undefined; return }
         // …nor when the element is no longer in the page. A redraw — a plugin
         // arriving or leaving — tears this dialog down and builds another,
         // and a `close` fired on the way out is news about the OLD element.
@@ -1066,6 +1070,11 @@ export function Palette(props: {
         // so that it records a control that is still in the page.
         handBack()
         if (wantKeys) { wantKeys = false; setKeys(true) }
+        // ...and a command about the field the caret is in runs now, with the
+        // caret back in that field.
+        const then = atCaret
+        atCaret = undefined
+        then?.()
       }}
     >
       <Show when={paletteOpen()}>

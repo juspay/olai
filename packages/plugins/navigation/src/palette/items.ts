@@ -22,6 +22,9 @@ export type PaletteAction =
   | { readonly kind: "reset-sidebar-width" }
   | { readonly kind: "close-pane" }
   | { readonly kind: "run"; readonly run: () => Promise<PaletteRunResult> }
+  /** Close, give the caret back, and THEN run: a command about the field the
+   *  caret is in (`AppCommand.atCaret`). */
+  | { readonly kind: "at-caret"; readonly run: () => void }
   /**
    * OPEN A LEVEL — the row's children replace the list and its label becomes
    * a crumb before the input (`./levels.ts`). Found by its own label at the
@@ -188,7 +191,9 @@ export const commandRows = (entries: ReadonlyArray<Hung<AppCommand>>): ReadonlyA
     id: face.id,
     label: face.label,
     ...(face.hint === undefined ? {} : { hint: face.hint }),
-    action: { kind: "run" as const, run: async () => { await face.run(); return {} } },
+    action: face.atCaret === true
+      ? { kind: "at-caret" as const, run: () => { void face.run() } }
+      : { kind: "run" as const, run: async () => { await face.run(); return {} } },
     taking: atOnce,
     search: face.search,
   }))
