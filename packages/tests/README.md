@@ -57,30 +57,31 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 374 features and 3028 Gherkin `Scenario`/`Scenario Outline` entries, 78 of them outlines. It is 177 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 353 of the 374 and 162 of the 177, with 21 features and 15 step files left here as the app's own:
+This suite is 382 features and 3100 Gherkin `Scenario`/`Scenario Outline` entries, 80 of them outlines. It is 178 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 361 of the 382 and 163 of the 178, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
-| `chat` | 85 | 845 | | `plugin-inspector` | 4 | 33 |
+| `chat` | 87 | 887 | | `plugin-inspector` | 4 | 33 |
 | `outlines` | 65 | 597 | | `search` | 9 | 32 |
-| `navigation` | 16 | 192 | | `vault` | 5 | 31 |
-| `markdown` | 19 | 183 | | `codex` | 6 | 30 |
-| `journal` | 9 | 106 | | `agent-distro` | 8 | 25 |
-| *the app itself* | 21 | 101 | | `kolu` | 3 | 24 |
-| `vault-plugins` | 11 | 84 | | `theme` | 4 | 24 |
-| `now` | 15 | 83 | | `trash` | 3 | 22 |
-| `tabs` | 13 | 80 | | `settings` | 4 | 18 |
+| `navigation` | 16 | 194 | | `vault` | 5 | 31 |
+| `markdown` | 20 | 191 | | `agent-distro` | 8 | 25 |
+| `journal` | 9 | 106 | | `kolu` | 3 | 24 |
+| *the app itself* | 21 | 102 | | `theme` | 4 | 24 |
+| `now` | 15 | 85 | | `trash` | 3 | 22 |
+| `vault-plugins` | 11 | 84 | | `settings` | 4 | 18 |
+| `tabs` | 13 | 80 | | `browsing` | 2 | 16 |
 | `google` | 10 | 74 | | `sidebar` | 3 | 16 |
-| `files` | 9 | 67 | | `browsing` | 2 | 16 |
-| `hypertext` | 1 | 50 | | `capture` | 3 | 12 |
+| `files` | 9 | 67 | | `capture` | 3 | 12 |
+| `hypertext` | 1 | 50 | | `antigravity` | 1 | 11 |
 | `link-preview` | 2 | 45 | | `odu` | 1 | 11 |
-| `preferences` | 5 | 41 | | `antigravity` | 1 | 11 |
-| `git` | 9 | 41 | | `identity` | 2 | 9 |
+| `git` | 9 | 41 | | `omp` | 4 | 11 |
+| `preferences` | 5 | 41 | | `identity` | 2 | 9 |
 | `claude` | 5 | 39 | | `youtube` | 1 | 5 |
-| `hledger` | 7 | 38 | | `omp` | 4 | 11 |
-| `layout` | 8 | 36 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
+| `hledger` | 7 | 38 | | `pi` | 1 | 4 |
+| `layout` | 9 | 38 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
+| `codex` | 6 | 33 | | | | |
 
-Two rows carry two thirds of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
+Two rows carry nearly half of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
 
 At the 2026-08-19 audit, 1401 of the then 1712 entries ran under a scratch copy. 37 features carried `@share-scratch`: their 572 entries split 549 sharing the feature's one copy and 23 with an `@own-scratch` of their own inside. The census reads TAGS the Gherkin way: a tag line is a line carrying nothing but tags — a mention mid-comment or mid-prose (this paragraph’s own, for instance) is no tag — the tag-block above `Feature:` inherits onto every scenario of the file, the block above a scenario is its own, and the counts above speak in ENTRIES: an outline’s three examples count once.
 
@@ -872,7 +873,7 @@ to land in), `deaf` (a turn that goes idle
 in the instant a steer arrives, so the steer answers `promptRequired`),
 `slow` / `hush` (a held turn with and without something announced), `silent`
 (a turn that produced nothing) and `quota` (a
-provider out of quota, answered `-32003` as 2.6.7 does). A message STEERED into a running
+provider out of quota, answered `-32003` as opencode does). A message STEERED into a running
 turn is acted on by that turn — `done <id>` marks the node before anything is
 released — which is the whole difference between the interrupting gesture and
 an ordinary send, and the one thing a fake that merely answered the steer
