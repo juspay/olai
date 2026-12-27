@@ -47,6 +47,7 @@ import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { type Caret, type EditAction, type EditField, editKey } from "@olai/web/client/keys.ts"
 
 import { ROW_NOTE as AS_NOTE, ROW_TITLE, SECTION_TITLE } from "@olai/ui-primitives/touch.ts"
+import { written, type Written } from "@olai/markdown-ui/insert.ts"
 
 export function TitleEditor(props: {
   readonly slot?: Slot
@@ -134,11 +135,25 @@ export function TitleEditor(props: {
   document.addEventListener("selectionchange", followSelection)
   onCleanup(() => document.removeEventListener("selectionchange", followSelection))
 
+  /** Put `next` in the box, caret and all, and tell the draft as typing would
+   *  — the parked box's way while it is parked. The ELEMENT first and the
+   *  draft last: setting `value` moves the caret to the end, so the selection
+   *  is set after the value is there. What a completion takes and what is typed
+   *  at the caret by something that is not a key both come through here. */
+  const rewrite = (next: Written): void => {
+    element.value = next.text
+    element.setSelectionRange(next.caret, next.caret)
+    setCaret(next.caret)
+    if (props.active === false) props.onParkedInput?.(next.text)
+    else props.onInput(next.text)
+  }
+
   takeCaret(() => element, {
     slot: props.slot,
     at: () => props.caret,
     then: readCaret,
     armed: () => props.active !== false,
+    type: rewrite,
   })
 
   /** The three widgets, as one loop ({@link ../complete/completing.tsx}) — one
@@ -161,12 +176,7 @@ export function TitleEditor(props: {
     text: () => props.text,
     caret,
     readCaret,
-    rewrite: (next) => {
-      element.value = next.text
-      element.setSelectionRange(next.caret, next.caret)
-      setCaret(next.caret)
-      props.onInput(next.text)
-    },
+    rewrite,
     // The two OPS a completion can cause, handed DOWN rather than reached for
     // — this is where the editor is, and `complete/` stays a primitive that
     // knows nothing about a draft.
@@ -347,7 +357,16 @@ export function DescEditor(props: {
   const shown = useShown()
   const afterGesture = createAfterGesture()
   let element!: HTMLTextAreaElement
-  takeCaret(() => element, { at: () => props.caret, then: () => grow(element) })
+  takeCaret(() => element, {
+    at: () => props.caret,
+    then: () => grow(element),
+    type: (next) => {
+      element.value = next.text
+      element.setSelectionRange(next.caret, next.caret)
+      grow(element)
+      props.onInput(next.text)
+    },
+  })
 
   return (
     <textarea
@@ -534,6 +553,10 @@ const takeCaret = (
      *  so it can be clicked; it must not take the caret when another one
      *  bumps. Absent is live. */
     readonly armed?: () => boolean
+    /** Put a line, and its caret, in the box through the box's own write
+     *  path — what text typed at the caret by something that is not a key
+     *  ends in (`./editing.tsx`'s `typeAtCaret`). */
+    readonly type?: (next: Written) => void
   } = {},
 ): void => {
   const shown = useShown()
@@ -596,6 +619,26 @@ const takeCaret = (
     said.then?.()
   }
   onCleanup(editor.onCaret(takeCaret))
+  // TEXT TYPED AT THE CARET BY SOMETHING THAT IS NOT A KEY reaches this box
+  // through the editor, for as long as the box is drawn. A box written to
+  // before it has taken the caret opens it first, where it was going to open,
+  // so the words follow that place rather than land before it — and the caret
+  // it then takes is the one after them.
+  const type = said.type
+  if (type !== undefined && slot !== undefined) {
+    onSettled(() => editor.onTyping(slot, (text) => {
+      const field = element()
+      if (opening) {
+        const at = said.at?.() ?? field.value.length
+        field.setSelectionRange(retained?.start ?? at, retained?.end ?? at, retained?.direction)
+        opening = false
+      }
+      const start = field.selectionStart ?? field.value.length
+      const end = field.selectionEnd ?? start
+      const insert = typeof text === "string" ? text : text(field.value.slice(0, start))
+      if (insert !== "") type(written(field.value, { from: start }, insert, end))
+    }))
+  }
   createEffect(
     () => [editor.resuming(), armed(), shown()] as const,
     () => {

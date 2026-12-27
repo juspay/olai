@@ -65,6 +65,7 @@ import { setFolded } from "../fold/memory.ts"
 import { foldIdOf, foldOf } from "../fold/rows.ts"
 import type { Caret, EditAction } from "@olai/web/client/keys.ts"
 import type { Moving } from "../move/moving.tsx"
+import type { Insertion } from "../../slots.ts"
 import { parentKeyOf } from "../select/range.ts"
 import type { Selection } from "../select/selection.ts"
 import { client } from "../../client.ts"
@@ -171,6 +172,20 @@ export interface Editor {
   readonly where: Accessor<Where>
   /** Subscribe the live field to an explicit request to recover focus. */
   readonly onCaret: (take: () => void) => () => void
+  /** A field's box offers to type at its own caret, for as long as it is
+   *  drawn: what {@link typeAtCaret} reaches, the way a caret request reaches
+   *  {@link onCaret}'s readers. `slot` is the draft the box was opened over. */
+  readonly onTyping: (slot: Slot, type: (text: Insertion) => void) => () => void
+  /**
+   * Type at the caret of the row being typed in, by something that is not a
+   * key (`outline.typing`) — once every key pressed before it has been
+   * answered, so text that arrives after `Enter` lands in the row `Enter`
+   * opened. It reaches that row's box, through the box's own write path; a row
+   * with no box yet (a split's tail, a frame away from being drawn) holds it
+   * until its box offers, in order. Text for a row the caret left before its
+   * box was drawn is dropped rather than typed into another row.
+   */
+  readonly typeAtCaret: (text: Insertion) => void
   /**
    * Start editing a row's title (a click on it) or its note.
    *
@@ -428,6 +443,31 @@ export const createEditor = (
    * What is NOT queued is what a person must never wait for: typing
    * ({@link Editor.type} is a signal write) and `Escape`, which abandons.
    */
+
+  /** The boxes offering to type at their caret ({@link Editor.onTyping}), and
+   *  the text waiting for the box of the draft it was typed for. */
+  const typists = new Set<{ readonly slot: Slot; readonly type: (text: Insertion) => void }>()
+  let waiting: ReadonlyArray<{ readonly at: Slot; readonly text: Insertion }> = []
+  /** Hand what is waiting to the box of the draft as it stands, once that box
+   *  has offered. The box drawn AT the draft's slot wins over the ghost a
+   *  landed line was typed in, which answers to the draft's old address. */
+  const deliver = (): void => {
+    const held = memory.draftNow()
+    if (held === null) {
+      waiting = []
+      return
+    }
+    const slot = slotOf(held)
+    let box: { readonly type: (text: Insertion) => void } | undefined
+    for (const one of typists) {
+      if (sameSlot(one.slot, slot)) { box = one; break }
+      if (box === undefined && stillAt(held, one.slot)) box = one
+    }
+    if (box === undefined) return
+    const mine = waiting.filter((one) => stillAt(held, one.at))
+    waiting = []
+    for (const one of mine) box.type(one.text)
+  }
 
   // An edit reply and the page subscription can arrive in either order. Keep
   // the write anchor authoritative, but retain its prior visual seat until
@@ -1524,6 +1564,18 @@ export const createEditor = (
     isEditing: createMembership(() => [where().place]),
     where,
     onCaret,
+    onTyping: (slot, type) => {
+      const one = { slot, type }
+      typists.add(one)
+      deliver()
+      return () => { typists.delete(one) }
+    },
+    typeAtCaret: (text) => enqueue(() => {
+      const held = memory.draftNow()
+      if (held === null) return
+      waiting = [...waiting, { at: slotOf(held), text }]
+      deliver()
+    }),
     open: (at, field, here) => {
       const next = opened(at, field, here)
       if (next === null) return

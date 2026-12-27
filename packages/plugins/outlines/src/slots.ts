@@ -117,12 +117,15 @@ export interface Typing {
    *  pressed has been answered: the text, or a function of the text before the
    *  caret that answers it. A row a moment away from being drawn gets it once
    *  its box is there; it never lands in another row. */
-  readonly insert: (text: string | ((before: string) => string)) => void
+  readonly insert: (text: Insertion) => void
   /** Whether a row of this page is open for typing, read from the page's
    *  editor rather than from focus. */
   readonly held: Accessor<boolean>
 }
 export type TypingTool = (props: Typing) => JSX.Element
+/** Text typed at a caret: the text, or a function of the text before the caret
+ *  that answers it. */
+export type Insertion = string | ((before: string) => string)
 
 declare module "@olai/plugin-api/slots" {
   interface SlotDefinitions {
