@@ -8,7 +8,7 @@ olai starts `agy acp --process-per-session`[^flag] in the directory it serves.[^
 
 ## What it asks you about
 
-olai opens and reopens every conversation in `agy`'s `auto` mode.[^auto] `agy` loads olai's tools when it first needs one, and reads its own copy of the tool's description first, which shows as file reads.[^demand] In `auto`, `agy` still asks before every MCP tool call, offering **Allow** and **Deny**.[^asks] olai answers for a server it handed the conversation, and puts every other question to you.[^rule]
+olai opens and reopens every conversation in `agy`'s `auto` mode.[^auto] `agy` loads one of olai's tools only when it needs it. Before calling the tool, it reads its own copy of the tool's description, and the chat shows those reads as file reads.[^demand] In `auto`, `agy` still asks before an MCP tool call, offering **Allow** and **Deny**.[^asks] olai answers that question itself when the tool is one of its own, and puts every other question to you.[^rule]
 
 `agy` sees olai's tools under names with no underscore, `markdownRead` for `markdown_read`.[^names] To stop being asked about one server's tools, add an allow rule for that server in `agy`'s own permissions.[^allow]
 
@@ -34,7 +34,7 @@ Signing in needs a terminal on the server. The card names the command, and start
 
     Google's ACP page offers `auto` only "when Auto mode and the OS terminal sandbox are available for your environment and account". If `agy` refuses the mode, the conversation says so and carries on in `agy`'s default mode, which asks about more. The mode is one of the settings you can change.
 
-[^demand]: Recorded from `agy` 1.6.4: olai's tools load on demand, the default on Google's [MCP page](https://antigravity.google/docs/mcp). Before a tool's first use, `agy` reads two files it keeps under `~/.gemini/antigravity-cli/mcp/`: the server's instructions and the tool's description. They show as file reads with that path and are never asked about. The call itself goes through `agy`'s built-in `call_mcp_tool`, which names the server and the tool, and shows under the tool's olai name, such as **Mark done**.
+[^demand]: Recorded from `agy` 1.6.4: olai's tools load on demand, the default on Google's [MCP page](https://antigravity.google/docs/mcp). Before calling a tool, `agy` reads two files it keeps under `~/.gemini/antigravity-cli/mcp/`: the server's instructions and the tool's description. They show as file reads with that path, and in `auto` you are not asked about them. The call itself goes through `agy`'s built-in `call_mcp_tool`, which names the server and the tool, and shows under the tool's own title, such as **Mark done**.
 
 [^asks]: Recorded from `agy` 1.6.4: in `auto`, a question comes before an MCP tool call, with an **Allow** option and a **Deny** option. Google's [permissions page](https://antigravity.google/docs/permissions) says unconfigured MCP tools default to Ask. Google's changelog for 1.6.0 says `auto`, on a personal account, approves a call to a tool its server marks read-only and not destructive. olai has not tried that, nor a mode other than `auto`.
 
@@ -46,7 +46,7 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^read]: Recorded from `agy` 1.6.4: a call is named by its `name` field and, for `call_mcp_tool`, by the server and tool it names, never by its title. The finished call's text is read as an olai tool's answer, so the row says what was written, and each node it names is clickable. The model is the one session option of category `model`, under `agy`'s own label. Every option `agy` offers is drawn as a setting you can change.
 
-[^notread]: Nothing `agy` sends says which call started a subagent or a background task, so none is drawn. Not recorded: a second call of one tool, what follows **Deny**, a tool that fails, and a tool its server marks read-only.
+[^notread]: Nothing `agy` sends says which call started a subagent or a background task, so none is drawn. olai has not tried a second call of one tool, what follows **Deny**, a tool that fails, or a tool its server marks read-only.
 
 [^steer]: Google's [ACP page](https://antigravity.google/docs/ide/extensions/acp): "Sending a prompt while a turn runs steers that turn instead of starting a new one." olai offers no **Interrupt** control for `agy`. What `agy` does with a message sent while a reply runs is not tried here. `agy` advertises neither a queue nor steering when olai connects to it, and its plugin declares nothing, so the palette's **Say to a chat** box says that `agy` has not said what it does ([giving an agent work](../giving-an-agent-work.md)).
 

@@ -973,7 +973,7 @@ to start under any command line but
 olai started it that way, and started as `acp --login` it writes
 `.agy-login-ran` in its directory, which is how a sign-in scenario says
 nothing was started. The shapes it speaks for a tool call were recorded from
-`agy` 1.6.4 in one turn: before a tool's first use, two `read_file` lookups of
+`agy` 1.6.4 in one turn: before calling a tool, two `read_file` lookups of
 `agy`'s own copy of the tool's description; then the builtin `call_mcp_tool`
 naming `ServerName` and `ToolName` apart, a `pending` update and a permission
 request (**Allow** first, **Deny** second) carrying `agy`'s auto-review
