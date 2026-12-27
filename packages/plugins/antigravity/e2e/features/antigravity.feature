@@ -4,6 +4,9 @@ Feature: Antigravity CLI as a chat agent
   (`e2e/fake/agy.ts`) speaks the frame shapes read against `agy` 1.5.19 with
   invented values, and refuses to start under any other command line, so every
   scenario that reaches a turn is also the proof that both arguments arrive.
+  Those shapes are a tool loaded up front: `agy` 1.6.4 loads olai's tools on
+  demand through `call_mcp_tool`, whose frames nobody has recorded, so no
+  scenario here stages one.
 
   Background:
     Given I open the outline "house.olai"

@@ -29,6 +29,25 @@
  * ONE MODE IS ASKED FOR: `agy`'s `auto` execution mode, on every conversation
  * olai opens or reopens ({@link ANTIGRAVITY}'s `bypassMode`).
  *
+ * WHAT `agy` 1.6.4 CHANGED SINCE, read from Google's pages and the 1.6.4
+ * copy's own `agy changelog` on 2026-12-26, not recorded:
+ *
+ *   - **tools an editor hands over load ON DEMAND by default** (changelog
+ *     1.5.26). Google's MCP page: a lazy tool is called through the built-in
+ *     `call_mcp_tool`, passing `ServerName`, `ToolName` and `Arguments`; only a
+ *     tool loaded up front is declared and called as `mcp_<server>_<tool>`,
+ *     the one spelling this file reads. What a lazy call puts on the ACP wire
+ *     (its `name`, its `rawInput`, a permission request's `toolCall`) is
+ *     published nowhere and has not been recorded, so nothing here reads it: a
+ *     call through `call_mcp_tool` is named by nothing and put to the person.
+ *   - **saved permission rules apply to `agy acp`** (changelog 1.5.30), and an
+ *     `ask` rule beats an `allow` rule for the same target (1.6.2).
+ *   - **a question may arrive as a form**: Google's ACP page shows a client
+ *     that supports elicitation forms a native one, and 1.6.4 prompts for
+ *     permission or elicitation on `ask_question` steps. olai advertises
+ *     forms; not tried.
+ *   - steering is still documented as a plain prompt sent mid-turn.
+ *
  * EVERYTHING ELSE IS `null`, and each `null` is a corner nothing published or
  * sampled says anything about: no subagent stamp, no background task, no
  * `session/list` corner olai reads, no steering method (Google documents
@@ -144,10 +163,12 @@ export const ANTIGRAVITY: Leg = {
   // structured reply on this wire.
   replyIn: () => undefined,
   // THE ONE SIGN-IN COMMAND GOOGLE DOCUMENTS FOR A TERMINAL: `agy acp --login`,
-  // "Sign in with Google interactively in the terminal by pasting a code, then
-  // exit." Whether it reads that code from a pipe is not tried, so the card
-  // shows the command with the `agy` olai found in front of it and starts
-  // nothing.
+  // "Sign in with a personal Google Account interactively in the terminal by
+  // pasting a code, then exit. Works over SSH." Google's page lists it beside
+  // the `terminal-login` method, "Only offered to clients that support ACP
+  // terminal authentication". Whether it reads that code from a pipe is not
+  // tried, so the card shows the command with the `agy` olai found in front of
+  // it and starts nothing.
   terminalAuth: { byHand: ["acp", "--login"] },
   toolNameIn,
   // A call id says nothing about its tool on this wire; reading one would name
@@ -163,17 +184,21 @@ export const ANTIGRAVITY: Leg = {
   listedIn: () => null,
   prologueIn: () => null,
   // `agy`'s `auto` execution mode, asked for with `session/set_mode` on every
-  // conversation olai opens or reopens. Google's permissions page: it approves
-  // workspace file edits and runs commands in the terminal sandbox without
-  // asking, judges a command that must leave the sandbox, and still asks before
-  // risky or irreversible ones; unconfigured MCP tools still default to Ask.
+  // conversation olai opens or reopens. Google's ACP page lists `default`,
+  // `accept-edits`, `auto` and `plan`, and offers `auto` "when Auto mode and
+  // the OS terminal sandbox are available for your environment and account".
+  // Google's permissions page: it approves workspace file edits and runs
+  // commands in the terminal sandbox without asking, judges a command that
+  // must leave the sandbox, and still asks before risky or irreversible ones;
+  // unconfigured MCP tools still default to Ask.
   // Never `--dangerously-skip-permissions`, which the ACP page keeps to "a
   // sandboxed or disposable environment".
   bypassMode: "auto",
-  // ... and a refusal is NOT fatal. Google calls `auto` the default "where
-  // available", so a host can lack it; what stands then is `agy`'s default
-  // mode, which asks about more, never less, and the refusal is said in the
-  // conversation. A required mode would make `agy` unusable there for a mode
+  // ... and a refusal is NOT fatal. Google's modes page has `agy` start in
+  // `auto` only where it is available, so a host can lack it; what stands
+  // then is `agy`'s default mode, which asks about more, never less, and the
+  // refusal is said in the conversation. A required mode would make `agy`
+  // unusable there for a mode
   // that only saves questions — unlike Codex, whose full access olai's
   // orchestrator is built on.
   bypassModeRequired: false,

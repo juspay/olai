@@ -25,6 +25,11 @@
  *     `sessionCapabilities.list`, and lists a `terminal-login` method of type
  *     `terminal` among its sign-in methods (the method ids are Google's page's).
  *
+ * THE UP-FRONT SHAPE ONLY. `agy` 1.6.4 loads an editor's tools on demand by
+ * default and calls them through the built-in `call_mcp_tool` (Google's MCP
+ * page and changelog, not recorded); what that call sends is published
+ * nowhere, so this fake does not stage it.
+ *
  * THE ACP SPECIFICATION'S STANDARD SHAPE, because the sample did not cover
  * them: `session/set_mode` (which olai sends for `auto` on every open),
  * `session/load` and its replay, `session/cancel`, and a prompt sent while a

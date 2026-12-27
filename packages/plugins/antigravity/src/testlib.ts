@@ -12,6 +12,11 @@
  * text under `rawOutput` and as one content block. An olai tool is announced
  * under the name olai LISTS at the address it hands — a jointless one, never
  * `outlines_done`. EVERY VALUE is invented.
+ *
+ * IT IS THE UP-FRONT SHAPE: `agy` 1.6.4 loads an editor's tools on demand by
+ * default and calls them through `call_mcp_tool` (Google's MCP page and
+ * changelog, not recorded). Nobody has recorded what that call sends, so no
+ * fixture stages it.
  */
 
 import type { PermissionOption } from "@agentclientprotocol/sdk"

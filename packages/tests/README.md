@@ -970,7 +970,10 @@ every MCP call with an allow option first and nothing naming the server apart
 from the tool (so olai answers none of them, and a scenario presses the
 card), the completion carries the tool's
 text rather than its structured answer, and the model is a `configOptions`
-select of category `model`. Every value in it is invented. `session/set_mode`,
+select of category `model`. Every value in it is invented. That is the shape of
+a tool `agy` loads up front; `agy` 1.6.4 loads olai's tools on demand through
+`call_mcp_tool`, whose frames nobody has recorded, so the stand-in does not
+speak it. `session/set_mode`,
 `session/load`, `session/cancel` and a mid-turn prompt are the ACP
 specification's plain shape, because the sample did not cover them. Every
 session opens in an ordinary mode, so a session found in `auto` is one olai
