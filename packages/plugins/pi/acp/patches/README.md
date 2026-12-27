@@ -2,7 +2,8 @@
 
 ## Where these live, and why here
 
-One patch applies to the pinned `pi-acp` 0.0.36 — to its **compiled**
+One patch applies to the pinned `pi-acp` 0.0.36, driving pi 1.12.0, both read
+from source at their tags and not recorded — to its **compiled**
 `dist/index.js`, because npm is the only channel the adapter ships through
 (`default.nix` beside this plugin reaches `kit.npmAdapter`, kolu's
 `nix/npm-adapter.nix`, for exactly the reason that pin is npm-shaped). It is
@@ -26,14 +27,14 @@ Route A of the host's MCP bridge (proposed and chosen in juspay/olai#422):
 this pin is olai's own answer to *the adapter hands pi no MCP servers*.
 pi 1.x has an MCP client of its own (`packages/mcp`, `mcp.json`,
 `pi.registerMcpServer`, exposing tools through code mode by default), but
-pi-acp 0.0.36 still accepts a session's `mcpServers` and hands them nowhere
-(`src/acp/agent.ts`: "Pi doesn't support mcpServers, but we accept and
-store"; read from source at `v0.0.36` and pi `v1.12.0`, not recorded). So the
-bridge stays, and moving pi to its own MCP client is not this pin's.
+the pinned pi-acp still accepts a session's `mcpServers` and hands them
+nowhere (`src/acp/agent.ts`: "Pi doesn't support mcpServers, but we accept
+and store"). So the bridge stays, and moving pi to its own MCP client is not
+this pin's.
 
 ## What it patches, and what it never touches
 
-pi-acp 0.0.36 (its `dist/index.js` was read, not guessed at):
+The pinned pi-acp (its `dist/index.js` was read, not guessed at):
 
 - `session/new` *and* `session/load` receive the ACP request's
   `mcpServers` and **store them on the session** — and then the field is

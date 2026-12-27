@@ -17,8 +17,8 @@
  *       …the same five, type: "update", update: <an ordinary session update>
  *     }
  *
- * ON 2.6.7 A CHILD OUTLIVES THE TURN THAT SENT IT. The `subagent` call
- * completes at once, the turn may end, and the channel goes on narrating the
+ * A CHILD OUTLIVES THE TURN THAT SENT IT. The `subagent` call completes at
+ * once, the turn may end, and the channel goes on narrating the
  * child — `running` again when it starts a later round of work — until its
  * terminal status, with no prompt unanswered (`turn.ts`'s background consumer).
  * Nothing here depends on a turn being open: a lane opens and closes on the

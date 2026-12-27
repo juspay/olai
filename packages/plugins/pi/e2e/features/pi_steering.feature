@@ -1,10 +1,10 @@
 @pi @scratch:chat
 Feature: Interrupting pi while it works
-  The pi stand-in advertises steering, as pi-acp 0.0.36 does, and keeps a queue
-  of its own: a plain prompt sent while a turn runs waits its turn. Interrupt
-  goes through `_session/steering`, and only `injected` means the words went
-  into the running turn. The outcomes are pi-acp 0.0.36's, read from source at
-  v0.0.36, not recorded.
+  The pi stand-in advertises steering, as the pi-acp olai pins does, and keeps
+  a queue of its own: a plain prompt sent while a turn runs waits its turn.
+  Interrupt goes through `_session/steering`, and only `injected` means the
+  words went into the running turn. The stand-in's header names the version
+  and how it was read.
 
   Background:
     Given I open the outline "house.olai"

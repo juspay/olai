@@ -11,9 +11,9 @@
  * the permission round trip and the model picker are the protocol's own and
  * are read where the protocol is read.
  *
- * WHAT 2.6.7 MOVED reads nothing new here: a subagent always runs in the
- * background, so its call completes at once and the main agent's later words
- * arrive outside a prompt (the client's to place, `./activity.ts`); a
+ * WHAT MOVED SINCE THE CAPTURE reads nothing new here: a subagent always runs
+ * in the background, so its call completes at once and the main agent's later
+ * words arrive outside a prompt (the client's to place, `./activity.ts`); a
  * provider out of quota answers `-32003`; a model's label is `<provider's
  * display name> / <model name>`; "Always allow" is offered only when there is
  * something to save; a listed child conversation is marked.
@@ -75,12 +75,12 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
  * The programmatic name of a tool, out of the FIELD the frame carries it in.
  *
  * `tool_call` and the `toolCall` of a `session/request_permission` carry
- * `name` beside `title` on opencode 2; a `tool_call_update` carries none at
- * `v2.6.7` (`tool.ts`'s `runningToolUpdate` and `completedToolUpdate`, read
- * from source), and the client keeps the name the call was announced with.
- * The TITLE is not it and never was: opencode rewrites a
- * call's title over its life — `shell` while it starts, `sleep 20` once the
- * command is known, and a child's titles are prefixed with the child's own
+ * `name` beside `title` on opencode 2; a `tool_call_update` carries none
+ * (`tool.ts`'s `runningToolUpdate` and `completedToolUpdate`), and the client
+ * keeps the name the call was announced with. The TITLE is not it and never
+ * was: opencode rewrites a call's title over its life — `shell` while it
+ * starts, `sleep 20` once the command is known, and a child's titles are
+ * prefixed with the child's own
  * (`Summarise note.txt: read`) — so a client reading the title has a different
  * answer depending on when it looked.
  *
@@ -173,8 +173,8 @@ export const mcpCall: Leg["mcpCall"] = (frame, servers) => {
  * THE SCRIPT'S VALUE IS THE REPLY, and it is in the CONTENT. `execute`
  * completes with one `content` block holding its return value — pretty-printed
  * JSON for an object, the raw string for a string — while `rawOutput` holds
- * only `metadata`: which tools ran and whether anything errored (2.6.7's
- * `{ toolCalls, error?, files? }`). There is no `structuredContent` and no
+ * only `metadata`: which tools ran and whether anything errored
+ * (`{ toolCalls, error?, files? }`). There is no `structuredContent` and no
  * `output` on this wire; both were 1.17.9's and reading them now answers
  * `undefined` forever.
  *
@@ -216,7 +216,7 @@ export function replyIn(_rawOutput: unknown, content?: unknown): Record<string, 
  * not say which tool it is about. Every MCP tool — olai's own, a foreign
  * server's, and opencode's own builtins under `tools.opencode.*`,
  * `tools.opencode.session.*`, `tools.automation.*` and `tools.machine.*`
- * (2.6.7, `packages/core/src/tool/plugin/`) — is dispatched through one
+ * (`packages/core/src/tool/plugin/`) — is dispatched through one
  * `execute`, so the `name` on the request is `execute` for all of them and the
  * only thing that tells them apart is the SCRIPT.
  *
@@ -355,7 +355,7 @@ export const OPENCODE: Leg = {
   parentToolUse: () => null,
   spawned,
   // Nothing on this wire is a background TASK for the strip. A subagent does
-  // run in the background on 2.6.7 — its call completes at once with
+  // run in the background — its call completes at once with
   // `rawOutput.metadata.status: "running"` — but the child is a SESSION with a
   // lane of its own on the child-session channel, which opens and closes it
   // (`./activity.ts`); a task drawn from the spawning call as well would be
@@ -363,13 +363,13 @@ export const OPENCODE: Leg = {
   // tool's name would be putting a ticking clock on somebody's ordinary call.
   backgroundTask: () => null,
   // ... nor a harness-injected task-notification: a subagent's report reaches
-  // the main agent as a message opencode sends no client (2.6.7's
-  // `<background-result kind="subagent">`, hidden), never as a user turn, so a
+  // the main agent as a message opencode sends no client
+  // (`<background-result kind="subagent">`, hidden), never as a user turn, so a
   // user chunk on this wire is a person speaking.
   taskNotification: () => null,
   // ... and its `session/list` rows carry nothing olai's listing facts have a
   // field for — `sessionId`, `cwd`, `title`, `updatedAt` and a paging cursor.
-  // 2.6.7 marks a child conversation's row with
+  // opencode marks a child conversation's row with
   // `_meta["opencode/child-session"] { id, parentID, title? }`, and kolu's
   // `ListedFacts` has no field for it, so such a row is listed as an ordinary
   // conversation.
@@ -399,9 +399,9 @@ export const OPENCODE: Leg = {
   // NO, AND THIS IS THE READING THAT FLIPPED. opencode 1.17.9 took one
   // `session/prompt` at a time and answered them in the order they arrived;
   // 2.x REFUSES the second outright — `-32603 "Session already has an active
-  // ACP prompt: <sessionId>"`, unchanged at 2.6.7 — so a composer promising
-  // that a mid-turn message waits its turn would be promising something this
-  // agent now does the opposite of. What a person gets instead is the gesture
+  // ACP prompt: <sessionId>"` — so a composer promising that a mid-turn
+  // message waits its turn would be promising something this agent now does
+  // the opposite of. What a person gets instead is the gesture
   // above: a mid-turn send steers, and the words reach the turn in flight.
   queues: () => false,
   // Opencode forwards no CLI messages and needs no subscription: what the
@@ -413,8 +413,7 @@ export const OPENCODE: Leg = {
   // THE PICKER, READ EXACTLY. opencode puts the model in the entry every agent
   // olai talks to puts it in, and its picker offers THE IDS IT REPORTS
   // (`opencode/claude-sonnet-5`, labelled `<provider's display name> /
-  // Claude Sonnet 5` on 2.6.7, where 2.2.7 wrote `opencode/Claude Sonnet 5`) —
-  // so the alias arithmetic one engine over (`olai-plugin-claude`'s
-  // `models.ts`) is not this adapter's.
+  // Claude Sonnet 5`) — so the alias arithmetic one engine over
+  // (`olai-plugin-claude`'s `models.ts`) is not this adapter's.
   models: { config: "model", nameIn: namedExactly },
 }

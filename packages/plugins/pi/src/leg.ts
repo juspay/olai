@@ -14,17 +14,16 @@
  *
  *   - **olai's MCP servers reach pi through the bridge.** pi 1.x has an MCP
  *     client of its own, and pi-acp still hands the session's servers nowhere
- *     (`mcpCapabilities: { http: false, sse: false }` at `v0.0.36`), so the
- *     pin's patch and its bridge stay (`../acp/patches/README.md`). Its
- *     declared spelling is for display; pi's own settings still answer
- *     approval.
+ *     (`mcpCapabilities: { http: false, sse: false }`), so the pin's patch and
+ *     its bridge stay (`../acp/patches/README.md`). Its declared spelling is
+ *     for display; pi's own settings still answer approval.
  *   - **nothing names a tool but the announcement's TITLE.** The call id is
  *     the model provider's own, passed through (`session.ts`: `toolCall.id`),
  *     so it says nothing about the tool, and {@link Leg.toolNameOf} answers
  *     `null`. For every call but `bash` the announcement's `title` is the
  *     tool's name (`title: toolName`), which is what kolu's `mcpCallBy` falls
  *     back to; `bash`'s title is its command.
- *   - **steering exists** (0.0.36): `initialize` answers
+ *   - **steering exists**: `initialize` answers
  *     `_meta.steering.supported: true`, and `_session/steering` takes
  *     `{ sessionId, prompt }` and answers `injected` while a turn runs,
  *     `failed` when pi would not take it, and — under the opt-in olai sends —
@@ -36,9 +35,9 @@
  *     version, the sections it found) — and then emits THE SAME TEXT as one
  *     ordinary `agent_message_chunk` when the session is announced, so that
  *     clients that draw no such block still show it (`session.ts`'s
- *     `sendStartupInfoIfPending`, unchanged at 0.0.36). The caller drops the
- *     doubled chunk ({@link Leg.prologueIn}); the response's own field is what
- *     makes the match exact rather than a guess at prose.
+ *     `sendStartupInfoIfPending`). The caller drops the doubled chunk
+ *     ({@link Leg.prologueIn}); the response's own field is what makes the
+ *     match exact rather than a guess at prose.
  *
  * And the rest the capability claims below are the shape of:
  *
@@ -46,14 +45,13 @@
  *     `session/prompt` sent while a turn runs is held in the adapter's turn
  *     queue: it announces "Queued message (position n)." and a
  *     `session_info_update` carrying `_meta.piAcp.{queueDepth, running}`, and
- *     the REQUEST answers when its turn comes (verified on the 0.0.33 wire,
- *     unchanged in the 0.0.36 source). {@link PI}'s `queues` is this leg's
- *     word for it.
- *   - **a failed turn is an error with pi's words** (0.0.36). A model error
+ *     the REQUEST answers when its turn comes. {@link PI}'s `queues` is this
+ *     leg's word for it.
+ *   - **a failed turn is an error with pi's words**. A model error
  *     answers `session/prompt` with a JSON-RPC error (`prompt-error.ts`'s
  *     `toPromptError`): internal error with the provider's message, or
  *     auth-required with the sign-in methods when the message reads like a
- *     credential failure. 0.0.33 answered `end_turn` and sent nothing.
+ *     credential failure.
  *   - **usage is reported**: a `usage_update` after each turn, on
  *     `session/new` and on `session/load` (`session.ts`'s `toUsageUpdate`).
  *   - **shell output is read**: a `bash` call's content is a `terminal` block
@@ -203,7 +201,7 @@ export const PI: Leg = {
   },
   // YES, and it is THIS LEG'S WORD: nothing at `initialize` advertises a
   // queue. The queue is the adapter's own, and it announces and answers in
-  // order (the 0.0.33 wire, unchanged in the 0.0.36 source).
+  // order.
   queues: () => true,
   // pi-acp forwards no agent-private channel: the model is the `configOptions`
   // picker's, and a change comes back in the method response and a

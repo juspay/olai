@@ -43,7 +43,7 @@
  *   - **saved permission rules apply to `agy acp`** (changelog 1.5.30), and an
  *     `ask` rule beats an `allow` rule for the same target (1.6.2).
  *   - **a question may arrive as a form**: Google's ACP page shows a client
- *     that supports elicitation forms a native one, and 1.6.4 prompts for
+ *     that supports elicitation forms a native one, and `agy` prompts for
  *     permission or elicitation on `ask_question` steps. olai advertises
  *     forms; not tried.
  *   - steering is still documented as a plain prompt sent mid-turn.

@@ -20,7 +20,7 @@
  *     `_meta.piAcp.startupInfo` is a banner for an editor, and then the SAME
  *     TEXT arrives as one ordinary `agent_message_chunk` — olai is expected to
  *     drop it: the response's own field is what makes the match exact. The
- *     banner's version line is the stand-in pi's (`pi --version`), as 0.0.36
+ *     banner's version line is the stand-in pi's (`pi --version`), as pi-acp
  *     reads the version of the pi it runs. A `session/load` answers `null`.
  *   - **the handed `mcpServers` reach pi through the pin's bridge** —
  *     pi-acp patched the way packages/plugins/pi/acp/patches/README.md's
@@ -30,7 +30,7 @@
  *     carries from that world is the CAPABILITY answer
  *     (`mcpCapabilities: {http,sse}: true`) and the round trip's frames; the
  *     protocol-true half is `packages/plugins/pi/acp/mcp-bridge/roundtrip.test.js`.
- *   - **it steers** (0.0.36): `initialize` answers
+ *   - **it steers**: `initialize` answers
  *     `_meta.steering.supported: true`; `_session/steering` answers
  *     `injected` while a turn runs and, under the opt-in olai sends,
  *     `promptRequired` when idle. The source shows only that injected words
@@ -42,8 +42,8 @@
  *     `session_info_update` carrying `_meta.piAcp.{queueDepth, running}`,
  *     "Starting queued message. (n remaining)" when its turn comes
  *     (`session.ts`'s `startNextQueuedTurn`), and the request answered then.
- *   - **a failed turn is a JSON-RPC error with pi's words** (0.0.36's
- *     `toPromptError`), and a `usage_update` follows every turn, `session/new`
+ *   - **a failed turn is a JSON-RPC error with pi's words**
+ *     (`toPromptError`), and a `usage_update` follows every turn, `session/new`
  *     and `session/load`.
  *   - **no bypass mode**: `session/set_mode` answers `-32602` (the modes are
  *     pi's thinking levels).
@@ -98,8 +98,8 @@ const { notify, refuse, respond, take } = speaking(emit, "pi");
  * program it wraps — which is `pi`, a stub this adapter never runs except for
  * this one question — so the copy number arrives here only through `pi
  * --version`, and a conversation can say which copy of pi it is running. The
- * same answer names the version the banner prints, as pi-acp 0.0.36 asks the
- * pi it runs (`PI_ACP_PI_COMMAND`) for it.
+ * same answer names the version the banner prints, as pi-acp asks the pi it
+ * runs (`PI_ACP_PI_COMMAND`) for it.
  */
 const handed = process.env["PI_ACP_PI_COMMAND"];
 let piVersion: string | null = null;
@@ -125,7 +125,7 @@ const thisTree = (candidate: unknown): boolean =>
 class Cancelled extends Error {}
 
 /** A turn pi ended with a model error: answered as a JSON-RPC error carrying
- *  the provider's words (0.0.36's `toPromptError`, internal error). */
+ *  the provider's words (`toPromptError`, internal error). */
 class Failed extends Error {}
 
 const STORED = process.env.OLAI_FAKE_PI_STORED ?? "";
@@ -182,7 +182,7 @@ const say = (text: string): void => {
 const banner = (): string =>
   `${piVersion === null ? "" : `pi v${piVersion}\n---\n\n`}## Context\n- /served/AGENTS.md\n\n`;
 
-/** What pi reports of the context after a turn, as 0.0.36 sends it
+/** What pi reports of the context after a turn, as pi-acp sends it
  *  (`toUsageUpdate`): the tokens held and the window. Invented numbers. */
 const usage = (): void => {
   update({ sessionUpdate: "usage_update", used: 12_345, size: 200_000 });
@@ -292,13 +292,13 @@ const turn = async (text: string, mine: Turn): Promise<string> => {
 
   if (said === "silent") {
     // AN EMPTY ANSWER: the model finished and said nothing. Not an error —
-    // 0.0.36 makes those an error answer (`fail`) — so the turn ends
+    // pi-acp makes those an error answer (`fail`) — so the turn ends
     // `end_turn` with only its usage report.
     return "end_turn";
   }
 
   if (said === "fail") {
-    // A MODEL ERROR, as 0.0.36 answers it: the prompt fails with the
+    // A MODEL ERROR, as pi-acp answers it: the prompt fails with the
     // provider's own words. The words are invented.
     throw new Failed("The invented provider is out of credit for this model");
   }
@@ -415,7 +415,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
   switch (method) {
     case "initialize": {
-      // The sign-in method as 0.0.36 sends it (`auth.ts`'s `getAuthMethods`):
+      // The sign-in method as pi-acp sends it (`auth.ts`'s `getAuthMethods`):
       // one `terminal` entry, with a `_meta["terminal-auth"]` launch line when
       // the client asks for one. Run under bun rather than node, the real
       // one's launch line falls back to the bare `pi-acp`.
@@ -544,7 +544,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // `slow steering` armed is after the turn the steer arrived in has
       // stopped — so the answer is decided by order. `promptRequired` is the
       // answer to the opt-in olai sends (`_meta.steering.idleBehavior`);
-      // without it 0.0.36 starts the turn itself (`startedNewTurn`).
+      // without it pi-acp starts the turn itself (`startedNewTurn`).
       const words = promptText(params);
       const meta = (params["_meta"] ?? {}) as Record<string, unknown>;
       const idleBehavior = ((meta["steering"] ?? {}) as Record<string, unknown>)["idleBehavior"];

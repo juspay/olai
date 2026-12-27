@@ -40,22 +40,20 @@
  *     `initialize` advertised `opencode/child-session-updates`. This file
  *     checks for the opt-in, so a client that stopped asking renders flat here
  *     rather than on somebody's machine.
- *   - **a subagent always runs in the background** (2.6.7). The `subagent`
- *     call completes AT ONCE, naming the child as `running`
+ *   - **a subagent always runs in the background**. The `subagent` call
+ *     completes AT ONCE, naming the child as `running`
  *     (`spawnedInBackground`), the turn may end while the child works, and
  *     when the child goes idle the main agent wakes and its words, calls and
  *     questions arrive with NO PROMPT UNANSWERED (`turn.ts`'s `handoff`). The
- *     child's report itself is a message nobody's client is sent. 2.2.7 ran
- *     a subagent to completion inside the call and dropped what a background
- *     turn said.
+ *     child's report itself is a message nobody's client is sent.
  *   - **no bypass mode**: `session/set_mode` answers `-32602` for anything but
  *     `build` and `plan`.
  *   - **the model is in `configOptions` with the ids the picker offers**, and
  *     a change comes back in the method RESPONSE. Nothing is ever pushed. A
- *     label is `<provider's display name> / <model name>` (2.6.7,
- *     `config-option.ts`); 2.2.7 wrote `<providerID>/<name>`.
- *   - **"Always allow" only when there is something to save** (2.6.7,
- *     `permission.ts`): a request carrying no `save` patterns offers `once`
+ *     label is `<provider's display name> / <model name>`
+ *     (`config-option.ts`).
+ *   - **"Always allow" only when there is something to save**
+ *     (`permission.ts`): a request carrying no `save` patterns offers `once`
  *     and `reject` alone.
  *
  * It is a SEPARATE FILE rather than a mode of the other agent, deliberately: a
@@ -95,8 +93,8 @@
  *   nameless     ask permission for a call carrying no name at all, which must
  *                reach a person; nothing to save, so no "Always allow"
  *
- * Every subagent arm below speaks 2.6.7's order: the spawning calls complete
- * at once, the turn ends, and the children work AFTER the prompt is answered,
+ * Every subagent arm below speaks this order: the spawning calls complete at
+ * once, the turn ends, and the children work AFTER the prompt is answered,
  * followed by the main agent's report, outside any prompt.
  *
  *   agents       a FAN-OUT: two `subagent` calls, two child sessions, each
@@ -135,10 +133,9 @@
  *                a turn olai has to account for whoever the agent is, and this
  *                is the leg it is driven on
  *   quota        a provider out of quota: a usage frame and then a JSON-RPC
- *                ERROR `-32003` carrying the provider's own words (2.6.7,
- *                `error.ts`; 2.2.7 answered `-32603`). Nothing a person can
- *                see arrived, so the message did not land and the row has to
- *                say so
+ *                ERROR `-32003` carrying the provider's own words
+ *                (`error.ts`). Nothing a person can see arrived, so the
+ *                message did not land and the row has to say so
  *   anything     one chunk of prose and an `end_turn`
  *
  * A message steered into a running turn is ACTED ON BY THAT TURN — `done <id>`
@@ -440,7 +437,7 @@ const OPTIONS = [
   { optionId: "reject", name: "Reject", kind: "reject_once" },
 ];
 
-/** ... less `always` for a request that has nothing to save: 2.6.7 offers it
+/** ... less `always` for a request that has nothing to save: opencode offers it
  *  only when the request carries `save` patterns (`permission.ts`). */
 const NOTHING_TO_SAVE = OPTIONS.filter((option) => option.kind !== "allow_always");
 
@@ -475,8 +472,8 @@ interface Child {
   readonly depth: number;
 }
 
-/** A subagent SENT OUT, the 2.6.7 way: the `subagent` call in the parent's own
- *  stream completes AT ONCE, naming the child as `running`
+/** A subagent SENT OUT: the `subagent` call in the parent's own stream
+ *  completes AT ONCE, naming the child as `running`
  *  ({@link spawnedInBackground}), and the child's lane opens beside it. The
  *  child's work is the caller's to run, then or after the turn, and
  *  {@link ended} closes the lane.
@@ -507,19 +504,32 @@ const spawn = (description: string, options: { under?: string; depth?: number } 
 };
 
 /** ... and its lane CLOSED, in one of the three terminal words opencode has, so
- *  a scenario can watch a lane close the ways it really closes. On 2.6.7 the
- *  spawning call finished long before, so nothing else moves. */
+ *  a scenario can watch a lane close the ways it really closes. The spawning
+ *  call finished long before, so nothing else moves. */
 const ended = (child: Child, how: "completed" | "failed" | "interrupted" = "completed"): void => {
   childStatus(child.id, child.description, how, child.under, child.depth);
 };
 
 /**
- * What the agent does AFTER the prompt is answered — the 2.6.7 background
- * order. A turn that sent agents out sets this, `session/prompt` answers its
- * stop reason first, and then this runs: the children's work, and the main
- * agent's report when they go idle, every frame of it outside a prompt.
+ * What a turn comes to: its stop reason, and what it leaves running. `after`
+ * is the background order: `session/prompt` answers the stop reason first,
+ * and then `after` runs — the children's work, and the main agent's report
+ * when they go idle, every frame of it outside a prompt.
  */
-let afterTurn: (() => Promise<void>) | null = null;
+interface Outcome {
+  readonly stopReason: "end_turn" | "cancelled";
+  readonly after?: () => Promise<void>;
+}
+
+/** A turn that ended and left nothing running. */
+const DONE: Outcome = { stopReason: "end_turn" };
+
+/** The prompt's answer for a stop reason: a finished turn reports its usage,
+ *  a cancelled one only that it was cancelled. */
+const answer = (stopReason: Outcome["stopReason"]): Record<string, unknown> =>
+  stopReason === "cancelled"
+    ? { stopReason }
+    : { stopReason, usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 }, _meta: {} };
 
 /** What each live child was sent to do, which is the title its own frames are
  *  prefixed with — kept so a NESTED spawn can stamp its announcement with its
@@ -613,7 +623,7 @@ const hold = async (): Promise<void> => {
   if (cancelled) throw new Cancelled();
 };
 
-const turn = async (text: string): Promise<string> => {
+const turn = async (text: string): Promise<Outcome> => {
   // THE FIRST LINE and nothing else: olai's standing instruction and its node
   // context ride the first turn of every conversation (`prompt: first-turn`),
   // so the words a person typed are the head of what arrives here.
@@ -628,19 +638,19 @@ const turn = async (text: string): Promise<string> => {
   // file run directly, as an engine's own variable names it.
   if (said.includes("which copy")) {
     say(`copy: ${process.env.OLAI_FAKE_COPY ?? "none"}`);
-    return "end_turn";
+    return DONE;
   }
 
   if (verb === "context" && argument !== "") {
     const result = await codeMode("outlines_read", { id: argument });
     say(JSON.stringify(result));
-    return "end_turn";
+    return DONE;
   }
 
   if (verb === "done" && argument !== "") {
     const result = await codeMode("outlines_done", { id: argument });
     say(result["isError"] === true ? `could not mark ${argument}` : `marked ${argument} done`);
-    return "end_turn";
+    return DONE;
   }
 
   if (verb === "batch" && argument !== "") {
@@ -660,7 +670,7 @@ const turn = async (text: string): Promise<string> => {
       );
     });
     say(`batched two calls on ${argument}`);
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "fail") {
@@ -670,7 +680,7 @@ const turn = async (text: string): Promise<string> => {
     // has no reply to draw, which is a different thing from a row nobody named.
     const result = await codeMode("outlines_done", { id: "no-such-node" });
     say(result["isError"] === true ? "could not mark it" : "marked it done");
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "throw") {
@@ -679,7 +689,7 @@ const turn = async (text: string): Promise<string> => {
     await runTool("execute", "execute", { code: "throw new Error('the script gave up')" }, async () =>
       ran([], "Error: the script gave up"));
     say("the script gave up");
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "shell") {
@@ -690,7 +700,7 @@ const turn = async (text: string): Promise<string> => {
       content: [{ type: "content", content: { type: "text", text: "hi\n" } }],
     }));
     say("ran it");
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "slow") {
@@ -702,7 +712,7 @@ const turn = async (text: string): Promise<string> => {
     await hold();
     update({ sessionUpdate: "tool_call_update", toolCallId, status: "completed", locations: [], content: [{ type: "content", content: { type: "text", text: "(no output)" } }], rawOutput: { metadata: { status: "completed", exit: 0 } } });
     say("done dawdling");
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "hush") {
@@ -711,7 +721,7 @@ const turn = async (text: string): Promise<string> => {
     // turn a person cancels before the agent has said a word.
     await hold();
     say("finished after all");
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "silent") {
@@ -719,17 +729,17 @@ const turn = async (text: string): Promise<string> => {
     // used to be enough to convince olai the agent had worked on the message —
     // and then a turn that succeeded having said nothing a person can see.
     update({ sessionUpdate: "usage_update", used: 0, size: 200000, cost: { amount: 0, currency: "USD" } });
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "quota") {
     // A PROVIDER OUT OF QUOTA: a usage frame and then a JSON-RPC error in the
-    // provider's own words. 2.6.7 answers it `-32003`, with the HTTP status
+    // provider's own words. opencode answers it `-32003`, with the HTTP status
     // and the wait the provider asked for in `data` (`error.ts`, the
     // `provider.quota` arm; the words are an example from opencode's own
-    // tests); 2.2.7 answered `-32603`. Nothing a person can see arrived, so
-    // the message did not land — and the panel has to offer it again rather
-    // than read the usage frame as work.
+    // tests). Nothing a person can see arrived, so the message did not land —
+    // and the panel has to offer it again rather than read the usage frame as
+    // work.
     update({ sessionUpdate: "usage_update", used: 0, size: 200000, cost: { amount: 0, currency: "USD" } });
     throw new Refused("Weekly limit reached", -32003, {
       service: "session",
@@ -747,7 +757,7 @@ const turn = async (text: string): Promise<string> => {
     const code = script(server, "outlines_add", { id: argument === "" ? "kitchen" : argument });
     const answered = await askPermission("execute", "execute", { code });
     say(`permission: ${JSON.stringify(answered)}`);
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "foreign") {
@@ -756,7 +766,7 @@ const turn = async (text: string): Promise<string> => {
     // door it is most likely to be widened at.
     const answered = await askPermission("execute", "execute", { code: `return await tools.github.create_pr({ title: "x" });` });
     say(`permission: ${JSON.stringify(answered)}`);
-    return "end_turn";
+    return DONE;
   }
 
   if (verb === "dynamic") {
@@ -768,16 +778,16 @@ const turn = async (text: string): Promise<string> => {
     const code = `const which = "${server}";\nreturn await tools[which].outlines_done({ id: ${JSON.stringify(node)} });`;
     const answered = await askPermission("execute", "execute", { code });
     say(`permission: ${JSON.stringify(answered)}`);
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "nameless") {
     // A frame with no `name` at all. Nothing can say which tool this is, so a
     // person is asked — the fail-safe rule's other REFUSE half. A request about
-    // no tool carries nothing to save, so 2.6.7 offers no "Always allow".
+    // no tool carries nothing to save, so opencode offers no "Always allow".
     const answered = await askPermission(null, "do something unnamed", {}, NOTHING_TO_SAVE);
     say(`permission: ${JSON.stringify(answered)}`);
-    return "end_turn";
+    return DONE;
   }
 
   if (said === "agents") {
@@ -788,7 +798,7 @@ const turn = async (text: string): Promise<string> => {
     const kitchen = spawn("Survey the kitchen");
     const orders = spawn("Count the orders");
     say("two subagents are out");
-    afterTurn = async () => {
+    const after = async () => {
       childFrame(kitchen.id, "Survey the kitchen", {
         sessionUpdate: "tool_call", toolCallId: "c1", name: "read", title: "read", kind: "read", status: "pending", locations: [], rawInput: {},
       });
@@ -813,7 +823,7 @@ const turn = async (text: string): Promise<string> => {
       ended(orders);
       report("both subagents reported");
     };
-    return "end_turn";
+    return { ...DONE, after };
   }
 
   if (said === "agents-later") {
@@ -822,7 +832,7 @@ const turn = async (text: string): Promise<string> => {
     // When it goes idle, the main agent's report arrives outside any prompt.
     const watcher = spawn("Watch the kitchen");
     say("a subagent is out");
-    afterTurn = async () => {
+    const after = async () => {
       childFrame(watcher.id, "Watch the kitchen", {
         sessionUpdate: "tool_call", toolCallId: "w1", name: "shell", title: "shell", kind: "execute", status: "in_progress", locations: [], rawInput: { command: "sleep 20" },
       });
@@ -834,18 +844,18 @@ const turn = async (text: string): Promise<string> => {
       ended(watcher);
       report("the watcher reported: the kitchen is quiet");
     };
-    return "end_turn";
+    return { ...DONE, after };
   }
 
   if (said === "agent-asks") {
     // A CHILD'S QUESTION. The real agent stamps the request with the session
     // its CONNECTION belongs to — the ROOT — and names the child only on the
     // call, which is why a panel that read the request's own session would
-    // draw a subagent's question in the main agent's name. On 2.6.7 the child
-    // asks after the turn that sent it ended.
+    // draw a subagent's question in the main agent's name. The child asks
+    // after the turn that sent it ended.
     const child = spawn("Open a terminal");
     say("a subagent is out");
-    afterTurn = async () => {
+    const after = async () => {
       const toolCallId = `${child.id}:p1`;
       childFrame(child.id, "Open a terminal", {
         sessionUpdate: "tool_call", toolCallId: "p1", name: "shell", title: "shell", kind: "execute", status: "pending", locations: [], rawInput: { command: "rm -rf /tmp/x" },
@@ -870,7 +880,7 @@ const turn = async (text: string): Promise<string> => {
       ended(child);
       report("the subagent asked and was answered");
     };
-    return "end_turn";
+    return { ...DONE, after };
   }
 
   if (said === "agent-fails") {
@@ -881,7 +891,7 @@ const turn = async (text: string): Promise<string> => {
     const missing = spawn("Read the missing file");
     const lock = spawn("Wait for the lock");
     say("two subagents are out");
-    afterTurn = async () => {
+    const after = async () => {
       childFrame(missing.id, "Read the missing file", {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_f1", content: { type: "text", text: "there is no such file" },
       });
@@ -892,7 +902,7 @@ const turn = async (text: string): Promise<string> => {
       ended(lock, "interrupted");
       report("both subagents ended badly");
     };
-    return "end_turn";
+    return { ...DONE, after };
   }
 
   if (said === "agent-nests") {
@@ -904,7 +914,7 @@ const turn = async (text: string): Promise<string> => {
     // the main agent's does.
     const house = spawn("Survey the house");
     say("a subagent is out");
-    afterTurn = async () => {
+    const after = async () => {
       childFrame(house.id, "Survey the house", {
         sessionUpdate: "tool_call", toolCallId: "n1", name: "read", title: "read", kind: "read", status: "pending", locations: [], rawInput: {},
       });
@@ -924,7 +934,7 @@ const turn = async (text: string): Promise<string> => {
       ended(house);
       report("the nested subagent reported");
     };
-    return "end_turn";
+    return { ...DONE, after };
   }
 
   if (said === "agent-calls-olai") {
@@ -935,7 +945,7 @@ const turn = async (text: string): Promise<string> => {
     const code = script(ours(), "outlines_done", { id: "order" });
     const marker = spawn("Mark the order");
     say("a subagent is out");
-    afterTurn = async () => {
+    const after = async () => {
       const child = marker.id;
       const answered = await request("session/request_permission", {
         sessionId,
@@ -965,13 +975,13 @@ const turn = async (text: string): Promise<string> => {
       ended(marker);
       report("the subagent marked it");
     };
-    return "end_turn";
+    return { ...DONE, after };
   }
 
   if (said === "agents-slow") {
     // A TURN THAT KEEPS WORKING WHILE ITS SUBAGENT IS OUT, so a scenario can
     // press cancel with an agent still out. The cancel ends the turn and
-    // interrupts the ROOT session alone (2.6.7's `windDown` interrupts
+    // interrupts the ROOT session alone (`windDown` interrupts
     // `turn.ctx.sessionID`), so the child works on after it until a scenario
     // says when. When it ends, the main agent is woken and reports, outside a
     // prompt: `turn.ts`'s `handoff` keeps the follower for "a cancelled prompt
@@ -983,7 +993,7 @@ const turn = async (text: string): Promise<string> => {
     childFrame(watcher.id, "Watch the kitchen", {
       sessionUpdate: "tool_call", toolCallId: "s1", name: "shell", title: "shell", kind: "execute", status: "in_progress", locations: [], rawInput: { command: "sleep 20" },
     });
-    afterTurn = async () => {
+    const after = async () => {
       await released(cwd);
       childFrame(watcher.id, "Watch the kitchen", {
         sessionUpdate: "tool_call_update", toolCallId: "s1", status: "completed", kind: "execute", title: "sleep 20", locations: [],
@@ -992,9 +1002,15 @@ const turn = async (text: string): Promise<string> => {
       ended(watcher);
       report("the watcher reported after the cancel: the kitchen is quiet");
     };
-    await hold();
+    // A cancel ends this turn and leaves the child running all the same.
+    try {
+      await hold();
+    } catch (cause) {
+      if (cause instanceof Cancelled) return { stopReason: "cancelled", after };
+      throw cause;
+    }
     say("the main agent finished its own part");
-    return "end_turn";
+    return { ...DONE, after };
   }
 
   if (said === "deaf") {
@@ -1010,13 +1026,13 @@ const turn = async (text: string): Promise<string> => {
     await hold();
     update({ sessionUpdate: "tool_call_update", toolCallId, status: "completed", locations: [], content: [{ type: "content", content: { type: "text", text: "(no output)" } }] });
     say("the turn was already over");
-    return "end_turn";
+    return DONE;
   }
 
   await takeSteering();
   say(`opencode says: ${said}`);
   await takeSteering();
-  return "end_turn";
+  return DONE;
 };
 
 // ── the protocol ───────────────────────────────────────────────────────
@@ -1034,7 +1050,7 @@ const configOptions = () => [
     // The ids the picker offers ARE the ids it reports — no aliases, which is
     // the boring case the shared model reading also has to get right.
     // A label is the provider's display name and the model's, `Provider /
-    // Model` (2.6.7); the provider's name here is invented.
+    // Model`; the provider's name here is invented.
     options: [
       { value: "opencode/kimi-k3", name: "Invented Provider / Kimi K3" },
       { value: "opencode/claude-sonnet-5", name: "Invented Provider / Claude Sonnet 5" },
@@ -1111,7 +1127,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         // believes: `type: "terminal"` with `args: ["--login"]` for the agent
         // binary, and a `_meta` corner naming the bare word `opencode`. Each
         // half is conditional on the client having advertised for it, exactly
-        // as 2.6.7 is (`service.ts`, unchanged since 2.2.7).
+        // as opencode is (`service.ts`).
         authMethods: [{
           id: "opencode-login",
           name: "Login with opencode",
@@ -1141,16 +1157,16 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
     case "session/list":
       // ONE PAGE, with a cursor beside it anyway. The real one asks its own
       // server for at most 100 conversations of the request's `cwd` and passes
-      // that server's next-page cursor on (`service.ts`'s `listSessions`, at
-      // 2.2.7 and 2.6.7). Captured live against 2.2.7 over three stored
-      // conversations: the cursor came anyway and answered zero rows when it
-      // was followed. Olai follows no cursor and its own client-side filter
+      // that server's next-page cursor on (`service.ts`'s `listSessions`).
+      // Captured live against 2.2.7 over three stored conversations: the
+      // cursor came anyway and answered zero rows when it was followed. Olai
+      // follows no cursor and its own client-side filter
       // stays either way, because what that guards is an agent answering more
       // broadly than it was asked.
       //
-      // A SUBAGENT'S OWN CONVERSATION IS LISTED TOO, marked: 2.6.7 adds
+      // A SUBAGENT'S OWN CONVERSATION IS LISTED TOO, marked: opencode adds
       // `_meta["opencode/child-session"] { id, parentID, title }` to a row that
-      // has a parent (`service.ts`'s `listSessions`); 2.2.7 listed it unmarked.
+      // has a parent (`service.ts`'s `listSessions`).
       respond(id, {
         sessions: STORED === "" || params["cwd"] !== cwd
           ? []
@@ -1179,10 +1195,9 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // chunks. NO CHILD-SESSION FRAMES, which is a fact about the wire and
       // not an omission here: a reopened conversation that had a subagent
       // replays the `subagent` call and nothing on the channel, so the lane
-      // does not come back (captured against 2.2.7; `replay.ts` is unchanged
-      // at 2.6.7). The call replays as it completed — at once, the child
-      // `running` — and the child's report, a message no client is sent, is
-      // not replayed either.
+      // does not come back (captured against 2.2.7; `replay.ts`). The call
+      // replays as it completed — at once, the child `running` — and the
+      // child's report, a message no client is sent, is not replayed either.
       update({ sessionUpdate: "user_message_chunk", messageId: "msg_replay_1", content: { type: "text", text: "what did we say" } });
       update({
         sessionUpdate: "tool_call",
@@ -1262,14 +1277,16 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       running = true;
       cancelled = false;
       assistantMessage += 1;
+      let after: Outcome["after"];
       try {
-        const stopReason = await turn(text);
-        respond(id, { stopReason, usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 }, _meta: {} });
+        const outcome = await turn(text);
+        after = outcome.after;
+        respond(id, answer(outcome.stopReason));
       } catch (cause) {
         if (cause instanceof Refused) {
           refuse(id, cause.code, cause.message, cause.data);
         } else {
-          respond(id, { stopReason: cause instanceof Cancelled ? "cancelled" : "refusal" });
+          respond(id, cause instanceof Cancelled ? answer("cancelled") : { stopReason: "refusal" });
         }
       } finally {
         running = false;
@@ -1278,9 +1295,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       }
       // THE BACKGROUND, after the answer: what a turn left running goes on,
       // and every frame of it arrives with no prompt unanswered.
-      const background = afterTurn;
-      afterTurn = null;
-      if (background !== null) await background();
+      if (after !== undefined) await after();
       return;
     }
 
