@@ -16,8 +16,8 @@
 import { describe, expect, test } from "bun:test"
 import type { PermissionOption } from "@agentclientprotocol/sdk"
 
-import { ANTIGRAVITY, allowedWithoutAsking, calledOnDemand, mcpCall, reading, toolCalled, toolNameIn } from "./leg.ts"
-import { completed, ESCALATED, LOOKUP_DIR, lookedUp, lookup, onDemand, OPTIONS, upFront, upFrontName } from "./testlib.ts"
+import { ANTIGRAVITY, allowedWithoutAsking, mcpCall, reading, toolCalled, toolNameIn } from "./leg.ts"
+import { completed, ESCALATED, lookedUp, lookedUpFiles, lookup, onDemand, OPTIONS, upFront, upFrontName } from "./testlib.ts"
 
 /** What a conversation hands when the kolu and browsing plugins are on. */
 const GIVEN = ["olai", "kolu", "browser"]
@@ -66,7 +66,7 @@ describe("which tool a call is", () => {
 describe("what an on-demand call names", () => {
   test("server and tool are read apart, off `rawInput`", () => {
     const frame = onDemand("olai", "outlinesDone", { id: "n1" })
-    expect(calledOnDemand(frame.rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
+    expect(toolCalled(frame.name, frame.rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
   })
 
   test("a missing, empty or non-string server or tool, or an input that is not an object, is read as nothing", () => {
@@ -83,17 +83,12 @@ describe("what an on-demand call names", () => {
       null,
       undefined,
     ]) {
-      expect(calledOnDemand(rawInput)).toBeNull()
+      expect(toolCalled("call_mcp_tool", rawInput)).toBeNull()
     }
   })
 })
 
 describe("which server and tool a call names, either way", () => {
-  test("`call_mcp_tool` is read by its input", () => {
-    const frame = onDemand("olai", "outlinesDone", { id: "n1" })
-    expect(toolCalled(frame.name, frame.rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
-  })
-
   test("any other name is read by itself, whatever its input says", () => {
     const { rawInput } = onDemand("elsewhere", "outlinesDone", {})
     expect(toolCalled("mcp_olai_outlinesDone", rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
@@ -148,8 +143,9 @@ describe("which of olai's tools a row is (display)", () => {
   })
 
   test("a lookup of a tool's description is a file read, not ours", () => {
-    expect(mcpCall(lookup(`${LOOKUP_DIR}/olai/outlinesDone.json`, CWD), GIVEN)).toEqual([])
-    expect(mcpCall(lookup(`${LOOKUP_DIR}/olai/instructions.md`, CWD), GIVEN)).toEqual([])
+    for (const path of lookedUpFiles("olai", "outlinesDone")) {
+      expect(mcpCall(lookup(path, CWD), GIVEN)).toEqual([])
+    }
   })
 
   test("a handed server's tool under its jointless name, read back for the catalogue", () => {
@@ -235,8 +231,10 @@ describe("which on-demand calls are answered without asking", () => {
   })
 
   test("a lookup of a tool's description is the person's, if it ever asks", () => {
-    const frame = lookup(`${LOOKUP_DIR}/olai/outlinesDone.json`, CWD)
-    expect(allowedWithoutAsking(toolNameIn({}, frame), GIVEN, ALLOW_ALL, asking(frame))).toBeNull()
+    for (const path of lookedUpFiles("olai", "outlinesDone")) {
+      const frame = lookup(path, CWD)
+      expect(allowedWithoutAsking(toolNameIn({}, frame), GIVEN, ALLOW_ALL, asking(frame))).toBeNull()
+    }
   })
 })
 

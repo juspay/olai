@@ -100,7 +100,7 @@ export interface Called {
  * of their own, so there is nothing to split and one reading only. Which calls
  * are on demand is {@link toolCalled}'s to say, not this.
  */
-export const calledOnDemand = (rawInput: unknown): Called | null => {
+const calledOnDemand = (rawInput: unknown): Called | null => {
   if (typeof rawInput !== "object" || rawInput === null || Array.isArray(rawInput)) return null
   const { ServerName: server, ToolName: tool } = rawInput as Record<string, unknown>
   if (typeof server !== "string" || server === "" || typeof tool !== "string" || tool === "") return null
