@@ -36,7 +36,7 @@
  * THREE THINGS THIS TRANSLATES, and each is a fact about opencode's spelling
  * rather than a policy about transcripts (which is `olai-plugin-chat`'s):
  *
- *   1. `created` opens a lane and the four TERMINAL statuses close it;
+ *   1. `created` opens a lane and the three TERMINAL statuses close it;
  *      `running` is opencode telling us the child started working, which the
  *      lane already said, so it moves nothing.
  *   2. a nested `update` is UNWRAPPED and re-stamped with the child's own
@@ -73,10 +73,11 @@ const CHILD_STAMP = "opencode/child-session"
  * lane ENDED in olai's word, or nothing at all.
  *
  * `created` and `running` are both "open", and only one of them opens the
- * lane: `running` says what the lane already said. opencode's four terminal
- * words map onto the channel's three: a child that was `interrupted` ended
- * the way a cancelled one did, which is the word the channel has for a child
- * somebody stopped. One reader, so a sixth word has one place to be read in.
+ * lane: `running` says what the lane already said. opencode's three terminal
+ * words map onto three of the channel's four (`disconnected` is not
+ * opencode's): a child that was `interrupted` ended the way a cancelled one
+ * did, which is the word the channel has for a child somebody stopped. One
+ * reader, so a sixth word has one place to be read in.
  */
 const means = (status: unknown): "created" | "completed" | "failed" | "cancelled" | null =>
   status === "created" || status === "completed" || status === "failed"

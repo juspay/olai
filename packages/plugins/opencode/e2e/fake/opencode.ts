@@ -104,8 +104,8 @@
  *   agent-asks   one subagent whose own call asks permission — a question that
  *                must be drawn in the CHILD's name and nobody else's
  *   agent-fails  two subagents that end badly — one `failed`, one
- *                `interrupted` — because opencode has four terminal words
- *                where the channel has three
+ *                `interrupted` — because an `interrupted` child is not a
+ *                completed one
  *   agent-nests  a child of a child: `rootSessionId` stays the root while
  *                `parentSessionId` becomes the first child's, at `depth: 2`
  *   agent-calls-olai  a subagent that runs one of OLAI's tools through its own
@@ -116,7 +116,8 @@
  *   agents-slow  a turn that keeps working while its subagent is out, so a
  *                cancel lands with an agent still out. A cancel interrupts the
  *                root session alone (`turn.ts`'s `windDown`), so the child
- *                works on until a scenario says when
+ *                works on until a scenario says when, and then the main
+ *                agent is woken and reports
  *   deaf         a turn that goes idle in the instant a steer arrives, so the
  *                steer answers `promptRequired` and the words go out as an
  *                ordinary prompt instead — heard once
@@ -358,8 +359,21 @@ const update = (value: Record<string, unknown>, session = sessionId): void => {
   notify("session/update", { sessionId: session, update: value });
 };
 
-const say = (text: string, session = sessionId): void => {
-  update({ sessionUpdate: "agent_message_chunk", messageId: `msg_${nextCall}`, content: { type: "text", text } }, session);
+/** WHICH ASSISTANT MESSAGE the main agent's chunks belong to. The real one
+ *  stamps each chunk with its assistant message's own id (`translate.ts`:
+ *  `messageId: event.data.assistantMessageID`), so a turn's reply is one
+ *  message and the report a woken agent makes later is another. */
+let assistantMessage = 0;
+
+const say = (text: string): void => {
+  update({ sessionUpdate: "agent_message_chunk", messageId: `msg_assistant_${assistantMessage}`, content: { type: "text", text } });
+};
+
+/** ... and a NEW assistant message: what the main agent says when it wakes
+ *  after its reply ended, outside any prompt. */
+const report = (text: string): void => {
+  assistantMessage += 1;
+  say(text);
 };
 
 /** A call id, this agent's way: OPAQUE. It says nothing about the tool, which
@@ -483,12 +497,16 @@ const spawn = (description: string, options: { under?: string; depth?: number } 
   announce({ sessionUpdate: "tool_call_update", toolCallId, status: "in_progress", kind: "think", title: "subagent", locations: [], rawInput });
   childTitles.set(child.id, description);
   childStatus(child.id, description, "created", under, depth);
+  // The tool's progress once the child is named (`subagent.ts`:
+  // `context.progress({ sessionID, status: "running" })`), which
+  // `translate.ts`'s `session.tool.progress` sends as the same running update.
+  announce({ sessionUpdate: "tool_call_update", toolCallId, status: "in_progress", kind: "think", title: "subagent", locations: [], rawInput });
   childStatus(child.id, description, "running", under, depth);
   announce({ sessionUpdate: "tool_call_update", toolCallId, status: "completed", locations: [], ...spawnedInBackground(child.id) });
   return child;
 };
 
-/** ... and its lane CLOSED, in one of the four terminal words opencode has, so
+/** ... and its lane CLOSED, in one of the three terminal words opencode has, so
  *  a scenario can watch a lane close the ways it really closes. On 2.6.7 the
  *  spawning call finished long before, so nothing else moves. */
 const ended = (child: Child, how: "completed" | "failed" | "interrupted" = "completed"): void => {
@@ -793,7 +811,7 @@ const turn = async (text: string): Promise<string> => {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_2", content: { type: "text", text: "one order is outstanding" },
       });
       ended(orders);
-      say("both subagents reported");
+      report("both subagents reported");
     };
     return "end_turn";
   }
@@ -814,7 +832,7 @@ const turn = async (text: string): Promise<string> => {
         content: [{ type: "content", content: { type: "text", text: "(no output)" } }],
       });
       ended(watcher);
-      say("the watcher reported: the kitchen is quiet");
+      report("the watcher reported: the kitchen is quiet");
     };
     return "end_turn";
   }
@@ -850,15 +868,14 @@ const turn = async (text: string): Promise<string> => {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_3", content: { type: "text", text: `the subagent was told: ${JSON.stringify(answered)}` },
       });
       ended(child);
-      say("the subagent asked and was answered");
+      report("the subagent asked and was answered");
     };
     return "end_turn";
   }
 
   if (said === "agent-fails") {
     // A CHILD THAT ENDED BADLY, twice over: one `failed` and one
-    // `interrupted`. opencode has four terminal words where the channel has
-    // three, and a lane that closed `completed` for all of them would be the
+    // `interrupted`, and a lane that closed `completed` for all of them would be the
     // panel saying an agent that died came back. The spawning calls completed
     // at once, so they stay completed.
     const missing = spawn("Read the missing file");
@@ -873,7 +890,7 @@ const turn = async (text: string): Promise<string> => {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_f2", content: { type: "text", text: "still waiting" },
       });
       ended(lock, "interrupted");
-      say("both subagents ended badly");
+      report("both subagents ended badly");
     };
     return "end_turn";
   }
@@ -905,7 +922,7 @@ const turn = async (text: string): Promise<string> => {
       }, 2, house.id);
       ended(hinges);
       ended(house);
-      say("the nested subagent reported");
+      report("the nested subagent reported");
     };
     return "end_turn";
   }
@@ -946,7 +963,7 @@ const turn = async (text: string): Promise<string> => {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_4", content: { type: "text", text: `the subagent was answered ${JSON.stringify(answered)}` },
       });
       ended(marker);
-      say("the subagent marked it");
+      report("the subagent marked it");
     };
     return "end_turn";
   }
@@ -956,9 +973,12 @@ const turn = async (text: string): Promise<string> => {
     // press cancel with an agent still out. The cancel ends the turn and
     // interrupts the ROOT session alone (2.6.7's `windDown` interrupts
     // `turn.ctx.sessionID`), so the child works on after it until a scenario
-    // says when, and ends of its own accord. What the main agent does once
-    // its doorbell was silenced by the interrupt is not settled by source, so
-    // nothing here has it speak again.
+    // says when. When it ends, the main agent is woken and reports, outside a
+    // prompt: `turn.ts`'s `handoff` keeps the follower for "a cancelled prompt
+    // [that] may already have scheduled work that will wake this session",
+    // `session/synthetic.ts` admits the child's result with `wake: true`, and
+    // `run-coordinator.ts`'s interrupt silences only the doorbell ringing then
+    // — one that rings later "starts a fresh execution".
     const watcher = spawn("Watch the kitchen");
     childFrame(watcher.id, "Watch the kitchen", {
       sessionUpdate: "tool_call", toolCallId: "s1", name: "shell", title: "shell", kind: "execute", status: "in_progress", locations: [], rawInput: { command: "sleep 20" },
@@ -970,6 +990,7 @@ const turn = async (text: string): Promise<string> => {
         content: [{ type: "content", content: { type: "text", text: "(no output)" } }],
       });
       ended(watcher);
+      report("the watcher reported after the cancel: the kitchen is quiet");
     };
     await hold();
     say("the main agent finished its own part");
@@ -1118,13 +1139,14 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
     }
 
     case "session/list":
-      // THE WHOLE DIRECTORY IN ONE PAGE, with a cursor beside it anyway: the
-      // real one filters by the request's own `cwd`, ignores a `limit`, and
-      // hands a `nextCursor` that answers zero rows when it is followed
-      // (captured against 2.2.7 over three stored conversations). Olai
-      // follows no cursor and its own client-side filter stays either way,
-      // because what that guards is an agent answering more broadly than it
-      // was asked.
+      // ONE PAGE, with a cursor beside it anyway. The real one asks its own
+      // server for at most 100 conversations of the request's `cwd` and passes
+      // that server's next-page cursor on (`service.ts`'s `listSessions`, at
+      // 2.2.7 and 2.6.7). Captured live against 2.2.7 over three stored
+      // conversations: the cursor came anyway and answered zero rows when it
+      // was followed. Olai follows no cursor and its own client-side filter
+      // stays either way, because what that guards is an agent answering more
+      // broadly than it was asked.
       //
       // A SUBAGENT'S OWN CONVERSATION IS LISTED TOO, marked: 2.6.7 adds
       // `_meta["opencode/child-session"] { id, parentID, title }` to a row that
@@ -1239,6 +1261,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         .join("");
       running = true;
       cancelled = false;
+      assistantMessage += 1;
       try {
         const stopReason = await turn(text);
         respond(id, { stopReason, usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 }, _meta: {} });

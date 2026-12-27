@@ -52,7 +52,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^noqueue]: opencode advertises steering and no queue when olai connects to it. So a message you send while a reply runs is steered into that reply, and the palette's **Say to a chat** box says that before you send ([giving an agent work](../giving-an-agent-work.md)). An ordinary second prompt sent mid-reply, one that is not steered because it carries files, is refused with `-32603 "Session already has an active ACP prompt: <sessionId>"`.
 
-[^subagent]: A `subagent` call says which agent was sent out and what it was asked to do. The line that sent it finishes at once, while the subagent's own line keeps running, and the reply may end before the subagent does. Meanwhile the box takes your next message. When the subagent finishes, the main agent's report on it can arrive after the reply ended, with no message of yours to answer.
+[^subagent]: A `subagent` call says which agent was sent out and what it was asked to do. The line that sent it finishes at once, and the reply may end while the subagent works. Then its line reads *ended (never reported back)* although it is still working. The main agent's later report on it is drawn as a reply of its own, which stays marked as still arriving after the agent reads idle. The box takes your next message meanwhile.
 
 [^models]: The picker shows an id under opencode's own label, the provider's name and the model's, such as `anthropic/claude-sonnet-5` under **Anthropic / Claude Sonnet 5**, so olai needs no short names of its own. A conversation has three settings, `model`, `effort` (how much the model thinks) and `mode`, and a change comes back in opencode's reply rather than as a separate announcement. What opencode's list of saved conversations holds is in a closed block at the foot of this page.
 
@@ -77,7 +77,9 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 <details>
 <summary>Saved conversations, memory, and where the sign-in writes</summary>
 
-opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It also lists a subagent's own conversation, marked with `_meta["opencode/child-session"]`, which olai has no place for, so it appears among earlier chats as an ordinary conversation. It answers with the whole directory in one page. It ignores a limit, and asking for the next page returns no rows at all, so olai sends no limit and asks for no next page.
+opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It also lists a subagent's own conversation, marked with `_meta["opencode/child-session"]`, which olai has no place for, so it appears among earlier chats as an ordinary conversation.
+
+The list answers a page of at most 100 conversations, with a cursor for the next page when its own server has one. On version 2.2.7, three saved conversations came with a cursor anyway, and following it returned no rows. olai asks for no next page, so a directory with more than 100 saved conversations shows only that first page.
 
 opencode's memory is a plugin you add yourself, and olai installs none, so the rows under the node a chat hangs from are the conversation's only memory.
 
