@@ -496,12 +496,15 @@ Feature: Choosing a node agent's engine
     # read from source, not recorded). Olai drops the double, matched on the
     # answer's own text: a transcript is a conversation, this is not one, and
     # the banner is also the one chunk that could make a silent first turn
-    # look said. The banner names the stand-in pi's invented version.
+    # look said. The banner names the stand-in pi's invented version, when the
+    # stub answers one, and always carries an invented context line, so the
+    # drop is held on both.
     Then the header names the agent "pi"
     And the header draws that agent's own mark
     When I ask the agent "hello"
     Then the chat eventually shows "pi says: hello"
     And the chat does not yet show "pi v0.0.0-fake"
+    And the chat does not yet show "/served/AGENTS.md"
     And the page has not reloaded
 
   @pi @scratch:chat
@@ -516,6 +519,7 @@ Feature: Choosing a node agent's engine
     And the strip under my message "fail" reads "Not sent"
     And the chat eventually shows "out of credit"
     And the chat does not yet show "pi v0.0.0-fake"
+    And the chat does not yet show "/served/AGENTS.md"
 
   @pi @scratch:chat
   Scenario: A turn pi ends having said nothing is still named behind the banner
@@ -528,6 +532,7 @@ Feature: Choosing a node agent's engine
     And I ask the agent "silent"
     Then the chat eventually shows "ended the turn without saying anything"
     And the chat does not yet show "pi v0.0.0-fake"
+    And the chat does not yet show "/served/AGENTS.md"
     And the agent is idle
 
   @pi @scratch:chat
@@ -754,18 +759,18 @@ Feature: Choosing a node agent's engine
   Scenario: A subagent that ends badly says so, in the word the agent used
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
-    # opencode closes a child with one of four words and the channel has
-    # three: an `interrupted` child is one somebody stopped, not one that
-    # worked. A lane that closed `completed` for all of them would be the
+    # opencode closes a child with one of three words (`completed`, `failed`,
+    # `interrupted`): an `interrupted` child is one somebody stopped, not one
+    # that worked. A lane that closed `completed` for all of them would be the
     # panel saying an agent that died came back.
     When I ask the agent "agent-fails"
     Then the chat eventually shows "both subagents ended badly"
     And the agent is idle
     # TWO rows end failed, and the count is the claim: each child's own card
-    # closes `failed` (the channel has three words where opencode has four, so
-    # an `interrupted` child is not a completed one). The spawning calls do
-    # not: on opencode 2.6.7 a `subagent` call completes at once, naming the
-    # child as running, and stays completed however the child ends.
+    # closes `failed` (an `interrupted` child is not a completed one). The
+    # spawning calls do not: on opencode 2.6.7 a `subagent` call completes at
+    # once, naming the child as running, and stays completed however the child
+    # ends.
     And the chat shows 2 failed tool calls
 
   @opencode @scratch:chat
@@ -823,14 +828,14 @@ Feature: Choosing a node agent's engine
     # recorded), so only the child's own card is still out.
     And the strip lists 1 agents still out
     When I cancel the turn
-    Then the agent is idle
-    And the chat says the turn was cancelled
+    Then the chat says the turn was cancelled
     And the chat says it once
+    And the agent is idle
     # A cancel interrupts the main session alone, so the subagent works on
-    # until it ends. What the strip says about it after the turn is not held
-    # here: the panel strands a card whose turn ended (named on the PR).
+    # until it ends, and then the main agent is woken and reports.
     When the agent is released
-    Then the agent is idle
+    Then the chat eventually shows "the watcher reported after the cancel"
+    And the strip lists no agent still out
 
   @opencode @scratch:chat
   Scenario: A steer that lost the race is sent again, and heard once
@@ -891,6 +896,51 @@ Feature: Choosing a node agent's engine
     And the chat shows no refusal
     When the agent is released
     Then the chat eventually shows "the watcher reported: the kitchen is quiet"
+
+  # kolu: @kolu/acp-harness strands a still-running call when its turn ends, and
+  # a subagent's card is one, so it reads ended and leaves the strip (PR #827).
+  @opencode @scratch:chat @skip
+  Scenario: A subagent still out after the reply ended stays out until it ends
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    And the strip lists 1 agents still out
+    And the chat does not yet show "never reported back"
+    When the agent is released
+    Then the chat eventually shows "the watcher reported"
+    And the strip lists no agent still out
+
+  # kolu and opencode: no frame on opencode's wire says a background turn began
+  # or ended, so the late report has no turn to close it and stays streaming
+  # (PR #827).
+  @opencode @scratch:chat @skip
+  Scenario: The main agent's late report is a reply of its own, finished once the agent is idle
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    When the agent is released
+    Then the agent has answered "the watcher reported: the kitchen is quiet" exactly once
+    And the agent's answer "the watcher reported" is drawn apart from "a subagent is out"
+    And the agent is idle
+    And the chat is not streaming
+
+  # kolu: the same stranding at a cancel; the subagent works on (PR #827).
+  @opencode @scratch:chat @skip
+  Scenario: After a cancel, the strip keeps a subagent that is still working
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-slow"
+    Then the strip lists 1 agents still out
+    When I cancel the turn
+    Then the agent is idle
+    And the strip lists 1 agents still out
+    When the agent is released
+    Then the chat eventually shows "the watcher reported after the cancel"
+    And the strip lists no agent still out
 
   @opencode @agent-stored @scratch:chat
   Scenario: A reopened conversation keeps the spawning row and no lane

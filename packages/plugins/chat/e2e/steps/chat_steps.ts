@@ -38,6 +38,7 @@ import { retypedAndTaken } from "@olai/tests/harness/atonce.ts";
 import { MARKER } from "@olai/tests/harness/scripted.ts";
 import { SESSION_STORE_MARKER } from "@olai/tests/agent/session-store.ts";
 import { keysSettled } from "@olai/tests/harness/settling.ts";
+import { saveWindowScreenshot } from "@olai/tests/harness/screenshot.ts";
 import { wireHoldOf } from "@olai/tests/harness/wire_hold.ts";
 import { saysThat } from "@olai/tests/harness/said.ts";
 import { answered } from "@olai/tests/harness/shortlist.ts";
@@ -1202,6 +1203,29 @@ Then(
   "the agent has answered {string} exactly once",
   async function (this: OlaiWorld, text: string) {
     await answeredExactlyOnce(this, text);
+  },
+);
+
+/** A picture of the conversation as a person sees it: the window as it
+ *  stands, which a conversation that is following keeps at its latest
+ *  message, with the box beneath it. Nothing is scrolled first: a scroll the
+ *  conversation did not make tells it the reader moved away. */
+Then("I save a picture of the chat as {string}", async function (this: OlaiWorld, name: string) {
+  await saveWindowScreenshot(this, name);
+});
+
+/** Two things the agent said, drawn as two answers: the one that says
+ *  `later` does not also carry `earlier`, which is what a late chunk glued
+ *  onto the previous reply's paragraph would look like. */
+Then(
+  "the agent's answer {string} is drawn apart from {string}",
+  async function (this: OlaiWorld, later: string, earlier: string) {
+    const answer = this.chat(CHAT_SAID).filter({ hasText: later }).last();
+    await answer.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+    assert.ok(
+      !(await answer.innerText()).includes(earlier),
+      `the answer saying ${JSON.stringify(later)} also says ${JSON.stringify(earlier)}`,
+    );
   },
 );
 

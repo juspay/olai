@@ -32,6 +32,22 @@ import type { OlaiWorld } from "./world.ts";
  *  has none in flight. Only transitions: an infinite animation (a pulsing
  *  mark) never ends, and is what the page looks like at rest. */
 export const saveScreenshot = async (world: OlaiWorld, name: string, element?: Locator): Promise<void> => {
+  await capture(world, name, element === undefined ? { page: true } : { element });
+};
+
+/** ... or THE WINDOW AS A PERSON SEES IT, scrolled wherever it stands. A
+ *  full-page stitch puts what stays at the bottom of the window (the box a
+ *  chat is typed in) in the middle of the image, over whatever lies under it,
+ *  and scrolling to the top first moves a reader off the place they were. */
+export const saveWindowScreenshot = async (world: OlaiWorld, name: string): Promise<void> => {
+  await capture(world, name, { window: true });
+};
+
+const capture = async (
+  world: OlaiWorld,
+  name: string,
+  what: { readonly page: true } | { readonly element: Locator } | { readonly window: true },
+): Promise<void> => {
   const evidence = process.env.OLAI_E2E_EVIDENCE;
   const attempt = process.env.OLAI_E2E_ATTEMPT;
   const dir = process.env.OLAI_SHOTS ?? (evidence && attempt ? join(evidence, attempt, "screenshots") : undefined);
@@ -39,13 +55,13 @@ export const saveScreenshot = async (world: OlaiWorld, name: string, element?: L
   mkdirSync(dir, { recursive: true });
   // Full-page capture must start at the top, or Chromium places fixed chrome
   // at the old viewport offset in the stitched image.
-  if (element === undefined) await world.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  if ("page" in what) await world.page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await world.waitForFrame();
   await world.page.waitForFunction(
     () => !document.getAnimations().some((animation) => "transitionProperty" in animation),
     undefined,
     { polling: "raf", timeout: POLL_TIMEOUT },
   );
-  if (element !== undefined) await element.screenshot({ path: join(dir, name) });
-  else await world.page.screenshot({ path: join(dir, name), fullPage: true });
+  if ("element" in what) await what.element.screenshot({ path: join(dir, name) });
+  else await world.page.screenshot({ path: join(dir, name), fullPage: "page" in what });
 };
