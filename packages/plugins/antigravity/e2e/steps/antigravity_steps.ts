@@ -1,5 +1,6 @@
 /**
- * WHAT A MACHINE WITHOUT AGY IS TOLD, and that a sign-in card starts nothing.
+ * WHAT A MACHINE WITHOUT AGY IS TOLD, that a sign-in card starts nothing, and
+ * the rows one on-demand call draws.
  *
  * THESE STEPS ARE THIS ROW'S because the scenarios name this row: the sentence
  * checked is this package's own `OFF`, and the marker read is the one this
@@ -20,6 +21,20 @@ import { LOGIN_MARKER, REFUSE_MODE_MARKER } from "../../src/testlib.ts"
 
 /** The absence line on the plugins panel's row for an engine. */
 const missing = selector(TESTID.engineMissing)
+
+/** EVERY TOOL ROW'S LINE, IN ORDER. chat's "a tool call named" reads the first
+ *  row only, and on `agy` 1.6.4 the first rows of a tool's first call are
+ *  `agy`'s own lookups of the tool's description: what a person sees is those
+ *  file reads, then the call. `|` separates what each row's line mentions. */
+Then("the chat's tool calls mention, in order, {string}", async function(this: OlaiWorld, list: string) {
+  const wanted = list.split("|")
+  const lines = this.chat(`${selector(TESTID.chatTool)} ${selector(TESTID.chatToolFold)}`)
+  await this.waitUntil(async () => (await lines.count()) === wanted.length, `the chat to show ${wanted.length} tool calls`, HYDRATION_TIMEOUT)
+  const said = await lines.allInnerTexts()
+  wanted.forEach((words, at) => {
+    assert.ok(said[at]?.includes(words), `tool call ${at + 1} to mention ${JSON.stringify(words)}, and it reads ${JSON.stringify(said[at])}`)
+  })
+})
 
 Then("the Antigravity CLI inspector row explains its absence under Needs attention", async function(this: OlaiWorld) {
   const row = this.pluginsPanel().locator(`[data-section="Needs attention"] [data-pref="plugin-${name}"]`)

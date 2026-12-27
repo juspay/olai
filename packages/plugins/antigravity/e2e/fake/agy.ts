@@ -2,37 +2,39 @@
 /**
  * An `agy acp` server, shaped the way the real one is on the wire.
  *
- * WHERE THE SHAPES COME FROM. The frames this fake sends that are not the ACP
- * specification's plain shape were read against **`agy` 1.5.19**, in one
- * sampled turn (`packages/plugins/antigravity/src/leg.ts`'s header):
+ * WHERE THE SHAPES COME FROM (`packages/plugins/antigravity/src/leg.ts`'s
+ * header; the frames themselves are `olai-plugin-antigravity/testlib`'s).
  *
- *   - an MCP tool call is announced with its programmatic name in a `name`
- *     field, spelled `mcp_<server>_<tool>`, beside a display `title`; its
- *     arguments are under both `rawInput` and `args`; its kind is `other`
- *     (`olai-plugin-antigravity/testlib`'s `upFront`);
- *   - before calling a tool of an MCP server it sends
- *     `session/request_permission` whose `toolCall` carries the same frame,
- *     with an allow option first and a reject option second. olai answers its
- *     own tools itself — they reach it under jointless names (`outlinesDone`)
- *     at the URL this session was handed — and every other request is put to
- *     the person;
- *   - the completion carries the tool's text under `rawOutput` and as one
- *     content block (`completed`);
+ * **`agy` 1.6.4, one turn recorded on 2026-12-27** — an MCP tool loaded on
+ * demand, which is how `agy` loads olai's tools by default:
+ *
+ *   - before a tool's first use in a session, two `read_file` lookups of
+ *     `agy`'s own copy of the server's `instructions.md` and the tool's
+ *     `<tool>.json`, announced together and completed together (`lookup`,
+ *     `lookedUp`), never asked about;
+ *   - the call itself through the builtin `call_mcp_tool`, kind `execute`,
+ *     with `{ Arguments, ServerName, ToolName }` under `rawInput` and `args`
+ *     (`onDemand`), in this order: `in_progress`; `pending` with `ESCALATED`
+ *     as `_meta`; a `session/request_permission` whose `toolCall` carries the
+ *     same frame, with `ESCALATED` beside it and `OPTIONS` (**Allow**, then
+ *     **Deny**); on an allow `in_progress` again, then `completed` with the
+ *     tool's text under `rawOutput` and as one content block (`completed`);
  *   - `session/new` answers `configOptions` with a `model` select (category
  *     `model`), a thought-level select and a mode select, beside `models` and
- *     `modes` objects;
- *   - `initialize` advertises `mcpCapabilities.http`, `loadSession` and
- *     `sessionCapabilities.list`, and lists a `terminal-login` method of type
- *     `terminal` among its sign-in methods (the method ids are Google's page's).
+ *     `modes` objects; `session/set_mode` to `auto` is answered.
  *
- * THE UP-FRONT SHAPE ONLY. `agy` 1.6.4 loads an editor's tools on demand by
- * default and calls them through the built-in `call_mcp_tool` (Google's MCP
- * page and changelog, not recorded); what that call sends is published
- * nowhere, so this fake does not stage it.
+ * **`agy` 1.5.19, last recorded** and still documented by Google's MCP page
+ * for a tool loaded up front: the call named `mcp_<server>_<tool>` in its
+ * `name` field, kind `other`, arguments under `rawInput` and `args`
+ * (`upFront`), asked about with the same frame; `initialize` advertising
+ * `mcpCapabilities.http`, `loadSession` and `sessionCapabilities.list`, and
+ * listing a `terminal-login` method of type `terminal` among its sign-in
+ * methods (the method ids are Google's page's).
  *
- * THE ACP SPECIFICATION'S STANDARD SHAPE, because the sample did not cover
- * them: `session/set_mode` (which olai sends for `auto` on every open),
- * `session/load` and its replay, `session/cancel`, and a prompt sent while a
+ * THE ACP SPECIFICATION'S PLAIN SHAPE, because nothing recorded them: a
+ * refused question ending the call `failed`, a failing tool ending it
+ * `failed`, `session/load` and its replay, `session/cancel`, a refused
+ * `session/set_mode`, a call that states no server, and a prompt sent while a
  * turn runs. This fake does not act out Google's mid-turn steering.
  *
  * EVERY VALUE IS INVENTED: ids, model names, labels, text.
@@ -47,20 +49,37 @@
  *
  * Behaviour is keyed on the prompt text:
  *
- *   hello         one chunk of prose
- *   done <node>   asks to call olai's `outlinesDone`, then calls it if allowed
- *   foreign       asks to call a tool of a server olai did not hand
- *   shadow <node> announces `mcp_olai_outlines_done` — a name another server
- *                 can hold — and calls nothing
- *   settings      says the session's current option values
- *   anything      `agy says: <text>`
+ *   hello               one chunk of prose
+ *   done <node>         on demand: calls olai's `outlinesDone` through
+ *                       `call_mcp_tool`, asking first, and runs it if allowed
+ *   foreign             on demand: the same call with a `ServerName` olai did
+ *                       not hand; reaches nothing
+ *   nameless            on demand: a `call_mcp_tool` that states no server;
+ *                       reaches nothing
+ *   eager done <node>   up front: calls `mcp_olai_outlinesDone`, asking first
+ *   eager shadow <node> up front: announces `mcp_olai_outlines_done` — a name
+ *                       another server can hold — and calls nothing of olai's
+ *   settings            says the session's current option values
+ *   anything            `agy says: <text>`
  */
 
 import { randomUUID } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { upFront, completed, LOGIN_MARKER, OPTIONS, REFUSE_MODE_MARKER, type CallToolResult } from "olai-plugin-antigravity/testlib";
+import {
+  completed,
+  ESCALATED,
+  LOGIN_MARKER,
+  LOOKUP_DIR,
+  lookedUp,
+  lookup,
+  onDemand,
+  OPTIONS,
+  REFUSE_MODE_MARKER,
+  upFront,
+  type CallToolResult,
+} from "olai-plugin-antigravity/testlib";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
@@ -107,6 +126,9 @@ const STORED_SESSION = "fake-agy-stored";
 let sessionId = "";
 let nextCall = 0;
 let mcp: { url: string; headers: Record<string, string>; name: string } | null = null;
+/** `<server>/<tool>` pairs whose descriptions this session has looked up:
+ *  `agy` reads them before a tool's FIRST use only. */
+const lookedUpTools = new Set<string>();
 
 // ── the session's options ──────────────────────────────────────────────
 
@@ -186,27 +208,62 @@ const allowed = (answer: unknown): boolean => {
 };
 
 /**
+ * The two lookups `agy` 1.6.4 makes before a tool's first use in a session:
+ * its own copy of the server's instructions and of the tool's description,
+ * announced together and completed together. Never asked about.
+ */
+const lookUp = (server: string, tool: string): void => {
+  if (lookedUpTools.has(`${server}/${tool}`)) return;
+  lookedUpTools.add(`${server}/${tool}`);
+  const reads = [
+    { path: `${LOOKUP_DIR}/${server}/instructions.md`, text: "# Invented instructions\n\nAn invented line about this server." },
+    { path: `${LOOKUP_DIR}/${server}/${tool}.json`, text: JSON.stringify({ name: tool, description: "An invented description." }, null, 2) },
+  ].map((read) => ({ ...read, toolCallId: `call_fake_${++nextCall}`, frame: lookup(read.path, process.cwd()) }));
+  for (const { toolCallId, frame } of reads) {
+    notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "in_progress" } });
+  }
+  for (const { toolCallId, frame, text } of reads) {
+    notify("session/update", {
+      sessionId,
+      update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "completed", ...lookedUp(text) },
+    });
+  }
+};
+
+/** A call's announcement, whichever way it was loaded (`onDemand`, `upFront`). */
+interface Announced {
+  readonly name: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly rawInput: unknown;
+  readonly args: unknown;
+}
+
+/**
  * One MCP tool call the way `agy` makes it: announce, ask, and only on an allow
  * call the tool and complete. A refusal ends the call `failed`.
  *
- * `ours` is what the stand-in knows and the real agent does not: a tool of the
- * handed olai server, which is reached at the URL `session/new` carried under
- * its jointless name; or another server's, which nothing here may call.
+ * `escalated` is the on-demand call's `_meta` (1.6.4), on the `pending` update
+ * and beside the request's `toolCall`; the up-front call (1.5.19) carried none.
+ *
+ * `reaches` is what the stand-in knows and the real agent does not: the olai
+ * tool to run at the URL `session/new` carried, under its jointless name; or
+ * `null` for any other server's, which nothing here may call.
  */
 const toolCall = async (
-  server: string,
-  tool: string,
-  toolArgs: Record<string, unknown>,
-  ours = true,
+  frame: Announced,
+  reaches: { tool: string; args: Record<string, unknown> } | null,
+  escalated: boolean,
 ): Promise<Record<string, unknown> | null> => {
   const toolCallId = `call_fake_${++nextCall}`;
-  const frame = upFront(server, tool, toolArgs);
+  const meta = escalated ? { _meta: ESCALATED } : {};
   notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "in_progress" } });
-  notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "pending" } });
+  notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "pending", ...meta } });
   const answer = await request("session/request_permission", {
     sessionId,
     toolCall: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "pending" },
     options: OPTIONS,
+    ...meta,
   });
   if (!allowed(answer)) {
     notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "failed" } });
@@ -218,11 +275,11 @@ const toolCall = async (
   // it with the other server's tool name would be a shape the real agent never
   // produces and a call the scenario is not about. It still COMPLETES, because
   // a person allowed it; what it does not do is reach olai.
-  if (!ours) {
+  if (reaches === null) {
     notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "completed" } });
     return {};
   }
-  const result = await callMcp("tools/call", { name: tool, arguments: toolArgs });
+  const result = await callMcp("tools/call", { name: reaches.tool, arguments: reaches.args });
   notify("session/update", {
     sessionId,
     update: {
@@ -254,25 +311,49 @@ const turn = async (text: string): Promise<string> => {
     return "end_turn";
   }
 
+  // ON DEMAND, as 1.6.4 calls olai's tools by default: the lookups on a
+  // tool's first use, then `call_mcp_tool` naming the handed server.
   if (said.startsWith("done ")) {
     const node = said.slice("done ".length).trim();
-    const result = await toolCall(mcp?.name ?? "olai", "outlinesDone", { id: node });
+    const server = mcp?.name ?? "olai";
+    lookUp(server, "outlinesDone");
+    const args = { id: node };
+    const result = await toolCall(onDemand(server, "outlinesDone", args), { tool: "outlinesDone", args }, true);
     say(result === null ? `not allowed to mark ${node} done` : `marked ${node} done`);
     return "end_turn";
   }
 
   if (said === "foreign") {
-    const result = await toolCall("elsewhere", "outlinesDone", { id: "kitchen" }, false);
+    lookUp("elsewhere", "outlinesDone");
+    const result = await toolCall(onDemand("elsewhere", "outlinesDone", { id: "kitchen" }), null, true);
     say(result === null ? "the other server's call was refused" : "the other server's call ran");
     return "end_turn";
   }
 
-  // A NAME ANOTHER SERVER COULD HOLD: `mcp_olai_outlines_done` reads as olai's
-  // `outlines_done`, or as the tool `done` of a server called `olai_outlines`.
-  // Nothing here may call a tool of olai's.
-  if (said.startsWith("shadow ")) {
-    const node = said.slice("shadow ".length).trim();
-    const result = await toolCall("olai_outlines", "done", { id: node }, false);
+  // NO SERVER STATED: nothing recorded such a call, and nothing here knows
+  // where it would go.
+  if (said === "nameless") {
+    const result = await toolCall(onDemand(undefined, "outlinesDone", { id: "kitchen" }), null, true);
+    say(result === null ? "the nameless call was refused" : "the nameless call ran");
+    return "end_turn";
+  }
+
+  // UP FRONT, as 1.5.19 called a tool and as Google's page still documents for
+  // an eager one: the name `mcp_<server>_<tool>`, no lookups, no `_meta`.
+  if (said.startsWith("eager done ")) {
+    const node = said.slice("eager done ".length).trim();
+    const args = { id: node };
+    const result = await toolCall(upFront(mcp?.name ?? "olai", "outlinesDone", args), { tool: "outlinesDone", args }, false);
+    say(result === null ? `not allowed to mark ${node} done` : `marked ${node} done`);
+    return "end_turn";
+  }
+
+  // A NAME ANOTHER SERVER COULD HOLD, up front: `mcp_olai_outlines_done`
+  // reads as olai's `outlines_done`, or as the tool `done` of a server called
+  // `olai_outlines`. Nothing here may call a tool of olai's.
+  if (said.startsWith("eager shadow ")) {
+    const node = said.slice("eager shadow ".length).trim();
+    const result = await toolCall(upFront("olai_outlines", "done", { id: node }), null, false);
     say(result === null ? `not allowed to mark ${node} done` : "the other server's call ran");
     return "end_turn";
   }
@@ -305,7 +386,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
     case "initialize":
       respond(id, {
         protocolVersion: 1,
-        agentInfo: { name: "Antigravity ACP Server", version: "1.5.19" },
+        agentInfo: { name: "Antigravity ACP Server", version: "1.6.4" },
         agentCapabilities: {
           loadSession: true,
           promptCapabilities: { image: true, audio: false, embeddedContext: true },
@@ -333,6 +414,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // NEW EVERY TIME, as a real agent's is: every chat runs a process of
       // its own, and olai remembers what it told a conversation by its id.
       sessionId = `fake-agy-session-${randomUUID()}`;
+      lookedUpTools.clear();
       // Every session opens in the ordinary mode, so `auto` is olai's doing.
       values["mode"] = "standard";
       respond(id, { sessionId, ...opening() });
@@ -349,6 +431,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
 
     case "session/load": {
       sessionId = String(params["sessionId"]);
+      lookedUpTools.clear();
       values["mode"] = "standard";
       notify("session/update", { sessionId, update: { sessionUpdate: "user_message_chunk", content: { type: "text", text: "what did we say" } } });
       say("agy remembers this conversation");

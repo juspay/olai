@@ -1,12 +1,12 @@
 Feature: Antigravity CLI as a chat agent
   olai runs the `agy` that `OLAI_AGY` names — the agent-distro copy otherwise —
   and starts it as `agy acp --process-per-session`. The stand-in here
-  (`e2e/fake/agy.ts`) speaks the frame shapes read against `agy` 1.5.19 with
-  invented values, and refuses to start under any other command line, so every
-  scenario that reaches a turn is also the proof that both arguments arrive.
-  Those shapes are a tool loaded up front: `agy` 1.6.4 loads olai's tools on
-  demand through `call_mcp_tool`, whose frames nobody has recorded, so no
-  scenario here stages one.
+  (`e2e/fake/agy.ts`) speaks the frame shapes recorded from `agy` 1.6.4 with
+  invented values — olai's tools loaded on demand and called through
+  `call_mcp_tool` — and keeps 1.5.19's up-front `mcp_<server>_<tool>` call,
+  which Google's page still documents. It refuses to start under any other
+  command line, so every scenario that reaches a turn is also the proof that
+  both arguments arrive.
 
   Background:
     Given I open the outline "house.olai"
@@ -34,24 +34,26 @@ Feature: Antigravity CLI as a chat agent
     And there should be no page errors
 
   @antigravity @scratch:chat
-  Scenario: One of olai's own tools runs without a question
+  Scenario: One of olai's own tools, loaded on demand, runs without a question
     When I open the "Antigravity CLI" agent on node "kitchen"
     And the node agent's fold is ready
-    # olai's tools reach `agy` under jointless names at the address olai
-    # handed, so `mcp_olai_outlinesDone` has one reading — olai's own — and the
-    # card never appears.
+    # agy 1.6.4 first reads its own copy of the tool's description (two file
+    # rows), then calls `call_mcp_tool` naming server `olai` and tool
+    # `outlinesDone` apart, and asks. olai handed `olai`, so olai answers and
+    # the card never appears.
     And I ask the agent "done order"
     Then the chat eventually shows "marked order done"
     And the chat shows no question
     And node "order" is done
-    And the chat shows a tool call named "Mark done"
+    # The lookups are drawn as the file reads they are, under agy's own path.
+    And the chat's tool calls mention, in order, "instructions.md|outlinesDone.json|Mark done"
     And the page has not reloaded
 
   @antigravity @scratch:chat
-  Scenario: A tool of a server olai did not hand is put to the person
+  Scenario: A tool of a server olai did not hand, loaded on demand, is put to the person
     When I open the "Antigravity CLI" agent on node "kitchen"
     And the node agent's fold is ready
-    # The same spelling for a server that is not olai's: a person is asked.
+    # The same call naming a server that is not olai's: a person is asked.
     And I ask the agent "foreign"
     Then the chat shows a question
     When I choose "Deny"
@@ -59,13 +61,38 @@ Feature: Antigravity CLI as a chat agent
     Then the chat eventually shows "the other server's call was refused"
 
   @antigravity @scratch:chat
+  Scenario: An on-demand call that states no server is put to the person
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    # `call_mcp_tool` with a `ToolName` and no `ServerName`: nothing says whose
+    # tool it is, so nothing answers for it. Not recorded; the stand-in's own.
+    And I ask the agent "nameless"
+    Then the chat shows a question
+    When I choose "Deny"
+    And I answer the question
+    Then the chat eventually shows "the nameless call was refused"
+
+  @antigravity @scratch:chat
+  Scenario: One of olai's own tools, loaded up front, runs without a question
+    When I open the "Antigravity CLI" agent on node "kitchen"
+    And the node agent's fold is ready
+    # The up-front spelling, last recorded on agy 1.5.19 and still documented
+    # by Google for an eager tool: olai's tools reach `agy` under jointless
+    # names, so `mcp_olai_outlinesDone` has one reading — olai's own.
+    And I ask the agent "eager done order"
+    Then the chat eventually shows "marked order done"
+    And the chat shows no question
+    And node "order" is done
+    And the chat shows a tool call named "Mark done"
+
+  @antigravity @scratch:chat
   Scenario: A name another server could hold is put to the person
     When I open the "Antigravity CLI" agent on node "kitchen"
     And the node agent's fold is ready
-    # `mcp_olai_outlines_done` reads as olai's `outlines_done`, or as the tool
-    # `done` of a server called `olai_outlines`. More than one reading is the
-    # person's.
-    And I ask the agent "shadow order"
+    # Up front, `mcp_olai_outlines_done` reads as olai's `outlines_done`, or as
+    # the tool `done` of a server called `olai_outlines`. More than one reading
+    # is the person's.
+    And I ask the agent "eager shadow order"
     Then the chat shows a question
     And node "order" is not done
     When I choose "Deny"
