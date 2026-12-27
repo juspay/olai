@@ -1,7 +1,7 @@
 {
   "//mcp": "`agy` calls an on-demand MCP tool through its builtin `call_mcp_tool`, keeps each MCP server's tool descriptions under an `mcp/` folder, and names an up-front MCP tool `mcp_<server>_<tool>`; the leg's readers and the fixtures are named for what they read: the MCP row's word is this wire's spelling here, not that row.",
   "mcp": {
-    "src/leg.ts": 11,
+    "src/leg.ts": 9,
     "src/testlib.ts": 3
   },
   "//google": "The install page's address is on Google's own domain, `antigravity.google`: Google's word here, not that row.",

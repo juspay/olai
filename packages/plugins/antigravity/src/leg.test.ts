@@ -16,7 +16,7 @@
 import { describe, expect, test } from "bun:test"
 import type { PermissionOption } from "@agentclientprotocol/sdk"
 
-import { ANTIGRAVITY, allowedWithoutAsking, calledOnDemand, mcpCall, reading, toolNameIn } from "./leg.ts"
+import { ANTIGRAVITY, allowedWithoutAsking, calledOnDemand, mcpCall, reading, toolCalled, toolNameIn } from "./leg.ts"
 import { completed, ESCALATED, LOOKUP_DIR, lookedUp, lookup, onDemand, OPTIONS, upFront, upFrontName } from "./testlib.ts"
 
 /** What a conversation hands when the kolu and browsing plugins are on. */
@@ -66,14 +66,7 @@ describe("which tool a call is", () => {
 describe("what an on-demand call names", () => {
   test("server and tool are read apart, off `rawInput`", () => {
     const frame = onDemand("olai", "outlinesDone", { id: "n1" })
-    expect(calledOnDemand(frame.name, frame.rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
-  })
-
-  test("a frame not named `call_mcp_tool` is read as nothing, whatever its input says", () => {
-    const { rawInput } = onDemand("olai", "outlinesDone", {})
-    for (const name of ["mcp_olai_outlinesDone", "read_file", "call_mcp_tools", "Call_mcp_tool", "", null, undefined]) {
-      expect(calledOnDemand(name, rawInput)).toBeNull()
-    }
+    expect(calledOnDemand(frame.rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
   })
 
   test("a missing, empty or non-string server or tool, or an input that is not an object, is read as nothing", () => {
@@ -90,7 +83,22 @@ describe("what an on-demand call names", () => {
       null,
       undefined,
     ]) {
-      expect(calledOnDemand("call_mcp_tool", rawInput)).toBeNull()
+      expect(calledOnDemand(rawInput)).toBeNull()
+    }
+  })
+})
+
+describe("which server and tool a call names, either way", () => {
+  test("`call_mcp_tool` is read by its input", () => {
+    const frame = onDemand("olai", "outlinesDone", { id: "n1" })
+    expect(toolCalled(frame.name, frame.rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
+  })
+
+  test("any other name is read by itself, whatever its input says", () => {
+    const { rawInput } = onDemand("elsewhere", "outlinesDone", {})
+    expect(toolCalled("mcp_olai_outlinesDone", rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
+    for (const name of ["read_file", "call_mcp_tools", "Call_mcp_tool", "mcp_olai_outlines_done", "", null, undefined]) {
+      expect(toolCalled(name, rawInput)).toBeNull()
     }
   })
 })

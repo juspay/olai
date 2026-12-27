@@ -7,7 +7,7 @@
  * call an olai tool makes on this wire, both ways `agy` makes one.
  *
  * ON DEMAND, `agy` 1.6.4's default, recorded in one turn on 2026-12-27
- * (`./leg.ts`'s header): before a tool's first use two `read_file` LOOKUPS of
+ * (`./leg.ts`'s header): before calling a tool, two `read_file` LOOKUPS of
  * `agy`'s own copy of the server's instructions and the tool's description
  * ({@link lookup}, {@link lookedUp}); then the builtin `call_mcp_tool`, kind
  * `execute`, titled `MCP Tool <tool>`, with `{ Arguments, ServerName, ToolName }`
