@@ -8,13 +8,13 @@ olai starts `agy acp --process-per-session`[^flag] in the directory it serves.[^
 
 ## What it asks you about
 
-olai opens and reopens every conversation in `agy`'s `auto` mode.[^auto] `agy` loads one of olai's tools only when it needs it. Before calling the tool, it reads its own copy of the tool's description, and the chat shows those reads as file reads.[^demand] In `auto`, `agy` still asks before an MCP tool call, offering **Allow** and **Deny**.[^asks] olai answers that question itself when the tool is one of its own, and puts every other question to you.[^rule]
+olai opens and reopens every conversation in `agy`'s `auto` mode.[^auto] `agy` loads one of olai's tools only when it needs it, after reading its own copy of the tool's description. The chat shows that as file reads.[^demand] In `auto`, `agy` still asks before an MCP tool call, offering **Allow** and **Deny**.[^asks] olai answers that question itself when the tool is one of its own, and puts every other question to you.[^rule]
 
-`agy` sees olai's tools under names with no underscore, `markdownRead` for `markdown_read`.[^names] To stop being asked about one server's tools, add an allow rule for that server in `agy`'s own permissions.[^allow]
+`agy` sees olai's tools under names with no underscore, `markdownRead` for `markdown_read`.[^names] To stop the questions for one server, add an allow rule for it in `agy`'s own permissions.[^allow]
 
 ## What olai reads, and what it does not
 
-olai reads which server and tool a call names, what an olai tool answered, and the current model, which it names in the conversation's header.[^read] It does not read which call started a subagent.[^notread] Google says a message sent while a reply runs steers that reply; olai has not tried this.[^steer]
+olai reads which tool a call names, what an olai tool answered, and the current model, shown in the conversation's header.[^read] It does not read which call started a subagent.[^notread] Google says a message sent while a reply runs steers that reply; olai has not tried this.[^steer]
 
 ## Signing in, and when it does not appear
 
@@ -46,7 +46,7 @@ Signing in needs a terminal on the server. The card names the command, and start
 
 [^read]: Recorded from `agy` 1.6.4: a call is named by its `name` field and, for `call_mcp_tool`, by the server and tool it names, never by its title. The finished call's text is read as an olai tool's answer, so the row says what was written, and each node it names is clickable. The model is the one session option of category `model`, under `agy`'s own label. Every option `agy` offers is drawn as a setting you can change.
 
-[^notread]: Nothing `agy` sends says which call started a subagent or a background task, so none is drawn. olai has not tried a second call of one tool, what follows **Deny**, a tool that fails, or a tool its server marks read-only.
+[^notread]: Nothing `agy` sends says which call started a subagent or a background task, so none is drawn. A second call of one tool, what follows **Deny**, a tool that fails, and a tool its server marks read-only are not tried.
 
 [^steer]: Google's [ACP page](https://antigravity.google/docs/ide/extensions/acp): "Sending a prompt while a turn runs steers that turn instead of starting a new one." olai offers no **Interrupt** control for `agy`. What `agy` does with a message sent while a reply runs is not tried here. `agy` advertises neither a queue nor steering when olai connects to it, and its plugin declares nothing, so the palette's **Say to a chat** box says that `agy` has not said what it does ([giving an agent work](../giving-an-agent-work.md)).
 
