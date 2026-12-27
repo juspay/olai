@@ -24,25 +24,30 @@ export type Plan =
  *  download the speech pack, wait for it, or allow the maker's servers. */
 export type Ask = "download" | "downloading" | "allow"
 
+/** The speech pack on this computer, as the browser's answer says it, or
+ *  `undefined` where this computer cannot recognise the language at all —
+ *  the one reading `plan` and `whereOf` both make of an answer. */
+export type Pack = "ready" | "download" | "downloading"
+const PACKS: Record<Availability, Pack | undefined> = {
+  available: "ready",
+  downloadable: "download",
+  downloading: "downloading",
+  unavailable: undefined,
+  absent: undefined,
+}
+
 export const plan = (availability: Availability, servers: boolean): Plan => {
-  switch (availability) {
-    case "available":
-      return { kind: "start", local: true }
-    case "downloadable":
-      return { kind: "ask", ask: "download" }
-    case "downloading":
-      return { kind: "ask", ask: "downloading" }
-    case "unavailable":
-    case "absent":
-      return servers ? { kind: "start", local: false } : { kind: "ask", ask: "allow" }
-  }
+  const pack = PACKS[availability]
+  if (pack === "ready") return { kind: "start", local: true }
+  if (pack !== undefined) return { kind: "ask", ask: pack }
+  return servers ? { kind: "start", local: false } : { kind: "ask", ask: "allow" }
 }
 
 /** Where speech is recognised in this browser, as the Preferences line says it. */
 export type Where =
   | { readonly kind: "nowhere"; readonly why: "no-recogniser" | "finger" }
   | { readonly kind: "asking" }
-  | { readonly kind: "device"; readonly pack: "ready" | "download" | "downloading" }
+  | { readonly kind: "device"; readonly pack: Pack }
   | { readonly kind: "servers"; readonly allowed: boolean }
 
 export const whereOf = (facts: {
@@ -53,19 +58,9 @@ export const whereOf = (facts: {
 }): Where => {
   if (!facts.recogniser) return { kind: "nowhere", why: "no-recogniser" }
   if (facts.finger) return { kind: "nowhere", why: "finger" }
-  switch (facts.availability) {
-    case undefined:
-      return { kind: "asking" }
-    case "available":
-      return { kind: "device", pack: "ready" }
-    case "downloadable":
-      return { kind: "device", pack: "download" }
-    case "downloading":
-      return { kind: "device", pack: "downloading" }
-    case "unavailable":
-    case "absent":
-      return { kind: "servers", allowed: facts.servers }
-  }
+  if (facts.availability === undefined) return { kind: "asking" }
+  const pack = PACKS[facts.availability]
+  return pack === undefined ? { kind: "servers", allowed: facts.servers } : { kind: "device", pack }
 }
 
 /** The browser makers, as the sentences name them. */
@@ -88,7 +83,7 @@ export const whereSaid = (where: Where): string => {
   }
 }
 
-const PACK_SAID: Record<Extract<Where, { kind: "device" }>["pack"], string> = {
+const PACK_SAID: Record<Pack, string> = {
   ready: "On this computer. Your voice does not leave it.",
   download: "On this computer, once the browser has downloaded its speech pack.",
   downloading: "On this computer, once the browser finishes downloading its speech pack.",

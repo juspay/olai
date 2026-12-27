@@ -25,12 +25,8 @@ import { TESTID } from "./testids.ts"
 
 export function Tool(props: { readonly voice: Voice; readonly field: Target; readonly place: "box" | "corner" }) {
   const voice = props.voice
-  const field = props.field
-  const target: Target = {
-    insert: (text) => field.insert(text),
-    held: () => field.held(),
-    ...(field.hold === undefined ? {} : { hold: () => field.hold?.() }),
-  }
+  // The host's field is the target: one object for this component's life.
+  const target = props.field
   onSettled(() => voice.join(target))
   /** The session, when it is this field's — or the remark left beside it. */
   const mine = createMemo((): Phase<Target> | undefined => {
