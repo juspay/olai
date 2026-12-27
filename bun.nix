@@ -7761,6 +7761,7 @@
   "olai-plugin-claude" = copyPathToStore ./packages/plugins/claude;
   "olai-plugin-codex" = copyPathToStore ./packages/plugins/codex;
   "olai-plugin-csv" = copyPathToStore ./packages/plugins/csv;
+  "olai-plugin-dictation" = copyPathToStore ./packages/plugins/dictation;
   "olai-plugin-files" = copyPathToStore ./packages/plugins/files;
   "olai-plugin-git" = copyPathToStore ./packages/plugins/git;
   "olai-plugin-google" = copyPathToStore ./packages/plugins/google;

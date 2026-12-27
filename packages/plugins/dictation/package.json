@@ -1,0 +1,41 @@
+{
+  "name": "olai-plugin-dictation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract.ts",
+    "./browser": "./src/browser.tsx",
+    "./keys": "./src/keys.ts",
+    "./testids": "./src/testids.ts",
+    "./all.css": "./src/all.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@olai/plugin-api": "workspace:*",
+    "@olai/web": "workspace:*",
+    "@olai/ui-primitives": "workspace:*",
+    "effect": "4.1.5",
+    "solid-js": "^2.0.6",
+    "@solidjs/web": "^2.0.6",
+    "olai-plugin-ui-renderer": "workspace:*",
+    "olai-plugin-preferences": "workspace:*",
+    "olai-plugin-navigation": "workspace:*",
+    "olai-plugin-chat": "workspace:*",
+    "olai-plugin-outlines": "workspace:*",
+    "@olai/surface": "workspace:*"
+  },
+  "olai": {
+    "contracts": [
+      "./contract",
+      "./keys",
+      "./testids"
+    ]
+  },
+  "devDependencies": {
+    "@olai/tests": "workspace:*"
+  }
+}

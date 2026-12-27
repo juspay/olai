@@ -1,5 +1,6 @@
 /** Static extension contracts owned by the outlines capability. */
 import type { JSX } from "@solidjs/web"
+import type { Accessor } from "solid-js"
 import { slotContract, type SlotDefinition } from "@olai/plugin-api/slots"
 
 export type RowActions = (node: string) => ReadonlyArray<RowAction>
@@ -103,6 +104,26 @@ export type PropBlock = (context: BlockContext) => JSX.Element
  *  fills to mark the ancestors it knows about). */
 export type NodeFace = (props: { readonly node: string; readonly record?: string }) => JSX.Element
 
+/**
+ * AN OUTLINE PAGE'S ROWS, as a field another plugin may type into at the
+ * caret — a plugin that turns something other than keys into words (dictation)
+ * draws its control at the corner of the page and types through this. The
+ * outline knows nothing about where the words come from: they reach the row
+ * being typed in through its own write path, so the idle commit, the write and
+ * the undo stack take them as typing.
+ */
+export interface Typing {
+  /** Type at the caret of the row being typed in, after every key already
+   *  pressed has been answered: the text, or a function of the text before the
+   *  caret that answers it. A row a moment away from being drawn gets it once
+   *  its box is there; it never lands in another row. */
+  readonly insert: (text: string | ((before: string) => string)) => void
+  /** Whether a row of this page is open for typing, read from the page's
+   *  editor rather than from focus. */
+  readonly held: Accessor<boolean>
+}
+export type TypingTool = (props: Typing) => JSX.Element
+
 declare module "@olai/plugin-api/slots" {
   interface SlotDefinitions {
     "outline.row.aside": SlotDefinition<NodeFace, "nothing">
@@ -115,6 +136,7 @@ declare module "@olai/plugin-api/slots" {
     "outline.row.pane": SlotDefinition<PropPane, "kind">
     "outline.row.block": SlotDefinition<PropBlock, "kind">
     "outline.row.action": SlotDefinition<RowActions, "nothing">
+    "outline.typing": SlotDefinition<TypingTool, "plugin">
   }
 }
 
@@ -139,4 +161,6 @@ export const slotContracts = {
     "A component for one of the plugin's own property kinds, handed `{ entry, onOpen?, chrome }`, drawn as a block under the row; `entry` holds the property's `key`, `value` and `values`."),
   "outline.row.action": slotContract<RowActions>("outline.row.action","nothing",
     "A function handed a row's id that answers a list of entries for its ••• menu, each `{ id, label, writes, run, confirm? }`, or a group `{ id, label, writes, choices }`; `run` is handed the row's id."),
+  "outline.typing": slotContract<TypingTool>("outline.typing", "plugin",
+    "A component handed `{ insert, held }`, drawn once per editable page at the bottom-right corner of its pane: `insert` types text, or a function of the text before the caret that answers it, at the caret of the row being typed in, waiting for that row's box when it has none yet; `held` reads whether a row of the page is open for typing."),
 } as const

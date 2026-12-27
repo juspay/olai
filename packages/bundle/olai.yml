@@ -262,6 +262,11 @@
   section: Interface
   label: Plugins panel
   quiet: true
+- id: dictation
+  name: olai-plugin-dictation
+  section: Interface
+  label: Dictation
+  quiet: true
 
 # Independent navigation, content and directory capabilities.
 - id: navigation

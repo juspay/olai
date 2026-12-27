@@ -1,0 +1,14 @@
+{
+  "//capture": "`audio-capture` is the browser's own error code for a missing microphone, spelled as the recogniser sends it: not that row.",
+  "capture": {
+    "src/refusals.ts": 1
+  },
+  "//search": "`search` is the field of navigation's `app.command` that says what a person may type to find the command: not that row.",
+  "search": {
+    "src/browser.tsx": 1
+  },
+  "//google": "The sentence about where audio goes names Google as Chrome's maker, which is who receives the audio: not that row.",
+  "google": {
+    "src/policy.ts": 1
+  }
+}
