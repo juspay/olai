@@ -29,8 +29,6 @@ import { relative } from "node:path"
 
 import type { PermissionOption } from "@agentclientprotocol/sdk"
 
-import { spelling } from "./leg.ts"
-
 /** Structural `CallToolResult` subset used by these text-only fixtures. */
 export interface CallToolResult {
   readonly content: { type: "text"; text: string }[]
@@ -67,8 +65,16 @@ export const ESCALATED = {
 } as const
 
 /** The folder `agy` keeps each MCP server's tool descriptions under, in an
- *  invented home: `<dir>/<server>/instructions.md`, `<dir>/<server>/<tool>.json`. */
-export const LOOKUP_DIR = "/home/someone/.gemini/antigravity-cli/mcp"
+ *  invented home. */
+const LOOKUP_DIR = "/home/someone/.gemini/antigravity-cli/mcp"
+
+/** The two files `agy` read before calling tool `tool` of server `server`,
+ *  in the order it read them: the server's instructions, then the tool's
+ *  description. */
+export const lookedUpFiles = (server: string, tool: string): readonly [string, string] => [
+  `${LOOKUP_DIR}/${server}/instructions.md`,
+  `${LOOKUP_DIR}/${server}/${tool}.json`,
+]
 
 /**
  * The ANNOUNCEMENT of one lookup: `agy`'s `read_file` of its own copy of a
@@ -101,8 +107,9 @@ export const lookedUp = (text: string) => {
 // ── up front (1.5.19, last recorded) ────────────────────────────────────
 
 /** The name `agy` gives tool `tool` of server `server` when it is loaded up
- *  front. */
-export const upFrontName = (server: string, tool: string): string => `${spelling(server)}${tool}`
+ *  front. Spelled here and not taken from the leg, so the bench measures the
+ *  leg against the wire rather than against itself. */
+export const upFrontName = (server: string, tool: string): string => `mcp_${server}_${tool}`
 
 /**
  * The ANNOUNCEMENT of an up-front MCP tool call, as `agy` 1.5.19 sent it on

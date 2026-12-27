@@ -72,8 +72,8 @@ import {
   completed,
   ESCALATED,
   LOGIN_MARKER,
-  LOOKUP_DIR,
   lookedUp,
+  lookedUpFiles,
   lookup,
   onDemand,
   OPTIONS,
@@ -211,9 +211,10 @@ const allowed = (answer: unknown): boolean => {
  * together and completed together, not asked about in `auto`.
  */
 const lookUp = (server: string, tool: string): void => {
+  const [instructions, description] = lookedUpFiles(server, tool);
   const reads = [
-    { path: `${LOOKUP_DIR}/${server}/instructions.md`, text: "# Invented instructions\n\nAn invented line about this server." },
-    { path: `${LOOKUP_DIR}/${server}/${tool}.json`, text: JSON.stringify({ name: tool, description: "An invented description." }, null, 2) },
+    { path: instructions, text: "# Invented instructions\n\nAn invented line about this server." },
+    { path: description, text: JSON.stringify({ name: tool, description: "An invented description." }, null, 2) },
   ].map((read) => ({ ...read, toolCallId: `call_fake_${++nextCall}`, frame: lookup(read.path, process.cwd()) }));
   for (const { toolCallId, frame } of reads) {
     notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "in_progress" } });
