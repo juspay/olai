@@ -51,7 +51,7 @@ export const ADAPTER_GONE: NotHere = {
  *  in both cases it can tell apart (a row to fetch, or the fetcher off). */
 export const INSTALL: NotHere = {
   name: NAME,
-  where: "https://github.com/badlogic/pi-mono/tree/main/packages/coding-agent",
+  where: "https://github.com/earendil-works/pi",
   why: "olai downloads `pi` the first time it is used, or runs the one `OLAI_PI` names — the adapter for it comes with olai",
 }
 

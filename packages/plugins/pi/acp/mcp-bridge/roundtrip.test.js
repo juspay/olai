@@ -89,13 +89,14 @@ describe("the MCP round trip through pi's table", () => {
     // untouched and the tool's whole content arrives as the result text:
     const result = await def.execute("tc-1", { node: "install" });
     expect(result.structuredContent).toBeUndefined();
+    expect(result.isError).toBeUndefined();
     expect(result.details).toEqual({ title: "install", file: "house.olai" });
     expect(result.content).toEqual([{ type: "text", text: "# the node install answered the wire" }]);
 
     await client.close();
   });
 
-  test("a tool that fails surfaces as the error text", async () => {
+  test("a tool that fails reaches pi flagged, with the error text", async () => {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     const server = new McpServer({ name: "kolu-double", version: "0.0.0" });
     server.registerTool("list_terminals", { description: "x" }, async () => {
@@ -108,6 +109,7 @@ describe("the MCP round trip through pi's table", () => {
     const pi = fakePi();
     await registerServerTools(pi, Type, client, serverToClientPlan("kolu", { name: "kolu", command: "x" }));
     const result = await pi.registered.get("kolu_list_terminals").execute("tc-2", {});
+    expect(result.isError).toBe(true);
     expect(result.details).toBeUndefined();
     expect(result.structuredContent).toBeUndefined();
     expect(result.content[0].text).toContain("the tool answered an error");

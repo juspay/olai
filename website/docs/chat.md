@@ -27,7 +27,7 @@ Anything an agent does not offer is not drawn. The differences you meet while ty
 | Claude Code | waits at the agent, marked *queued*, until the agent picks it up | **Interrupt** | their work opens behind a button of its own |
 | Codex | reaches the agent during the turn and changes what it is doing | **Interrupt** | their work opens behind a button of its own |
 | OpenCode | reaches the agent during the turn and changes what it is doing; a plain second message is refused with *Session already has an active ACP prompt* | **Interrupt** | their work opens behind a button of its own |
-| Pi | waits at the agent, which tells you its place in the queue | no control is drawn | every call is drawn in the main column |
+| Pi | waits at the agent, which tells you its place in the queue | **Interrupt** | every call is drawn in the main column |
 | Oh My Pi | reaches the agent during the turn and changes what it is doing | **Interrupt** | every call is drawn in the main column |
 | Antigravity CLI | not tried here; Google says it steers the running turn | no control is drawn | every call is drawn in the main column |
 

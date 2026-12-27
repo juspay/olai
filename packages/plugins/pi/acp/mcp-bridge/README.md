@@ -2,7 +2,7 @@
 
 ## What it is
 
-pi-acp (0.0.33) accepts `mcpServers` on `session/new` and `session/load`, stores them, and never reads them again. The session's MCP servers never reach pi — olai's `/mcp` servers die at the adapter.
+pi-acp (0.0.36) accepts `mcpServers` on `session/new` and `session/load`, stores them, and never reads them again. The session's MCP servers never reach pi — olai's `/mcp` servers die at the adapter. pi 1.12.0 has an MCP client of its own, and nothing hands it the session's servers either (read from source, not recorded).
 
 This folder is the bridge that answers the hole. The pin's derivation applies `../patches/pi-mcp-servers.patch` to the adapter's `dist/index.js`, and the patched spawn hands each session's pi:
 
@@ -21,7 +21,7 @@ The adapter's own advertised `mcpCapabilities` is the testable witness: `{ http:
 | `wire.mjs` | `registerServerTools(pi, Type, client, plan)` — what the pin's `registerTool` looks like when handlers call the SDK client. |
 | `extension.mjs` | The shell the derivation bundles (why bundling: [pi's extension loader is jiti in a bun-compiled binary](https://github.com/earendil-works/pi) and can't trace the node_modules tree — in the file's header). |
 | `naming.test.js` | Pure unit answers. No pin in sight. |
-| `roundtrip.test.js` | A real SDK pair over an in-memory transport: tools listed, names answered, calls through pi's API, errors surfaced. |
+| `roundtrip.test.js` | A real SDK pair over an in-memory transport: tools listed, names answered, calls through pi's API, a failing tool reaching pi flagged `isError`. |
 | `regenerate.sh` | The patches/generation dance (same discipline as `@kolu/acp-claude`'s `adapter/session-list-info/regenerate.sh`). |
 
 ## Bumping the pin

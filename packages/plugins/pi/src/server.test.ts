@@ -33,8 +33,9 @@ describe("which pi this engine wraps", () => {
       command: "/store/bin/pi-acp",
       args: ["--flag"],
       // The EXACT program held — otherwise pi-acp resolves the word `pi`
-      // against its child's PATH, which is olai's and no other.
-      env: { PI_ACP_PI_COMMAND: HELD },
+      // against its child's PATH, which is olai's and no other. And pi's own
+      // update check off: olai keeps pi up to date itself.
+      env: { PI_ACP_PI_COMMAND: HELD, PI_SKIP_VERSION_CHECK: "1" },
     })
   })
 
@@ -48,7 +49,7 @@ describe("which pi this engine wraps", () => {
   test("`OLAI_PI` set to a path wraps that copy; set empty switches pi off", () => {
     expect(
       ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: "/home/alice/bin/pi" }, cwd: CWD, found: foundPi }),
-    ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi" } })
+    ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi", PI_SKIP_VERSION_CHECK: "1" } })
     expect(ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp", [PI_ENV]: "" }, cwd: CWD, found: foundPi }))
       .toBe(OFF)
   })
@@ -76,7 +77,7 @@ describe("which pi this engine wraps", () => {
         cwd: CWD,
         found: nowhere,
       }),
-    ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi" } })
+    ).toEqual({ command: "/store/bin/pi-acp", args: [], env: { PI_ACP_PI_COMMAND: "/home/alice/bin/pi", PI_SKIP_VERSION_CHECK: "1" } })
   })
 
   test("agent without adapter is the ADAPTER's sentence — a different reason", () => {

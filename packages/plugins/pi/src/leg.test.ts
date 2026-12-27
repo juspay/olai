@@ -1,73 +1,80 @@
 /**
  * pi-acp's bets, over values.
  *
- * The payloads are what pi-acp 0.0.33 actually sends (the spike, 2026-08-28 —
- * {@link ./pi.ts}'s header has the whole table): call ids of the shape
- * `bash:0` and `edit:1`, no tool-name corner on any frame, and a `session/new`
- * whose `_meta.piAcp.startupInfo` is the exact text the adapter then doubles
- * as one ordinary chunk.
+ * The payloads are what pi-acp 0.0.36 sends, read from source at `v0.0.36`
+ * ({@link ./leg.ts}'s header has the whole table), not recorded: call ids that
+ * are the model provider's own, a tool's name in the announcement's title,
+ * steering through `_session/steering`, and a `session/new` whose
+ * `_meta.piAcp.startupInfo` is the exact text the adapter then doubles as one
+ * ordinary chunk.
  *
  * The bridge reaches pi with real MCP tools. Display reads their declared
- * spelling; approval still belongs to pi’s settings outside ACP.
+ * spelling; approval still belongs to pi's settings outside ACP.
  */
 
 import { describe, expect, test } from "bun:test"
 
-import { allowedWithoutAsking, PI, prologueIn, toolNameOf } from "./leg.ts"
+import { allowedWithoutAsking, PI, prologueIn } from "./leg.ts"
+import { announced, wrapped } from "./testlib.ts"
 
 describe("which tool a call is", () => {
-  test("is the head of the call id, minted once — as on the omp wire", () => {
-    expect(toolNameOf("bash:0")).toBe("bash")
-    expect(toolNameOf("edit:1")).toBe("edit")
-    expect(toolNameOf("write:12")).toBe("write")
+  test("the call id names nothing: it is the model provider's own", () => {
+    expect(PI.toolNameOf("fake-call-0001")).toBeNull()
+    // An id that happens to look like a name is still the provider's id.
+    expect(PI.toolNameOf("bash:0")).toBeNull()
   })
 
-  test("takes the FIRST separator, so a colon in a name under-reads", () => {
-    expect(toolNameOf("weird:name:0")).toBe("weird")
-  })
-
-  test("answers nothing for an id that is not one", () => {
-    // `pi-ui-<n>` is the one id shape this adapter asks permission with, and
-    // it carries no name: an extension's confirm is a person's to answer.
-    expect(toolNameOf("pi-ui-3")).toBeNull()
-    expect(toolNameOf("bash")).toBeNull()
-    expect(toolNameOf(":0")).toBeNull()
-    expect(toolNameOf("")).toBeNull()
-  })
-
-  test("is what the leg reads, and the leg reads nothing off a frame", () => {
-    expect(PI.toolNameOf("bash:0")).toBe("bash")
+  test("nothing is read off a frame's `_meta`", () => {
     expect(PI.toolNameIn({ piAcp: { toolName: "bash" } })).toBeNull()
+  })
+
+  test("one of olai's tools is named by the announcement's title, for display", () => {
+    const frame = announced("olai", "outlines_done", { id: "order" })
+    expect(PI.mcpCall(frame, ["olai"])).toEqual([{ server: "olai", tool: "outlines_done" }])
+    expect(PI.mcpCall(frame, ["foreign"])).toEqual([])
+    // `bash`'s title is its command, and a command is not a tool of olai's.
+    expect(PI.mcpCall({ title: "ls -la", rawInput: { server: "olai", tool: "outlines_done" } }, ["olai"])).toEqual([])
+    expect(PI.mcpCall({ title: "olai_" }, ["olai"])).toEqual([])
+    expect(PI.mcpCall({ title: "elsewhere_olai_outlines_done" }, ["olai"])).toEqual([])
   })
 })
 
 describe("which permissions are answered without asking", () => {
-  test("NONE — olai's tools ARE pi's own now, and pi never asks on this wire", () => {
-    // The pin's bridge (../acp/patches/README.md) registerTools the handed
-    // servers INTO the agent under the same names the other agents answer
-    // by — and pi-acp still mints NO permission requests about calls on
-    // such a wire: its own settings govern its tools, not an answering
-    // request on ACP, so the refusal answer stands where it stood — the
-    // claim is the refusal, not the shape the tool reached pi by.
-    expect(allowedWithoutAsking("olai_outlines_done", ["olai", "alpha"], []))
-      .toBeNull()
+  test("NONE — pi's own settings govern its tools, not an answer on ACP", () => {
+    expect(allowedWithoutAsking("olai_outlines_done", ["olai", "alpha"], [])).toBeNull()
     expect(allowedWithoutAsking("mcp__olai__outlines_done", ["olai"], [])).toBeNull()
-    // A call nobody named.
     expect(allowedWithoutAsking(null, ["olai"], [])).toBeNull()
   })
 })
 
+describe("what an olai call answered", () => {
+  test("the structured half is the bridge's `details`", () => {
+    const reply = { id: "order", title: "order cabinets", file: "house.olai", sort: "done" }
+    const result = { content: [{ type: "text" as const, text: JSON.stringify(reply) }], structuredContent: reply }
+    expect(PI.replyIn(wrapped(result).rawOutput)).toEqual(reply)
+  })
+
+  test("a failed tool has no structured half to draw", () => {
+    const failed = wrapped({ content: [{ type: "text", text: "permission denied" }], isError: true })
+    expect(failed.status).toBe("failed")
+    expect(PI.replyIn(failed.rawOutput)).toBeUndefined()
+  })
+
+  test("anything else answers nothing, and structuredContent is the fallback", () => {
+    expect(PI.replyIn("permission denied")).toBeUndefined()
+    expect(PI.replyIn({ stdout: "foreign tool" })).toBeUndefined()
+    expect(PI.replyIn({ details: [] })).toBeUndefined()
+    expect(PI.replyIn({ structuredContent: { file: "one.olai" } })).toEqual({ file: "one.olai" })
+  })
+})
+
 describe("the prologue the open doubles", () => {
-  test("is the response corner's own string, verbatim — sections, nag, trailing blank and all", () => {
-    // The real banner's shape (the pin's `buildStartupInfo`): a version
-    // header, a rule, then markdown sections for what it found, sent as ONE
-    // chunk.
-    const banner = "pi v0.84.2\n---\n\n## Context\n- /served/AGENTS.md\n\n"
-    const opened = {
-      sessionId: "01a",
-      _meta: { piAcp: { startupInfo: banner } },
-    }
-    expect(prologueIn(opened)).toBe(banner)
+  test("is the response corner's own string, verbatim — sections and trailing blank and all", () => {
+    // The banner's shape (the pin's `buildStartupInfo`): a version header, a
+    // rule, then markdown sections for what it found, sent as ONE chunk. The
+    // version is invented.
+    const banner = "pi v0.0.0-fake\n---\n\n## Context\n- /served/AGENTS.md\n\n"
+    expect(prologueIn({ sessionId: "01a", _meta: { piAcp: { startupInfo: banner } } })).toBe(banner)
   })
 
   test("a load's null is nothing to drop", () => {
@@ -85,68 +92,52 @@ describe("the prologue the open doubles", () => {
   })
 })
 
-describe("what pi-acp does not do", () => {
-  test("carries no attribution and registers no tasks", () => {
-    expect(PI.parentToolUse({ piAcp: { parent: "x" } })).toBeNull()
-    expect(PI.spawned({ piAcp: { subagent: true } }, { subagent_type: "Explore" }))
-      .toBeNull()
-    expect(PI.backgroundTask({ piAcp: { backgroundTask: { taskId: "t" } } }))
-      .toBeNull()
+describe("steering", () => {
+  test("goes through `_session/steering`, asking the adapter to leave an idle steer with olai", () => {
+    expect(PI.steering?.method).toBe("_session/steering")
+    expect(PI.steering?.meta).toEqual({ steering: { idleBehavior: "promptRequired" } })
   })
 
-  test("has no bypass mode to ask for and no way to steer a running turn", () => {
-    // `session/set_mode` answers -32602 ("Unknown modeId") and
-    // `_session/steering` -32601 — both refused on the spike, both `null`
-    // here so olai sends neither. `/steering` in this adapter is a slash
-    // command about pi's own delivery mode, not the extension.
-    expect(PI.bypassMode).toBeNull()
-    expect(PI.steering).toBeNull()
+  test("only `injected` put the words into the running turn", () => {
+    const taken = PI.steering!.taken
+    expect(taken({ outcome: "injected" })).toBe(true)
+    expect(taken({ outcome: "failed" })).toBe(false)
+    expect(taken({ outcome: "promptRequired", reason: "noRunningTurn" })).toBe(false)
+    expect(taken({ outcome: "startedNewTurn", detached: true })).toBe(false)
+    expect(taken(null)).toBe(false)
   })
 
-  test("forwards no messages of its own", () => {
-    // The model is the configOptions picker's; changes ride responses and a
-    // `config_option_update`, and nothing agent-private is subscribed to.
-    expect(PI.rawMessages).toBeNull()
-  })
-
-  test("says nothing beyond the protocol about a stored conversation", () => {
-    // Rows are the four protocol fields; `_meta` is empty at response level
-    // and never a corner on a row.
-    expect(PI.listedIn({})).toBeNull()
-    expect(PI.listedIn(undefined)).toBeNull()
+  test("is offered only on the handshake's own `_meta.steering.supported: true`", () => {
+    const advertised = PI.steering!.advertised
+    expect(advertised({ _meta: { steering: { supported: true } } })).toBe(true)
+    expect(advertised({ _meta: { steering: { supported: "yes" } } })).toBe(false)
+    expect(advertised({ agentCapabilities: { _meta: { steering: { supported: true } } } })).toBe(false)
+    expect(advertised({})).toBe(false)
   })
 })
 
-describe("the one YES", () => {
-  test("a prompt sent mid-turn is held for its turn, in order", () => {
-    // Not an advertisement — the handshake carries no `promptQueueing` word
-    // anywhere. Verified on the wire against 0.0.33: a prompt sent 3s into a
-    // 12-second held turn was announced queued
-    // (`_meta.piAcp.{queueDepth, running}` on a `session_info_update`) and its
-    // REQUEST answered when its turn came, in order.
+describe("the queue", () => {
+  test("a prompt sent mid-turn is held for its turn, on this leg's word", () => {
+    // Nothing at `initialize` advertises it: the queue is the adapter's own,
+    // announced as "Queued message (position n)." and answered in order.
     expect(PI.queues({ agentCapabilities: {} })).toBe(true)
   })
 })
 
-// The e2e agent emits these same adapter fixtures.
-import { announced, wrapped } from "./testlib.ts"
+describe("what pi-acp does not do", () => {
+  test("carries no attribution and registers no tasks", () => {
+    expect(PI.parentToolUse({ piAcp: { parent: "x" } })).toBeNull()
+    expect(PI.spawned({ piAcp: { subagent: true } }, { subagent_type: "Explore" })).toBeNull()
+    expect(PI.backgroundTask({ piAcp: { backgroundTask: { taskId: "t" } } })).toBeNull()
+  })
 
-test("MCP display reads this adapter's announcement and completion", () => {
-  const reply = { id: "order", title: "order cabinets", file: "house.olai", sort: "done" }
-  const result = { content: [{ type: "text" as const, text: JSON.stringify(reply) }], structuredContent: reply }
-  const frame = { ...announced("olai", "outlines_done", { id: "order" }), name: PI.toolNameOf("olai_outlines_done:1") }
-  expect(PI.mcpCall(frame, ["olai"])).toEqual([{ server: "olai", tool: "outlines_done" }])
-  expect(PI.mcpCall(frame, ["foreign"])).toEqual([])
-  expect(PI.mcpCall({ title: "bash", rawInput: { server: "olai", tool: "outlines_done" } }, ["olai"])).toEqual([])
-  expect(PI.replyIn(wrapped(result).rawOutput)).toEqual(reply)
-  expect(PI.replyIn("permission denied")).toBeUndefined()
-  expect(PI.replyIn({ stdout: "foreign tool" })).toBeUndefined()
-  expect(PI.replyIn(wrapped({ content: [{ type: "text", text: "permission denied" }], isError: true }).rawOutput)).toBeUndefined()
-})
+  test("has no bypass mode to ask for", () => {
+    expect(PI.bypassMode).toBeNull()
+  })
 
-test("display accepts structuredContent fallback without granting approval", () => {
-  expect(PI.replyIn({ structuredContent: { file: "one.olai" } })).toEqual({ file: "one.olai" })
-  expect(PI.replyIn({ details: [] })).toBeUndefined()
-  expect(PI.mcpCall({ name: "olai_" }, ["olai"])).toEqual([])
-  expect(PI.mcpCall({ name: "elsewhere_olai_outlines_done" }, ["olai"])).toEqual([])
+  test("forwards no messages of its own, and says nothing beyond the protocol about a stored conversation", () => {
+    expect(PI.rawMessages).toBeNull()
+    expect(PI.listedIn({})).toBeNull()
+    expect(PI.listedIn(undefined)).toBeNull()
+  })
 })

@@ -490,66 +490,98 @@ Feature: Choosing a node agent's engine
   Scenario: A turn with pi, from the box to the answer — and the banner left out
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # pi-acp 0.0.33 opens a session by DOUBLING its editor-targeted startup
-    # banner as an ordinary agent chunk (the `session/new` answer's
-    # `_meta.piAcp.startupInfo` carries the exact string). Olai drops the
-    # double, matched on the answer's own text: a transcript is a
-    # conversation, this is not one, and the banner is also the one chunk
-    # that could make a genuinely silent first turn look said.
+    # pi-acp opens a session by DOUBLING its editor-targeted startup banner as
+    # an ordinary agent chunk (the `session/new` answer's
+    # `_meta.piAcp.startupInfo` carries the exact string; unchanged at 0.0.36,
+    # read from source, not recorded). Olai drops the double, matched on the
+    # answer's own text: a transcript is a conversation, this is not one, and
+    # the banner is also the one chunk that could make a silent first turn
+    # look said. The banner names the stand-in pi's invented version.
     Then the header names the agent "pi"
     And the header draws that agent's own mark
     When I ask the agent "hello"
     Then the chat eventually shows "pi says: hello"
-    And the chat does not yet show "pi v0.84.2"
+    And the chat does not yet show "pi v0.0.0-fake"
     And the page has not reloaded
 
   @pi @scratch:chat
-  Scenario: A silent turn behind the banner is still named
+  Scenario: A turn pi failed shows pi's words, and the message is marked not sent
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # The failure the banner-drop has to NOT make: pi-acp maps a model error
-    # to a plain `end_turn` and sends nothing — no prose, no tool, not even
-    # usage — so olai's silence arm is the whole of what a person gets. The
-    # banner chunk, drawn as speech, would have counted as something said and
-    # the arm would never fire on a conversation's FIRST turn, which is when
-    # an unconfigured provider fails.
+    # pi-acp 0.0.36 answers a model error as a JSON-RPC error carrying the
+    # provider's own words (read from source at v0.0.36, not recorded), where
+    # 0.0.33 ended the turn and said nothing.
+    And I ask the agent "fail"
+    Then the chat shows my message "fail" as "refused"
+    And the strip under my message "fail" reads "Not sent"
+    And the chat eventually shows "out of credit"
+    And the chat does not yet show "pi v0.0.0-fake"
+
+  @pi @scratch:chat
+  Scenario: A turn pi ends having said nothing is still named behind the banner
+    When I open the "pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # A model can still finish with an empty answer, which 0.0.36 ends
+    # `end_turn` with only a usage report. The banner chunk, drawn as speech,
+    # would have counted as something said and the silence notice would never
+    # fire on a conversation's FIRST turn.
     And I ask the agent "silent"
     Then the chat eventually shows "ended the turn without saying anything"
-    And the chat does not yet show "pi v0.84.2"
+    And the chat does not yet show "pi v0.0.0-fake"
     And the agent is idle
+
+  @pi @scratch:chat
+  Scenario: After a turn, the agent line shows how much context pi holds
+    When I open the "pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # pi-acp 0.0.36 sends a `usage_update` after each turn (read from source
+    # at v0.0.36, not recorded); the stand-in's numbers are invented.
+    When I ask the agent "hello"
+    Then the agent is idle
+    And the panel header says the context is "12k/200k"
 
   @pi @scratch:chat
   Scenario: pi works a tool olai handed its conversation
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # THE PIN'S BRIDGE, answered: pi-acp (0.0.33) stores the session's
+    # THE PIN'S BRIDGE, answered: pi-acp (0.0.36) stores the session's
     # handed mcpServers and wires them nowhere — the pin patches its
     # `session/new` spawn into `-e <bridge>` + the servers in the process
     # env (packages/plugins/pi/acp/patches/README.md's pi-mcp-servers section), and the bridge
     # registers them on pi's own extension API under the SAME names this
-    # surface already reads. The scenario mirrors the wire the patch mints:
-    # an `olai_outlines_read:0` call — pending, in_progress, completed, with
-    # the tool's answer riding its card. The round trip that is protocol-
-    # true lives down in packages/plugins/pi/acp/mcp-bridge/roundtrip.test.js, one SDK pair
-    # away from the real servers.
+    # surface already reads. The scenario mirrors the wire 0.0.36 sends for
+    # such a call (read from source, not recorded): an invented opaque id, the
+    # tool's name `olai_outlines_read` as the title, and the tool's answer
+    # riding its card. The round trip that is protocol-true lives down in
+    # packages/plugins/pi/acp/mcp-bridge/roundtrip.test.js, one SDK pair away
+    # from the real servers.
     And I ask the agent "mcp read title install"
     Then the chat shows a completed tool call
     And the chat eventually shows "install the cabinets"
 
   @pi @scratch:chat
-  Scenario: A message sent mid-turn to pi queues, with no interruption to offer
+  Scenario: A tool of olai's that failed is drawn failed
     When I open the "pi" agent on node "kitchen"
     And the node agent's fold is ready
-    # The one YES pi-acp earns not by advertisement but by the wire (the
-    # spike): a prompt sent while a turn runs is held in the adapter's own
-    # queue and answered in order. There is no steering extension —
-    # `_session/steering` is -32601, and `/steering` in this adapter is a
-    # slash command about pi's own delivery mode — so the gesture the claude
-    # agent has is simply not drawn.
+    # The bridge hands pi an MCP error as a failure (pi 1.12.0's `isError`),
+    # and pi-acp 0.0.36 ends that call `failed` (read from source, not
+    # recorded).
+    And I ask the agent "mcp fail"
+    Then the chat shows 1 failed tool calls
+    And the chat shows a tool call named "Mark done"
+
+  @pi @scratch:chat
+  Scenario: A message sent mid-turn to pi is queued and answered in order, and Interrupt is offered
+    When I open the "pi" agent on node "kitchen"
+    And the node agent's fold is ready
+    # A prompt sent while a turn runs is held in the adapter's own queue and
+    # answered in order — the leg's word, since nothing advertises it — and
+    # pi-acp 0.0.36 advertises steering, so the interruption is drawn too
+    # (read from source at v0.0.36, not recorded). A plain send queues.
     And I ask the agent "slow"
     Then the chat shows a running tool call
     And the composer says a message would queue
-    And the composer offers no interruption
+    And the composer offers an interruption
     When I type "hello" into the chat
     And I send the chat message
     Then the chat shows my message "hello"
@@ -888,7 +920,7 @@ Feature: Choosing a node agent's engine
     When I press the node "order" in the write
     Then the node "order" is focused
     When I unfold the tool call
-    Then the tool call is called "olai: outlines_done" underneath
+    Then the tool call is called "olai_outlines_done" underneath
     And the tool call's reply is shown once
 
   @pi @scratch:chat

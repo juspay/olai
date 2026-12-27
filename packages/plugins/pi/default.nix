@@ -29,11 +29,11 @@ let
     name = "olai-acp-pi";
     shim = ./acp/shim;
     shimName = "olai-acp-pi";
-    version = "0.0.33";
+    version = "0.0.36";
     package = "pi-acp";
     entry = "dist/index.js";
     bin = "pi-acp";
-    npmDepsHash = "sha256-ZiFdQpP4YIoyb7VllP235sVEU3322hvC9TJE0RQHcH0=";
+    npmDepsHash = "sha256-NYua8YNT4K+NLykWY3zEGFEsv4kXvSBRqiuaOeoJ9dU=";
     # This plugin's patches, beside the sources they are generated from.
     patches = ./acp/patches;
     # esbuild bundles the MCP bridge into one self-contained file (below),
