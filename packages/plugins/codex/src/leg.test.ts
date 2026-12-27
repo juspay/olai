@@ -4,7 +4,7 @@ import { CODEX } from "./leg.ts"
 
 const HANDSHAKE = {
   protocolVersion: 1,
-  agentInfo: { name: "@agentclientprotocol/codex-acp", title: "Codex", version: "1.8.0" },
+  agentInfo: { name: "@agentclientprotocol/codex-acp", title: "Codex", version: "2.18.0" },
   agentCapabilities: { loadSession: true, mcpCapabilities: { http: true } },
   _meta: { steering: { supported: true } },
 }

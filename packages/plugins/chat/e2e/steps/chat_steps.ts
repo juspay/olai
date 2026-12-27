@@ -5430,6 +5430,13 @@ Then("the tool call's reply is shown once", async function (this: OlaiWorld) {
   const input = await tool.locator(CHAT_TOOL_DETAIL).innerText();
   assert.ok(!input.includes(reply.summary ?? reply.file), "reply leaked into the input detail");
 });
+/** What the open row draws, counted over its rendered text: a line drawn in a
+ *  terminal and again as text under it reads twice. */
+Then("the tool call shows {string} once", async function (this: OlaiWorld, words: string) {
+  const tool = heldTool(this);
+  await this.waitUntil(async () => (await tool.innerText()).split(words).length - 1 === 1,
+    `the tool call to show ${JSON.stringify(words)} exactly once`, HYDRATION_TIMEOUT);
+});
 Then("the chat shows no story under the call", async function (this: OlaiWorld) {
   assert.equal(await heldTool(this).locator(OUTLINES_STORY).count(), 0);
 });

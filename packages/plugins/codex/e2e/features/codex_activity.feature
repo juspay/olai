@@ -125,3 +125,23 @@ Feature: Codex subagents and background terminals are visible
     When the agent is released
     Then the chat says that task ended "failed"
     And the chat says no background task is still running
+
+  # codex-acp 2.18.0 sends a finished command's whole output again when the
+  # chunks it streamed fell short (read from source at v2.18.0, not recorded).
+  Scenario: A command's output that never streamed is shown once, then its exit status
+    When I ask the agent "native recovered unstreamed"
+    Then the agent is idle
+    When I unfold the tool call
+    Then the tool call shows "first half" once
+    And the tool call shows "second half" once
+    And terminal output contains "Exit 0"
+
+  # Only the part streaming missed is held to once: the terminal keeps the part
+  # that streamed and the whole output is drawn under it, so that part shows
+  # twice (@kolu/acp-client's to fix, named on the PR).
+  Scenario: A command's output that streamed only in part is shown whole, then its exit status
+    When I ask the agent "native recovered partly"
+    Then the agent is idle
+    When I unfold the tool call
+    Then the tool call shows "second half" once
+    And terminal output contains "Exit 0"
