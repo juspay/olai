@@ -28,7 +28,7 @@
  *     is not read: the rule is olai's, over the server the call names.
  *   - **the completion's `rawOutput` is the tool's text** — for olai's tools
  *     the pretty-printed JSON of the answer — and the one content block holds
- *     the same string ({@link ANTIGRAVITY}'s `replyIn`).
+ *     the same string, which is where the answer is read ({@link replyIn}).
  *   - **the model is the one `configOptions` entry of category `model`**, and
  *     the model reported current is one of its values, so the header reads it
  *     exactly ({@link ANTIGRAVITY}'s `models`). Also read on 1.5.19.
@@ -181,6 +181,32 @@ export const mcpCall: Leg["mcpCall"] = (frame, servers) => {
   return byPrefix({ name: frame.name }, servers)
 }
 
+// ── what an olai call answered ─────────────────────────────────────────
+
+/**
+ * What one of olai's tools answered, out of the completion's `rawOutput` — or
+ * `undefined` for anything else.
+ *
+ * `agy` 1.6.4 completes an MCP call with the tool's TEXT as a string under
+ * `rawOutput` (and the same string as the one content block); olai's tools
+ * answer pretty-printed JSON, so a string holding a JSON OBJECT is the
+ * record. A lookup's `Showing lines …` text, a JSON array or string, and an
+ * output that is not a string answer `undefined`, which draws no reply. kolu
+ * draws a reply only on a row {@link mcpCall} recognised as one of ours.
+ */
+export const replyIn: Leg["replyIn"] = (rawOutput) => {
+  if (typeof rawOutput !== "string") return undefined
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawOutput)
+  } catch {
+    return undefined
+  }
+  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    ? parsed as Record<string, unknown>
+    : undefined
+}
+
 // ── which permissions are answered without asking ──────────────────────
 
 /**
@@ -225,10 +251,7 @@ export const allowedWithoutAsking: Leg["allowedWithoutAsking"] = (tool, given, o
 export const ANTIGRAVITY: Leg = {
   spelling,
   mcpCall,
-  // The completed call carries the tool's TEXT, not its structured answer as an
-  // object, so there is no fixed place to read a reply from: a row draws no
-  // structured reply on this wire.
-  replyIn: () => undefined,
+  replyIn,
   // THE ONE SIGN-IN COMMAND GOOGLE DOCUMENTS FOR A TERMINAL: `agy acp --login`,
   // "Sign in with a personal Google Account interactively in the terminal by
   // pasting a code, then exit. Works over SSH." Google's page lists it beside

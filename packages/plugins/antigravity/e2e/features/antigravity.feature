@@ -47,6 +47,10 @@ Feature: Antigravity CLI as a chat agent
     And node "order" is done
     # The lookups are drawn as the file reads they are, under agy's own path.
     And the chat's tool calls mention, in order, "instructions.md|outlinesDone.json|Mark done"
+    # The answer is read out of the completion's JSON text and drawn.
+    And the chat says the write "Done"
+    When I press the node "order" in the write
+    Then the node "order" is focused
     And the page has not reloaded
 
   @antigravity @scratch:chat

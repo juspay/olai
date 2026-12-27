@@ -17,7 +17,7 @@ import { describe, expect, test } from "bun:test"
 import type { PermissionOption } from "@agentclientprotocol/sdk"
 
 import { ANTIGRAVITY, allowedWithoutAsking, calledOnDemand, mcpCall, reading, toolNameIn } from "./leg.ts"
-import { ESCALATED, LOOKUP_DIR, lookup, onDemand, OPTIONS, upFront, upFrontName } from "./testlib.ts"
+import { completed, ESCALATED, LOOKUP_DIR, lookedUp, lookup, onDemand, OPTIONS, upFront, upFrontName } from "./testlib.ts"
 
 /** What a conversation hands when the kolu and browsing plugins are on. */
 const GIVEN = ["olai", "kolu", "browser"]
@@ -330,8 +330,18 @@ describe("what the leg promises a person", () => {
     expect(ANTIGRAVITY.bypassModeRequired).toBe(false)
   })
 
-  test("a completed call carries no structured reply to draw", () => {
-    expect(ANTIGRAVITY.replyIn("some text", [{ type: "content", content: { type: "text", text: "{\"a\":1}" } }])).toBeUndefined()
+  test("an olai tool's answer is read out of the completion's text", () => {
+    const answer = { id: "n1", summary: "done: an invented node", did: "outlines_done" }
+    const { rawOutput, content } = completed({ content: [{ type: "text", text: JSON.stringify(answer, null, 2) }] })
+    expect(ANTIGRAVITY.replyIn(rawOutput, content)).toEqual(answer)
+  })
+
+  test("a lookup's text, a JSON array or string, or an output that is not a string draws no reply", () => {
+    const { rawOutput, content } = lookedUp(JSON.stringify({ name: "outlinesDone" }, null, 2))
+    expect(ANTIGRAVITY.replyIn(rawOutput, content)).toBeUndefined()
+    for (const output of ["some text", "[{\"a\":1}]", "\"a\"", "1", "null", "", { a: 1 }, [{ a: 1 }], null, undefined]) {
+      expect(ANTIGRAVITY.replyIn(output, [{ type: "content", content: { type: "text", text: "{\"a\":1}" } }])).toBeUndefined()
+    }
   })
 
   test("the header's model is the `model` option's own label, read exactly", () => {
