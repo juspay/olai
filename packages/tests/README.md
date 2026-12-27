@@ -818,10 +818,11 @@ copy of this same executable DOWNLOADED through the stand-in index. The fake
 Before anything else it does, it answers `--version` with one line and exit 0:
 that is the first thing agent-distro asks a copy it has just put in the store.
 
-Its differences from the file above are opencode 2.2.7's own, captured live,
-and the fake is only worth having while it keeps saying exactly what that wire
-says. The SHAPE it has to be faithful to: a tool's name is a `name` field on
-`tool_call`, `tool_call_update` and a permission request's `toolCall`, while
+Its differences from the file above are opencode's own, captured live against
+2.2.7 and read again from source at 2.6.7 (not recorded), and the fake is only
+worth having while it keeps saying exactly what that wire says. The SHAPE it
+has to be faithful to: a tool's name is a `name` field on `tool_call` and a
+permission request's `toolCall`, while
 the `toolCallId` is an opaque `chatcmpl-tool-<hex>` that says nothing (a child
 session's is that behind the child's own session id) and the `title` moves
 under a running call; olai's MCP tools never arrive as tool calls at all but
@@ -831,16 +832,21 @@ inside one `execute` whose `rawInput.code` is JavaScript against
 text block — with no `structuredContent` and no `output` anywhere, and more
 than one call in one script as an ordinary case rather than an exotic one;
 permission options that lead with an ALLOW (`once`/`always`/`reject`, kinds
-`allow_once`/`allow_always`/`reject_once`), asked ONCE PER INNER CALL with the
+`allow_once`/`allow_always`/`reject_once`, `always` left out of a request with
+nothing to save), asked ONCE PER INNER CALL with the
 same frame each time, a refusal coming back as `Permission.DeclinedError` on
 the `execute` rather than as a failed turn; `_session/steering` answered
 (`injected` mid-turn, `promptRequired` when idle) while a second
 `session/prompt` during a running turn is REFUSED outright; subagents as real
 child sessions on `opencode/session/child_update`, sent only to a client whose
 `initialize` asked for them, with a child's permission request stamped with the
-ROOT session and the child named in the call's own `_meta`; `session/set_mode`
-refused; and the model in `configOptions`, changes answered in the method
-response.
+ROOT session and the child named in the call's own `_meta`; a subagent that
+always runs in the background, its `subagent` call completing at once with the
+child `running`, the children working after the prompt is answered and the
+main agent's report arriving after them with no prompt unanswered;
+`session/set_mode` refused; the model in `configOptions`, labelled `<provider>
+/ <model>`, changes answered in the method response; and a `session/list` that
+marks a subagent's own conversation with `_meta["opencode/child-session"]`.
 
 Those are the facts a scenario about lanes, Code Mode rows or a refused busy
 send is actually asserting on, so a fake that drifted from any of them would
@@ -857,14 +863,16 @@ Code Mode), `batch <id>` (two of them in one script), `fail` (one of them
 refused by olai's own ops layer), `throw` (a script that gave up before any
 tool ran), `permit <id>` / `foreign` / `dynamic <id>` / `nameless` (the four
 doors of the auto-allow rule), `agents` / `agent-asks` / `agent-fails` /
-`agent-nests` / `agent-calls-olai` / `agents-slow` (a two-child fan-out, a
-child that stops to ask, children that end `failed` and `interrupted`, a child
-of a child at `depth: 2`, a child running one of olai's own tools, and a
-fan-out left running for a cancel to land in), `deaf` (a turn that goes idle
+`agent-nests` / `agent-calls-olai` / `agents-later` / `agents-slow` (a
+two-child fan-out, a child that stops to ask, children that end `failed` and
+`interrupted`, a child of a child at `depth: 2`, a child running one of olai's
+own tools, a child still out after the turn ended until `the agent is
+released`, and a turn that keeps working while its child is out, for a cancel
+to land in), `deaf` (a turn that goes idle
 in the instant a steer arrives, so the steer answers `promptRequired`),
 `slow` / `hush` (a held turn with and without something announced), `silent`
 (a turn that produced nothing) and `quota` (a
-provider failure as 2.2.7 really sends one). A message STEERED into a running
+provider out of quota, answered `-32003` as 2.6.7 does). A message STEERED into a running
 turn is acted on by that turn — `done <id>` marks the node before anything is
 released — which is the whole difference between the interrupting gesture and
 an ordinary send, and the one thing a fake that merely answered the steer

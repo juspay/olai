@@ -6,7 +6,9 @@
  * is the CLAUDE CODE adapter's shape and has been since there was only one: a
  * `_meta` on every frame, tool names inside it, a bypass mode. This one is the
  * other shape, and every difference in it was captured live against
- * **opencode 2.2.7** (2026-11-11):
+ * **opencode 2.2.7** (2026-11-11) and read again from source at **`v2.6.7`**
+ * (`packages/cli/src/acp/`, not recorded), whose changes are said where they
+ * land:
  *
  *   - **the tool's name is a FIELD on the frame** (`name: "shell"`,
  *     `"execute"`, `"subagent"`), and the call id is an opaque
@@ -38,10 +40,23 @@
  *     `initialize` advertised `opencode/child-session-updates`. This file
  *     checks for the opt-in, so a client that stopped asking renders flat here
  *     rather than on somebody's machine.
+ *   - **a subagent always runs in the background** (2.6.7). The `subagent`
+ *     call completes AT ONCE, naming the child as `running`
+ *     (`spawnedInBackground`), the turn may end while the child works, and
+ *     when the child goes idle the main agent wakes and its words, calls and
+ *     questions arrive with NO PROMPT UNANSWERED (`turn.ts`'s `handoff`). The
+ *     child's report itself is a message nobody's client is sent. 2.2.7 ran
+ *     a subagent to completion inside the call and dropped what a background
+ *     turn said.
  *   - **no bypass mode**: `session/set_mode` answers `-32602` for anything but
  *     `build` and `plan`.
  *   - **the model is in `configOptions` with the ids the picker offers**, and
- *     a change comes back in the method RESPONSE. Nothing is ever pushed.
+ *     a change comes back in the method RESPONSE. Nothing is ever pushed. A
+ *     label is `<provider's display name> / <model name>` (2.6.7,
+ *     `config-option.ts`); 2.2.7 wrote `<providerID>/<name>`.
+ *   - **"Always allow" only when there is something to save** (2.6.7,
+ *     `permission.ts`): a request carrying no `save` patterns offers `once`
+ *     and `reject` alone.
  *
  * It is a SEPARATE FILE rather than a mode of the other agent, deliberately: a
  * fake whose shape is chosen by a flag is a fake that can agree with the client
@@ -78,7 +93,12 @@
  *                still reaches a person: one approval covers a whole script,
  *                so a script olai cannot read exhaustively is never approved
  *   nameless     ask permission for a call carrying no name at all, which must
- *                reach a person
+ *                reach a person; nothing to save, so no "Always allow"
+ *
+ * Every subagent arm below speaks 2.6.7's order: the spawning calls complete
+ * at once, the turn ends, and the children work AFTER the prompt is answered,
+ * followed by the main agent's report, outside any prompt.
+ *
  *   agents       a FAN-OUT: two `subagent` calls, two child sessions, each
  *                with its own calls and its own prose
  *   agent-asks   one subagent whose own call asks permission — a question that
@@ -91,8 +111,12 @@
  *   agent-calls-olai  a subagent that runs one of OLAI's tools through its own
  *                Code Mode `execute`, asking with the root's session id and
  *                the child named only on the call
- *   agents-slow  a fan-out left running, so a cancel can land with an agent
- *                still out
+ *   agents-later a subagent still out after the turn ended, until a scenario
+ *                says when; the main agent's report follows it
+ *   agents-slow  a turn that keeps working while its subagent is out, so a
+ *                cancel lands with an agent still out. A cancel interrupts the
+ *                root session alone (`turn.ts`'s `windDown`), so the child
+ *                works on until a scenario says when
  *   deaf         a turn that goes idle in the instant a steer arrives, so the
  *                steer answers `promptRequired` and the words go out as an
  *                ordinary prompt instead — heard once
@@ -109,10 +133,11 @@
  *                no tool, no error anywhere. A turn that produced nothing is
  *                a turn olai has to account for whoever the agent is, and this
  *                is the leg it is driven on
- *   quota        the shape a provider failure really has on 2.2.7: a usage
- *                frame and then a JSON-RPC ERROR carrying the provider's own
- *                words. Nothing a person can see arrived, so the message did
- *                not land and the row has to say so
+ *   quota        a provider out of quota: a usage frame and then a JSON-RPC
+ *                ERROR `-32003` carrying the provider's own words (2.6.7,
+ *                `error.ts`; 2.2.7 answered `-32603`). Nothing a person can
+ *                see arrived, so the message did not land and the row has to
+ *                say so
  *   anything     one chunk of prose and an `end_turn`
  *
  * A message steered into a running turn is ACTED ON BY THAT TURN — `done <id>`
@@ -141,7 +166,7 @@
  * does.
  */
 
-import { ran, script } from "olai-plugin-opencode/testlib";
+import { ran, script, spawnedInBackground } from "olai-plugin-opencode/testlib";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -248,9 +273,9 @@ class Cancelled extends Error {}
 
 /** A turn the agent REFUSED — a JSON-RPC error for `session/prompt` rather
  *  than a stop reason, which is the shape a real provider failure arrives in
- *  and the one a stop reason cannot express. */
+ *  and the one a stop reason cannot express. `data` is the error's `data`. */
 class Refused extends Error {
-  constructor(message: string, readonly reason: string) {
+  constructor(message: string, readonly code: number, readonly data: Record<string, unknown>) {
     super(message);
   }
 }
@@ -401,6 +426,10 @@ const OPTIONS = [
   { optionId: "reject", name: "Reject", kind: "reject_once" },
 ];
 
+/** ... less `always` for a request that has nothing to save: 2.6.7 offers it
+ *  only when the request carries `save` patterns (`permission.ts`). */
+const NOTHING_TO_SAVE = OPTIONS.filter((option) => option.kind !== "allow_always");
+
 /**
  * Announce a call and then ask about it — with the FRAME the question is
  * about, because on this wire the name is `execute` for olai's tools, a
@@ -411,62 +440,68 @@ const askPermission = async (
   name: string | null,
   title: string,
   rawInput: Record<string, unknown>,
-  session = sessionId,
+  options: typeof OPTIONS = OPTIONS,
 ): Promise<unknown> => {
   const toolCallId = callIdFor();
   const call = { toolCallId, ...(name === null ? {} : { name }), title, kind: "other", status: "pending", locations: [], rawInput };
-  update({ sessionUpdate: "tool_call", ...call }, session);
-  return await request("session/request_permission", { sessionId: session, toolCall: call, options: OPTIONS });
+  update({ sessionUpdate: "tool_call", ...call });
+  return await request("session/request_permission", { sessionId, toolCall: call, options });
 };
 
 // ── child sessions ─────────────────────────────────────────────────────
 
 let nextChild = 0;
 
-/** One subagent, start to finish: the `subagent` call in the parent's own
- *  stream, and the child's whole life on the channel beside it.
+/** One child session, as the `subagent` call that started it and the lane
+ *  beside it. */
+interface Child {
+  readonly id: string;
+  readonly description: string;
+  readonly under: string;
+  readonly depth: number;
+}
+
+/** A subagent SENT OUT, the 2.6.7 way: the `subagent` call in the parent's own
+ *  stream completes AT ONCE, naming the child as `running`
+ *  ({@link spawnedInBackground}), and the child's lane opens beside it. The
+ *  child's work is the caller's to run, then or after the turn, and
+ *  {@link ended} closes the lane.
  *
  *  `under` is the session this child hangs off — the root for an ordinary
  *  spawn, and ANOTHER CHILD for a nested one, which is the only thing that
  *  differs on the wire at `depth: 2` (`rootSessionId` stays the root,
- *  `parentSessionId` becomes the child's). `ended` is how it finishes: the
- *  four terminal words opencode has, so a scenario can watch a lane close
- *  the ways it really closes. */
-const subagent = async (
-  description: string,
-  work: (child: string) => Promise<void>,
-  report: string,
-  options: { ended?: "completed" | "failed" | "interrupted"; under?: string; depth?: number } = {},
-): Promise<void> => {
-  const ended = options.ended ?? "completed";
+ *  `parentSessionId` becomes the child's). */
+const spawn = (description: string, options: { under?: string; depth?: number } = {}): Child => {
   const under = options.under ?? sessionId;
   const depth = options.depth ?? 1;
-  const child = `ses_child_${++nextChild}`;
+  const child = { id: `ses_child_${++nextChild}`, description, under, depth };
   const toolCallId = callIdFor();
   const rawInput = { agent: "explore", description, prompt: `${description}. Report one line.` };
   const announce = (value: Record<string, unknown>) =>
     depth === 1 ? update(value) : childFrame(under, childTitles.get(under) ?? "", value, depth - 1, sessionId);
   announce({ sessionUpdate: "tool_call", toolCallId, name: "subagent", title: "subagent", kind: "think", status: "pending", locations: [], rawInput: {} });
   announce({ sessionUpdate: "tool_call_update", toolCallId, status: "in_progress", kind: "think", title: "subagent", locations: [], rawInput });
-  childTitles.set(child, description);
-  childStatus(child, description, "created", under, depth);
-  childStatus(child, description, "running", under, depth);
-  await work(child);
-  childStatus(child, description, ended, under, depth);
-  // THE JOIN ARRIVES ONLY HERE. The in-progress frames carry `rawOutput: null`
-  // on the real wire, so the child session id a completion names is the first
-  // and only thing tying this row to that lane — captured twice against 2.2.7.
-  announce({
-    sessionUpdate: "tool_call_update",
-    toolCallId,
-    status: ended === "completed" ? "completed" : "failed",
-    locations: [],
-    content: [{ type: "content", content: { type: "text", text: `<subagent sessionID="${child}" state="${ended}">\n${report}\n</subagent>` } }],
-    rawOutput: ended === "completed"
-      ? { metadata: { sessionID: child, status: "completed", truncated: false } }
-      : { metadata: { sessionID: child, status: "running" }, error: `Tool execution interrupted (sessionID: ${child})` },
-  });
+  childTitles.set(child.id, description);
+  childStatus(child.id, description, "created", under, depth);
+  childStatus(child.id, description, "running", under, depth);
+  announce({ sessionUpdate: "tool_call_update", toolCallId, status: "completed", locations: [], ...spawnedInBackground(child.id) });
+  return child;
 };
+
+/** ... and its lane CLOSED, in one of the four terminal words opencode has, so
+ *  a scenario can watch a lane close the ways it really closes. On 2.6.7 the
+ *  spawning call finished long before, so nothing else moves. */
+const ended = (child: Child, how: "completed" | "failed" | "interrupted" = "completed"): void => {
+  childStatus(child.id, child.description, how, child.under, child.depth);
+};
+
+/**
+ * What the agent does AFTER the prompt is answered — the 2.6.7 background
+ * order. A turn that sent agents out sets this, `session/prompt` answers its
+ * stop reason first, and then this runs: the children's work, and the main
+ * agent's report when they go idle, every frame of it outside a prompt.
+ */
+let afterTurn: (() => Promise<void>) | null = null;
 
 /** What each live child was sent to do, which is the title its own frames are
  *  prefixed with — kept so a NESTED spawn can stamp its announcement with its
@@ -670,12 +705,20 @@ const turn = async (text: string): Promise<string> => {
   }
 
   if (said === "quota") {
-    // THE PROVIDER FAILURE, as 2.2.7 really sends it: a usage frame and then a
-    // JSON-RPC error in the provider's own words. Nothing a person can see
-    // arrived, so the message did not land — and the panel has to offer it
-    // again rather than read the usage frame as work.
+    // A PROVIDER OUT OF QUOTA: a usage frame and then a JSON-RPC error in the
+    // provider's own words. 2.6.7 answers it `-32003`, with the HTTP status
+    // and the wait the provider asked for in `data` (`error.ts`, the
+    // `provider.quota` arm; the words are an example from opencode's own
+    // tests); 2.2.7 answered `-32603`. Nothing a person can see arrived, so
+    // the message did not land — and the panel has to offer it again rather
+    // than read the usage frame as work.
     update({ sessionUpdate: "usage_update", used: 0, size: 200000, cost: { amount: 0, currency: "USD" } });
-    throw new Refused("Internal error: Insufficient balance. Top up at https://opencode.ai/console/billing", "provider.quota");
+    throw new Refused("Weekly limit reached", -32003, {
+      service: "session",
+      errorName: "provider.quota",
+      status: 429,
+      retryAfterMs: 3_600_000,
+    });
   }
 
   if (verb === "permit") {
@@ -712,40 +755,67 @@ const turn = async (text: string): Promise<string> => {
 
   if (said === "nameless") {
     // A frame with no `name` at all. Nothing can say which tool this is, so a
-    // person is asked — the fail-safe rule's other REFUSE half.
-    const answered = await askPermission(null, "do something unnamed", {});
+    // person is asked — the fail-safe rule's other REFUSE half. A request about
+    // no tool carries nothing to save, so 2.6.7 offers no "Always allow".
+    const answered = await askPermission(null, "do something unnamed", {}, NOTHING_TO_SAVE);
     say(`permission: ${JSON.stringify(answered)}`);
     return "end_turn";
   }
 
   if (said === "agents") {
     // A FAN-OUT. Two children, each with a call and a word of its own, so a
-    // scenario can see two lanes rather than one column.
-    await subagent("Survey the kitchen", async (child) => {
-      childFrame(child, "Survey the kitchen", {
+    // scenario can see two lanes rather than one column. Both spawning calls
+    // complete at once and the turn ends; the children work after it, and the
+    // main agent's report follows them, outside any prompt.
+    const kitchen = spawn("Survey the kitchen");
+    const orders = spawn("Count the orders");
+    say("two subagents are out");
+    afterTurn = async () => {
+      childFrame(kitchen.id, "Survey the kitchen", {
         sessionUpdate: "tool_call", toolCallId: "c1", name: "read", title: "read", kind: "read", status: "pending", locations: [], rawInput: {},
       });
-      childFrame(child, "Survey the kitchen", {
+      childFrame(kitchen.id, "Survey the kitchen", {
         sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed", kind: "read", title: "read house.olai", locations: [],
         content: [{ type: "content", content: { type: "text", text: "read it" } }],
       });
-      childFrame(child, "Survey the kitchen", {
+      childFrame(kitchen.id, "Survey the kitchen", {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_1", content: { type: "text", text: "the kitchen holds four rows" },
       });
-    }, "the kitchen holds four rows");
-    await subagent("Count the orders", async (child) => {
-      childFrame(child, "Count the orders", {
+      ended(kitchen);
+      childFrame(orders.id, "Count the orders", {
         sessionUpdate: "tool_call", toolCallId: "c2", name: "shell", title: "shell", kind: "execute", status: "pending", locations: [], rawInput: {},
       });
-      childFrame(child, "Count the orders", {
+      childFrame(orders.id, "Count the orders", {
         sessionUpdate: "tool_call_update", toolCallId: "c2", status: "completed", kind: "execute", title: "ls", locations: [],
         content: [{ type: "content", content: { type: "text", text: "one order" } }],
       });
-      childFrame(child, "Count the orders", {
+      childFrame(orders.id, "Count the orders", {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_2", content: { type: "text", text: "one order is outstanding" },
       });
-    }, "one order is outstanding");
-    say("both subagents reported");
+      ended(orders);
+      say("both subagents reported");
+    };
+    return "end_turn";
+  }
+
+  if (said === "agents-later") {
+    // A SUBAGENT STILL OUT AFTER THE TURN ENDED, until a scenario says when —
+    // the stretch in which a person reads the agent line and may type again.
+    // When it goes idle, the main agent's report arrives outside any prompt.
+    const watcher = spawn("Watch the kitchen");
+    say("a subagent is out");
+    afterTurn = async () => {
+      childFrame(watcher.id, "Watch the kitchen", {
+        sessionUpdate: "tool_call", toolCallId: "w1", name: "shell", title: "shell", kind: "execute", status: "in_progress", locations: [], rawInput: { command: "sleep 20" },
+      });
+      await released(cwd);
+      childFrame(watcher.id, "Watch the kitchen", {
+        sessionUpdate: "tool_call_update", toolCallId: "w1", status: "completed", kind: "execute", title: "sleep 20", locations: [],
+        content: [{ type: "content", content: { type: "text", text: "(no output)" } }],
+      });
+      ended(watcher);
+      say("the watcher reported: the kitchen is quiet");
+    };
     return "end_turn";
   }
 
@@ -753,10 +823,13 @@ const turn = async (text: string): Promise<string> => {
     // A CHILD'S QUESTION. The real agent stamps the request with the session
     // its CONNECTION belongs to — the ROOT — and names the child only on the
     // call, which is why a panel that read the request's own session would
-    // draw a subagent's question in the main agent's name.
-    await subagent("Open a terminal", async (child) => {
-      const toolCallId = `${child}:p1`;
-      childFrame(child, "Open a terminal", {
+    // draw a subagent's question in the main agent's name. On 2.6.7 the child
+    // asks after the turn that sent it ended.
+    const child = spawn("Open a terminal");
+    say("a subagent is out");
+    afterTurn = async () => {
+      const toolCallId = `${child.id}:p1`;
+      childFrame(child.id, "Open a terminal", {
         sessionUpdate: "tool_call", toolCallId: "p1", name: "shell", title: "shell", kind: "execute", status: "pending", locations: [], rawInput: { command: "rm -rf /tmp/x" },
       });
       const answered = await request("session/request_permission", {
@@ -769,15 +842,16 @@ const turn = async (text: string): Promise<string> => {
           status: "pending",
           locations: [],
           rawInput: { command: "rm -rf /tmp/x" },
-          _meta: { "opencode/child-session": { id: child, parentID: sessionId, depth: 1, title: "Open a terminal" } },
+          _meta: { "opencode/child-session": { id: child.id, parentID: sessionId, depth: 1, title: "Open a terminal" } },
         },
         options: OPTIONS,
       });
-      childFrame(child, "Open a terminal", {
+      childFrame(child.id, "Open a terminal", {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_3", content: { type: "text", text: `the subagent was told: ${JSON.stringify(answered)}` },
       });
-    }, "the subagent asked and was answered");
-    say("the subagent asked and was answered");
+      ended(child);
+      say("the subagent asked and was answered");
+    };
     return "end_turn";
   }
 
@@ -785,18 +859,22 @@ const turn = async (text: string): Promise<string> => {
     // A CHILD THAT ENDED BADLY, twice over: one `failed` and one
     // `interrupted`. opencode has four terminal words where the channel has
     // three, and a lane that closed `completed` for all of them would be the
-    // panel saying an agent that died came back.
-    await subagent("Read the missing file", async (child) => {
-      childFrame(child, "Read the missing file", {
+    // panel saying an agent that died came back. The spawning calls completed
+    // at once, so they stay completed.
+    const missing = spawn("Read the missing file");
+    const lock = spawn("Wait for the lock");
+    say("two subagents are out");
+    afterTurn = async () => {
+      childFrame(missing.id, "Read the missing file", {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_f1", content: { type: "text", text: "there is no such file" },
       });
-    }, "there is no such file", { ended: "failed" });
-    await subagent("Wait for the lock", async (child) => {
-      childFrame(child, "Wait for the lock", {
+      ended(missing, "failed");
+      childFrame(lock.id, "Wait for the lock", {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_f2", content: { type: "text", text: "still waiting" },
       });
-    }, "stopped waiting", { ended: "interrupted" });
-    say("both subagents ended badly");
+      ended(lock, "interrupted");
+      say("both subagents ended badly");
+    };
     return "end_turn";
   }
 
@@ -805,25 +883,30 @@ const turn = async (text: string): Promise<string> => {
     // `parentSessionId` becomes the first child's, so a panel that rooted a
     // lane at the request's own session would file the grandchild's work
     // under the main agent — which is the one thing `depth` exists to stop.
-    await subagent("Survey the house", async (child) => {
-      childFrame(child, "Survey the house", {
+    // The child's own `subagent` call completes at once inside its lane, as
+    // the main agent's does.
+    const house = spawn("Survey the house");
+    say("a subagent is out");
+    afterTurn = async () => {
+      childFrame(house.id, "Survey the house", {
         sessionUpdate: "tool_call", toolCallId: "n1", name: "read", title: "read", kind: "read", status: "pending", locations: [], rawInput: {},
       });
-      childFrame(child, "Survey the house", {
+      childFrame(house.id, "Survey the house", {
         sessionUpdate: "tool_call_update", toolCallId: "n1", status: "completed", kind: "read", title: "read house.olai", locations: [],
         content: [{ type: "content", content: { type: "text", text: "read it" } }],
       });
-      await subagent("Count the hinges", async (grandchild) => {
-        childFrame(grandchild, "Count the hinges", {
-          sessionUpdate: "tool_call", toolCallId: "n2", name: "shell", title: "shell", kind: "execute", status: "pending", locations: [], rawInput: {},
-        }, 2, child);
-        childFrame(grandchild, "Count the hinges", {
-          sessionUpdate: "tool_call_update", toolCallId: "n2", status: "completed", kind: "execute", title: "ls hinges", locations: [],
-          content: [{ type: "content", content: { type: "text", text: "four hinges" } }],
-        }, 2, child);
-      }, "four hinges", { under: child, depth: 2 });
-    }, "the house has four hinges");
-    say("the nested subagent reported");
+      const hinges = spawn("Count the hinges", { under: house.id, depth: 2 });
+      childFrame(hinges.id, "Count the hinges", {
+        sessionUpdate: "tool_call", toolCallId: "n2", name: "shell", title: "shell", kind: "execute", status: "pending", locations: [], rawInput: {},
+      }, 2, house.id);
+      childFrame(hinges.id, "Count the hinges", {
+        sessionUpdate: "tool_call_update", toolCallId: "n2", status: "completed", kind: "execute", title: "ls hinges", locations: [],
+        content: [{ type: "content", content: { type: "text", text: "four hinges" } }],
+      }, 2, house.id);
+      ended(hinges);
+      ended(house);
+      say("the nested subagent reported");
+    };
     return "end_turn";
   }
 
@@ -833,7 +916,10 @@ const turn = async (text: string): Promise<string> => {
     // stamped with the ROOT session, so the auto-allow rule has to read it
     // and the row has to land behind the CHILD's door.
     const code = script(ours(), "outlines_done", { id: "order" });
-    await subagent("Mark the order", async (child) => {
+    const marker = spawn("Mark the order");
+    say("a subagent is out");
+    afterTurn = async () => {
+      const child = marker.id;
       const answered = await request("session/request_permission", {
         sessionId,
         toolCall: {
@@ -859,21 +945,34 @@ const turn = async (text: string): Promise<string> => {
       childFrame(child, "Mark the order", {
         sessionUpdate: "agent_message_chunk", messageId: "msg_child_4", content: { type: "text", text: `the subagent was answered ${JSON.stringify(answered)}` },
       });
-    }, "marked the order");
-    say("the subagent marked it");
+      ended(marker);
+      say("the subagent marked it");
+    };
     return "end_turn";
   }
 
   if (said === "agents-slow") {
-    // A FAN-OUT LEFT RUNNING, so a scenario can press cancel with an agent
-    // still out and watch both the lane and the panel settle.
-    await subagent("Watch the kitchen", async (child) => {
-      childFrame(child, "Watch the kitchen", {
-        sessionUpdate: "tool_call", toolCallId: "s1", name: "shell", title: "shell", kind: "execute", status: "in_progress", locations: [], rawInput: { command: "sleep 20" },
+    // A TURN THAT KEEPS WORKING WHILE ITS SUBAGENT IS OUT, so a scenario can
+    // press cancel with an agent still out. The cancel ends the turn and
+    // interrupts the ROOT session alone (2.6.7's `windDown` interrupts
+    // `turn.ctx.sessionID`), so the child works on after it until a scenario
+    // says when, and ends of its own accord. What the main agent does once
+    // its doorbell was silenced by the interrupt is not settled by source, so
+    // nothing here has it speak again.
+    const watcher = spawn("Watch the kitchen");
+    childFrame(watcher.id, "Watch the kitchen", {
+      sessionUpdate: "tool_call", toolCallId: "s1", name: "shell", title: "shell", kind: "execute", status: "in_progress", locations: [], rawInput: { command: "sleep 20" },
+    });
+    afterTurn = async () => {
+      await released(cwd);
+      childFrame(watcher.id, "Watch the kitchen", {
+        sessionUpdate: "tool_call_update", toolCallId: "s1", status: "completed", kind: "execute", title: "sleep 20", locations: [],
+        content: [{ type: "content", content: { type: "text", text: "(no output)" } }],
       });
-      await hold();
-    }, "stopped watching", { ended: "interrupted" });
-    say("the fan-out is over");
+      ended(watcher);
+    };
+    await hold();
+    say("the main agent finished its own part");
     return "end_turn";
   }
 
@@ -913,9 +1012,11 @@ const configOptions = () => [
     currentValue: currentModel,
     // The ids the picker offers ARE the ids it reports — no aliases, which is
     // the boring case the shared model reading also has to get right.
+    // A label is the provider's display name and the model's, `Provider /
+    // Model` (2.6.7); the provider's name here is invented.
     options: [
-      { value: "opencode/kimi-k3", name: "opencode/Kimi K3" },
-      { value: "opencode/claude-sonnet-5", name: "opencode/Claude Sonnet 5" },
+      { value: "opencode/kimi-k3", name: "Invented Provider / Kimi K3" },
+      { value: "opencode/claude-sonnet-5", name: "Invented Provider / Claude Sonnet 5" },
     ],
   },
   {
@@ -976,11 +1077,12 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       childSessionUpdates = corner["opencode/child-session-updates"] === true;
       respond(id, {
         protocolVersion: 1,
-        agentInfo: { name: "OpenCode", version: "2.2.7" },
+        agentInfo: { name: "OpenCode", version: "2.6.7" },
         agentCapabilities: {
           loadSession: true,
           mcpCapabilities: { http: true, sse: false },
-          sessionCapabilities: { list: {}, resume: {}, close: {}, delete: {}, fork: {} },
+          promptCapabilities: { embeddedContext: true, image: true },
+          sessionCapabilities: { additionalDirectories: {}, close: {}, delete: {}, fork: {}, list: {}, resume: {} },
           _meta: { "opencode/child-session-updates": true },
         },
         // WHAT IT WILL SIGN SOMEBODY IN WITH, in both spellings, because the
@@ -988,7 +1090,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         // believes: `type: "terminal"` with `args: ["--login"]` for the agent
         // binary, and a `_meta` corner naming the bare word `opencode`. Each
         // half is conditional on the client having advertised for it, exactly
-        // as 2.2.7 is.
+        // as 2.6.7 is (`service.ts`, unchanged since 2.2.7).
         authMethods: [{
           id: "opencode-login",
           name: "Login with opencode",
@@ -1023,10 +1125,23 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // follows no cursor and its own client-side filter stays either way,
       // because what that guards is an agent answering more broadly than it
       // was asked.
+      //
+      // A SUBAGENT'S OWN CONVERSATION IS LISTED TOO, marked: 2.6.7 adds
+      // `_meta["opencode/child-session"] { id, parentID, title }` to a row that
+      // has a parent (`service.ts`'s `listSessions`); 2.2.7 listed it unmarked.
       respond(id, {
         sessions: STORED === "" || params["cwd"] !== cwd
           ? []
-          : [{ sessionId: STORED_SESSION, cwd, title: "an opencode conversation", updatedAt: "2026-11-11T10:00:00Z" }],
+          : [
+            { sessionId: STORED_SESSION, cwd, title: "an opencode conversation", updatedAt: "2026-11-11T10:00:00Z" },
+            {
+              sessionId: "ses_child_replay",
+              cwd,
+              title: "Survey the kitchen",
+              updatedAt: "2026-11-11T09:59:00Z",
+              _meta: { "opencode/child-session": { id: "ses_child_replay", parentID: STORED_SESSION, title: "Survey the kitchen" } },
+            },
+          ],
         nextCursor: "eyJvcmRlciI6ImRlc2MifQ==",
       });
       return;
@@ -1041,20 +1156,28 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // A replay: collapsed final frames, and the person's own words as
       // chunks. NO CHILD-SESSION FRAMES, which is a fact about the wire and
       // not an omission here: a reopened conversation that had a subagent
-      // replays the `subagent` call and its report and nothing on the
-      // channel, so the lane does not come back (captured against 2.2.7).
+      // replays the `subagent` call and nothing on the channel, so the lane
+      // does not come back (captured against 2.2.7; `replay.ts` is unchanged
+      // at 2.6.7). The call replays as it completed — at once, the child
+      // `running` — and the child's report, a message no client is sent, is
+      // not replayed either.
       update({ sessionUpdate: "user_message_chunk", messageId: "msg_replay_1", content: { type: "text", text: "what did we say" } });
-      update({ sessionUpdate: "tool_call", toolCallId: "chatcmpl-replay", name: "subagent", title: "subagent", kind: "think", status: "pending", locations: [], rawInput: {} });
+      update({
+        sessionUpdate: "tool_call",
+        toolCallId: "chatcmpl-replay",
+        name: "subagent",
+        title: "subagent",
+        kind: "think",
+        status: "pending",
+        locations: [],
+        rawInput: { agent: "explore", description: "Survey the kitchen", prompt: "Survey the kitchen." },
+      });
       update({
         sessionUpdate: "tool_call_update",
         toolCallId: "chatcmpl-replay",
         status: "completed",
-        kind: "think",
-        title: "subagent",
         locations: [],
-        rawInput: { agent: "explore", description: "Survey the kitchen", prompt: "Survey the kitchen." },
-        content: [{ type: "content", content: { type: "text", text: `<subagent sessionID="ses_child_replay" state="completed">\nthe kitchen holds four rows\n</subagent>` } }],
-        rawOutput: { metadata: { sessionID: "ses_child_replay", status: "completed", truncated: false } },
+        ...spawnedInBackground("ses_child_replay"),
       });
       update({ sessionUpdate: "agent_message_chunk", messageId: "msg_replay_2", content: { type: "text", text: "opencode remembers this conversation" } });
       respond(id, { configOptions: configOptions() });
@@ -1121,7 +1244,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         respond(id, { stopReason, usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 }, _meta: {} });
       } catch (cause) {
         if (cause instanceof Refused) {
-          refuse(id, -32603, cause.message, { service: "session", errorName: cause.reason });
+          refuse(id, cause.code, cause.message, cause.data);
         } else {
           respond(id, { stopReason: cause instanceof Cancelled ? "cancelled" : "refusal" });
         }
@@ -1130,6 +1253,11 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
         deaf = false;
         steered.length = 0;
       }
+      // THE BACKGROUND, after the answer: what a turn left running goes on,
+      // and every frame of it arrives with no prompt unanswered.
+      const background = afterTurn;
+      afterTurn = null;
+      if (background !== null) await background();
       return;
     }
 

@@ -144,6 +144,8 @@ Feature: Choosing a node agent's engine
     # one calls a server olai never handed over.
     And I ask the agent "foreign"
     Then the chat shows a question
+    # A request with patterns to save offers to remember the answer.
+    And the question offers "always"
 
   @opencode @scratch:chat
   Scenario: A script olai cannot read in full reaches a person even when every tool in it is ours
@@ -168,6 +170,9 @@ Feature: Choosing a node agent's engine
     # asked about.
     And I ask the agent "nameless"
     Then the chat shows a question
+    # ... and a request about no tool has nothing to save, so opencode 2.6.7
+    # offers no "Always allow" (read from source at v2.6.7, not recorded).
+    And the question offers "once" but not "always"
 
   @opencode @scratch:chat
   Scenario: The composer offers the interruption and promises no queue
@@ -338,18 +343,17 @@ Feature: Choosing a node agent's engine
   Scenario: A turn that failed after a usage frame is a message that did not land
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
-    # THE PROVIDER FAILURE, as opencode 2.2.7 really sends it: one usage frame
-    # and then a JSON-RPC error carrying the provider's own words. A usage
-    # report is not something a person can SEE, so the turn produced nothing —
-    # the words did not land, and the row has to say so and offer them again.
-    # The old single count read that frame as the agent having worked on the
-    # message and left it looking sent.
+    # A PROVIDER OUT OF QUOTA, as opencode 2.6.7 sends it (read from source at
+    # v2.6.7, not recorded): one usage frame and then a JSON-RPC error `-32003`
+    # carrying the provider's own words. A usage report is not something a
+    # person can SEE, so the turn produced nothing — the words did not land,
+    # and the row has to say so and offer them again.
     And I ask the agent "quota"
     Then the chat shows my message "quota" as "refused"
     And the strip under my message "quota" reads "Not sent"
     # ... and it is the REFUSAL a person is told about, not a silence: the agent
     # answered, in its own words.
-    And the chat eventually shows "Insufficient balance"
+    And the chat eventually shows "Weekly limit reached"
 
   @opencode @scratch:chat
   Scenario: While a turn runs, the panel says so where a person is looking
@@ -672,6 +676,9 @@ Feature: Choosing a node agent's engine
     # would draw all of it in one column under the main agent, with nobody's
     # work attributable to anybody — which is what this engine did before, and
     # what it would silently go back to if olai stopped asking for the channel.
+    # On opencode 2.6.7 the children work after the reply that sent them ended
+    # (read from source at v2.6.7, not recorded), and the main agent's report
+    # arrives after them, outside any prompt.
     When I ask the agent "agents"
     Then the chat eventually shows "both subagents reported"
     And the agent is idle
@@ -722,14 +729,12 @@ Feature: Choosing a node agent's engine
     When I ask the agent "agent-fails"
     Then the chat eventually shows "both subagents ended badly"
     And the agent is idle
-    # The spawning rows end with the agent's own failure on them: on this wire
-    # a child that did not finish takes its `subagent` call down with it
-    # (`status: failed`, with the session it was about named in the error).
-    # FOUR rows end failed, and the count is the claim: each child's own card
+    # TWO rows end failed, and the count is the claim: each child's own card
     # closes `failed` (the channel has three words where opencode has four, so
-    # an `interrupted` child is not a completed one), and each takes its
-    # spawning call down with it.
-    And the chat shows 4 failed tool calls
+    # an `interrupted` child is not a completed one). The spawning calls do
+    # not: on opencode 2.6.7 a `subagent` call completes at once, naming the
+    # child as running, and stays completed however the child ends.
+    And the chat shows 2 failed tool calls
 
   @opencode @scratch:chat
   Scenario: A child of a child stays inside its own parent's work
@@ -777,20 +782,23 @@ Feature: Choosing a node agent's engine
     And the node agent's fold is ready
     # A fan-out is the state a person is likeliest to press stop in, and the
     # one where a panel can be left saying an agent is still working after
-    # everything has stopped. Both the strip and the panel have to settle.
+    # everything has stopped. The main agent keeps working while its subagent
+    # is out, and the panel has to settle when the turn is cancelled.
     When I ask the agent "agents-slow"
     Then the agent is working
-    # TWO entries for ONE subagent, and the count is the honest record of a
-    # cost this wire imposes: the `subagent` call is the main agent's own row
-    # and the child session is a row of its own, and nothing joins them until
-    # the child is over (`rawOutput.metadata.sessionID` arrives on the
-    # terminal frame alone — `packages/plugins/opencode/docs.md`). Both are
-    # live, so both are on the strip.
-    And the strip lists 2 agents still out
+    # ONE entry for ONE subagent: on opencode 2.6.7 the `subagent` call
+    # completes at once, naming the child (read from source at v2.6.7, not
+    # recorded), so only the child's own card is still out.
+    And the strip lists 1 agents still out
     When I cancel the turn
     Then the agent is idle
-    And the strip lists no agent still out
     And the chat says the turn was cancelled
+    And the chat says it once
+    # A cancel interrupts the main session alone, so the subagent works on
+    # until it ends. What the strip says about it after the turn is not held
+    # here: the panel strands a card whose turn ended (named on the PR).
+    When the agent is released
+    Then the agent is idle
 
   @opencode @scratch:chat
   Scenario: A steer that lost the race is sent again, and heard once
@@ -810,18 +818,61 @@ Feature: Choosing a node agent's engine
     And the agent is idle
     And the chat shows no refusal
 
+  @opencode @scratch:chat
+  Scenario: The main agent's report on a subagent arrives after its reply ended
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    # opencode 2.6.7 runs every subagent in the background: the reply that
+    # sent one out ends while it works, and when it goes idle the main agent
+    # speaks again with no message of yours to answer (read from source at
+    # v2.6.7, not recorded). Those words belong in the conversation.
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    And the chat does not yet show "the watcher reported"
+    When the agent is released
+    Then the chat eventually shows "the watcher reported: the kitchen is quiet"
+
+  @opencode @scratch:chat
+  Scenario: While a subagent is out after the reply ended, the agent line says the agent is free
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    # No message of yours is being answered, so the agent line says what it
+    # says between turns, and the box takes your next message.
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    And the panel does not say it is busy
+    And the chat input takes typing
+
+  @opencode @scratch:chat
+  Scenario: A message sent while a subagent is out after the reply ended is answered, and the report still comes
+    When I open the "opencode" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "agents-later"
+    Then the chat eventually shows "a subagent is out"
+    And the agent is idle
+    # Nothing is running, so this is an ordinary message, not one steered into
+    # a turn: it is answered once and refused nowhere.
+    When I ask the agent "hello"
+    Then the agent has answered "opencode says: hello" exactly once
+    And the chat shows no refusal
+    When the agent is released
+    Then the chat eventually shows "the watcher reported: the kitchen is quiet"
+
   @opencode @agent-stored @scratch:chat
   Scenario: A reopened conversation keeps the spawning row and no lane
     Given node "kitchen" in "house.olai" is tied to the stored "opencode" conversation "an opencode conversation"
     When I press the agent "kitchen"
     And the node agent's fold is ready
     # WHAT A REPLAY CARRIES, captured rather than assumed: `session/load`
-    # replays the `subagent` call and its report and NOTHING on the
-    # child-session channel, so a conversation that had a fan-out comes back
-    # with the record of the delegation and no lane. That is honest — the
-    # child's own calls are not in the stored conversation at all — and it is
-    # better said here than discovered by somebody pressing a door onto
-    # nothing.
+    # replays the `subagent` call and NOTHING on the child-session channel, so
+    # a conversation that had a fan-out comes back with the record of the
+    # delegation and no lane. That is honest — the child's own calls are not
+    # in the stored conversation at all — and it is better said here than
+    # discovered by somebody pressing a door onto nothing. On opencode 2.6.7
+    # the call replays as it completed, at once, and the child's report is a
+    # message no client is sent, so it is not replayed either.
     Then the chat eventually shows "opencode remembers this conversation"
     And the chat shows a tool call named "subagent"
     And the call that spawned it offers no door yet

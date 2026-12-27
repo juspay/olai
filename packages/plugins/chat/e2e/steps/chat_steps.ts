@@ -1704,6 +1704,15 @@ When("I choose {string}", async function (this: OlaiWorld, label: string) {
     .click();
 });
 
+/** ... and, by the same `data-value`, that one choice is there and another is
+ *  not: an option the agent left out is one a person cannot press. */
+Then("the question offers {string} but not {string}", async function (this: OlaiWorld, offered: string, absent: string) {
+  await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", offered)}`)
+    .waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await question(this).locator(`${CHAT_ASK_CHOICE}${attr("data-value", absent)}`).count(), 0,
+    `the question offers ${JSON.stringify(absent)}`);
+});
+
 When(
   "I type {string} into the question's other box",
   async function (this: OlaiWorld, text: string) {

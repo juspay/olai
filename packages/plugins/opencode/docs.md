@@ -6,7 +6,7 @@ olai runs opencode, downloading it the first time you talk to it, and offers it 
 
 olai starts `opencode acp` in the directory it serves.[^cwd] It runs the downloaded copy, unless `OLAI_OPENCODE` names one of your own.[^path] Its switch is on the **Plugins** panel.[^off]
 
-> This page is about opencode 2, read against version 2.2.7. Against version 1 nothing here matches.[^one]
+> This page is about opencode 2, read against version 2.6.7. Against version 1 nothing here matches.[^one]
 
 ## olai's tools reach opencode as JavaScript
 
@@ -18,7 +18,7 @@ Every tool call goes through `execute`, so a permission request is named `execut
 
 ## Sending a message while it works
 
-A message you send while opencode works joins the reply already running; if none is running, olai sends it as an ordinary message.[^steer] There is no queue.[^noqueue] A subagent runs as a conversation of its own.[^subagent]
+A message you send while opencode works joins the reply already running; if none is running, olai sends it as an ordinary message.[^steer] There is no queue.[^noqueue] A subagent is a conversation of its own and can outlast the reply.[^subagent]
 
 ## Models, signing in, and when it does not appear
 
@@ -34,15 +34,15 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^one]: Version 1 talks to olai differently. It puts a tool's name at the start of the call id, spells a tool from an MCP server `<server>_<tool>`, and holds a message you send mid-reply instead of adding it to the reply. Against version 1 nothing on this page holds: no call is named, and every permission question reaches you.
 
-[^codemode]: A **Code Mode** program reads like `return await tools.olai.outlines_done({ id: "n1" })`. What opencode reports back says what the program actually ran, with `metadata.error: true` when anything failed or was refused. The program's return value comes back as plain text, and that is where olai reads a tool's answer: there is no structured result here. `tools` also holds opencode's own built-in tools, under `tools.opencode.*`.
+[^codemode]: A **Code Mode** program reads like `return await tools.olai.outlines_done({ id: "n1" })`. What opencode reports back says what the program actually ran, with `metadata.error: true` when anything failed or was refused. The program's return value comes back as plain text, and that is where olai reads a tool's answer: there is no structured result here. `tools` also holds opencode's own built-in tools, under `tools.opencode.*`, `tools.automation.*` and `tools.machine.*`.
 
 [^several]: A program that calls several tools shows each call on a line of its own, with the `execute` call itself folded away. Where the two disagree, what opencode reported running beats what the program said it would do. Such a program gets no single answer, so the link to the outline and the summary of what was written, which olai draws from a single answer, are missing for it.
 
-[^naming]: The name of a tool is a field on the message rather than part of the call id. `tool_call`, `tool_call_update` and a permission request's `toolCall` all carry a `name` beside the `title`, and the three agree. The `toolCallId` is a meaningless `chatcmpl-tool-<hex>`, and the `title` is display text that changes over the life of a call, so neither one names a tool reliably.
+[^naming]: The name of a tool is a field on the message rather than part of the call id. `tool_call` and a permission request's `toolCall` carry a `name` beside the `title`, and the name stays with the call. The `toolCallId` is a meaningless `chatcmpl-tool-<hex>`, and the `title` is display text that changes over the life of a call, so neither one names a tool reliably.
 
 [^four]: The JavaScript inside is the only thing that tells one `execute` call from another, so all four conditions below must hold. In short: the request is about an `execute` call, its code fits the small set of shapes olai accepts, every server it names is one olai handed this conversation, and the request offers an option that means allow.
 
-[^once]: opencode asks once for each tool call inside the program and sends the same request every time, so answering one request answers all of them, and nothing tells you which one you answered. The options arrive as `once`, `always` and `reject`, and olai reads what each option says it means rather than where it sits in the list.
+[^once]: opencode asks once for each tool call inside the program and sends the same request every time, so answering one answers all of them. The options arrive as `once`, `always` and `reject`, and olai reads what each option means rather than where it sits. `always` is left out when there is nothing to save.
 
     Refusing one call inside a program does not fail the reply: the `execute` call finishes with `Permission.DeclinedError` as its result and `metadata.error: true`, and the model reads that as the answer. A program that calls no tool at all is never asked about.
 
@@ -52,9 +52,9 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^noqueue]: opencode advertises steering and no queue when olai connects to it. So a message you send while a reply runs is steered into that reply, and the palette's **Say to a chat** box says that before you send ([giving an agent work](../giving-an-agent-work.md)). An ordinary second prompt sent mid-reply, one that is not steered because it carries files, is refused with `-32603 "Session already has an active ACP prompt: <sessionId>"`.
 
-[^subagent]: A `subagent` call says which agent was sent out and what it was asked to do. The message joining the subagent to the line that started it arrives only once the subagent has finished, so while one is working you see two live lines for it.
+[^subagent]: A `subagent` call says which agent was sent out and what it was asked to do. The line that sent it finishes at once, while the subagent's own line keeps running, and the reply may end before the subagent does. Meanwhile the box takes your next message. When the subagent finishes, the main agent's report on it can arrive after the reply ended, with no message of yours to answer.
 
-[^models]: The picker shows an id under opencode's own label: `opencode/claude-sonnet-5` under **opencode/Claude Sonnet 5**, so olai needs no short names of its own. A conversation has three settings, `model`, `effort` (how much the model thinks) and `mode`, and a change comes back in opencode's reply rather than as a separate announcement. What opencode's list of saved conversations holds is in a closed block at the foot of this page.
+[^models]: The picker shows an id under opencode's own label, the provider's name and the model's, such as `anthropic/claude-sonnet-5` under **Anthropic / Claude Sonnet 5**, so olai needs no short names of its own. A conversation has three settings, `model`, `effort` (how much the model thinks) and `mode`, and a change comes back in opencode's reply rather than as a separate announcement. What opencode's list of saved conversations holds is in a closed block at the foot of this page.
 
 [^login]: The one sign-in method is `opencode-login`, and olai cannot run it for you, so the card has no button. It names the method and the exact command to type in a terminal on the server, starting with the full path olai found and ending `auth login --standalone`. Both `opencode acp --login` and `opencode auth login` answer *Pass an integration ID or name when running without an interactive terminal* and exit 1 when they find no terminal, and `auth login <target> --method key` answers *API key input requires an interactive terminal*.
 
@@ -62,14 +62,14 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^missing]: opencode is then not offered anywhere a chat begins, and the **Plugins** panel files it under **Needs attention**, with the reason. That happens when `OLAI_OPENCODE` is empty, when it names a program that will not run, and when the [agent downloads](agent-distro.md) plugin is off with no copy named. Switch the plugin off and on to look again; an environment change needs a restart.
 
-    A provider opencode cannot reach comes back as an error on your message, such as `-32603 "Internal error: Insufficient balance…"`, rather than as a quiet success. The reply ends with opencode's own words on the banner, and your message is marked undelivered.
+    A provider failure is an error on your message: `-32003` with the provider's words, such as *Weekly limit reached*, when out of quota, and `-32603` otherwise. Your message is marked undelivered, with opencode's words beside it.
 
 <details>
 <summary>When olai answers a permission without asking</summary>
 
 1. the request is about an `execute` call. A `shell`, a `subagent`, a `read` or an unnamed call is yours to answer;
 2. its `rawInput.code` fits the small set of shapes olai accepts: a sequence of `tools.<server>.<tool>(literal)` calls, optionally given names and returned. A comment, a string, an operator, a variable argument, a template or a property read puts a program outside that set;
-3. it calls at least one tool, and every server it names is one olai handed this conversation. `tools.opencode.*` never is. A server whose name is not a valid JavaScript name is reached as `tools["xyne-spaces"]`, which olai accepts for a plain text key alone;
+3. it calls at least one tool, and every server it names is one olai handed this conversation. opencode's own `tools.opencode.*`, `tools.automation.*` and `tools.machine.*` never are. A server whose name is not a valid JavaScript name is reached as `tools["xyne-spaces"]`, which olai accepts for a plain text key alone;
 4. the request offers an option that means allow.
 
 </details>
@@ -77,7 +77,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 <details>
 <summary>Saved conversations, memory, and where the sign-in writes</summary>
 
-opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It answers with the whole directory in one page. It ignores a limit, and asking for the next page returns no rows at all, so olai sends no limit and asks for no next page.
+opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It also lists a subagent's own conversation, marked with `_meta["opencode/child-session"]`, which olai has no place for, so it appears among earlier chats as an ordinary conversation. It answers with the whole directory in one page. It ignores a limit, and asking for the next page returns no rows at all, so olai sends no limit and asks for no next page.
 
 opencode's memory is a plugin you add yourself, and olai installs none, so the rows under the node a chat hangs from are the conversation's only memory.
 

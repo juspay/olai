@@ -2,10 +2,11 @@
  * OPENCODE 2'S CHILD SESSIONS, as a dialect of `@kolu/acp`'s one native
  * activity channel ({@link NativeActivity}).
  *
- * Captured live against **opencode 2.2.7** (2026-11-11). A `subagent` call
- * starts a SESSION of its own — not a tool that happens to think — and opencode
- * narrates that session on a notification of its own rather than in the
- * ordinary stream:
+ * Captured live against **opencode 2.2.7** (2026-11-11) and read again from
+ * source at **`v2.6.7`** (`packages/cli/src/acp/child.ts`, unchanged; not
+ * recorded). A `subagent` call starts a SESSION of its own — not a tool that
+ * happens to think — and opencode narrates that session on a notification of
+ * its own rather than in the ordinary stream:
  *
  *     opencode/session/child_update {
  *       rootSessionId, childSessionId, parentSessionId, depth, title,
@@ -15,6 +16,13 @@
  *     opencode/session/child_update {
  *       …the same five, type: "update", update: <an ordinary session update>
  *     }
+ *
+ * ON 2.6.7 A CHILD OUTLIVES THE TURN THAT SENT IT. The `subagent` call
+ * completes at once, the turn may end, and the channel goes on narrating the
+ * child — `running` again when it starts a later round of work — until its
+ * terminal status, with no prompt unanswered (`turn.ts`'s background consumer).
+ * Nothing here depends on a turn being open: a lane opens and closes on the
+ * channel alone.
  *
  * ASKED FOR, OR IT DOES NOT HAPPEN. opencode sends these only to a client
  * whose `initialize` advertised
