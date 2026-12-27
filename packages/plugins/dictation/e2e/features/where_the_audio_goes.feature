@@ -68,6 +68,31 @@ Feature: Where the audio goes, and what a refusal says
     And the recogniser was asked to listen without keeping the audio on this computer
     And there should be no page errors
 
+  Scenario: With the maker's servers allowed, a browser that can work on this computer still does
+    Given the browser recognises speech on this computer
+    And I open the outline "house.olai"
+    And I mark the page
+    When I let this browser send audio to its maker's servers in the preferences
+    And I press Escape on the preferences
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    And I click the microphone in the chat
+    Then the microphone in the chat is pressed
+    And the recogniser was asked to listen on this computer, in the browser's language
+    And there should be no page errors
+
+  Scenario: The longest sentence beside the microphone keeps Allow and Send inside a narrow chat box
+    Given the browser recognises speech only on its maker's servers
+    And the window is 800 by 760
+    And I open the outline "house.olai"
+    And I mark the page
+    And I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I click the microphone in the chat
+    Then the line beside the microphone in the chat says "so your voice would leave this computer."
+    And the line beside the microphone in the chat, "Allow" and "Send" lie whole inside the chat box
+    And there should be no page errors
+
   Scenario: Safari's way, with no on-device recogniser, waits for Allow too
     Given the browser recognises speech the way Safari does
     And I open the outline "house.olai"

@@ -178,7 +178,7 @@ Each takes one component per plugin: a control that types at a caret, handed `{ 
 | `outline.typing` | once per editable outline page, at the bottom-right corner of its pane | absent, so a control there draws itself only while `held()` |
 
 - `insert` takes text, or a function of the text before the caret that answers it, and types it at the caret the way the field's own typing does.
-- `held` reads whether the field holds the caret: the chat box's focus, or whether a row of that page is open for typing.
+- `held` reads whether the field holds the caret on a page that is shown: the chat box until another element on the page takes the focus, or whether a row of that page is open for typing. A field behind another tab holds nothing.
 - In an outline, `insert` waits behind the keys already pressed, and text for a row whose box is not drawn yet waits for that box.
 
 ### `navigation.front-page`

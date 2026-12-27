@@ -1,4 +1,6 @@
 export const TESTID = {
+  dictationBox: "dictation-box",
+  dictationCorner: "dictation-corner",
   dictate: "dictate",
   dictateCaption: "dictate-caption",
   dictateDownload: "dictate-download",

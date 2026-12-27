@@ -151,3 +151,91 @@ test("a settled phrase is typed with its space, through the field", async () => 
   leave()
   dispose()
 })
+
+test("a release after the voice root is gone only frees: nothing reaches the recogniser", async () => {
+  const { voice, dispose } = made()
+  const chat = field()
+  const leave = voice.join(chat.target)
+  flush()
+  voice.toggle(chat.target)
+  await settled()
+  expect(calls).toEqual(["available en-GB true", "start true"])
+  dispose()
+  leave()
+  flush()
+  expect(calls).toEqual(["available en-GB true", "start true"])
+})
+
+/** A recogniser that has a speech pack to download, whose `install()` answers
+ *  as told. */
+const packed = (install: () => Promise<boolean>): Seam => ({
+  create: recogniser,
+  available: () => Promise.resolve("downloadable"),
+  install: (asked) => { calls.push(`install ${asked.langs.join()} ${String(asked.processLocally)}`); return install() },
+})
+
+for (const [said, install] of [
+  ["answering false", () => Promise.resolve(false)],
+  ["refusing", () => Promise.reject(new Error("no pack"))],
+] as const) {
+  test(`a speech pack whose install() is ${said} starts nothing and says so`, async () => {
+    const { voice, dispose } = made(packed(install))
+    const chat = field()
+    const leave = voice.join(chat.target)
+    flush()
+    voice.toggle(chat.target)
+    await settled()
+    expect(voice.phase()).toMatchObject({ kind: "asking", ask: "download" })
+    voice.download(chat.target)
+    await settled()
+    expect(calls).toEqual(["install en-GB true"])
+    expect(voice.phase()).toMatchObject({ kind: "idle", remark: { target: chat.target, said: "The browser couldn't download its speech pack." } })
+    leave()
+    dispose()
+  })
+}
+
+test("start() throwing is a refusal said beside the field, and the next click can start", async () => {
+  let refuse = true
+  const seam: Seam = {
+    create: () => ({
+      ...recogniser(),
+      start() {
+        calls.push("start")
+        if (refuse) throw new DOMException("not now", "NotAllowedError")
+      },
+    }),
+    available: () => Promise.resolve("available"),
+  }
+  const { voice, dispose } = made(seam)
+  const chat = field()
+  const leave = voice.join(chat.target)
+  flush()
+  voice.toggle(chat.target)
+  await settled()
+  expect(voice.phase()).toMatchObject({ kind: "idle", remark: { target: chat.target, said: 'Dictation stopped: the browser said "NotAllowedError".' } })
+  refuse = false
+  voice.toggle(chat.target)
+  await settled()
+  expect(voice.phase()).toMatchObject({ kind: "listening", target: chat.target, begun: true })
+  expect(calls).toEqual(["start", "start"])
+  leave()
+  dispose()
+})
+
+test("available() refusing, with the maker's servers off, asks before starting anything", async () => {
+  const seam: Seam = {
+    create: recogniser,
+    available: () => { calls.push("available"); return Promise.reject(new Error("no answer")) },
+  }
+  const { voice, dispose } = made(seam)
+  const chat = field()
+  const leave = voice.join(chat.target)
+  flush()
+  voice.toggle(chat.target)
+  await settled()
+  expect(voice.phase()).toMatchObject({ kind: "asking", target: chat.target, ask: "allow" })
+  expect(calls).toEqual(["available"])
+  leave()
+  dispose()
+})

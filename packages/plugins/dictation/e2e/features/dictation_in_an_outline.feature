@@ -33,6 +33,17 @@ Feature: Dictating into an outline row
     And the page has not reloaded
     And there should be no page errors
 
+  Scenario: A phrase replaces the words selected in a title, as typing would
+    Given I open the outline "house.olai"
+    And I mark the page
+    When I click the title of "knobs"
+    And I select "the" in the line
+    And I click the microphone on the page
+    And the recogniser settles on "brass"
+    Then the row being typed holds "pick brass knobs"
+    And "house.olai" holds a node titled "pick brass knobs"
+    And there should be no page errors
+
   Scenario: A phrase lands in a note too
     Given I open the outline "house.olai"
     And I mark the page
@@ -106,6 +117,8 @@ Feature: Dictating into an outline row
     When I click away from the editor
     Then "house.olai" holds a node titled "pick the knobs in brass"
     And there is no microphone on the page
+    And the recogniser was aborted
+    And the recogniser is not listening
     When I press "ControlOrMeta+z"
     Then the node "knobs" has the title "pick the knobs"
     And the page has not reloaded

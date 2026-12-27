@@ -46,7 +46,11 @@ export const createVoice = (made: {
   const queued: Array<Event<Target>> = []
   let stepping = false
 
+  // AFTER THE ROOT IS GONE an event is nobody's: a release that arrives then
+  // (a field's cleanup running after this activation's) only frees, and
+  // nothing reaches the recogniser, which its own release has aborted.
   const dispatch = (event: Event<Target>): void => {
+    if (!alive) return
     queued.push(event)
     if (stepping) return
     stepping = true
@@ -149,6 +153,7 @@ export const createVoice = (made: {
   }
 
   return {
+    recognises: seam !== undefined,
     offered,
     phase,
     join: (target) => {

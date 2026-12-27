@@ -7,13 +7,13 @@ Dictation types what you say into a chat message or an outline row. Click the mi
 1. Put the caret where the words should go: in the chat box, or in a row's title or note.[^where]
 2. Click the microphone, or press `Cmd` + `D` (`Ctrl` + `D` off a Mac).[^key]
 3. Talk. The words still being heard show beside the button, and each finished phrase is typed at the caret.[^phrase]
-4. Click the microphone again to stop. Nothing is sent: **Send** still sends.
+4. Click the microphone again to stop. Nothing is sent: **Send** still sends.[^stops]
 
 In an outline, `Enter` moves to the next row and listening carries on there. `Escape`, or clicking away from the rows, stops it.[^rows]
 
-![The chat box listening: a finished phrase typed, the next one shown beside the microphone](../images/dictation/dictation-chat.png)
+![The chat box listening](../images/dictation/dictation-chat.png)
 
-![An outline row listening, with the microphone at the corner of the page](../images/dictation/dictation-outline.png)
+![An outline row listening](../images/dictation/dictation-outline.png)
 
 ## Where your voice goes
 
@@ -21,6 +21,8 @@ In an outline, `Enter` moves to the next row and listening carries on there. `Es
 | --- | --- |
 | Chrome or Edge 139 and later, Firefox 160 and later, on a desktop | On this computer.[^pack] |
 | Safari, or a browser that cannot do your language on the computer | On the browser maker's servers, and only after you click **Allow**.[^allow] |
+
+![The line asking to Allow the maker's servers](../images/dictation/dictation-allow.png)
 
 A **Dictation** group in **Preferences**, kept in this browser, says where speech is recognised here and holds **Use the browser maker's servers**, off at first.[^prefs]
 
@@ -38,9 +40,11 @@ One sentence beside the button says why, until you start again.[^refusals]
 
 [^where]: The chat box's microphone sits beside **+**. An outline's sits at the bottom-right corner of the page, in view however far you scroll, and is drawn only while a row of that page is open for typing. Clicking it never takes the caret out of the row or the box.
 
-[^key]: The key starts or stops dictation in the box or row that holds the caret, and does nothing when neither does. The palette's **Start or stop dictation** row does the same, and the shortcut list shows the key. In olai's page the key is olai's, so the browser's own bookmark key is not reached.
+[^key]: The key starts or stops dictation in the box or row that holds the caret, and does nothing when neither does. The palette's **Start or stop dictation** row does the same in the field the palette hands the caret back to. Opening the palette closes a row you were typing in, so there the row finds no field. Both exist only where the browser has speech recognition; elsewhere the key stays the browser's bookmark key.
 
 [^phrase]: A phrase gets a space before it when the text before the caret does not already end in a space or an opening bracket or quote. Nothing else is added: no capital, no full stop. Before any words, the line reads `Listening…`.
+
+[^stops]: Listening also stops when the field lets go of the caret: another control takes it, the row closes, or its page goes behind another tab. A click on empty space, the window going to the background, or the palette over the page leaves the caret in the chat box, so listening there carries on. Nothing is ever typed into a field you cannot see.
 
 [^rows]: A phrase finished while the row you left is still saving lands in the row `Enter` opened, never in another one. What you dictate into a row is saved as typing is, so `Cmd` + `Z` after you leave the row takes it back.
 

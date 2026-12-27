@@ -23,13 +23,7 @@ import { askSaid } from "./policy.ts"
 import { type Phase, pressed } from "./session.ts"
 import { TESTID } from "./testids.ts"
 
-export interface Field {
-  readonly insert: Target["insert"]
-  readonly held: Target["held"]
-  readonly hold?: () => void
-}
-
-export function Tool(props: { readonly voice: Voice; readonly field: Field; readonly place: "box" | "corner" }) {
+export function Tool(props: { readonly voice: Voice; readonly field: Target; readonly place: "box" | "corner" }) {
   const voice = props.voice
   const field = props.field
   const target: Target = {
@@ -75,7 +69,10 @@ export function Tool(props: { readonly voice: Voice; readonly field: Field; read
   const Caption = () => (
     <>
       <span
-        class={["min-w-0 text-caption", corner ? "text-right" : "", mine()?.kind === "listening" ? "text-ink" : "text-muted"]}
+        // The words still being heard are not typed yet, so they are drawn
+        // quieter than typed text: muted, like every other line beside a
+        // control.
+        class={["min-w-0 text-caption text-muted", corner ? "text-right" : ""]}
         data-testid={TESTID.dictateCaption}
         aria-live="polite"
       >
@@ -111,7 +108,7 @@ export function Tool(props: { readonly voice: Voice; readonly field: Field; read
         class={corner
           ? "flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-surface border border-rule/60 bg-panel p-1 pl-2 shadow-raised"
           : "flex min-w-0 items-center gap-2"}
-        data-dictation={props.place}
+        data-testid={corner ? TESTID.dictationCorner : TESTID.dictationBox}
         // THE CARET STAYS IN THE FIELD: a press here never moves focus on its
         // way down, so the row being typed in stays open and the chat box keeps
         // its keyboard. The click still lands.

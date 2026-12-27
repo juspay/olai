@@ -13,7 +13,9 @@
  *
  * The stand-in behaves the way a browser's does where that decides what the
  * app sees: `start()` refuses while it is running, `stop()` and `abort()` end
- * with an `end` event a task later, an `error` is followed by `end`, and a
+ * with an `end` event in a microtask after the call has returned (a browser
+ * sends it later still, and no step reads the difference), an `error` is
+ * followed by `end`, and a
  * `result` event carries every result so far with `resultIndex` at the first
  * that changed. Steps drive it (a phrase heard, a phrase settled, a refusal,
  * the browser ending it) and read what the app asked of it.
@@ -22,7 +24,8 @@
 import * as assert from "node:assert";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
-import { POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { CHAT_PANEL, POLL_TIMEOUT } from "@olai/tests/harness/world.ts";
+import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 import { keysSettled } from "@olai/tests/harness/settling.ts";
 import { selector } from "@olai/web/testlib";
@@ -57,7 +60,7 @@ interface Asked {
   readonly stops: number;
   readonly aborts: number;
   readonly available: ReadonlyArray<{ readonly langs: ReadonlyArray<string>; readonly processLocally: boolean }>;
-  readonly installs: number;
+  readonly installs: ReadonlyArray<{ readonly langs: ReadonlyArray<string>; readonly processLocally: boolean }>;
   readonly running: boolean;
   readonly language: string;
 }
@@ -80,7 +83,7 @@ const install = ({ shape, handle }: { readonly shape: Shape; readonly handle: st
     stops: 0,
     aborts: 0,
     available: [] as Array<unknown>,
-    installs: 0,
+    installs: [] as Array<unknown>,
   };
   let pack = shape === "pack" ? "downloadable" : shape === "downloading" ? "downloading" : shape === "servers" ? "unavailable" : "available";
   let current: StandIn | undefined;
@@ -149,8 +152,8 @@ const install = ({ shape, handle }: { readonly shape: Shape; readonly handle: st
       asked.available.push(options);
       return Promise.resolve(pack);
     };
-    Made["install"] = () => {
-      asked.installs++;
+    Made["install"] = (options: unknown) => {
+      asked.installs.push(options);
       pack = "available";
       return Promise.resolve(true);
     };
@@ -221,8 +224,8 @@ const PLACE = "(in the chat|on the page)";
  *  the outline page in front. */
 const tool = (world: OlaiWorld, place: string, control: string): Locator =>
   place === "in the chat"
-    ? world.chat(`[data-dictation="box"] ${control}`)
-    : world.frontLane().locator(`[data-dictation="corner"] ${control}`);
+    ? world.chat(`${selector(TESTID.dictationBox)} ${control}`)
+    : world.frontLane().locator(`${selector(TESTID.dictationCorner)} ${control}`);
 
 const MIC = selector(TESTID.dictate);
 const CAPTION = selector(TESTID.dictateCaption);
@@ -251,6 +254,38 @@ Then(new RegExp(`^there is no microphone ${PLACE}$`), async function (this: Olai
     for (const mic of await mics.all()) if (await mic.isVisible()) return false;
     return true;
   }, `no microphone ${place}`);
+});
+
+/** NOTHING LISTENS OUT OF SIGHT: no microphone in the whole window, in front
+ *  or in a tab behind, reads as pressed — the claim a press that was never
+ *  drawn would otherwise pass. */
+Then("no microphone anywhere is pressed", async function (this: OlaiWorld) {
+  const pressed = this.wholeWindow().locator(`${MIC}[aria-pressed="true"]`);
+  await this.waitUntil(async () => (await pressed.count()) === 0, "no microphone anywhere to read as pressed");
+});
+
+/** THE CHAT BOX'S ROW AT ITS LONGEST: the sentence beside the microphone, its
+ *  door and **Send** are each drawn whole, inside the conversation's panel. */
+Then(new RegExp(`^the line beside the microphone in the chat, "(Allow|Download)" and "Send" lie whole inside the chat box$`), async function (this: OlaiWorld, door: string) {
+  const panel = this.chat(CHAT_PANEL);
+  const parts = {
+    line: tool(this, "in the chat", CAPTION),
+    door: tool(this, "in the chat", selector(door === "Allow" ? TESTID.dictateAllow : TESTID.dictateDownload)),
+    send: this.chat(selector(PLUGIN_TESTID.chatSend)),
+  };
+  await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  for (const part of Object.values(parts)) await part.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitForFrame();
+  const frame = (await panel.boundingBox())!;
+  for (const [name, part] of Object.entries(parts)) {
+    const box = (await part.boundingBox())!;
+    assert.ok(
+      box.x >= frame.x && box.y >= frame.y && box.x + box.width <= frame.x + frame.width + 0.5 && box.y + box.height <= frame.y + frame.height + 0.5,
+      `the ${name} is drawn outside the chat box: ${JSON.stringify(box)} in ${JSON.stringify(frame)}`,
+    );
+    const clipped = await part.evaluate((element) => element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
+    assert.ok(!clipped, `the ${name} is clipped`);
+  }
 });
 
 Then(new RegExp(`^the microphone ${PLACE} is (pressed|not pressed)$`), async function (this: OlaiWorld, place: Place, state: string) {
@@ -308,7 +343,11 @@ Then("the recogniser is not listening", async function (this: OlaiWorld) {
 });
 
 Then("the browser was asked to download its speech pack {int} time(s)", async function (this: OlaiWorld, count: number) {
-  await this.waitUntil(async () => (await asked(this)).installs === count, `the speech pack to have been asked for ${count} time(s)`);
+  await this.waitUntil(async () => (await asked(this)).installs.length === count, `the speech pack to have been asked for ${count} time(s)`);
+  const seen = await asked(this);
+  for (const one of seen.installs) {
+    assert.deepStrictEqual(one, { langs: [seen.language], processLocally: true }, "install() was asked for something other than this computer, in the browser's language");
+  }
 });
 
 Then("the browser was asked where it recognises speech", async function (this: OlaiWorld) {
@@ -324,7 +363,7 @@ When("I press the dictation key", async function (this: OlaiWorld) {
 
 Then("the recogniser was asked nothing", async function (this: OlaiWorld) {
   const seen = await asked(this);
-  assert.deepStrictEqual({ available: seen.available.length, starts: seen.starts.length, installs: seen.installs },
+  assert.deepStrictEqual({ available: seen.available.length, starts: seen.starts.length, installs: seen.installs.length },
     { available: 0, starts: 0, installs: 0 }, "the app asked the recogniser something");
 });
 
