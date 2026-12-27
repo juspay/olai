@@ -2039,6 +2039,17 @@ Before(
         waiting: WAITING,
       });
     }
+    // NO BROWSER'S OWN SPEECH RECOGNITION, in any scenario: no scenario may
+    // reach a browser maker's speech service, and the headless shell this
+    // suite drives takes the tab down when asked `SpeechRecognition.available()`
+    // (Preferences asks it). A scenario about dictation installs its scripted
+    // recogniser after this one, which is the order the browser runs them in
+    // (`olai-plugin-dictation`'s `e2e/steps/dictation_steps.ts`).
+    await this.context.addInitScript(() => {
+      const scope = window as unknown as Record<string, unknown>;
+      delete scope["SpeechRecognition"];
+      delete scope["webkitSpeechRecognition"];
+    });
 
     this.page = await this.context.newPage();
     await slowThisPage(this);

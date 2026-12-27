@@ -69,7 +69,7 @@ import { useUndo } from "./undoing.ts"
  */
 
 import { printAddress, type Row } from "@olai/format"
-import { type Accessor, createEffect, createMemo, createSignal, onSettled, Show } from "solid-js"
+import { type Accessor, createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
 import { createFoldReading } from "../fold/reading.ts"
@@ -89,6 +89,8 @@ import { createSelection, type Selection, SelectionProvider } from "../select/se
 import { SelectionBar } from "../select/SelectionBar.tsx"
 import { createEditor, EditorProvider, type Zooming } from "./editing.tsx"
 import { useEditorMemory } from "./memory.ts"
+import { pageTyping } from "../faces.ts"
+import { LAYER } from "@olai/web/client/layer.ts"
 
 interface EditableProps {
   /** What is drawn — half of where `↑`/`↓` go, of where a row that has moved
@@ -169,6 +171,11 @@ function EditablePage(props: EditableProps) {
     },
   }
   const editor = createEditor(page, selection, moving, zooming, memory)
+  /** Whether a row of this page is open for typing, on a page that is shown —
+   *  the editor's answer, not focus's: a row between its write and its box
+   *  still is, and a row on a page behind another tab is not, so nothing is
+   *  typed into it unseen. */
+  const typing = createMemo(() => editor.draft() !== null && shown())
   const dragging = createDragging({ selection })
   const sweeping = createSweeping(selection, () => surface)
 
@@ -299,6 +306,25 @@ function EditablePage(props: EditableProps) {
                 held to that name by `../claims.test.ts`. */}
             <div ref={surface} class="grow" data-sweep="" onPointerDown={sweeping.begin}>
               {props.children}
+            </div>
+            {/* A PLUGIN'S WAY OF TYPING AT THE CARET (`outline.typing`:
+                dictation's microphone), once per page and owned by it rather
+                than by a row, because the row being typed in changes under it
+                — `Enter` moves the caret to a row that has no box yet. Drawn at
+                the bottom-right corner of the pane and kept in view however far
+                the page scrolls: a sticky box of no height after the page, so it
+                takes no room in the flow. */}
+            <div class={`pointer-events-none sticky bottom-0 ${LAYER.row} h-0`}>
+              <div class="pointer-events-auto absolute bottom-3 right-3">
+                <For each={pageTyping()}>{(one) => {
+                  const Tool = one.face
+                  return (
+                    <span class="contents" data-plugin={one.plugin}>
+                      <Tool insert={editor.typeAtCaret} held={typing} />
+                    </span>
+                  )
+                }}</For>
+              </div>
             </div>
             <Aiming aim={dragging.aim() ?? foreign()} />
             <SweepBand sweep={sweeping.band()} />

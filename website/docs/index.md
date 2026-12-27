@@ -131,6 +131,7 @@ The parts of the page you see and use.
 | [Capture](plugins/capture.md) | Quick capture: typing a row straight into the inbox, and the palette's prefix for it. |
 | [Trash](plugins/trash.md) | Browsing rows you threw away, restoring them, and emptying the Trash. |
 | [Alerts](plugins/alerts.md) | Desktop notifications: asking for permission, the sound, and the mark on the browser tab. |
+| [Dictation](plugins/dictation.md) | Talking instead of typing: the microphone in the chat box and in an outline row, and where your voice goes. |
 | [Preferences](plugins/preferences.md) | The Preferences panel: what it holds, and how far each choice reaches. |
 | [Theme: colours, typeface and text size](plugins/theme.md) | Colours, typeface and text size, stored per browser and set under **Appearance**. |
 | [The Plugins panel](plugins/plugin-inspector.md) | The Plugins panel: switching plugins on and off, why one failed to start, and trying again. |

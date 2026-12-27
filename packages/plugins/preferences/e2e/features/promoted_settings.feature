@@ -20,7 +20,7 @@ Feature: A plugin's own settings can be marked as this panel's preferences
   Scenario: A promoted leaf is drawn under its plugin's heading, after the fixed ones, and writes the shared file
     Given I open the app
     When I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Dictation, Git, Now"
     And the preference "plugin-git-commit" is drawn under the heading "Git"
     And the preference "plugin-git-push" is drawn under the heading "Git"
     And the preference "plugin-git-commit" shows "manual"
@@ -57,17 +57,17 @@ Feature: A plugin's own settings can be marked as this panel's preferences
     Given I open the app
     And I mark the page
     When I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Dictation, Git, Now"
     When I open another browser tab
     And I open the plugins panel
     And I switch the plugin "git" off
     And I use the original browser tab
     Then the preferences have no "Git" heading
-    And the preferences are headed "Appearance, Outlines, Notifications, Now"
+    And the preferences are headed "Appearance, Outlines, Notifications, Dictation, Now"
     When I use the other browser tab
     And I switch the plugin "git" on
     And I use the original browser tab
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Dictation, Git, Now"
     And the page has not reloaded
     And there should be no page errors
 
@@ -101,7 +101,7 @@ Feature: A plugin's own settings can be marked as this panel's preferences
   Scenario: Disabling the inspector withdraws the promoted rows and leaves the rest of the panel
     Given I open the app
     When I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Dictation"
     And the preferences have no "Git" heading
     When I pick the theme "basalt"
     Then the page is in the theme "basalt"
@@ -212,20 +212,20 @@ Feature: A plugin's own settings can be marked as this panel's preferences
     # scenario turns it on.)
     Given I open the app
     When I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Google, Now"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Dictation, Git, Google, Now"
     And the preferences run that holds "Git" carries one scope line
     And the preferences run that holds "Google" carries the scope line "Saved in Settings.olai, for everyone using this directory."
     When I open the plugins panel
     And I switch the plugin "google" off
     And I open the preferences
     Then the preferences have no "Google" heading
-    And the preferences are headed "Appearance, Outlines, Notifications, Git, Now"
+    And the preferences are headed "Appearance, Outlines, Notifications, Dictation, Git, Now"
     And the preferences run that holds "Git" carries the scope line "Saved in Settings.olai, for everyone using this directory."
     # ...AND BACK ON: the key was given back, so the second claim is free.
     When I open the plugins panel
     And I switch the plugin "google" on
     And I open the preferences
-    Then the preferences are headed "Appearance, Outlines, Notifications, Git, Google, Now"
+    Then the preferences are headed "Appearance, Outlines, Notifications, Dictation, Git, Google, Now"
     And the preferences run that holds "Git" carries one scope line
     And the preference "plugin-google-poll" is drawn under the heading "Google"
     And there should be no page errors

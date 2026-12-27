@@ -65,6 +65,14 @@ export interface AppCommand {
   readonly search: string
   /** What choosing the row or pressing the chord does. */
   readonly run: () => void | Promise<void>
+  /**
+   * A COMMAND ABOUT THE FIELD THE CARET IS IN — dictation's, which starts in
+   * the box or row holding the caret. The palette takes the caret while it is
+   * open, so such a row runs once the palette has closed and given the caret
+   * back to where it was. The chord runs it at once, since the caret never
+   * left. Absent runs the row while the palette is still open.
+   */
+  readonly atCaret?: boolean
   /** A key that runs it too, answered by `app.keys`' rule: a chord the app or
    *  an earlier plugin holds is not listened for. */
   readonly chord?: {
@@ -100,7 +108,7 @@ export const slotContracts = {
   "app.palette": slotContract<AppPalette>("app.palette","nothing",
     "A palette row `{ id, label, hint?, search, href }`, matched against what a person types and opening the address `href` when chosen."),
   "app.command": slotContract<AppCommand>("app.command","nothing",
-    "A command `{ id, label, hint?, search, run, chord? }`: a palette row that calls `run` with nothing when chosen, and, with `chord` (`{ key, shift?, whileEditing }`), a key that calls it too, under `app.keys`' rule."),
+    "A command `{ id, label, hint?, search, run, chord?, atCaret? }`: a palette row that calls `run` with nothing when chosen, and, with `chord` (`{ key, shift?, whileEditing }`), a key that calls it too, under `app.keys`' rule; with `atCaret`, the row calls `run` once the palette has closed and given the caret back."),
   "file.page": slotContract<FilePageFace>("file.page","plugin",
     "A component handed `{ file, revision }`, drawn as the whole page of a file of the kind this plugin's server half claimed with `FileKinds`; `revision` changes when the file does, and the face reads the file's text through its own server half."),
 } as const

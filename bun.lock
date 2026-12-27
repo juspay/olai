@@ -70,6 +70,7 @@
         "olai-plugin-claude": "workspace:*",
         "olai-plugin-codex": "workspace:*",
         "olai-plugin-csv": "workspace:*",
+        "olai-plugin-dictation": "workspace:*",
         "olai-plugin-files": "workspace:*",
         "olai-plugin-git": "workspace:*",
         "olai-plugin-google": "workspace:*",
@@ -440,6 +441,27 @@
       },
       "devDependencies": {
         "@olai/surface": "workspace:*",
+        "@olai/tests": "workspace:*",
+      },
+    },
+    "packages/plugins/dictation": {
+      "name": "olai-plugin-dictation",
+      "version": "0.1.0",
+      "dependencies": {
+        "@olai/plugin-api": "workspace:*",
+        "@olai/surface": "workspace:*",
+        "@olai/ui-primitives": "workspace:*",
+        "@olai/web": "workspace:*",
+        "@solidjs/web": "^2.0.6",
+        "effect": "4.1.5",
+        "olai-plugin-chat": "workspace:*",
+        "olai-plugin-navigation": "workspace:*",
+        "olai-plugin-outlines": "workspace:*",
+        "olai-plugin-preferences": "workspace:*",
+        "olai-plugin-ui-renderer": "workspace:*",
+        "solid-js": "^2.0.6",
+      },
+      "devDependencies": {
         "@olai/tests": "workspace:*",
       },
     },
@@ -2287,6 +2309,8 @@
     "olai-plugin-codex": ["olai-plugin-codex@workspace:packages/plugins/codex"],
 
     "olai-plugin-csv": ["olai-plugin-csv@workspace:packages/plugins/csv"],
+
+    "olai-plugin-dictation": ["olai-plugin-dictation@workspace:packages/plugins/dictation"],
 
     "olai-plugin-files": ["olai-plugin-files@workspace:packages/plugins/files"],
 

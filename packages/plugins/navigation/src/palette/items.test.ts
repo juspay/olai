@@ -265,6 +265,21 @@ test("an app.command is a palette row that runs the plugin's function, found by 
   expect(review.ran).toEqual(["review"])
 })
 
+test("an app.command about the caret becomes a row run after the palette hands the caret back; one without stays a run row", () => {
+  const dictate = command("dictate")
+  const review = command("review")
+  const rows = commandRows([
+    hung("speech", { ...dictate.face, atCaret: true }),
+    hung("reader", review.face),
+  ])
+  expect(rows.map((row) => [row.id, row.action.kind])).toEqual([["dictate", "at-caret"], ["review", "run"]])
+  const action = rows[0]!.action
+  if (action.kind !== "at-caret") throw new Error("not an at-caret row")
+  action.run()
+  expect(dictate.ran).toEqual(["dictate"])
+  expect(review.ran).toEqual([])
+})
+
 test("an app.command's chord is answered by the chord rule, and a chord the app holds is refused out loud", () => {
   const warned = console.warn
   const said: Array<string> = []

@@ -69,7 +69,7 @@ Feature: A promoted setting is not a control here
     And I switch the plugin "plugin-inspector" off
     And I use the original browser tab
     Then the preferences have no "Git" heading
-    And the preferences are headed "Appearance, Outlines, Notifications"
+    And the preferences are headed "Appearance, Outlines, Notifications, Dictation"
     And the page has not reloaded
     And there should be no page errors
 

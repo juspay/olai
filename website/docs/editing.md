@@ -93,6 +93,7 @@ In a title, four openers bring up a list under the line. `!` offers a day writte
 | `Cmd` + `,` (`Alt` + `,`) | Zoom out, to the parent's page or one zoom up |
 | `Cmd` + `O` | Show or hide finished items on this page |
 | `Cmd` + `\` | Show or hide the sidebar |
+| `Cmd` + `D` | Start or stop typing what you say into this row ([dictation](plugins/dictation.md)) |
 
 | On a blank row | What happens |
 | --- | --- |

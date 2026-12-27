@@ -66,6 +66,7 @@
     "olai-plugin-preferences": "workspace:*",
     "olai-plugin-theme": "workspace:*",
     "olai-plugin-plugin-inspector": "workspace:*",
+    "olai-plugin-dictation": "workspace:*",
     "olai-plugin-navigation": "workspace:*",
     "olai-plugin-outlines": "workspace:*",
     "olai-plugin-markdown": "workspace:*",

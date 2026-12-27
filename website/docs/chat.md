@@ -65,7 +65,7 @@ The top line says what the chat is about.[^where] The agent line says who you ar
 
 ## Type while the agent works
 
-Press **Send** any time.[^send][^grow] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) puts your words into the running turn.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
+Press **Send** any time.[^send][^grow][^talk] **Cancel** stops the turn: the agent's work on your last message.[^cancel] **Interrupt** (`Alt` + `Enter`) puts your words into the running turn.[^interrupt] Plans and command output appear as they arrive.[^plan] One word under your message says what became of it.[^status]
 
 <details>
 <summary>What the word under your message means</summary>
@@ -129,6 +129,8 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 [^send]: The box never locks, and **Send** says the same thing the whole time. While a turn runs, **Cancel** sits beside **Send**, and on an agent that takes interruptions, **Interrupt** sits between them. What you send goes to the conversation on screen when you press. A browser tab that has moved to another row cannot send, interrupt, cancel or retry here, and the refused text, with the files and rows attached to it, goes back to the conversation it came from.
 
 [^grow]: The box grows with the message, up to two fifths of the window you can see, then scrolls. Once sent, it is two lines again, or one on a phone.
+
+[^talk]: The microphone beside **+** types what you say ([dictation](plugins/dictation.md)).
 
 [^cancel]: Pressing **Cancel** stops the turn. A message waiting behind it is the agent's to keep or drop. Claude Code drops it, which marks it *Cancelled before it ran*. A message waiting for a turn olai started is still sent.
 

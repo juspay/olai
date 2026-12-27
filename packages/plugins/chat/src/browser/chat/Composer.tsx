@@ -165,6 +165,7 @@ import type { Holding } from "./holding.ts"
 import { offers } from "./naming.ts"
 import { createMessageDraft, draftKeyOf } from "./message-draft.ts"
 import type { Chat } from "./state.ts"
+import { faces } from "../faces.ts"
 
 /** Every control on the toolbar, the same height and the same corners. Written
  *  once because "these line up" is the property, and a class list copied per
@@ -757,6 +758,8 @@ export function Composer(props: {
   const releaseInsert = props.onInsert?.(insertCarried)
   onCleanup(() => releaseInsert?.())
 
+  const typing = () => faces().hung("conversation.typing")
+
   /**
    * The `×` on a chip: this message is not about that node.
    *
@@ -846,7 +849,27 @@ export function Composer(props: {
    *  one of several retained folds can offer a completion at once, and only
    *  the one somebody is typing in takes keys. */
   const shown = useShown()
-  const [focused, setFocused] = createSignal(false)
+  /**
+   * WHERE THE CARET IS, as this box sees it — one reading, kept by one pair of
+   * listeners (below), and read two ways.
+   *
+   *   - `here`: the box has the focus. The completion's keys are answered only
+   *     then (`focused`).
+   *   - `kept`: the box let go of the focus and nothing on the page has taken
+   *     it since. The window went to the background, empty space was clicked,
+   *     or a modal dialog over the page took the keyboard (the palette, which
+   *     gives it back when it closes). The caret is still the box's.
+   *   - `away`: another element on the page took the focus, or a page drawn
+   *     inside this one did (an embedded frame).
+   *
+   * WHETHER THE BOX HOLDS THE CARET (`held`), for a plugin typing into it from
+   * beside the attach button (`conversation.typing`), is `here` or `kept` on a
+   * page that is shown: a box behind another tab holds nothing, so nothing is
+   * typed into it unseen.
+   */
+  const [caretAt, setCaretAt] = createSignal<"here" | "kept" | "away">("away")
+  const focused = () => caretAt() === "here"
+  const held = () => caretAt() !== "away" && shown()
   const topmost = topmostWhileOpen(() => shown() && focused() && open())
 
   /** The key is the list's, and nothing else on the page gets to see it: the
@@ -930,15 +953,34 @@ export function Composer(props: {
   onSettled(() => {
     const box = input
     if (box === undefined) return
-    const gained = () => setFocused(true)
-    const lost = () => setFocused(false)
-    setFocused(document.activeElement === box)
-    box.addEventListener("focus", gained)
-    box.addEventListener("blur", lost)
+    // FOCUS ARRIVING: at the box, inside a modal dialog over the page (which
+    // leaves the caret where it was), or anywhere else on the page.
+    const took = (event: FocusEvent) => {
+      if (event.target === box) setCaretAt("here")
+      else if (!(event.target instanceof Element && event.target.closest("dialog")?.matches(":modal") === true)) setCaretAt("away")
+    }
+    // ...and LEAVING the box, which says nothing yet about where it went.
+    const left = (event: FocusEvent) => {
+      if (event.target === box) setCaretAt("kept")
+    }
+    // ...and THIS DOCUMENT LETTING GO OF THE KEYBOARD: to another window, which
+    // leaves the caret where it was, or into a page drawn inside this one (an
+    // HTML file's frame beside the chat), which no `focusin` here reports — the
+    // frame's own document has the focus now, and the frame element is this
+    // document's active element. That is another element taking the caret.
+    const gone = () => {
+      const at = document.activeElement
+      if (at instanceof HTMLIFrameElement || at instanceof HTMLObjectElement || at instanceof HTMLEmbedElement) setCaretAt("away")
+    }
+    setCaretAt(document.activeElement === box ? "here" : "away")
+    document.addEventListener("focusin", took, true)
+    document.addEventListener("focusout", left, true)
+    window.addEventListener("blur", gone)
     document.addEventListener("keydown", onListKey, true)
     return () => {
-      box.removeEventListener("focus", gained)
-      box.removeEventListener("blur", lost)
+      document.removeEventListener("focusin", took, true)
+      document.removeEventListener("focusout", left, true)
+      window.removeEventListener("blur", gone)
       document.removeEventListener("keydown", onListKey, true)
     }
   })
@@ -1354,6 +1396,18 @@ export function Composer(props: {
         }>
           <PlusMenu doors={doors()} />
         </Show>
+        {/* A PLUGIN'S WAY OF TYPING AT THE CARET, beside the doors that put
+            something into the message (`conversation.typing`: dictation's
+            microphone). Handed the box as a field and nothing else — what it
+            types reaches the box the way taking a completion does. */}
+        <For each={typing()}>{(one) => {
+          const Tool = one.face
+          return (
+            <span class="contents" data-plugin={one.plugin}>
+              <Tool insert={insertCarried} held={held} hold={() => input?.focus()} />
+            </span>
+          )
+        }}</For>
         <span class="flex-1" />
         <Show when={working()}>
           <button
