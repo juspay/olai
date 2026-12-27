@@ -27,7 +27,8 @@ export const nativeActivity = async (
    * again: as the one `terminal_output` chunk when nothing streamed
    * (`recovered unstreamed`), else as a text `content` block, because appending
    * the whole text to a terminal would repeat what streamed (`recovered
-   * partly`). 2.16.0 sent only `terminal_exit`.
+   * partly`). Only the second is new: 2.16.0 already sent the one chunk when
+   * nothing streamed, and sent only `terminal_exit` when part had.
    */
   if (argument.startsWith("recovered")) {
     const id = "recovered-call"
