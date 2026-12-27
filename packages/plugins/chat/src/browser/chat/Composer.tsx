@@ -165,6 +165,7 @@ import type { Holding } from "./holding.ts"
 import { offers } from "./naming.ts"
 import { createMessageDraft, draftKeyOf } from "./message-draft.ts"
 import type { Chat } from "./state.ts"
+import { faces } from "../faces.ts"
 
 /** Every control on the toolbar, the same height and the same corners. Written
  *  once because "these line up" is the property, and a class list copied per
@@ -756,6 +757,32 @@ export function Composer(props: {
   const insertCarried = (text: Insertion) => rewrite(insertAt(draft(), caret(), text))
   const releaseInsert = props.onInsert?.(insertCarried)
   onCleanup(() => releaseInsert?.())
+
+  /**
+   * WHETHER THIS BOX HOLDS THE DOCUMENT'S CARET, for a plugin typing into it
+   * from beside the attach button (`conversation.typing`). Focus moving to
+   * anything else lets go of it — another element, or the page itself when
+   * empty space is clicked. The window going to the background does not: the
+   * box loses focus then too, but the document has lost it with the box, and
+   * the caret is still here when the window comes back.
+   */
+  const [held, setHeld] = createSignal(false)
+  onSettled(() => {
+    const box = input
+    if (box === undefined) return
+    const took = () => setHeld(true)
+    const left = (event: FocusEvent) => {
+      if (event.relatedTarget !== null || document.hasFocus()) setHeld(false)
+    }
+    setHeld(document.activeElement === box)
+    box.addEventListener("focus", took)
+    box.addEventListener("blur", left)
+    return () => {
+      box.removeEventListener("focus", took)
+      box.removeEventListener("blur", left)
+    }
+  })
+  const typing = () => faces().hung("conversation.typing")
 
   /**
    * The `×` on a chip: this message is not about that node.
@@ -1354,6 +1381,18 @@ export function Composer(props: {
         }>
           <PlusMenu doors={doors()} />
         </Show>
+        {/* A PLUGIN'S WAY OF TYPING AT THE CARET, beside the doors that put
+            something into the message (`conversation.typing`: dictation's
+            microphone). Handed the box as a field and nothing else — what it
+            types reaches the box the way taking a completion does. */}
+        <For each={typing()}>{(one) => {
+          const Tool = one.face
+          return (
+            <span class="contents" data-plugin={one.plugin}>
+              <Tool insert={insertCarried} held={held} hold={() => input?.focus()} />
+            </span>
+          )
+        }}</For>
         <span class="flex-1" />
         <Show when={working()}>
           <button

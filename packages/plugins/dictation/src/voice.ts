@@ -7,7 +7,7 @@
  * acquired just before it, so the root's cleanup detaches the handlers before
  * the instance is aborted.
  */
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, getOwner, onCleanup, runWithOwner, untrack } from "solid-js"
 import type { Preference } from "@olai/web/client/preference.ts"
 import type { Target, Voice } from "./contract.ts"
 import { joined } from "./phrase.ts"
@@ -52,7 +52,7 @@ export const createVoice = (made: {
     stepping = true
     try {
       for (let next = queued.shift(); next !== undefined; next = queued.shift()) {
-        const answer = step(session, next, { servers: servers.value(), language })
+        const answer = step(session, next, { servers: untrack(servers.value), language })
         session = answer.session
         setPhase(() => session.phase)
         for (const effect of answer.effects) run(effect)
@@ -139,22 +139,7 @@ export const createVoice = (made: {
     })
   }
 
-  // THE FIELD LETTING GO OF THE CARET ends its session — the composer's box
-  // losing focus to something else, the outline's page closing its last row.
-  const watched = createMemo(() => {
-    const current = phase()
-    return current.kind === "idle" ? undefined : current.target
-  })
-  createEffect(
-    () => {
-      const target = watched()
-      return target === undefined ? undefined : { target, held: target.held() }
-    },
-    (seen) => {
-      if (seen !== undefined && !seen.held) dispatch({ kind: "lost", target: seen.target })
-    },
-  )
-
+  const owner = getOwner()
   const offered = createMemo(() => seam !== undefined && !finger())
   const heldTarget = (): Target | undefined => {
     const own = session.phase.kind === "idle" ? undefined : session.phase.target
@@ -168,7 +153,18 @@ export const createVoice = (made: {
     phase,
     join: (target) => {
       targets.add(target)
+      // THE FIELD LETTING GO OF THE CARET ends its session — the chat box
+      // losing focus to something else, an outline page closing its last row.
+      // Watched for as long as the field is joined, under this activation's
+      // root, and answered only if the session is that field's.
+      const stop = runWithOwner(owner, () => createRoot((dispose) => {
+        createEffect(() => target.held(), (held) => {
+          if (!held) dispatch({ kind: "lost", target })
+        })
+        return dispose
+      }))
       return () => {
+        stop()
         targets.delete(target)
         dispatch({ kind: "left", target })
       }
@@ -181,7 +177,7 @@ export const createVoice = (made: {
     download: (target) => dispatch({ kind: "download", target }),
     allow: (target) => dispatch({ kind: "allow", target }),
     where: createMemo(() => whereOf({ recogniser: seam !== undefined, finger: finger(), availability: availability(), servers: servers.value() })),
-    survey: () => ask(() => {}),
+    survey: () => { if (offered()) ask(() => {}) },
     servers: servers.value,
     setServers: (allowed) => servers.set(allowed),
   }
