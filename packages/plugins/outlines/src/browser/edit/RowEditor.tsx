@@ -601,15 +601,16 @@ const takeCaret = (
       document.removeEventListener("selectionchange", selectionChanged)
     }
   })
-  /** Put the caret where this box OPENS, once: the range a rebuild of the
+  /** Where this box OPENS its caret, decided once: the range a rebuild of the
    *  same draft handed over, else the place the draft names, else the end.
-   *  Whichever asks first does it — the caret being taken, or text typed into
-   *  the box before that — and every later ask finds the caret where it is. */
-  const open = (field: HTMLInputElement | HTMLTextAreaElement): void => {
-    if (!opening) return
+   *  Whichever asks first gets it — the caret being taken, or text typed into
+   *  the box before that — and applies it; every later ask is `undefined`,
+   *  and the caret stays where it is. */
+  const opened = (field: HTMLInputElement | HTMLTextAreaElement) => {
+    if (!opening) return undefined
     opening = false
     const at = said.at?.() ?? field.value.length
-    field.setSelectionRange(retained?.start ?? at, retained?.end ?? at, retained?.direction)
+    return { start: retained?.start ?? at, end: retained?.end ?? at, direction: retained?.direction }
   }
   const takeCaret = () => {
     if (!shown()) return
@@ -618,25 +619,26 @@ const takeCaret = (
       if (slot?.field !== "new" || slot.row !== pending) return
     } else if (!armed()) return
     const field = element()
-    open(field)
-    const start = field.selectionStart ?? field.value.length
-    const end = field.selectionEnd ?? field.value.length
-    const direction = field.selectionDirection ?? "none"
+    const range = opened(field) ?? { start: field.selectionStart ?? field.value.length,
+      end: field.selectionEnd ?? field.value.length, direction: field.selectionDirection ?? "none" }
+    // FOCUS FIRST, then the selection: the box's record of its range is kept
+    // from DOM events it counts only while it is the active element.
     field.focus()
-    field.setSelectionRange(start, end, direction)
+    field.setSelectionRange(range.start, range.end, range.direction)
     said.then?.()
   }
   onCleanup(editor.onCaret(takeCaret))
   // TEXT TYPED AT THE CARET BY SOMETHING THAT IS NOT A KEY reaches this box
   // through the editor, for as long as the box is drawn. A box written to
-  // before it has taken the caret opens it first (`open`), so the words follow
+  // before it has taken the caret opens it first (`opened`), so the words follow
   // that place rather than land before it — and the caret it then takes is
   // the one after them.
   const type = said.type
   if (type !== undefined && slot !== undefined) {
     onSettled(() => editor.onTyping(slot, (text) => {
       const field = element()
-      open(field)
+      const range = opened(field)
+      if (range !== undefined) field.setSelectionRange(range.start, range.end, range.direction)
       const start = field.selectionStart ?? field.value.length
       const end = field.selectionEnd ?? start
       const insert = typeof text === "string" ? text : text(field.value.slice(0, start))
