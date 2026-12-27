@@ -54,7 +54,7 @@ Feature: Antigravity CLI as a chat agent
     # The same spelling for a server that is not olai's: a person is asked.
     And I ask the agent "foreign"
     Then the chat shows a question
-    When I choose "Refuse"
+    When I choose "Deny"
     And I answer the question
     Then the chat eventually shows "the other server's call was refused"
 
@@ -68,7 +68,7 @@ Feature: Antigravity CLI as a chat agent
     And I ask the agent "shadow order"
     Then the chat shows a question
     And node "order" is not done
-    When I choose "Refuse"
+    When I choose "Deny"
     And I answer the question
     Then the chat eventually shows "not allowed to mark order done"
     And node "order" is not done

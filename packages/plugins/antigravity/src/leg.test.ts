@@ -1,19 +1,23 @@
 /**
- * THE RULE THAT MUST NOT LOOSEN, over invented frames in the sampled shape.
+ * THE RULE THAT MUST NOT LOOSEN, over invented frames in the recorded shapes.
  *
- * `agy` names an MCP tool `mcp_<server>_<tool>` in a `name` field beside the
- * title (read against `agy` 1.5.19, `./leg.ts`), and its permission request
- * carries that same name and nothing else about the server. olai hands its own
- * tools under jointless names, so the name has ONE reading: the rule answers a
- * name with exactly one `_` after `mcp_` whose server olai handed, and leaves
- * every other name to the person.
+ * ON DEMAND (`agy` 1.6.4, recorded): every MCP tool is called through the
+ * builtin `call_mcp_tool`, whose `rawInput` names `ServerName` and `ToolName`
+ * apart; the rule answers a call whose server olai handed, and leaves every
+ * other call — and every frame that does not say both — to the person.
+ *
+ * UP FRONT (last recorded on `agy` 1.5.19, still documented by Google): the
+ * tool is named `mcp_<server>_<tool>` and nothing else says the server. olai
+ * hands its own tools under jointless names, so the name has ONE reading: the
+ * rule answers a name with exactly one `_` after `mcp_` whose server olai
+ * handed, and leaves every other name to the person.
  */
 
 import { describe, expect, test } from "bun:test"
 import type { PermissionOption } from "@agentclientprotocol/sdk"
 
-import { ANTIGRAVITY, allowedWithoutAsking, mcpCall, reading, toolNameIn } from "./leg.ts"
-import { announced, OPTIONS, toolName } from "./testlib.ts"
+import { ANTIGRAVITY, allowedWithoutAsking, calledOnDemand, mcpCall, reading, toolNameIn } from "./leg.ts"
+import { ESCALATED, LOOKUP_DIR, lookup, onDemand, OPTIONS, upFront, upFrontName } from "./testlib.ts"
 
 /** What a conversation hands when the kolu and browsing plugins are on. */
 const GIVEN = ["olai", "kolu", "browser"]
@@ -29,12 +33,26 @@ const REFUSAL_FIRST: ReadonlyArray<PermissionOption> = [
   { optionId: "a1", name: "Permit", kind: "allow_once" },
 ]
 
+/** The `{ title, rawInput, _meta }` kolu hands `allowedWithoutAsking` out of a
+ *  permission request's `toolCall`. The request's own `_meta` sits beside the
+ *  `toolCall`, not in it; staging it here too says it is never what decides. */
+const asking = (frame: { title: string; rawInput: unknown }) => ({
+  title: frame.title,
+  rawInput: frame.rawInput,
+  _meta: ESCALATED,
+})
+
+/** The session's directory, for a lookup's relative title. */
+const CWD = "/home/someone/house"
+
 describe("which tool a call is", () => {
   test("the name is read off the frame's `name` field", () => {
-    expect(toolNameIn({}, announced("olai", "outlinesRead", { id: "n1" }))).toBe("mcp_olai_outlinesRead")
+    expect(toolNameIn({}, onDemand("olai", "outlinesDone", { id: "n1" }))).toBe("call_mcp_tool")
+    expect(toolNameIn({}, upFront("olai", "outlinesRead", { id: "n1" }))).toBe("mcp_olai_outlinesRead")
   })
 
   test("a frame with only a title is a call nobody named", () => {
+    expect(toolNameIn({}, { title: "MCP Tool outlinesDone" })).toBeNull()
     expect(toolNameIn({}, { title: "Run mcp_olai_outlinesRead" })).toBeNull()
     expect(toolNameIn({}, { name: "" })).toBeNull()
     expect(toolNameIn({}, undefined)).toBeNull()
@@ -42,6 +60,38 @@ describe("which tool a call is", () => {
 
   test("a call id names nothing", () => {
     expect(ANTIGRAVITY.toolNameOf("call_0001")).toBeNull()
+  })
+})
+
+describe("what an on-demand call names", () => {
+  test("server and tool are read apart, off `rawInput`", () => {
+    const frame = onDemand("olai", "outlinesDone", { id: "n1" })
+    expect(calledOnDemand(frame.name, frame.rawInput)).toEqual({ server: "olai", tool: "outlinesDone" })
+  })
+
+  test("a frame not named `call_mcp_tool` is read as nothing, whatever its input says", () => {
+    const { rawInput } = onDemand("olai", "outlinesDone", {})
+    for (const name of ["mcp_olai_outlinesDone", "read_file", "call_mcp_tools", "Call_mcp_tool", "", null, undefined]) {
+      expect(calledOnDemand(name, rawInput)).toBeNull()
+    }
+  })
+
+  test("a missing, empty or non-string server or tool, or an input that is not an object, is read as nothing", () => {
+    for (const rawInput of [
+      onDemand(undefined, "outlinesDone", {}).rawInput,
+      { Arguments: {}, ServerName: "olai" },
+      { Arguments: {}, ServerName: "", ToolName: "outlinesDone" },
+      { Arguments: {}, ServerName: "olai", ToolName: "" },
+      { Arguments: {}, ServerName: 7, ToolName: "outlinesDone" },
+      { Arguments: {}, ServerName: "olai", ToolName: ["outlinesDone"] },
+      { Arguments: {}, ServerName: { name: "olai" }, ToolName: "outlinesDone" },
+      ["olai", "outlinesDone"],
+      "olai outlinesDone",
+      null,
+      undefined,
+    ]) {
+      expect(calledOnDemand("call_mcp_tool", rawInput)).toBeNull()
+    }
   })
 })
 
@@ -67,8 +117,35 @@ describe("the one reading of a name", () => {
 })
 
 describe("which of olai's tools a row is (display)", () => {
+  test("olai's tool called on demand, read back to its catalogue name", () => {
+    expect(mcpCall(onDemand("olai", "outlinesDone", { id: "n1" }), GIVEN)).toEqual([
+      { server: "olai", tool: "outlines_done" },
+    ])
+  })
+
+  test("every handed server's tool called on demand is recognised, not only olai's", () => {
+    expect(mcpCall(onDemand("kolu", "agentSay", {}), GIVEN)).toEqual([{ server: "kolu", tool: "agent_say" }])
+    expect(mcpCall(onDemand("browser", "open", {}), GIVEN)).toEqual([{ server: "browser", tool: "open" }])
+  })
+
+  test("an on-demand call of a server olai did not hand, or that states no server, is not ours", () => {
+    expect(mcpCall(onDemand("elsewhere", "outlinesDone", {}), GIVEN)).toEqual([])
+    expect(mcpCall(onDemand(undefined, "outlinesDone", {}), GIVEN)).toEqual([])
+    expect(mcpCall({ name: "call_mcp_tool", rawInput: "olai" }, GIVEN)).toEqual([])
+  })
+
+  test("a title spelling one of ours over a foreign `ServerName` is not ours", () => {
+    const frame = { ...onDemand("elsewhere", "outlinesDone", {}), title: `MCP Tool ${upFrontName("olai", "outlinesDone")}` }
+    expect(mcpCall(frame, GIVEN)).toEqual([])
+  })
+
+  test("a lookup of a tool's description is a file read, not ours", () => {
+    expect(mcpCall(lookup(`${LOOKUP_DIR}/olai/outlinesDone.json`, CWD), GIVEN)).toEqual([])
+    expect(mcpCall(lookup(`${LOOKUP_DIR}/olai/instructions.md`, CWD), GIVEN)).toEqual([])
+  })
+
   test("a handed server's tool under its jointless name, read back for the catalogue", () => {
-    expect(mcpCall(announced("olai", "markdownRead", {}), GIVEN)).toEqual([
+    expect(mcpCall(upFront("olai", "markdownRead", {}), GIVEN)).toEqual([
       { server: "olai", tool: "markdown_read" },
     ])
   })
@@ -82,20 +159,85 @@ describe("which of olai's tools a row is (display)", () => {
   })
 
   test("a server olai did not hand is not ours", () => {
-    expect(mcpCall(announced("elsewhere", "outlinesDone", {}), GIVEN)).toEqual([])
+    expect(mcpCall(upFront("elsewhere", "outlinesDone", {}), GIVEN)).toEqual([])
   })
 
   test("the title is never read, even when it spells one of ours", () => {
-    expect(mcpCall({ title: toolName("olai", "outlinesDone") }, GIVEN)).toEqual([])
+    expect(mcpCall({ title: upFrontName("olai", "outlinesDone") }, GIVEN)).toEqual([])
   })
 })
 
-describe("which permissions are answered without asking", () => {
+describe("which on-demand calls are answered without asking", () => {
+  const allow = (frame: { name: string; title: string; rawInput: unknown }, options: ReadonlyArray<PermissionOption> = ALLOW_ALL) =>
+    allowedWithoutAsking(toolNameIn({}, frame), GIVEN, options, asking(frame))
+
+  test("olai's own tool, by the allow option's id wherever it sits in the list", () => {
+    const frame = onDemand("olai", "outlinesDone", { id: "n1" })
+    expect(allow(frame)).toBe("a1")
+    expect(allow(frame, REFUSAL_FIRST)).toBe("a1")
+    expect(allow(frame, OPTIONS)).toBe("allow")
+  })
+
+  test("every handed server is answered, not only olai", () => {
+    expect(allow(onDemand("kolu", "agentSay", {}))).toBe("a1")
+    expect(allow(onDemand("browser", "open", {}))).toBe("a1")
+  })
+
+  test("a server olai did not hand is the person's", () => {
+    expect(allow(onDemand("elsewhere", "outlinesDone", {}))).toBeNull()
+    expect(allow(onDemand("olai_outlines", "done", {}))).toBeNull()
+    expect(allow(onDemand("Olai", "outlinesDone", {}))).toBeNull()
+  })
+
+  test("a call that states no server or tool, or whose input is no object, is the person's", () => {
+    for (const rawInput of [
+      onDemand(undefined, "outlinesDone", {}).rawInput,
+      { Arguments: {}, ServerName: "olai" },
+      { Arguments: {}, ServerName: "", ToolName: "outlinesDone" },
+      { Arguments: {}, ServerName: "olai", ToolName: "" },
+      { Arguments: {}, ServerName: 1, ToolName: "outlinesDone" },
+      { Arguments: {}, ServerName: "olai", ToolName: null },
+      ["olai", "outlinesDone"],
+      "olai",
+      null,
+    ]) {
+      expect(allowedWithoutAsking("call_mcp_tool", GIVEN, ALLOW_ALL, { title: "MCP Tool outlinesDone", rawInput })).toBeNull()
+    }
+  })
+
+  test("a request handed without its tool call is the person's", () => {
+    expect(allowedWithoutAsking("call_mcp_tool", GIVEN, ALLOW_ALL)).toBeNull()
+  })
+
+  test("only a refusal offered is the person's", () => {
+    const refuseOnly: ReadonlyArray<PermissionOption> = [{ optionId: "deny", name: "Deny", kind: "reject_once" }]
+    expect(allow(onDemand("olai", "outlinesDone", {}), refuseOnly)).toBeNull()
+  })
+
+  test("a title spelling one of ours over a foreign `ServerName` is the person's", () => {
+    const frame = { ...onDemand("elsewhere", "outlinesDone", {}), title: `MCP Tool ${upFrontName("olai", "outlinesDone")}` }
+    expect(allow(frame)).toBeNull()
+  })
+
+  test("an on-demand input under any other name is the person's", () => {
+    const { rawInput } = onDemand("olai", "outlinesDone", {})
+    for (const name of ["execute", "read_file", "run_command", "mcp_olai", null]) {
+      expect(allowedWithoutAsking(name, GIVEN, ALLOW_ALL, { title: "MCP Tool outlinesDone", rawInput })).toBeNull()
+    }
+  })
+
+  test("a lookup of a tool's description is the person's, if it ever asks", () => {
+    const frame = lookup(`${LOOKUP_DIR}/olai/outlinesDone.json`, CWD)
+    expect(allowedWithoutAsking(toolNameIn({}, frame), GIVEN, ALLOW_ALL, asking(frame))).toBeNull()
+  })
+})
+
+describe("which up-front calls are answered without asking", () => {
   test("olai's own tools under jointless names, by the allow option's id whatever its position", () => {
     for (const name of ["mcp_olai_markdownRead", "mcp_olai_vault-pluginsGuide", "mcp_olai_outlinesDone"]) {
       expect(allowedWithoutAsking(name, GIVEN, ALLOW_ALL)).toBe("a1")
       expect(allowedWithoutAsking(name, GIVEN, REFUSAL_FIRST)).toBe("a1")
-      expect(allowedWithoutAsking(name, GIVEN, OPTIONS)).toBe("fake-permit")
+      expect(allowedWithoutAsking(name, GIVEN, OPTIONS)).toBe("allow")
     }
   })
 

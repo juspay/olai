@@ -9,7 +9,7 @@
  *   - an MCP tool call is announced with its programmatic name in a `name`
  *     field, spelled `mcp_<server>_<tool>`, beside a display `title`; its
  *     arguments are under both `rawInput` and `args`; its kind is `other`
- *     (`olai-plugin-antigravity/testlib`'s `announced`);
+ *     (`olai-plugin-antigravity/testlib`'s `upFront`);
  *   - before calling a tool of an MCP server it sends
  *     `session/request_permission` whose `toolCall` carries the same frame,
  *     with an allow option first and a reject option second. olai answers its
@@ -60,7 +60,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { announced, completed, LOGIN_MARKER, OPTIONS, REFUSE_MODE_MARKER, type CallToolResult } from "olai-plugin-antigravity/testlib";
+import { upFront, completed, LOGIN_MARKER, OPTIONS, REFUSE_MODE_MARKER, type CallToolResult } from "olai-plugin-antigravity/testlib";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
@@ -200,7 +200,7 @@ const toolCall = async (
   ours = true,
 ): Promise<Record<string, unknown> | null> => {
   const toolCallId = `call_fake_${++nextCall}`;
-  const frame = announced(server, tool, toolArgs);
+  const frame = upFront(server, tool, toolArgs);
   notify("session/update", { sessionId, update: { sessionUpdate: "tool_call", toolCallId, ...frame, status: "in_progress" } });
   notify("session/update", { sessionId, update: { sessionUpdate: "tool_call_update", toolCallId, ...frame, status: "pending" } });
   const answer = await request("session/request_permission", {
