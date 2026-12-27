@@ -31,11 +31,13 @@
  *
  * ## WHAT IT IS HANDED: olai's tools under names with no underscore
  *
- * `agy` names an MCP tool `mcp_<server>_<tool>`, and a tool half holding `_`
- * leaves the server's name unreadable. So this engine is handed the jointless
- * address (`ToolServer.jointless`), where `markdown_read` is `markdownRead`, and
- * {@link ./leg.ts}'s rule approves only a name with one underscore after
- * `mcp_` that names a server olai handed.
+ * `agy` names a tool it loads up front `mcp_<server>_<tool>`, and a tool half
+ * holding `_` leaves the server's name unreadable. So this engine is handed the
+ * jointless address (`ToolServer.jointless`), where `markdown_read` is
+ * `markdownRead`, and {@link ./leg.ts}'s rule approves only a name with one
+ * underscore after `mcp_` that names a server olai handed. A tool loaded on
+ * demand, `agy` 1.6.4's default, is called by that same jointless name, with
+ * its server named apart.
  */
 
 import { type Adapter, type NotHere } from "@kolu/acp/engine"

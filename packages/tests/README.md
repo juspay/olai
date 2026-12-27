@@ -972,24 +972,24 @@ to start under any command line but
 `acp --process-per-session`, so every turn it answers is also the proof that
 olai started it that way, and started as `acp --login` it writes
 `.agy-login-ran` in its directory, which is how a sign-in scenario says
-nothing was started. The shapes it is faithful to were read against `agy`
-1.5.19 in one sampled turn: a tool's name is a `name` field spelled
-`mcp_<server>_<tool>` beside a display `title`, a permission is asked before
-every MCP call with an allow option first and nothing naming the server apart
-from the tool (so olai answers none of them, and a scenario presses the
-card), the completion carries the tool's
-text rather than its structured answer, and the model is a `configOptions`
-select of category `model`. Every value in it is invented. That is the shape of
-a tool `agy` loads up front; `agy` 1.6.4 loads olai's tools on demand through
-`call_mcp_tool`, whose frames nobody has recorded, so the stand-in does not
-speak it. `session/set_mode`,
+nothing was started. The shapes it speaks for a tool call were recorded from
+`agy` 1.6.4 in one turn: before a tool's first use, two `read_file` lookups of
+`agy`'s own copy of the tool's description; then the builtin `call_mcp_tool`
+naming `ServerName` and `ToolName` apart, a `pending` update and a permission
+request (**Allow** first, **Deny** second) carrying `agy`'s auto-review
+`_meta`, and a completion whose `rawOutput` is the tool's text, which for an
+olai tool is its JSON answer. The model is a `configOptions` select of
+category `model`. It keeps 1.5.19's up-front call too, a `name` spelled
+`mcp_<server>_<tool>`. Every value in it is invented. A refused question,
 `session/load`, `session/cancel` and a mid-turn prompt are the ACP
-specification's plain shape, because the sample did not cover them. Every
-session opens in an ordinary mode, so a session found in `auto` is one olai
-moved; with `REFUSE_MODE_MARKER` (`testlib`) in its directory it refuses
+specification's plain shape, because nothing recorded them. Every session
+opens in an ordinary mode, so a session found in `auto` is one olai moved;
+with `REFUSE_MODE_MARKER` (`testlib`) in its directory it refuses
 `session/set_mode`, which is a host without that mode. Behaviour is keyed on
-the prompt text: `hello`, `done <node>` (asks, then marks the node once
-allowed), `foreign` (a tool of a server olai did not hand) and `settings`.
+the prompt text: `hello`, `done <node>` (on demand: olai answers the
+question and the node is marked), `foreign` (on demand, a server olai did not
+hand), `nameless` (on demand, no server stated), `eager done <node>` and
+`eager shadow <node>` (up front) and `settings`.
 
 ## The fake kolu
 
