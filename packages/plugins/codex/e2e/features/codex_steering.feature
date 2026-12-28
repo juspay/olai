@@ -46,10 +46,31 @@ Feature: Messages sent while Codex works steer its current turn
     Then node "order" is done
     And the agent is idle
 
+  Scenario: A failed steer keeps the words on their row, and the running turn goes on
+    When I ask the agent "fail steering"
+    Then the agent is idle
+    When I ask the agent "hold"
+    Then the agent is working
+    # `failed` is neither taken nor "no turn", and codex-acp keeps no queue: a
+    # plain prompt now would land while the turn still runs. So the words stay
+    # on their row, not sent, and the turn goes on.
+    When I ask the agent "done order"
+    Then the chat shows my message "done order" as "refused"
+    And the chat eventually shows "so they were not sent"
+    And node "order" is not done
+    And the chat has not said the turn was cancelled
+    And the agent is working
+    When the agent is released
+    Then the agent is idle
+    When I send the undelivered message again
+    Then node "order" is done
+
   Scenario: A steer arriving after completion starts a tracked normal turn
     When I ask the agent "slow steering"
     Then the agent is idle
-    When I ask the agent "slow"
+    # A turn that ends when it is released, so the steer, answered two seconds
+    # late, finds no turn: `promptRequired`, and the words are sent as a prompt.
+    When I ask the agent "hold"
     Then the agent is working
     When I ask the agent "done order"
     And the agent is released
