@@ -11,6 +11,10 @@ export const TESTID = {
   outlineTree: "outline-tree",
   node: "node",
   nodeTitle: "node-title",
+  /** A link preview's trail, heading and child lines (`./browser/LinkPreview.tsx`). */
+  previewTrail: "preview-trail",
+  previewHeading: "preview-heading",
+  previewChild: "preview-child",
   landingSaid: "landing-said",
   date: "date",
   datePicker: "date-picker",

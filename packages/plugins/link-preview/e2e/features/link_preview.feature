@@ -15,6 +15,19 @@ Feature: Live read-only internal link previews
     And the link preview is read-only and fits the viewport
     And there should be no page errors
 
+  # A TITLE IS A ROW'S NAME: in a card the trail and each child are names of
+  # other rows, one line cut short, and the heading — the row the card is
+  # about — folds at three lines with no door, because the card itself opens
+  # the page.
+  Scenario: Long names in a card: the trail and each child on one line, the heading on three
+    When the preview target and its kin have long titles on disk
+    And I hover the preview link "target"
+    Then the link preview contains "Preview target #sample"
+    And the link preview's trail is one line, cut short
+    And the link preview's heading is three lines, cut short
+    And each child line in the link preview is one line, cut short
+    And there should be no page errors
+
   Scenario: Moving into the card keeps it open, leaving closes it
     When I hover the preview link "target"
     Then the link preview contains "Preview target"
