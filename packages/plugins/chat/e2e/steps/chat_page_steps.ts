@@ -10,7 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
-import { linesDrawn } from "@olai/tests/harness/lines.ts";
+import { expectCutAt } from "@olai/tests/harness/lines.ts";
 import { opaque } from "@olai/tests/harness/paint.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
@@ -95,13 +95,7 @@ const heads = async (world: OlaiWorld, item: string, kind: string, name: string,
 Then("the chat's name is one line, cut short", async function (this: OlaiWorld) {
   const name = page(this).locator(CHAT_PAGE_TITLE).first();
   await name.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-  await this.waitUntil(async () => {
-    const drawn = await linesDrawn(name);
-    return drawn.lines === 1 && drawn.cut;
-  }, "the chat's name to be one line, cut short").catch(async () => {
-    const drawn = await linesDrawn(name);
-    assert.fail(`the chat's name is drawn on ${drawn.lines} line(s)${drawn.cut ? ", cut" : ", whole"}`);
-  });
+  await expectCutAt(this, name, "the chat's name", 1);
 });
 
 Then("the chat page is about the note {string} named {string}", async function (this: OlaiWorld, note: string, name: string) {

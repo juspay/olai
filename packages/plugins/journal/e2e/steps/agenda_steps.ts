@@ -25,7 +25,7 @@
 
 import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
-import { linesDrawn } from "@olai/tests/harness/lines.ts";
+import { expectCutAt } from "@olai/tests/harness/lines.ts";
 
 import { shiftDay } from "@olai/format";
 import { isoDayOf } from "@olai/web/testlib";
@@ -310,13 +310,7 @@ Then(
   async function (this: OlaiWorld, id: string) {
     const label = this.node(id).locator(AGENDA_LABEL);
     await label.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
-    await this.waitUntil(async () => {
-      const drawn = await linesDrawn(label);
-      return drawn.lines === 1 && drawn.cut;
-    }, `the agenda row "${id}" to name it on one line, cut short`).catch(async () => {
-      const drawn = await linesDrawn(label);
-      assert.fail(`the agenda row "${id}" is drawn on ${drawn.lines} line(s)${drawn.cut ? ", cut" : ", whole"}`);
-    });
+    await expectCutAt(this, label, `the agenda row "${id}"`, 1);
   },
 );
 

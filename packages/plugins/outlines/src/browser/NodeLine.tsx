@@ -202,40 +202,40 @@ export function NodeLine(props: {
             "there is more of this" — so it stands at the end of the title's
             first line rather than wrapping away from it with the facts. */}
         <span class="flex min-w-0 items-baseline gap-1.5">
-        <span
-          ref={props.measure}
-          class={[
-            "min-w-0 break-words",
-            props.section === true ? SECTION_TITLE : ROW_TITLE,
-            toneOf(props.status),
-            { [TITLE_OPEN]: props.open === true },
-            props.clamp,
-          ]}
-          data-testid={TESTID.nodeTitle}
-        >
-          {props.children}
-          <Show
-            when={props.titleEditor}
-            keyed
-            fallback={
-              <NodeTitle title={props.title} from={props.from} needles={props.needles} onDrawn={props.onDrawn} />
-            }
+          <span
+            ref={props.measure}
+            class={[
+              "min-w-0 break-words",
+              props.section === true ? SECTION_TITLE : ROW_TITLE,
+              toneOf(props.status),
+              { [TITLE_OPEN]: props.open === true },
+              props.clamp,
+            ]}
+            data-testid={TESTID.nodeTitle}
           >
-            {/* The editor is MADE here and nowhere else: reading the thunk is
-                what creates the component, and this child runs once per editing
-                session, which is what keeps the field — and the caret in it
-                — across every character typed. KEYED, so the thunk arrives as
-                the value it is: a child handed an accessor would have to call
-                it in its own body, which is not a tracking scope, and the only
-                honest reading of that call is this one. A new thunk is a new
-                editing session and gets a new editor, which is the same
-                contract the untracked call had and could not state. */}
-            {(draw) => draw()}
-          </Show>
-        </span>
-        {/* The pilcrow hugs the TITLE, because it is about the title — "there
-            is more of this" — and the facts follow it. */}
-        {props.mark}
+            {props.children}
+            <Show
+              when={props.titleEditor}
+              keyed
+              fallback={
+                <NodeTitle title={props.title} from={props.from} needles={props.needles} onDrawn={props.onDrawn} />
+              }
+            >
+              {/* The editor is MADE here and nowhere else: reading the thunk is
+                  what creates the component, and this child runs once per editing
+                  session, which is what keeps the field — and the caret in it
+                  — across every character typed. KEYED, so the thunk arrives as
+                  the value it is: a child handed an accessor would have to call
+                  it in its own body, which is not a tracking scope, and the only
+                  honest reading of that call is this one. A new thunk is a new
+                  editing session and gets a new editor, which is the same
+                  contract the untracked call had and could not state. */}
+              {(draw) => draw()}
+            </Show>
+          </span>
+          {/* The pilcrow hugs the TITLE, because it is about the title — "there
+              is more of this" — and the facts follow it. */}
+          {props.mark}
         </span>
         {props.aside}
         {/* THE DATE RIDES HERE TOO, and it did not always: it was a sibling

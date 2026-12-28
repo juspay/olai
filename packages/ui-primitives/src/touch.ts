@@ -400,7 +400,7 @@ export const ROW_NOTE = "text-[0.75rem] leading-normal text-muted"
  *
  * What survives of that move is that a title gets the whole pane. A row's
  * title may run to a second line, and from the third on it is folded behind
- * the row's ¶ (`olai-plugin-outlines`' `NodeLine.tsx`; human ruling,
+ * the row's ¶ (`olai-plugin-outlines`' `tall.tsx`; human ruling,
  * `long-outline-row-titles`): a title is a row's NAME, so a row is as tall as
  * a name needs, whoever wrote it. A name of ANOTHER row — a crumb, a link, a
  * picker's heading — is one line cut with an ellipsis, and the link is its door.

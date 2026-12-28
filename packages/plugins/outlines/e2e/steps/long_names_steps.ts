@@ -10,21 +10,15 @@ import { Then } from "@olai/tests/harness/runner.ts";
 
 import { attr, BREADCRUMBS, CRUMB, NODE_REF, POLL_TIMEOUT, SEE_REFS } from "@olai/tests/harness/world.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
-import { linesDrawn } from "@olai/tests/harness/lines.ts";
+import { expectCutAt } from "@olai/tests/harness/lines.ts";
 import type { Locator } from "@olai/tests/harness/playwright.ts";
 
 import { BACKLINKS, MOVE_PICKER } from "../selectors.ts";
 
-/** One line, and cut: a long name that fitted would prove nothing. */
+/** One line, and cut (`@olai/tests`' `lines.ts`). */
 const oneLineCut = async (world: OlaiWorld, name: Locator, what: string) => {
   await name.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
-  await world.waitUntil(async () => {
-    const drawn = await linesDrawn(name);
-    return drawn.lines === 1 && drawn.cut;
-  }, `${what} to be one line, cut with an ellipsis`).catch(async () => {
-    const drawn = await linesDrawn(name);
-    assert.fail(`${what} is drawn on ${drawn.lines} line(s)${drawn.cut ? ", cut" : ", whole"}`);
-  });
+  await expectCutAt(world, name, what, 1);
 };
 
 Then("the crumb for {string} is one line, cut short", async function (this: OlaiWorld, id: string) {

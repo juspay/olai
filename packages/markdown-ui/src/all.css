@@ -229,7 +229,7 @@ mark.olai-hit {
  * NOT an inline title, and the exclusion is load-bearing rather than tidy: a
  * title wraps exactly as the box drawing it does (`.olai-md-inline > *` below
  * inherits its `white-space`), and a tree row folds a long one at two lines
- * (`olai-plugin-outlines`' `NodeLine.tsx`). A `pre-wrap` here would hand a
+ * (`olai-plugin-outlines`' `tall.tsx`). A `pre-wrap` here would hand a
  * waiting title its source's own spacing and a height the drawn title does not
  * have — the invented height this rule refuses, and the same family of bug
  * that rule's own note records shipping for an afternoon. */
@@ -284,7 +284,7 @@ mark.olai-hit {
  * search over line lengths and `pretty` a look-back, both of them real work
  * per block. They are named at the elements whose shape they fix — never at
  * `*`, and never at `.olai-md-inline`, which is a row's title: a name of a line
- * or two, folded after the second (`olai-plugin-outlines`' `NodeLine.tsx`), so
+ * or two, folded after the second (`olai-plugin-outlines`' `tall.tsx`), so
  * there is next to nothing there to balance and the cost would be paid on
  * every row.
  *
@@ -651,7 +651,7 @@ a[data-node-chip] code:hover {
  * `overflow-wrap: anywhere` above (right for a pasted URL in a note, wrong
  * inside one clipped line) a `#design` at the end of a long title broke after
  * the sigil and put `design` on a second line. A row's title wraps now and
- * folds at two lines (`olai-plugin-outlines`' `NodeLine.tsx`), and a name of
+ * folds at two lines (`olai-plugin-outlines`' `tall.tsx`), and a name of
  * ANOTHER row is still one clipped line; inheriting is right for both, and is
  * what the rule meant all along: a title wraps exactly as the box drawing it
  * does. */

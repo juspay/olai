@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from "node:fs"
 import { join } from "node:path"
 import { Given, When, Then } from "@olai/tests/harness/runner.ts"
 import { attr, DESC, POLL_TIMEOUT, SEE_REFS, TITLE_EDITOR, ZOOM } from "@olai/tests/harness/world.ts"
-import { linesDrawn } from "@olai/tests/harness/lines.ts"
+import { expectCutAt } from "@olai/tests/harness/lines.ts"
 import type { Locator } from "@olai/tests/harness/playwright.ts"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
 import { selector } from "@olai/web/testlib"
@@ -68,13 +68,7 @@ When("the preview target and its kin have long titles on disk", function (this: 
 })
 const drawnAs = async (world: OlaiWorld, name: Locator, what: string, lines: number) => {
   await name.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
-  await world.waitUntil(async () => {
-    const drawn = await linesDrawn(name)
-    return drawn.lines === lines && drawn.cut
-  }, `${what} to be ${lines} line(s), cut short`).catch(async () => {
-    const drawn = await linesDrawn(name)
-    assert.fail(`${what} is drawn on ${drawn.lines} line(s)${drawn.cut ? ", cut" : ", whole"}`)
-  })
+  await expectCutAt(world, name, what, lines)
 }
 Then("the link preview's trail is one line, cut short", async function (this: OlaiWorld) {
   await drawnAs(this, card(this).getByTestId(PLUGIN_TESTID.previewTrail), "the card's trail", 1)

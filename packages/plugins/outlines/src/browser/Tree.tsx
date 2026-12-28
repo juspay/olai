@@ -370,10 +370,10 @@ function BranchAt(props: {
    *
    * MEASURED, not a constant. A title wraps (./NodeLine.tsx), so a heading is
    * as many lines as its words need — two at most while it is closed, since it
-   * folds there like any row, and every line of it while it is open — and a
-   * reserve sized to one line put a jump behind the second. The observer is the row's own: it is started only
-   * while the row is a section and disconnected with it, whether the row stops
-   * being one or is disposed.
+   * folds there like any row (./tall.tsx), and every line of it while it is
+   * open — and a reserve sized to one line put a jump behind the second. The
+   * observer is the row's own: it is started only while the row is a section
+   * and disconnected with it, whether the row stops being one or is disposed.
    */
   const [band, setBand] = createSignal<number>()
   createEffect(

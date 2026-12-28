@@ -74,7 +74,6 @@ export const offsetAt = (
 /** One line the title is drawn on: its box, and which characters of the DRAWN
  *  words (`start` up to `end`) stand on it. */
 export interface Line extends Box {
-  readonly top: number
   readonly bottom: number
   readonly start: number
   readonly end: number
@@ -112,7 +111,7 @@ export const offsetOnLines = (
   const index = lines.findIndex((line) => clientY < line.bottom)
   const at = index === -1 ? last : index
   const line = lines[at]!
-  const scale = drawn === source || drawn.length === 0 ? 1 : source.length / drawn.length
+  const scale = drawn === source ? 1 : source.length / drawn.length
   const start = Math.min(source.length, Math.round(line.start * scale))
   const end = at === last ? source.length : Math.max(start, Math.min(source.length, Math.round(line.end * scale)))
   const within = offsetAt(source.slice(start, end), line, clientX, widthOf)
@@ -173,7 +172,7 @@ const linesOf = (el: Element): { readonly drawn: string; readonly lines: Readonl
       if (rect.width === 0 && rect.height === 0) continue
       const line = lines.at(-1)
       if (line === undefined || rect.top >= line.bottom - rect.height / 2) {
-        lines.push({ left: rect.left, width: rect.width, top: rect.top, bottom: rect.bottom, start: offset, end: offset + 1 })
+        lines.push({ left: rect.left, width: rect.width, bottom: rect.bottom, start: offset, end: offset + 1 })
         continue
       }
       const right = Math.max(line.left + line.width, rect.right)

@@ -15,7 +15,10 @@
  * that clips its own few letters is not it. A box that clips nothing is its
  * own.
  */
+import * as assert from "node:assert";
 import type { Locator } from "playwright";
+
+import type { OlaiWorld } from "./world.ts";
 
 export interface Drawn {
   /** Line boxes a reader sees. */
@@ -49,3 +52,17 @@ export const linesDrawn = (locator: Locator): Promise<Drawn> =>
       cut: rects.some((rect) => rect.right > box.right + 1 || rect.bottom > box.bottom + 1),
     };
   });
+
+/** The claim every page makes of a long name: drawn on exactly `lines` lines,
+ *  with words cut off — a long name that fitted would prove nothing. Waited
+ *  for, and failed with what IS drawn; `what` names the name in both. The
+ *  caller has already waited for `name` to be on the page. */
+export const expectCutAt = async (world: OlaiWorld, name: Locator, what: string, lines: number): Promise<void> => {
+  await world.waitUntil(async () => {
+    const drawn = await linesDrawn(name);
+    return drawn.lines === lines && drawn.cut;
+  }, `${what} to be ${lines} line(s), cut short`).catch(async () => {
+    const drawn = await linesDrawn(name);
+    assert.fail(`${what} is drawn on ${drawn.lines} line(s)${drawn.cut ? ", cut" : ", whole"}`);
+  });
+};
