@@ -13,10 +13,12 @@
 import * as assert from "node:assert";
 import { Then, When } from "@olai/tests/harness/runner.ts";
 
+import { linesDrawn } from "@olai/tests/harness/lines.ts";
 import {
   attr,
   expectAbsent,
   expectGone,
+  NODE_TITLE,
   oneLine,
   POLL_TIMEOUT,
   SIDEBAR_BODY,
@@ -41,6 +43,16 @@ import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 /** One trash row, by the archived node it draws. A selector string for the
  *  same reason `nodeSelector` is one. */
 const trashRow = (id: string): string => `${TRASH_ROW}${attr("data-node-id", id)}`;
+
+/** A long title in the Trash folds at two lines, with no door: putting the row
+ *  back is how it is read whole. Measured as line boxes, and it must be CUT —
+ *  a title that fitted in two lines would prove nothing. */
+Then("the Trash row {string} is two lines, cut short", async function (this: OlaiWorld, id: string) {
+  const title = this.frontLane().locator(`${trashRow(id)} ${NODE_TITLE}`).first();
+  await title.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const drawn = await linesDrawn(title);
+  assert.deepStrictEqual(drawn, { lines: 2, cut: true }, `the Trash row "${id}" is drawn on ${drawn.lines} line(s)`);
+});
 
 /** The door is the trash row's own `foot` entry: pinned under the scrolling
  *  list (outside the sidebar's scrolling body), in view, and a finger's size

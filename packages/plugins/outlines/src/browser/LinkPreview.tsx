@@ -33,8 +33,11 @@ export function OutlineLinkPreview(props: { readonly route: Route }) {
     && (shown()?.kind !== "outline" || address?.kind === "row")
   return <ReadingProvider reading={reading}>
     <Show when={!missing()} fallback={<><strong>Nothing at {address ? printAddress(address) : "this link"}</strong><p class="text-sm text-muted">The target is missing or cannot be resolved.</p></>}>
-      <div class="mb-1 text-xs text-muted">{file()}{subject()?.trail.map(parent => ` › ${parent.node.title}`).join("")}</div>
-      <div role="heading" aria-level="2" class="font-semibold whitespace-normal [overflow-wrap:anywhere]"><NodeTitle wrap title={subject()?.shows.node.title ?? (id ? named.title(id) ?? `#${id}` : file())} from={file()} /></div>
+      {/* The trail and the child lines are names of OTHER rows: one line each,
+          cut with an ellipsis. The heading clamps at three lines with no door,
+          because the preview itself opens the page. */}
+      <div class="mb-1 truncate text-xs text-muted">{file()}{subject()?.trail.map(parent => ` › ${parent.node.title}`).join("")}</div>
+      <div role="heading" aria-level="2" class="line-clamp-3 font-semibold whitespace-normal [overflow-wrap:anywhere]"><NodeTitle wrap title={subject()?.shows.node.title ?? (id ? named.title(id) ?? `#${id}` : file())} from={file()} /></div>
       <Show when={subject()}>{node => <>
         <div class="my-1 flex gap-2 text-xs text-muted">
           <Show when={node().status}><span class="rounded border border-rule/60 px-1">{node().status}</span></Show>
@@ -55,8 +58,8 @@ function PreviewChildren(props: { readonly rows: ReadonlyArray<Row> }) {
   const keys = createMemo(() => [...byKey().keys()])
   return <><ul class="mt-2 space-y-1 text-sm"><For each={keys()}>{key => {
     const row = () => byKey().get(key)
-    return <Show when={row()}>{item => <li class="flex gap-2"><span class="text-muted">{item().status ?? "•"}</span><NodeTitle wrap
+    return <Show when={row()}>{item => <li class="flex gap-2"><span class="shrink-0 text-muted">{item().status ?? "•"}</span><span class="min-w-0 truncate"><NodeTitle wrap
       title={(() => { const current = item(); return current.kind === "node" || current.kind === "mirror" ? current.shows.node.title : "Missing target" })()}
-      from={item().at.file} /></li>}</Show>
+      from={item().at.file} /></span></li>}</Show>
   }}</For></ul><Show when={props.rows.length > 3}><p class="mt-1 text-xs text-muted">+{props.rows.length - 3} more</p></Show></>
 }

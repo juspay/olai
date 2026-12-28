@@ -390,8 +390,12 @@ export const ROW_NOTE = "text-[0.75rem] leading-normal text-muted"
  *     empty pane to their right read as a column that has stopped rather than as
  *     a page that is set.
  *
- * What survives of that move is the ellipsis: a long title is still ONE line
- * (`../client/NodeLine.tsx`), it just gets the whole pane before it is cut.
+ * What survives of that move is that a title gets the whole pane. A row's
+ * title may run to a second line, and from the third on it is folded behind
+ * the row's ¶ (`olai-plugin-outlines`' `NodeLine.tsx`; human ruling,
+ * `long-outline-row-titles`): a title is a row's NAME, so a row is as tall as
+ * a name needs, whoever wrote it. A name of ANOTHER row — a crumb, a link, a
+ * picker's heading — is one line cut with an ellipsis, and the link is its door.
  */
 
 /** How far a child list indents from its parent, and the vertical guide. */

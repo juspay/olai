@@ -227,11 +227,12 @@ mark.olai-hit {
  * because the sheet is the WHOLE of what waiting looks like.
  *
  * NOT an inline title, and the exclusion is load-bearing rather than tidy: a
- * tree row ellipsizes, which is `white-space: nowrap` on the span around this
- * one (`client/NodeLine.tsx`), and every element inside inherits it
- * (`.olai-md-inline > *` below). A `pre-wrap` here would hand a waiting title
- * permission to wrap and push the row open — the same bug that rule's own note
- * records shipping for an afternoon. */
+ * title wraps exactly as the box drawing it does (`.olai-md-inline > *` below
+ * inherits its `white-space`), and a tree row folds a long one at two lines
+ * (`olai-plugin-outlines`' `NodeLine.tsx`). A `pre-wrap` here would hand a
+ * waiting title its source's own spacing and a height the drawn title does not
+ * have — the invented height this rule refuses, and the same family of bug
+ * that rule's own note records shipping for an afternoon. */
 .olai-md[data-markdown="waiting"]:not(.olai-md-inline) {
   white-space: pre-wrap;
 }
@@ -282,9 +283,10 @@ mark.olai-hit {
  * NEITHER IS APPLIED BROADLY, and that is not tidiness: `balance` is a binary
  * search over line lengths and `pretty` a look-back, both of them real work
  * per block. They are named at the elements whose shape they fix — never at
- * `*`, and never at `.olai-md-inline`, which is a tree row's title: one line
- * that ellipsizes rather than wraps, so there is nothing there to balance and
- * the cost would be all there was.
+ * `*`, and never at `.olai-md-inline`, which is a row's title: a name of a line
+ * or two, folded after the second (`olai-plugin-outlines`' `NodeLine.tsx`), so
+ * there is next to nothing there to balance and the cost would be paid on
+ * every row.
  *
  * BOTH DEGRADE TO NOTHING. `text-wrap: pretty` is unimplemented in Firefox
  * and `balance` landed in Chrome 114, above this app's support floor
@@ -643,13 +645,16 @@ a[data-node-chip] code:hover {
  * a future miss from growing a tree row into a multi-line layout.
  *
  * `white-space: inherit` rather than the `normal` it was, and the difference is
- * a bug this shipped with for one afternoon: a tree row's title ELLIPSIZES now
- * (`client/NodeLine.tsx`), which is `white-space: nowrap` on the span — and a
- * `normal` here handed every element inside it permission to wrap again. With
- * `.olai-md`'s `overflow-wrap: anywhere` above (right for a pasted URL in a
- * note, wrong inside one clipped line) a `#design` at the end of a long title
- * broke after the sigil and put `design` on a second line. Inheriting is what
- * the rule meant all along: a title wraps exactly as the box drawing it does. */
+ * a bug this shipped with for one afternoon: a tree row's title ELLIPSIZED then
+ * (`white-space: nowrap` on the span) — and a `normal` here handed every
+ * element inside it permission to wrap again. With `.olai-md`'s
+ * `overflow-wrap: anywhere` above (right for a pasted URL in a note, wrong
+ * inside one clipped line) a `#design` at the end of a long title broke after
+ * the sigil and put `design` on a second line. A row's title wraps now and
+ * folds at two lines (`olai-plugin-outlines`' `NodeLine.tsx`), and a name of
+ * ANOTHER row is still one clipped line; inheriting is right for both, and is
+ * what the rule meant all along: a title wraps exactly as the box drawing it
+ * does. */
 .olai-md-inline {
   display: inline;
 }

@@ -306,8 +306,10 @@ export function ChatPage(props: { readonly item: AgentItem }) {
         </Show>
         {/* BELOW `md` THE NAME TAKES THE LINE'S FREE WIDTH, and the link in it
             with it (`./SubjectDoor.tsx`): a short name is a target a thumb can
-            miss sideways, and the line it stands on is the target instead. */}
-        <h1 class={`min-w-0 flex-1 md:flex-none ${CHAT_TITLE}`} data-testid={TESTID.chatPageTitle}>
+            miss sideways, and the line it stands on is the target instead.
+            It is ONE LINE, cut with an ellipsis: a chat's name is its node's
+            title, a name of another row, and the link is the door to it. */}
+        <h1 class={`min-w-0 flex-1 truncate md:flex-initial ${CHAT_TITLE}`} data-testid={TESTID.chatPageTitle}>
           {/* THE NAME IS THE WAY TO THE ITEM — except for a note that is gone:
               there is no page left to put beside this one. */}
           <Show when={lost()?.kind !== "gone"} fallback={name()}><SubjectDoor item={props.item} name={name()} /></Show>

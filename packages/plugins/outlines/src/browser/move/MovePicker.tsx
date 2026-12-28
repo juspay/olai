@@ -124,7 +124,7 @@ export function MovePicker(props: {
       }}
     >
       <p
-        class="m-0 mb-1 text-label text-muted"
+        class="m-0 mb-1 flex items-baseline gap-1 whitespace-nowrap text-label text-muted"
         onClick={(event) => {
           // The heading is not read through — the picker is an open write:
           // its pill must not filter the tree (and unseat the panel) any
@@ -138,22 +138,24 @@ export function MovePicker(props: {
           }
         }}
       >
-        Move{" "}
+        <span class="shrink-0">Move</span>
         {/* Drawn as a title, since that is what it is: markdown and `#tags`
             in their pills and hues through the one pipeline
             (`../markdown/title.ts`) — the row being moved reads as in the
             tree, so what the reader is relocating is not a second, flatter
             spelling of it. The pipeline rather than `../NodeTitle.tsx`, as
             in the list below: this panel is no page, and a title naming an
-            address reads as written. */}
-        <span class="text-ink">
+            address reads as written. One line, cut with an ellipsis, so
+            "Move" and "under…" both stay on it: the row is right there in
+            the tree. */}
+        <span class="min-w-0 truncate text-ink">
           <TitleHtml
             drawing={throughTable(servedDirectory()?.asked, (claims) => renderTitle(claims, props.moved.title, props.moved.file, {
               links: false,
             }))}
           />
-        </span>{" "}
-        under…
+        </span>
+        <span class="shrink-0">under…</span>
       </p>
 
       <Shortlist
