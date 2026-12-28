@@ -10,8 +10,10 @@
  * two lines of text.
  *
  * The clipping box is the first element, from the one handed in downwards,
- * whose overflow is not visible: a crumb's link holds a `truncate` span, a
- * trash row's title clamps itself. A box that clips nothing is its own.
+ * whose overflow is not visible and which holds ALL of the words: a crumb's
+ * link holds a `truncate` span, a trash row's title clamps itself. A pill
+ * that clips its own few letters is not it. A box that clips nothing is its
+ * own.
  */
 import type { Locator } from "playwright";
 
@@ -28,7 +30,8 @@ export const linesDrawn = (locator: Locator): Promise<Drawn> =>
       const style = getComputedStyle(el);
       return style.overflowX !== "visible" || style.overflowY !== "visible";
     };
-    const clip = [node, ...node.querySelectorAll("*")].find(clips) ?? node;
+    const words = node.textContent ?? "";
+    const clip = [node, ...node.querySelectorAll("*")].find((el) => clips(el) && el.textContent === words) ?? node;
     const box = clip.getBoundingClientRect();
     const line = Number.parseFloat(getComputedStyle(clip).lineHeight) || box.height;
     const range = document.createRange();

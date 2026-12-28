@@ -154,39 +154,162 @@ Feature: Inline markdown in titles
     And the palette item for node "bold" lights "check  before"
     And there should be no page errors
 
-  # ── a long title wraps ───────────────────────────────────────────────
+  # ── a long title wraps, and folds at two lines ───────────────────────
   #
   # A row's title used to ellipsize: a row was one line, and whatever did not
   # fit was a hover away. The human reversed that on sight of a list of long
-  # quotations cut to half a sentence each — a title runs onto more lines, and
-  # the bullet stays beside its FIRST line rather than drifting to the middle
-  # of the paragraph. `order` carries a date, so the line has a fact beside the
-  # words too.
-  Scenario: A long title wraps onto more lines instead of being cut off
+  # quotations cut to half a sentence each — a title runs onto a second line,
+  # and the bullet stays beside its FIRST line. A title is a row's NAME, so
+  # from the third line on it is FOLDED behind the row's ¶ (human ruling,
+  # `long-outline-row-titles`): one press shows it whole, and the ¶, a click
+  # away or Escape folds it again. `order` carries a date, so the line has a
+  # fact beside the words too, and no note, so its ¶ opens only the title.
+  Scenario: A long title shows two lines, and its ¶ shows the rest
     When I rewrite "house.olai" as:
       """
       {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
-      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, and writing all of it down in one place so nobody has to ask again","doing":"2026-08-05","date":"2026-08-10"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid","doing":"2026-08-05","date":"2026-08-10"}
       {"id":"install","parent":"kitchen","ord":"a1","title":"install the cabinets","after":["order"]}
       """
-    Then the node "order" has the title "order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, and writing all of it down in one place so nobody has to ask again"
-    And the title of "order" wraps onto more than one line, cut off nowhere
+    Then the title of "order" shows two lines and says it is folded
+    And the pilcrow of "order" says "Show whole title"
     And the bullet of "order" sits beside the first line of its title
     And the title of "install" is one line
+    And the node "install" shows no pilcrow
     And the bullet of "install" sits beside the first line of its title
+    When I open the note of "order"
+    Then the title of "order" is shown whole
+    And the pilcrow of "order" says "Fold title"
+    When I fold the note of "order"
+    Then the title of "order" shows two lines and says it is folded
+    When I open the note of "order"
+    And I click away from the note of "order"
+    Then the title of "order" shows two lines and says it is folded
+    When I open the note of "order"
+    And I press "Escape"
+    Then the row "order" is folded
+    And the title of "order" shows two lines and says it is folded
+    And the node "order" has the title "order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid"
     And there should be no page errors
 
   # A phone draws the hover-only facts all the time, and beside the words they
   # left a title a word or nothing at all. Below md they wrap under the title,
-  # so the words keep the width of the line.
+  # so the words keep the width of the line — and the ¶ does not: it is one
+  # unit with the title, at the end of its first line.
   @phone
-  Scenario: A phone gives a long title the width of its line
+  Scenario: A phone folds a long title at two lines, with its ¶ on the first
     When I rewrite "house.olai" as:
       """
       {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
       {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice and checking the corner by the window for square","doing":"2026-08-05","date":"2026-08-10"}
       """
-    Then the title of "order" wraps onto more than one line, cut off nowhere
+    Then the title of "order" shows two lines and says it is folded
     And the title of "order" takes most of the width of its row
     And the bullet of "order" sits beside the first line of its title
+    And the pilcrow of "order" sits on the first line of its title
+    When I tap the pilcrow of "order"
+    Then the title of "order" is shown whole
+    When I tap away from the open row
+    Then the title of "order" shows two lines and says it is folded
+    And there should be no page errors
+
+  # Whole wherever the reader has asked for the row: the `Open` density opens
+  # every row, and a filter that lands on words past the second line shows
+  # them lit rather than behind a fold.
+  Scenario: The Open density shows a long title whole
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid"}
+      """
+    And I read the outline with Notes on "open"
+    Then the title of "order" is shown whole
+    And there should be no page errors
+
+  Scenario: A filter that finds a word past the second line shows the title whole, lit
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid"}
+      {"id":"install","parent":"kitchen","ord":"a1","title":"install the cabinets"}
+      """
+    Then the title of "order" shows two lines and says it is folded
+    When I filter the page by "deposit"
+    Then the title of "order" is shown whole
+    And the node "order" lights "deposit"
+    And there should be no page errors
+
+  # A MIRROR is its own row: opening one placement leaves the other folded.
+  Scenario: A mirror row folds and opens on its own
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid"}
+      {"id":"shelf","ord":"a1","title":"this week"}
+      {"id":"order-here","parent":"shelf","ord":"a0","mirror":"order"}
+      """
+    Then the title of "order" shows two lines and says it is folded
+    And the title of "order-here" shows two lines and says it is folded
+    When I open the note of "order"
+    Then the title of "order" is shown whole
+    And the title of "order-here" shows two lines and says it is folded
+    And there should be no page errors
+
+  # The fold follows the WORDS: a title that an edit grows past two lines gains
+  # its ¶, and one an edit shrinks back loses it.
+  Scenario: A title that grows past two lines gains its ¶, and one that shrinks loses it
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets"}
+      """
+    Then the title of "order" is one line
+    And the node "order" shows no pilcrow
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid"}
+      """
+    Then the title of "order" shows two lines and says it is folded
+    And the node "order" shows a pilcrow
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets"}
+      """
+    Then the title of "order" is one line
+    And the node "order" shows no pilcrow
+    And there should be no page errors
+
+  # The same row on a DAY: a day page draws a long title folded too, and its ¶
+  # opens it whole.
+  Scenario: A long title on a day page folds, and its ¶ shows the rest
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid","date":"2026-08-10"}
+      """
+    Then the node "order" is shown
+    When I open the day "2026-08-10"
+    Then the title of "order" shows two lines and says it is folded
+    And the pilcrow of "order" says "Show whole title"
+    When I open the note of "order"
+    Then the title of "order" is shown whole
+    And there should be no page errors
+
+  # A row's OWN PAGE sets its name in display type, so it folds at three lines
+  # rather than two, with the same ¶ on the name's first line.
+  Scenario: A page's long name folds at three lines, and its ¶ shows the rest
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid"}
+      """
+    Then the node "order" is shown
+    When I open the node "order"
+    Then the page's name shows three lines and says it is folded
+    When I press the pilcrow beside the page's name
+    Then the page's name is shown whole
+    When I press the pilcrow beside the page's name
+    Then the page's name shows three lines and says it is folded
     And there should be no page errors

@@ -39,6 +39,8 @@ import { StartLine } from "./edit/StartLine.tsx"
 import { useNarrowed } from "./filter/narrowed.tsx"
 import { only } from "@olai/web/client/narrow.ts"
 import { NodeBody } from "./NodeBody.tsx"
+import { NoteMark } from "./note/Mark.tsx"
+import { createTall, PAGE_FOLD } from "./tall.tsx"
 import { PluginAsides } from "./Asides.tsx"
 import { PluginPageHead, PluginPageFoot } from "./PageFaces.tsx"
 import { NodeTitle } from "./NodeTitle.tsx"
@@ -124,6 +126,19 @@ function Zoom(props: {
   const headHeight = createHeight(head)
   const nameHeight = createHeight(name)
 
+  /**
+   * THE NAME'S FOLD: a page's own name shows at most three lines of its
+   * display-size letters (./tall.tsx's `PAGE_FOLD`; human ruling,
+   * `long-outline-row-titles`), and its ¶ shows the rest. Measured by the
+   * page's one observer (./PageView.tsx), on the `<h1>` this page owns. The
+   * phone's pinned one-line name above is unchanged.
+   */
+  const pageName = createTall(PAGE_FOLD, () => props.zoomed.shows.node.title)
+  // Opened for ONE node: a page that moves on to another node starts folded.
+  const [wholeFor, setWholeFor] = createSignal<string>()
+  const nameWhole = () => wholeFor() === props.zoomed.shows.node.id
+  const nameFolded = () => pageName.tall() && !nameWhole()
+
   return (
     <Editable
       rows={() => props.rows}
@@ -174,17 +189,37 @@ function Zoom(props: {
           <header ref={setHead} class={`relative md:sticky md:top-[var(--height-chrome)] ${LAYER.page} bg-paper pb-2`}>
             <Breadcrumbs file={props.zoomed.shows.file} trail={props.zoomed.trail} />
           <div class="group/row mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1
-              class={`min-w-0 grow basis-full sm:basis-0 ${PAGE_TITLE} ${toneOf(props.zoomed.status)}`}
-              data-testid={TESTID.zoomTitle}
-              data-node-id={props.zoomed.shows.node.id}
-              data-status={props.zoomed.status}
-            >
-              <NodeTitle
-                title={props.zoomed.shows.node.title}
-                from={props.zoomed.shows.file}
-              />
-            </h1>
+            {/* THE NAME AND ITS ¶ ARE ONE UNIT, the row's own rule
+                (./NodeLine.tsx) at display size: the name folds at three
+                lines, and the ¶ that opens the rest stands at the end of its
+                first line. The page's note is drawn whole below whatever the
+                name does, so this ¶ is only ever the title's door. */}
+            <span class="flex min-w-0 grow basis-full items-baseline gap-2 sm:basis-0">
+              <h1
+                ref={pageName.measure}
+                class={[
+                  `min-w-0 ${PAGE_TITLE} ${toneOf(props.zoomed.status)}`,
+                  { "line-clamp-3": nameFolded() },
+                ]}
+                data-testid={TESTID.zoomTitle}
+                data-node-id={props.zoomed.shows.node.id}
+                data-status={props.zoomed.status}
+                data-title-folded={nameFolded() ? "true" : undefined}
+              >
+                <NodeTitle
+                  title={props.zoomed.shows.node.title}
+                  from={props.zoomed.shows.file}
+                />
+              </h1>
+              <Show when={pageName.tall()}>
+                <NoteMark
+                  open={nameWhole()}
+                  onToggle={() => setWholeFor(nameWhole() ? undefined : props.zoomed.shows.node.id)}
+                  door="title"
+                  big
+                />
+              </Show>
+            </span>
             <Show when={props.zoomed.progress}>
               {(progress) => <ProgressBadge progress={progress()} />}
             </Show>
