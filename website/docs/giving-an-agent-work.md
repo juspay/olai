@@ -127,7 +127,7 @@ A link the agent writes behaves like any other link in olai. A document, or an a
 
 ### How long a call has been running
 
-A call that has been running for more than a few seconds says how long on its own line, in seconds and then in minutes (`47s`, `1m 12s`, `1h 20m`). Any call that has not come back yet gets that number, so a shell command, a build, a search and a tool olai has never seen all get one.
+A call that has been running for more than a few seconds says how long on its own line, in seconds and then in minutes (`47s`, `1m 12s`, `1h 20m`). Any call that has not come back yet gets that number.
 
 The count stops when the call's turn stops, so a line left behind by a turn that died keeps the last time it showed.
 
@@ -151,7 +151,7 @@ While a sent agent is working it is listed on the **Still running** strip, sayin
 
 A question from a sent agent appears in the conversation rather than in that panel, drawn under a line of its own that names what the agent was sent to do. The panel carries a line saying a question is waiting, and pressing that line takes you to the form.
 
-An agent that dies says so at the bottom of the conversation, in the word the agent's own harness used, or as *ended (never reported back)* where the turn ended while it was still working. An agent that finished normally says nothing there, because it has reported inside the fold of the call that sent it.
+An agent that dies says so at the bottom of the conversation, in the word the agent's own harness used, or as *ended (never reported back)* where the turn ended while it was still working. Codex and OpenCode report a sent agent's end themselves, so theirs stay on the strip until then. An agent that finished normally says nothing there, because it has reported inside the fold of the call that sent it.
 
 </details>
 
@@ -182,7 +182,7 @@ An agent that dies says so at the bottom of the conversation, in the word the ag
 | `odu` | the run commands of [odu](plugins/odu.md), such as `run_start` and `run_wait` | when `odu` on the server's path answers |
 | `browser` | the [browsing](plugins/browsing.md) plugin's Playwright tools, which drive the browser olai runs for this directory | when its executable answers the probe |
 
-A server that olai would have handed over but could not start gets its own line under the list: its name, the reason the probe or the server gave, and the file that was probed. The reason is the point, because every failure looks the same from the agent's side. olai probes once per conversation, so starting a daemon is enough, and the next conversation you open has its tools.
+A server that olai would have handed over but could not start gets its own line under the list: its name, the reason the probe or the server gave, and the file that was probed. Servers are probed once per conversation, so starting a daemon is enough, and the next conversation you open has its tools.
 
 A machine that is simply not running one of these sees nothing about it. Two cases do put an absence on screen: `PADI_SOCKET` being set means somebody said kolu should be here, and every documented way of starting olai puts `odu` on the server's path, so a server that cannot find it says so.
 

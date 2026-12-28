@@ -65,8 +65,9 @@ export const CHILD_SESSION_UPDATES = "opencode/child-session-updates"
 
 /** The corner opencode stamps on a child's own frames — `{ id, parentID,
  *  depth, title }` — which is how a permission request about a child's call
- *  names the child it belongs to. */
-const CHILD_STAMP = "opencode/child-session"
+ *  names the child it belongs to, and on a child's `session/list` row, which
+ *  is how its leg's `listedIn` tells it from a conversation of its own. */
+export const CHILD_STAMP = "opencode/child-session"
 
 /**
  * What one of opencode's status words means to the channel — a lane OPENED, a

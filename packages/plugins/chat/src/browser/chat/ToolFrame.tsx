@@ -90,6 +90,7 @@ import { OutlineDiff } from "./OutlineDiff.tsx"
 import { useElapsed } from "./elapsing.tsx"
 import { whoOf } from "./spawn.ts"
 import { faceOf } from "../marks.ts"
+import { replyOf } from "./reply.ts"
 
 /**
  * What a status LOOKS and SOUNDS like, one row per word.
@@ -153,9 +154,12 @@ function Saying(props: { readonly said: string; readonly tall: boolean }) {
 export function ToolFrame(props: { readonly entry: ToolEntry }) {
   const { isUnfolded, toggleFold } = useConversationUI().folds
   const replyFace = createMemo(() => faceOf(props.entry.row))
+  /** The reply olai draws, asked by every reader below ({@link ./reply.ts}):
+   *  none on a failed row, whose error is the row's reason and fold. */
+  const reply = () => replyOf(props.entry)
   const replyFile = createMemo(() => {
-    const reply = props.entry.reply
-    return reply === undefined ? null : replyFace()?.fileOf(reply) ?? null
+    const drawn = reply()
+    return drawn === undefined ? null : replyFace()?.fileOf(drawn) ?? null
   })
   /** How long this call has been running, or `null` when there is nothing to
    *  say. Reached for rather than handed down ({@link ./elapsing.tsx}), the
@@ -200,9 +204,9 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
   /** There is something to unfold when there is either half of a body. A frame
    *  with neither is one line and nothing to press. */
   const body = () =>
-    props.entry.reply !== undefined
+    reply() !== undefined
     || props.entry.detail !== undefined
-    || (!ended() && props.entry.reply === undefined && props.entry.progress !== undefined)
+    || (!ended() && reply() === undefined && props.entry.progress !== undefined)
     || Boolean(armedOf(props.entry)?.report)
 
   return (
@@ -400,14 +404,14 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
           not detail: the arguments are what was asked for, and this is what
           happened to somebody's files. Folding it away would be putting the
           one thing the row is about behind the same click as the JSON. */}
-      <Show when={props.entry.reply !== undefined}><Dynamic component={replyFace()?.story} reply={props.entry.reply!} /></Show>
+      <Show when={reply() !== undefined}><Dynamic component={replyFace()?.story} reply={reply()!} /></Show>
       {/* WHAT THE HARNESS SAID ABOUT THE TASK'S ENDING, outside the fold —
           where a background shell's EXIT CODE is. It is the same `progress`
           the fold draws for every other call, and it is drawn twice nowhere:
           an ENDED task's row draws it here INSTEAD, because for that row the
           sentence is the whole of what there is to read. While the task is
           still out it stays behind the fold, where the arming blurb belongs. */}
-      <Show when={ended() && props.entry.reply === undefined && props.entry.progress}>
+      <Show when={ended() && reply() === undefined && props.entry.progress}>
         {(said) => <Saying said={said()} tall={false} />}
       </Show>
       {/* Keyed BY THE BLOCK'S OWN NAME, the way every other list in this app is
@@ -443,7 +447,7 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
         {/* Progress FIRST: it is the live half, and a reader who unfolded a
             running call did it to see this rather than to re-read what was
             asked for. */}
-        <Show when={!ended() && props.entry.reply === undefined && props.entry.progress}>
+        <Show when={!ended() && reply() === undefined && props.entry.progress}>
           {(progress) => <Saying said={progress()} tall={true} />}
         </Show>
         {/* THE TASK'S REPORT, in this fold and nowhere else. An async
@@ -477,8 +481,8 @@ export function ToolFrame(props: { readonly entry: ToolEntry }) {
             <pre class={FOLD_BLOCK} data-testid={TESTID.chatToolDetail}>{detail()}</pre>
           )}
         </Show>
-        <Show when={props.entry.row !== undefined && props.entry.reply !== undefined}>
-          <pre class={FOLD_BLOCK} data-testid={TESTID.chatToolReply}>{JSON.stringify(props.entry.reply, null, 2)}</pre>
+        <Show when={props.entry.row !== undefined && reply() !== undefined}>
+          <pre class={FOLD_BLOCK} data-testid={TESTID.chatToolReply}>{JSON.stringify(reply(), null, 2)}</pre>
         </Show>
       </Show>
     </div>

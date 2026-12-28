@@ -57,29 +57,29 @@ The suite shares names with `@olai/web` rather than retyping them — a constant
 
 Prefer a shared scratch corpus per **feature** over a private server per scenario. `@share-scratch` at the top of a feature is that opt-in: one copy and one server per worker, and After restores the fixture under the still-running server so overlapping writers can share too. `@own-scratch` on a scenario inside it keeps a private copy, for the things restore cannot make true (a server restart, conversation state, git). A restore that does not put the tree back fails naming the scenario and the files.
 
-This suite is 382 features and 3100 Gherkin `Scenario`/`Scenario Outline` entries, 80 of them outlines. It is 178 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 361 of the 382 and 163 of the 178, with 21 features and 15 step files left here as the app's own:
+This suite is 390 features and 3142 Gherkin `Scenario`/`Scenario Outline` entries, 82 of them outlines. It is 180 step files. **The census is now a census of ROWS as well**, because the features left this package with the rows that promise them — 369 of the 390 and 165 of the 180, with 21 features and 15 step files left here as the app's own:
 
 | row | features | entries | | row | features | entries |
 |---|---:|---:|---|---|---:|---:|
-| `chat` | 87 | 887 | | `plugin-inspector` | 4 | 33 |
-| `outlines` | 65 | 597 | | `search` | 9 | 32 |
-| `navigation` | 16 | 194 | | `vault` | 5 | 31 |
-| `markdown` | 20 | 191 | | `agent-distro` | 8 | 25 |
-| `journal` | 9 | 106 | | `kolu` | 3 | 24 |
+| `chat` | 87 | 888 | | `codex` | 6 | 33 |
+| `outlines` | 65 | 597 | | `plugin-inspector` | 4 | 33 |
+| `navigation` | 16 | 194 | | `search` | 9 | 32 |
+| `markdown` | 20 | 191 | | `vault` | 5 | 31 |
+| `journal` | 9 | 106 | | `agent-distro` | 8 | 25 |
 | *the app itself* | 21 | 102 | | `theme` | 4 | 24 |
-| `now` | 15 | 85 | | `trash` | 3 | 22 |
-| `vault-plugins` | 11 | 84 | | `settings` | 4 | 18 |
-| `tabs` | 13 | 80 | | `browsing` | 2 | 16 |
+| `now` | 15 | 85 | | `kolu` | 3 | 24 |
+| `vault-plugins` | 11 | 84 | | `trash` | 3 | 22 |
+| `tabs` | 13 | 80 | | `settings` | 4 | 18 |
 | `google` | 10 | 74 | | `sidebar` | 3 | 16 |
-| `files` | 9 | 67 | | `capture` | 3 | 12 |
-| `hypertext` | 1 | 50 | | `antigravity` | 1 | 11 |
-| `link-preview` | 2 | 45 | | `odu` | 1 | 11 |
+| `files` | 9 | 67 | | `browsing` | 2 | 16 |
+| `hypertext` | 1 | 50 | | `antigravity` | 1 | 13 |
+| `link-preview` | 2 | 45 | | `capture` | 3 | 12 |
 | `git` | 9 | 41 | | `omp` | 4 | 11 |
-| `preferences` | 5 | 41 | | `identity` | 2 | 9 |
-| `claude` | 5 | 39 | | `youtube` | 1 | 5 |
-| `hledger` | 7 | 38 | | `pi` | 1 | 4 |
-| `layout` | 9 | 38 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
-| `codex` | 6 | 33 | | | | |
+| `preferences` | 5 | 41 | | `odu` | 1 | 11 |
+| `claude` | 5 | 39 | | `identity` | 2 | 9 |
+| `layout` | 9 | 38 | | `pi` | 2 | 5 |
+| `dictation` | 7 | 38 | | `youtube` | 1 | 5 |
+| `hledger` | 7 | 38 | | `csv`, `image`, `opencode`, `test-layout` | 1 each | 1 each |
 
 Two rows carry nearly half of it, and that is the app rather than a mistake in the split: the outline tree and the conversation are what olai IS. What the table is for is the other direction — a row with three features and one step file is a row whose whole browser promise fits on a page, and that is now visible from its own directory.
 

@@ -374,12 +374,12 @@ export const listedIn = (meta: Meta): ListedFacts | null => {
  * is an agent that did not claim it, which draws no gesture.
  *
  * TAKEN only for `outcome: "injected"`, the one answer that says the words
- * went into the running turn. `promptRequired` is what an idle session always
- * answers (the turn ended under the steer), and `failed` carries a `reason`;
- * both, and anything unknown, hand the words back, and olai's client sends
- * them as an ordinary prompt. After `promptRequired` that is the next turn;
- * after a `failed` that arrives while the turn still runs, it is a plain
- * prompt mid-turn, which omp answers by cancelling that turn.
+ * went into the running turn. NO TURN only for `outcome: "promptRequired"`,
+ * what an idle session always answers (the turn ended under the steer), with
+ * no `reason`; olai sends those words as an ordinary prompt, the next turn.
+ * `failed` carries a `reason`, and it and anything unknown are neither. omp
+ * keeps no queue, and a plain prompt mid-turn makes it cancel that turn, so
+ * those words stay on their row, not sent, for a person to send again.
  *
  * NO `_meta` on the request: omp's idle answer is `promptRequired` without
  * being asked for it, which is the opt-in codex-acp needs and omp does not.
@@ -389,6 +389,7 @@ const STEERING: NonNullable<Leg["steering"]> = {
   meta: undefined,
   timeout: "30 seconds",
   taken: (answered) => record(answered)?.["outcome"] === "injected",
+  noTurn: (answered) => record(answered)?.["outcome"] === "promptRequired",
   advertised: (initialized) =>
     record(record(record(initialized)?.["_meta"])?.["steering"])?.["supported"] === true,
 }

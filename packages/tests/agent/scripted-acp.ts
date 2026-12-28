@@ -115,12 +115,17 @@ import { nativeActivity } from "./native-activity.ts"
  *   refuse steering   turn `_session/steering` into an error from here on, so
  *                a scenario can see what a panel does with words it could not
  *                deliver
+ *   fail steering   answer `_session/steering` with `{outcome: "failed"}` while
+ *                a turn runs, from here on — codex-acp's answer to a steer it
+ *                could not apply (`CodexAcpServer.ts`'s
+ *                `executeOrQueueSteeringRequest`, at `v2.18.0`)
  *   swallow steering  take every `_session/steering` and NEVER ANSWER it, so
  *                a scenario can see the other face: an agent that went quiet
  *                with a person's words on the wire, where nothing here can say
  *                whether they landed
- *   slow steering  make `_session/steering` answer two seconds late from here
- *                on, so a cancel can overtake a steer already in flight
+ *   slow steering  make `_session/steering` answer only once the turn it
+ *                arrived in has stopped, from here on, so a cancel or a release
+ *                always lands before the answer to a steer already in flight
  *   model <id>   switch the model the way the wrapped CLI does — which is to
  *                say silently, and not observably until the NEXT turn
  *   reconfig     re-announce the session's config options unchanged, the way
@@ -501,11 +506,13 @@ let cancelled = false
 /** Whether we shut our own stdin (`deaf`). Read where the end of that pipe
  *  would otherwise mean the client had gone. */
 let deaf = false
-/** Whether a turn is in flight right now. The one flag `_session/steering`
- *  reads, and the reason it is a flag rather than a look at the queue: a steer
- *  is answered from the READ LOOP, while the turn it is about is still sitting
- *  in `handle`. */
-let running = false
+/** THE TURN IN FLIGHT, as the promise settled when it stops however it ends,
+ *  or `null` between turns. One value for both facts `_session/steering` reads
+ *  — whether a turn is running, and when it has stopped (what a `slow
+ *  steering` answer waits on) — so the two cannot disagree. Held here rather
+ *  than read off the queue because a steer is answered from the READ LOOP,
+ *  while the turn it is about is still sitting in `handle`. */
+let inFlight: PromiseWithResolvers<void> | null = null
 /** What has been steered into the turn in flight and not yet acted on, in the
  *  order it arrived. Drained by the turn itself ({@link takeSteering}) — which
  *  is the whole difference a scenario can see between a message that steered a
@@ -516,6 +523,10 @@ const steered: Array<string> = []
  *  turn is over — which is the one case where a person's words have nowhere to
  *  go but back on the screen. */
 let steerRefused = false
+/** Whether `_session/steering` answers `failed` while a turn runs from here
+ *  on (`fail steering`). An ANSWER, unlike {@link steerRefused}'s error: the
+ *  agent says it did not take the words, and does not say its turn is over. */
+let steerFails = false
 /**
  * Whether a `session/prompt` arriving while a turn RUNS is refused outright
  * (`refuse busy`).
@@ -542,20 +553,16 @@ let busyRefused = false
  */
 let steerSwallowed = false
 /**
- * How long `_session/steering` sits on a steer before answering (`slow
- * steering`). Zero answers off the read loop, which is what every other
- * scenario wants and what a real adapter does.
+ * Whether `_session/steering` waits for the turn it arrived in to stop before
+ * answering (`slow steering`). Off answers off the read loop, which is what
+ * every other scenario wants and what a real adapter does.
  *
- * A delay is the only way to stage the ORDERING a client can get wrong: a
- * person sends mid-turn and then cancels, and the steer answers after the turn
- * it was aimed at is gone. Long enough that the cancel always wins — the
- * scenario presses one button after the other, which is hundreds of
- * milliseconds — and it is the only direction that can flake, since a steer
- * that answered too EARLY would simply be injected and the scenario would say
- * so.
+ * It stages the ORDERING a client can get wrong: a steer whose answer comes
+ * after the turn it was aimed at is gone, cancelled or finished. Decided by
+ * order and not by time, as the pi and Oh My Pi stand-ins do it, so the cancel
+ * or the release always lands first however slow the machine is.
  */
-let steerDelayMs = 0
-const SLOW_STEER_MS = 2_000
+let steerSlow = false
 /** Whether `session/list` refuses from here on (`lose the conversations`). A
  *  prompt rather than an environment variable, because boot ASKS — a server
  *  that refused from the start would fail its own boot instead of reaching the
@@ -2394,10 +2401,11 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   }
 
   // BEFORE the bare `slow` below, which would otherwise swallow it. From here
-  // on a steer takes {@link SLOW_STEER_MS} to answer, which is how a scenario
-  // gets a cancel onto the wire ahead of a steer that is already in flight.
+  // on a steer is answered only once its turn has stopped ({@link steerSlow}),
+  // which is how a scenario gets a cancel or a release ahead of a steer that
+  // is already in flight.
   if (verb === "slow" && argument === "steering") {
-    steerDelayMs = SLOW_STEER_MS
+    steerSlow = true
     say("steering will answer slowly from here on.")
     respond(id, { stopReason: "end_turn" })
     return
@@ -2480,6 +2488,15 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   if (verb === "refuse" && argument === "steering") {
     steerRefused = true
     say("steering refused from here on.")
+    respond(id, { stopReason: "end_turn" })
+    return
+  }
+
+  // From now on a steer that finds a turn running is answered `failed`: not
+  // taken, and not "no turn" either, so the words are the panel's to keep.
+  if (verb === "fail" && argument === "steering") {
+    steerFails = true
+    say("steering will fail from here on.")
     respond(id, { stopReason: "end_turn" })
     return
   }
@@ -4095,8 +4112,8 @@ const promptTextOf = (params: Record<string, unknown>): string =>
 /**
  * A message put INTO the turn that is running, answered from the read loop.
  *
- * Four outcomes, and the client has to tell them apart — the fourth being the
- * absence of the other three (`swallow steering`), which is what an agent that
+ * Five outcomes, and the client has to tell them apart — the fifth being the
+ * absence of the other four (`swallow steering`), which is what an agent that
  * stopped listening while still alive looks like on this wire:
  *
  *   - a turn is running → the message joins it (`injected`) and the turn acts
@@ -4107,16 +4124,17 @@ const promptTextOf = (params: Record<string, unknown>): string =>
  *     that took it as delivered would lose the message;
  *   - `refuse steering` was asked for → a JSON-RPC error, which is an agent
  *     that cannot be reached mid-turn at all;
+ *   - `fail steering` was asked for and a turn is running → `failed`, the
+ *     answer that says the words were not taken and nothing more;
  *   - `swallow steering` was asked for → NOTHING, ever. The request stays open
  *     and the client's deadline is the only thing that ends it, which is the
  *     one case where "did the message land" has no answer on this end.
  */
 const steerTurn = (id: unknown, params: Record<string, unknown>): void => {
   // WHETHER A TURN IS RUNNING IS READ WHEN THE ANSWER IS SENT, not when the
-  // request arrives, and with `slow steering` armed those are different
-  // moments. That is the whole of what the delay buys: a cancel can overtake a
-  // steer on the wire, and the answer that comes back — "nothing to steer" —
-  // is then about a turn a PERSON stopped rather than one that finished.
+  // request arrives, and with `slow steering` armed the answer is sent after
+  // the turn the steer arrived in has stopped. So the answer is "nothing to
+  // steer", about a turn a person stopped or one that finished.
   const answer = (): void => {
     // NEVER ANSWERED, and the request is left open rather than errored: the
     // client's own deadline is the only thing that can end this, which is the
@@ -4126,18 +4144,20 @@ const steerTurn = (id: unknown, params: Record<string, unknown>): void => {
       refuse(id, -32000, "this turn cannot be steered")
       return
     }
-    if (!running) {
+    if (inFlight === null) {
       respond(id, { outcome: "promptRequired", reason: "noRunningTurn" })
+      return
+    }
+    if (steerFails) {
+      respond(id, { outcome: "failed" })
       return
     }
     steered.push(promptTextOf(params))
     respond(id, { outcome: "injected" })
   }
-  if (steerDelayMs === 0) {
-    answer()
-    return
-  }
-  setTimeout(answer, steerDelayMs)
+  const aimed = inFlight
+  if (steerSlow && aimed !== null) void aimed.promise.then(answer)
+  else answer()
 }
 
 /**
@@ -4560,14 +4580,16 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           messageCount: (had?.messageCount ?? 0) + 2,
         })
       }
-      // The flag the steer handler reads, and it must come off however the
+      // The turn the steer handler reads, and it must come off however the
       // turn ends — a crash of a turn that left it set would make every later
       // steer claim to have been injected into nothing.
-      running = true
+      const mine = Promise.withResolvers<void>()
+      inFlight = mine
       try {
         await runTurn(id, text)
       } finally {
-        running = false
+        inFlight = null
+        mine.resolve()
         // Anything steered into a turn that never paused to look goes with
         // that turn. The instant verbs here are over before a steer can land,
         // and carrying one into the NEXT turn would be this file keeping the
@@ -4665,7 +4687,7 @@ export function scripted(options: {
       // whole shape of an agent with no queue: the refusal comes back at once
       // rather than when the running turn ends, and nothing about the turn in
       // flight changes.
-      if ((busyRefused || isCodex) && running) {
+      if ((busyRefused || isCodex) && inFlight !== null) {
         // Output belongs to the still-running earlier turn. Put it before the
         // refusal deterministically: a conversation-wide output counter must
         // not make the queued prompt appear delivered because its sibling spoke.

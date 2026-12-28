@@ -468,6 +468,15 @@ Then("the command to run by hand includes {string}", async function (this: OlaiW
   assert.ok(said.includes(text), `the command reads "${said}", which does not include "${text}"`);
 });
 
+/** ... and what the command ENDS with: the program it runs, with no words after
+ *  it. `includes` cannot tell `…/pi` from `…/pi-acp --terminal-login`. */
+Then("the command to run by hand ends with {string}", async function (this: OlaiWorld, text: string) {
+  const shown = this.chat(CHAT_SIGN_IN_COMMAND);
+  await shown.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const said = oneLine(await shown.innerText()).trim();
+  assert.ok(said.endsWith(text), `the command reads "${said}", which does not end with "${text}"`);
+});
+
 /** NOTHING WAS SPAWNED, said by the agent itself: the fake writes this file the
  *  moment anybody runs it with `--login`, so its ABSENCE is the claim that no
  *  process was started — a stronger thing than "the card looks right", and the

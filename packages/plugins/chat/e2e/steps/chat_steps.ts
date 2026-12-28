@@ -1533,6 +1533,14 @@ Then("the chat says the turn was cancelled", async function (this: OlaiWorld) {
   );
 });
 
+/** ... and the opposite, as a read: the step before it has waited for what the
+ *  same answer brought (the refused row and its notice), so a cancellation it
+ *  caused would already be on the page. */
+Then("the chat has not said the turn was cancelled", async function (this: OlaiWorld) {
+  const said = await transcriptText(this);
+  assert.ok(!said.includes("cancelled"), `the chat reports a cancellation; it reads: ${said}`);
+});
+
 /** ... and says it ONCE, which is a claim about a press rather than about a
  *  turn. A cancel stops everything in flight, so each turn answers `cancelled`
  *  — one press, one decision, one line. Counted over the notice rows rather
@@ -2169,6 +2177,23 @@ Then(
     assert.ok(
       oneLine(await detail.innerText()).includes(said),
       `the tool call's detail does not mention "${said}"`,
+    );
+  },
+);
+
+/** ... and the ORDER of two things in it: the fold is a call's arguments, then
+ *  its answer, whichever frames brought each. */
+Then(
+  "the tool call's detail mentions {string} before {string}",
+  async function (this: OlaiWorld, first: string, second: string) {
+    const detail = heldTool(this).locator(CHAT_TOOL_DETAIL);
+    await detail.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    const said = oneLine(await detail.innerText());
+    const at = said.indexOf(first);
+    assert.ok(at >= 0, `the tool call's detail does not mention "${first}"; it reads: ${said}`);
+    assert.ok(
+      said.indexOf(second, at + first.length) >= 0,
+      `the tool call's detail does not mention "${second}" after "${first}"; it reads: ${said}`,
     );
   },
 );
@@ -5498,6 +5523,26 @@ Then("the chat shows no story under the call", async function (this: OlaiWorld) 
 });
 Then("the tool call shows no outline", async function (this: OlaiWorld) {
   assert.equal(await heldTool(this).locator(CHAT_TOOL_FILE).count(), 0);
+});
+/** WHAT A FAILED CALL SAYS, read where its error is: a failed row draws no
+ *  reply and no story of the owning plugin's, so its reason shows in its own
+ *  fold. The newest failed call in the conversation, opened if it is shut. */
+Then("the failed tool call, opened, says {string}", async function (this: OlaiWorld, words: string) {
+  // One loop for both, because the newest failed call may not have arrived
+  // yet: the one opened is whichever is newest when its words are read.
+  const failed = this.chat(`${CHAT_TOOL}[data-tool-status="failed"]`).last();
+  await this.waitUntil(async () => {
+    if (await failed.count() === 0) return false;
+    if (await failed.getAttribute("data-unfolded") !== "true") await failed.locator(CHAT_TOOL_FOLD).click();
+    return (await failed.innerText()).includes(words);
+  }, `the failed tool call to say ${JSON.stringify(words)}`, HYDRATION_TIMEOUT);
+});
+/** The open row draws no reply block of olai's under its fold. Asked after the
+ *  fold is open, where the block would be. */
+Then("the tool call shows no reply", async function (this: OlaiWorld) {
+  const tool = heldTool(this);
+  await tool.locator(CHAT_TOOL_DETAIL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await tool.locator(CHAT_TOOL_REPLY).count(), 0);
 });
 
 Then("the foreign tool reply remains ordinary detail", async function (this: OlaiWorld) {

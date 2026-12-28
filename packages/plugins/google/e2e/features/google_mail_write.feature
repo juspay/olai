@@ -30,7 +30,7 @@ Feature: An agent files mail, moves it to Trash, and drafts replies
     Then the Google mail_read story says "marked read · worktop quote"
     And the fake mailbox thread "t-quote" carries the labels "INBOX, Label_1"
     When I ask the agent "call tool google_mail_label with {\"thread\":\"t-quote\",\"add\":[\"paid\"]}"
-    Then the Google refused story says "this mailbox has no label \"paid\""
+    Then the failed tool call, opened, says "this mailbox has no label \"paid\""
     And the fake Google received 1 label_thread call
     And the fake Google received 2 unlabel_thread calls
     And there should be no page errors

@@ -45,9 +45,9 @@ Feature: An agent reads Drive and Docs, and Drive can be switched off
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_drive_read with {\"file\":\"f-contract\"}"
-    Then the Google refused story says "ineligible to be used in generative AI contexts"
+    Then the failed tool call, opened, says "ineligible to be used in generative AI contexts"
     When I ask the agent "call tool google_drive_download with {\"file\":\"f-survey\"}"
-    Then the Google refused story says "over 50 MB"
+    Then the failed tool call, opened, says "over 50 MB"
     And the fake Google received 0 download_file_content calls
     And there should be no page errors
 

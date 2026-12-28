@@ -31,10 +31,17 @@ const STEER_WHEN_IDLE = { steering: { idleBehavior: "promptRequired" } }
  * {@link STEER_WHEN_IDLE} the adapter answers an idle steer with
  * `{outcome: "promptRequired", reason: "noRunningTurn"}` and never starts a
  * turn of its own (`startedNewTurn` is its answer to a client that did not opt
- * in). `promptRequired`, `failed` and anything unknown are not taken, so olai
- * sends the words as an ordinary prompt after the running turn ends.
+ * in).
  */
 const steerTaken = (answered: unknown): boolean => fieldIn(answered, "outcome") === "injected"
+
+/**
+ * Only `promptRequired` says no turn was running, so olai sends the words as
+ * an ordinary prompt. codex-acp keeps no queue, so `failed` and anything
+ * unknown leave the words on their row, not sent: a prompt sent then could
+ * land while the turn still runs.
+ */
+const steerNoTurn = (answered: unknown): boolean => fieldIn(answered, "outcome") === "promptRequired"
 
 /** codex-acp reports an MCP server that failed, was cancelled, or was skipped
  * at startup as a failed tool call titled `mcp__<server>__startup` with id
@@ -88,6 +95,7 @@ export const CODEX: Leg = {
     meta: STEER_WHEN_IDLE,
     timeout: "30 seconds",
     taken: steerTaken,
+    noTurn: steerNoTurn,
     advertised: steeringAdvertised,
   },
   // codex-acp advertises steering, not ordinary busy-turn prompt queueing.

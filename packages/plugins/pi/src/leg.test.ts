@@ -107,6 +107,21 @@ describe("steering", () => {
     expect(taken(null)).toBe(false)
   })
 
+  test("signing in by hand is the wrapped `pi`, run bare", () => {
+    // pi-acp's `--terminal-login` runs `PI_ACP_PI_COMMAND`, else the word `pi`,
+    // with no arguments of its own.
+    expect(PI.terminalAuth?.byHand).toEqual([])
+    expect(PI.terminalAuth?.program?.({ PI_ACP_PI_COMMAND: "/store/bin/pi" })).toBe("/store/bin/pi")
+    expect(PI.terminalAuth?.program?.({})).toBe("pi")
+  })
+
+  test("only the idle answer says no turn was running", () => {
+    const noTurn = PI.steering!.noTurn!
+    expect(noTurn({ outcome: "promptRequired", reason: "noRunningTurn" })).toBe(true)
+    for (const outcome of ["injected", "failed", "startedNewTurn", "future"]) expect(noTurn({ outcome })).toBe(false)
+    for (const answered of [null, "promptRequired"]) expect(noTurn(answered)).toBe(false)
+  })
+
   test("is offered only on the handshake's own `_meta.steering.supported: true`", () => {
     const advertised = PI.steering!.advertised
     expect(advertised({ _meta: { steering: { supported: true } } })).toBe(true)

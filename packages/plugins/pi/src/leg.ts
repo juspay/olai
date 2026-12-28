@@ -87,12 +87,19 @@
  * face, with `reopen` — and `initialize` advertises one terminal
  * `authMethods` entry (`pi-acp --terminal-login`, which starts pi's own
  * screen), with a `_meta["terminal-auth"]` launch line when the client asks
- * for one. No `terminalAuth.byHand` is declared here: a by-hand line would
- * read `<adapter> --terminal-login`, which looks for `pi` on the person's
- * `PATH` and so fails for a downloaded pi.
+ * for one. That method runs, in pi-acp 0.0.36's `src/index.ts`, the `pi` the
+ * adapter wraps ({@link WRAPS}, else the word `pi`), bare. So the by-hand line
+ * {@link PI}'s `terminalAuth` declares is that program with no further words:
+ * the path of the pi olai runs, not `<adapter> --terminal-login`, which would
+ * look for `pi` on the person's `PATH` and so fail for a downloaded pi.
  */
 
 import { mcpCallBy, type Leg, namedExactly } from "@kolu/acp/engine"
+
+/** The environment key pi-acp reads for the `pi` it wraps — the adapter's own
+ *  name for it, spelled once: `./server.ts` fills it when it starts the
+ *  adapter, and {@link PI}'s by-hand sign-in line reads it back. */
+export const WRAPS = "PI_ACP_PI_COMMAND"
 
 // ── which permissions are answered without asking ──────────────────────
 
@@ -142,10 +149,17 @@ function record(value: unknown): Record<string, unknown> | undefined {
 /**
  * Only `injected` put the message into the running turn. `failed` (pi would
  * not take it) and `promptRequired` (no turn was running, under
- * {@link STEER_WHEN_IDLE}) are not taken, and nor is anything unknown, so olai
- * sends the words as an ordinary prompt — which, mid-turn, pi queues.
+ * {@link STEER_WHEN_IDLE}) are not taken, and nor is anything unknown.
  */
 export const steerTaken = (answered: unknown): boolean => record(answered)?.["outcome"] === "injected"
+
+/**
+ * Only `promptRequired` says no turn was running. pi queues a prompt sent
+ * mid-turn, so olai sends a steer pi did not take as an ordinary prompt
+ * whichever way it was answered: this changes nothing on pi's screen, and is
+ * declared so the leg says what the answer means.
+ */
+export const steerNoTurn = (answered: unknown): boolean => record(answered)?.["outcome"] === "promptRequired"
 
 /** The extension is advertised at the initialize response's top-level meta. */
 export const steeringAdvertised = (initialized: unknown): boolean =>
@@ -192,11 +206,15 @@ export const PI: Leg = {
   // is the conversation every leg has with its adapter.
   // auto-approval for pi lives in its own settings, outside ACP.
   bypassMode: null,
+  // SIGNING IN BY HAND is pi's own screen: the wrapped `pi`, run bare, as
+  // pi-acp's `--terminal-login` does (`getPiCommand`, default `pi`).
+  terminalAuth: { byHand: [], program: (env) => env[WRAPS] ?? "pi" },
   steering: {
     method: "_session/steering",
     meta: STEER_WHEN_IDLE,
     timeout: "30 seconds",
     taken: steerTaken,
+    noTurn: steerNoTurn,
     advertised: steeringAdvertised,
   },
   // YES, and it is THIS LEG'S WORD: nothing at `initialize` advertises a

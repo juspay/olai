@@ -60,7 +60,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_mail_attachment with {\"message\":\"m-quote\",\"attachment\":\"att-quote\"}"
-    Then the Google refused story says "Read the thread with google_mail_thread first"
+    Then the failed tool call, opened, says "Read the thread with google_mail_thread first"
     And the fake Google received no calls at all
 
   @scratch:google @rows-on:google @google:mailless @google-doors
@@ -77,7 +77,7 @@ Feature: An agent reads mail, saves an attachment, and Mail can be switched off
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_mail_inbox with {}"
-    Then the Google refused story says "Google did not grant olai the permission Mail needs"
+    Then the failed tool call, opened, says "Google did not grant olai the permission Mail needs"
     When I ask the agent "call tool google_calendar_list with {}"
     Then the Google calendar_list story says "2 calendars"
     And the fake Google received 0 search_threads calls

@@ -36,7 +36,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^codemode]: A **Code Mode** program reads like `return await tools.olai.outlines_done({ id: "n1" })`. What opencode reports back says what the program actually ran, with `metadata.error: true` when anything failed or was refused. The program's return value comes back as plain text, and that is where olai reads a tool's answer: there is no structured result here. `tools` also holds opencode's own built-in tools, under `tools.opencode.*`, `tools.automation.*` and `tools.machine.*`.
 
-[^several]: A program that calls several tools shows each call on a line of its own, with the `execute` call itself folded away. Where the two disagree, what opencode reported running beats what the program said it would do. Such a program gets no single answer, so the link to the outline and the summary of what was written, which olai draws from a single answer, are missing for it.
+[^several]: A program that calls several tools shows each call on a line of its own, with the `execute` call itself folded away. Where the two disagree, what opencode reported running beats what the program said it would do. Such a program gets no single answer, so the link to the outline and the summary of what was written, which olai draws from a single answer, are missing for it. Opening the call shows what came back.
 
 [^naming]: The name of a tool is a field on the message rather than part of the call id. `tool_call` and a permission request's `toolCall` carry a `name` beside the `title`, and the name stays with the call. The `toolCallId` is a meaningless `chatcmpl-tool-<hex>`, and the `title` is display text that changes over the life of a call, so neither one names a tool reliably.
 
@@ -52,7 +52,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 
 [^noqueue]: opencode advertises steering and no queue when olai connects to it. So a message you send while a reply runs is steered into that reply, and the palette's **Say to a chat** box says that before you send ([giving an agent work](../giving-an-agent-work.md)). An ordinary second prompt sent mid-reply, one that is not steered because it carries files, is refused with `-32603 "Session already has an active ACP prompt: <sessionId>"`.
 
-[^subagent]: A `subagent` call says which agent was sent out and what it was asked to do. The line that sent it finishes at once, and the reply may end while the subagent works. Then its line reads *ended (never reported back)* although it is still working. The main agent's later report on it is drawn as a reply of its own, which stays marked as still arriving after the agent reads idle. The box takes your next message meanwhile.
+[^subagent]: A `subagent` call says which agent was sent out and what it was asked to do. The line that sent it finishes at once, and the reply may end while the subagent works. The subagent stays on the strip until it ends. The main agent's later report on it is drawn as a reply of its own. The box takes your next message meanwhile.
 
 [^models]: The picker shows an id under opencode's own label, the provider's name and the model's, such as `anthropic/claude-sonnet-5` under **Anthropic / Claude Sonnet 5**, so olai needs no short names of its own. A conversation has three settings, `model`, `effort` (how much the model thinks) and `mode`, and a change comes back in opencode's reply rather than as a separate announcement. What opencode's list of saved conversations holds is in a closed block at the foot of this page.
 
@@ -77,7 +77,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 <details>
 <summary>Saved conversations, memory, and where the sign-in writes</summary>
 
-opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It also lists a subagent's own conversation, marked with `_meta["opencode/child-session"]`, which olai has no place for, so it appears among earlier chats as an ordinary conversation.
+opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It also lists a subagent's own conversation, marked with `_meta["opencode/child-session"]`. olai leaves that one out: it is part of the conversation that sent the subagent out, so it is never offered as an earlier chat.
 
 The list answers a page of at most 100 conversations, with a cursor for the next page when its own server has one. On version 2.2.7, three saved conversations came with a cursor anyway, and following it returned no rows. olai asks for no next page, so a directory with more than 100 saved conversations shows only that first page.
 

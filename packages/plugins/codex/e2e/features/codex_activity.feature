@@ -135,24 +135,15 @@ Feature: Codex subagents and background terminals are visible
     And the tool call shows "second half" once
     And terminal output contains "Exit 0"
 
-  # The part streaming missed arrives when the command finishes. Only that
-  # part is held to once: the terminal keeps the part that streamed and the
-  # whole output is drawn under it, so that part shows twice
-  # (@kolu/acp-client's to fix; held by the @skip scenario below).
-  Scenario: A command's output that streamed only in part is shown whole, then its exit status
-    When I ask the agent "native recovered partly"
-    Then the agent is idle
-    When I unfold the tool call
-    Then the tool call shows "second half" once
-    And terminal output contains "Exit 0"
-
-  # kolu: @kolu/acp-client keeps the terminal pane beside the whole output the
-  # completion carries, so the part that streamed shows twice (named on PR #827).
-  # The @skip comes off in the change that moves olai's kolu pin past the fix.
-  @skip
-  Scenario: A command's output that streamed only in part shows every line once
+  # A command that streamed only part of its output gets the whole of it, as
+  # text, when it finishes, and names its terminal only in `_meta`, beside the
+  # exit status. A call's panes come from its content alone, so no pane is
+  # drawn: every line shows once, and the exit status is not shown (codex-acp's
+  # to carry; accepted).
+  Scenario: A command's output that streamed only in part is shown whole, every line once
     When I ask the agent "native recovered partly"
     Then the agent is idle
     When I unfold the tool call
     Then the tool call shows "first half" once
     And the tool call shows "second half" once
+    And there is no terminal output

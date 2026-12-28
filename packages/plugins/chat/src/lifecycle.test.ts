@@ -451,7 +451,7 @@ test("actual MCP reports update the roster and warn once, fenced to this session
   } finally { await run(agent.stop) }
 })
 
-test("an absent catalogue leaves raw titles and files no reply on the row", async () => {
+test("a call's frames carry the agent's own title and the leg's answer", async () => {
   const events: AgentEvent[] = []
   const agent = await Effect.runPromise(make({ ...options(),
     leg: { ...QUEUES, mcpCall: () => [{ server: "ours", tool: "read" }],
@@ -463,39 +463,62 @@ test("an absent catalogue leaves raw titles and files no reply on the row", asyn
     await Effect.runPromise(agent.prompt(words("display-tool")))
     const frames = events.filter(event => event._tag === "tool")
     expect(frames.length).toBe(2)
-    expect(frames[0]?.title).toBe("engine_tool")
-    // THE ROW is what an absent catalogue decides: no owner, and no reply
-    // filed under it. The leg is asked for the call's ANSWER whether olai
-    // advertises the tool or not — that is the event's own field now
-    // (`@kolu/acp-client`'s `tool` event's `answer`) — and what the leg says
-    // reaches that field and NOTHING THE PANEL DRAWS: a call no catalogue
-    // claims is not olai's to put a face on.
-    expect(frames.every(frame => frame.row === undefined && frame.reply === undefined)).toBe(true)
+    // THE AGENT'S OWN TITLE, on every frame: the client composes no card, so
+    // a name olai gives a call is the panel's (`./read-call.ts`).
+    expect(frames.map(frame => frame.title)).toEqual(["engine_tool", undefined])
+    // ... and the call's ANSWER as the leg read it, whoever the call turns out
+    // to be: that is the event's own field (`@kolu/acp-client`'s `tool` event's
+    // `answer`), and what a product's reader is handed.
     expect(frames.at(-1)?.answer).toEqual({ answered: "and filed nowhere" })
   } finally { await Effect.runPromise(agent.stop) }
 })
 
-test.each([false, true])("completion uses remembered identity with late catalogue=%s", async (late) => {
-  const events: AgentEvent[] = []
-  let lookups = 0
-  const agent = await Effect.runPromise(make({ ...options(),
-    leg: { ...QUEUES, mcpCall: frame => frame.title === "engine_tool" && frame.rawInput !== undefined ? [{ server: "ours", tool: "read" }] : [],
-      replyIn: raw => raw as Record<string, unknown> },
-    advertised: () => { lookups++; return late && lookups === 1 ? null : { title: "Read a node", owner: "notes" } },
-    onEvent: event => events.push(event),
+/**
+ * A CALL OF OLAI'S OWN, AS THE PANEL DRAWS IT, when the leg recognises it only
+ * on the frame that carries its input. The client remembers which server the
+ * call was for, so the answer's frame is olai's too; the panel's reader names
+ * the row, files its reply under the owning plugin and tells kolu it draws that
+ * reply, so kolu's fold under the row is the arguments alone.
+ */
+test("a call of olai's reads olai's title, owner and reply, folding its arguments alone", async () => {
+  const row: Installed = {
+    id: "opencode",
+    name: "opencode",
+    adapter: { command: process.execPath, args: [FIXTURE] },
+    leg: {
+      ...QUEUES,
+      mcpCall: frame => frame.rawInput !== undefined ? [{ server: "ours", tool: "read" }] : [],
+      replyIn: raw => raw as Record<string, unknown>,
+    },
+    prompt: { kind: "first-turn" },
+  }
+  const { promise: settled, resolve } = Promise.withResolvers<ChatEntry>()
+  const chat = await Effect.runPromise(makeChat({
+    roster: () => [seated(row)],
+    cwd,
+    tools: () => null,
+    memory: volatile(),
+    advertised: (server, tool) => server === "ours" && tool === "read" ? { title: "Read a node", owner: "notes" } : null,
+    onState: () => {},
+    onTranscript: (change) => {
+      const done = change.upserts.find((entry) => entry.kind === "tool" && entry.status === "completed")
+      if (done !== undefined) resolve(done)
+    },
   }))
   try {
-    await Effect.runPromise(agent.boot)
-    await Effect.runPromise(agent.prompt(words("display-tool")))
-    const frames = events.filter(event => event._tag === "tool")
-    expect(lookups).toBe(2)
-    expect(frames[0]?.title).toBe(late ? "engine_tool" : "Read a node")
-    expect(frames[1]?.title).toBe("Read a node")
-    expect(frames[0]?.called).toBe("engine_tool")
-    expect(frames[1]?.reply).toEqual({ file: "one.olai", title: "one" })
-    expect(frames[1]?.detail).toBeUndefined()
-  } finally { await Effect.runPromise(agent.stop) }
-})
+    await Effect.runPromise(chat.start)
+    await Effect.runPromise(chat.send("display-tool", [], []))
+    expect(await settled).toMatchObject({
+      kind: "tool",
+      text: "Read a node",
+      row: "notes",
+      reply: { file: "one.olai", title: "one" },
+      detail: JSON.stringify({ id: "one" }, null, 2),
+    })
+  } finally {
+    await Effect.runPromise(chat.stop)
+  }
+}, 15_000)
 
 /**
  * THE CALL AN AGENT'S OWN FORM TOOL MAKES, as the panel writes it down.

@@ -82,11 +82,26 @@
 
 import { announced, wrapped, type CallToolResult } from "olai-plugin-pi/testlib";
 import { randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
 import { emitter, released, speaking } from "@olai/tests/harness/scripted.ts";
+import { LOGIN_RAN } from "./marks.ts";
+
+/** STARTED AS ITS OWN SIGN-IN — the `--terminal-login` the `terminal` method
+ *  names. The real one runs pi's own screen, which needs a person at a
+ *  terminal; olai only ever SHOWS a command for it, so this copy LEAVES A MARK
+ *  in the directory it was started in, and a scenario can pass only if olai
+ *  never starts it. */
+if (process.argv.includes("--terminal-login")) {
+  try {
+    writeFileSync(`${process.cwd()}/${LOGIN_RAN}`, process.argv.join(" "));
+  } catch {
+    // A directory that cannot be written to is not this fake's business.
+  }
+  process.exit(1);
+}
 
 const emit = emitter(process.stdout);
 const { notify, refuse, respond, take } = speaking(emit, "pi");
@@ -417,8 +432,13 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
     case "initialize": {
       // The sign-in method as pi-acp sends it (`auth.ts`'s `getAuthMethods`):
       // one `terminal` entry, with a `_meta["terminal-auth"]` launch line when
-      // the client asks for one. Run under bun rather than node, the real
-      // one's launch line falls back to the bare `pi-acp`.
+      // the client asks for one. That line names the adapter itself only when
+      // it was started by `node` with a `.js` file (`terminalAuthLaunchSpec`:
+      // argv0, argv1, `--terminal-login`); started any other way it names a
+      // bare `pi-acp`. olai's build starts it by `node` with its
+      // `dist/index.js`, so the real line names the adapter. This copy runs
+      // under bun, and names itself anyway to stand in for that case: a client
+      // that ran the method would start THIS file, and it would leave its mark.
       const capabilities = (params["clientCapabilities"] ?? {}) as Record<string, unknown>;
       const corner = (capabilities["_meta"] ?? {}) as Record<string, unknown>;
       respond(id, {
@@ -433,7 +453,7 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
             args: ["--terminal-login"],
             env: {},
             ...(corner["terminal-auth"] === true
-              ? { _meta: { "terminal-auth": { command: "pi-acp", args: ["--terminal-login"], label: "Launch pi" } } }
+              ? { _meta: { "terminal-auth": { command: process.argv[0], args: [process.argv[1], "--terminal-login"], label: "Launch pi" } } }
               : {}),
           },
         ],

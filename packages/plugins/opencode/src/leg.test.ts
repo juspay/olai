@@ -410,6 +410,24 @@ describe("child sessions", () => {
   })
 })
 
+describe("a helper's own conversation in the listing", () => {
+  test("a row stamped with its parent is that parent's, and says nothing else", () => {
+    expect(OPENCODE.listedIn({ "opencode/child-session": { id: "ses_child", parentID: "ses_main", title: "Survey the kitchen" } }))
+      .toEqual({ messageCount: null, supersededBy: null, childOf: "ses_main" })
+  })
+
+  test("a row without the stamp is a conversation of its own", () => {
+    expect(OPENCODE.listedIn(undefined)).toBeNull()
+    expect(OPENCODE.listedIn({ other: true })).toBeNull()
+  })
+
+  test("a stamp with no parent named as a string says nothing", () => {
+    expect(OPENCODE.listedIn({ "opencode/child-session": { id: "ses_child" } })).toBeNull()
+    expect(OPENCODE.listedIn({ "opencode/child-session": { id: "ses_child", parentID: 7 } })).toBeNull()
+    expect(OPENCODE.listedIn({ "opencode/child-session": "ses_main" })).toBeNull()
+  })
+})
+
 describe("steering, and what replaced queueing", () => {
   const HANDSHAKE = {
     protocolVersion: 1,
@@ -436,6 +454,15 @@ describe("steering, and what replaced queueing", () => {
       method: "_session/steering",
       meta: { steering: { idleBehavior: "promptRequired" } },
     })
+  })
+
+  test("only the idle answer says no turn was running, so only its words are sent as a prompt", () => {
+    const noTurn = OPENCODE.steering!.noTurn!
+    expect(noTurn({ outcome: "promptRequired", reason: "noRunningTurn" })).toBe(true)
+    // opencode answers two outcomes; a third it might add one day is not "no
+    // turn", so those words stay on their row rather than land mid-turn.
+    for (const outcome of ["injected", "failed", "startedNewTurn", "future"]) expect(noTurn({ outcome })).toBe(false)
+    for (const answered of [null, "promptRequired"]) expect(noTurn(answered)).toBe(false)
   })
 
   test("NOTHING IS QUEUED: a second prompt mid-turn is refused outright", () => {

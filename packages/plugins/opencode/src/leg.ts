@@ -63,7 +63,7 @@
 
 import { allowFlavoured, type Leg, namedExactly } from "@kolu/acp/engine"
 
-import { CHILD_SESSIONS } from "./activity.ts"
+import { CHILD_SESSIONS, CHILD_STAMP } from "./activity.ts"
 import { type Called, toolsCalledIn } from "./script.ts"
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
@@ -367,13 +367,16 @@ export const OPENCODE: Leg = {
   // (`<background-result kind="subagent">`, hidden), never as a user turn, so a
   // user chunk on this wire is a person speaking.
   taskNotification: () => null,
-  // ... and its `session/list` rows carry nothing olai's listing facts have a
-  // field for — `sessionId`, `cwd`, `title`, `updatedAt` and a paging cursor.
-  // opencode marks a child conversation's row with
-  // `_meta["opencode/child-session"] { id, parentID, title? }`, and kolu's
-  // `ListedFacts` has no field for it, so such a row is listed as an ordinary
-  // conversation.
-  listedIn: () => null,
+  // ... and its `session/list` rows carry one fact olai's listing facts have a
+  // field for. Beside `sessionId`, `cwd`, `title`, `updatedAt` and a paging
+  // cursor, opencode marks a helper's own conversation with
+  // `_meta["opencode/child-session"] { id, parentID, title? }`: that row is
+  // `childOf` its parent, so it is never offered as an earlier chat. A row
+  // without the mark, or with no `parentID` string in it, says nothing.
+  listedIn: (meta) => {
+    const parent = record(meta?.[CHILD_STAMP])?.["parentID"]
+    return typeof parent === "string" ? { messageCount: null, supersededBy: null, childOf: parent } : null
+  },
   // ... and its `session/new` says nothing it will repeat as a chunk: an
   // answer on this wire is a row and a field, never both.
   prologueIn: () => null,
@@ -383,15 +386,16 @@ export const OPENCODE: Leg = {
     method: "_session/steering",
     meta: { steering: { idleBehavior: "promptRequired" } },
     timeout: "30 seconds",
-    // ONE OUTCOME MEANS TAKEN and the other does not, which is the whole list:
-    // opencode answers `{outcome:"injected"}` when the words went into the
-    // running turn and `{outcome:"promptRequired",reason:"noRunningTurn"}`
-    // when there was no turn to put them in. The second falls back to an
+    // ONE OUTCOME MEANS TAKEN and the other means NO TURN, which is the whole
+    // list: opencode answers `{outcome:"injected"}` when the words went into
+    // the running turn and `{outcome:"promptRequired",reason:"noRunningTurn"}`
+    // when there was no turn to put them in. The second is sent as an
     // ordinary prompt, which is exactly right — there is no turn running, so
     // an ordinary prompt is what the person meant. Anything unrecognised is
-    // NOT taken: a message the agent hears twice is recoverable, a message
-    // nobody has is not.
+    // neither, and opencode keeps no queue, so the words stay on their row,
+    // not sent: a prompt sent then could land while the turn still runs.
     taken: (answered) => record(answered)?.["outcome"] === "injected",
+    noTurn: (answered) => record(answered)?.["outcome"] === "promptRequired",
     // Read off the handshake's own top-level corner, `_meta.steering.supported`.
     advertised: (initialized) =>
       record(record(record(initialized)?.["_meta"])?.["steering"])?.["supported"] === true,

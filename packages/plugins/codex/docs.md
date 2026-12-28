@@ -40,7 +40,7 @@ If its adapter or its program is missing, Codex is listed but cannot start.[^mis
 
 [^asks]: A permission question from Codex is answered by you rather than by olai's own rule about which calls run unasked. The adapter displays titles such as `server: tool`, but the fields that rule reads carry only a meaningless call id, with no dependable server or tool name, so olai asks you instead of guessing from the displayed title.
 
-[^steer]: A message sent mid-reply is delivered through `_session/steering`, and the box you type in offers **Interrupt** only because the adapter says it accepts such a message. The reply you first asked for is still the one that ends when the working indicator stops. olai asks for `idleBehavior: "promptRequired"`. If the reply finishes before your message arrives, the adapter leaves it unused, and olai sends it as an ordinary new message instead. Cancelling while that is happening starts no second reply.
+[^steer]: A message sent mid-reply goes through `_session/steering`, and the box offers **Interrupt** only because the adapter says it accepts one. The reply you first asked for still ends when the working indicator stops. olai asks for `idleBehavior: "promptRequired"`. If the reply finishes before your message arrives, olai sends it as an ordinary new message instead, and cancelling meanwhile starts no second reply. A message the adapter could not take while the reply runs stays marked *not sent*.
 
 [^noqueue]: Codex advertises steering and no queue when olai connects to it, so nothing here promises that a message you send while it works is kept and answered after the running reply ends. On that advertisement, the palette's **Say to a chat** box says before you send that your message goes into the running reply ([giving an agent work](../giving-an-agent-work.md)).
 
@@ -48,7 +48,7 @@ If its adapter or its program is missing, Codex is listed but cannot start.[^mis
 
 [^background]: A terminal left running in the background outlives the reply. Running, completed, failed and stopped are shown both on the command's own line and in the strip of running tasks, and tasks that were already running when you open a conversation reappear there. Codex can stop such a task, but olai draws no stop button for one, as with its other task lines.
 
-[^line]: The line above the box you type in shows the settings Codex reports, such as reasoning effort and collaboration mode, with the **Execution plan** drawn below it and kept up to date. Output from a shell command arrives under the line for that command, and ends with the command's exit status. Output that did not arrive while the command ran is shown when it finishes. If part of it had arrived, that part shows twice.
+[^line]: The line above the box you type in shows the settings Codex reports, such as reasoning effort and collaboration mode, with the **Execution plan** drawn below it and kept up to date. Output from a shell command arrives under the line for that command, and ends with the command's exit status. Output that did not arrive while the command ran is shown when it finishes. If part had arrived, the whole output shows once, with no exit status.
 
 [^models]: You switch models from that line, and only while no reply is running. olai applies your choice with `session/set_config_option`, the names in the picker are exact model ids, and a choice that was accepted survives restarting the conversation. Codex's adapter has no `/model` command.
 

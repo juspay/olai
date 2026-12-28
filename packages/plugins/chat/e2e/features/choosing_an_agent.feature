@@ -123,6 +123,10 @@ Feature: Choosing a node agent's engine
     When I unfold the tool call
     Then the tool call is called "execute" underneath
     And the chat shows no question
+    # ... and with no single answer to draw, what came back is under the fold,
+    # after what the script was asked to run.
+    And the tool call's detail mentions "return [read, done];" before "toolCalls"
+    And the tool call shows "toolCalls" once
 
   @opencode @scratch:chat
   Scenario: One of olai's own is answered without anybody being asked
@@ -575,6 +579,14 @@ Feature: Choosing a node agent's engine
     And I ask the agent "mcp fail"
     Then the chat shows 1 failed tool calls
     And the chat shows a tool call named "Mark done"
+    # A FAILED CALL HAS NO REPLY, only an error, and the error is the row's
+    # own: its reason, under the arguments. The owning plugin draws no card of
+    # its own for it, so the error's words are said once.
+    And the chat shows no story under the call
+    When I unfold the tool call
+    Then the tool call shows no reply
+    And the tool call's detail mentions "no-such-node"
+    And the tool call shows "is not a node in the loaded set" once
 
   @pi @scratch:chat
   Scenario: A message sent mid-turn to pi is queued and answered in order, and Interrupt is offered
@@ -895,10 +907,7 @@ Feature: Choosing a node agent's engine
     When the agent is released
     Then the chat eventually shows "the watcher reported: the kitchen is quiet"
 
-  # kolu: @kolu/acp-harness strands a still-running call when its turn ends, and
-  # a subagent's card is one, so it reads ended and leaves the strip (PR #827).
-  # The @skip comes off in the change that moves olai's kolu pin past the fix.
-  @opencode @scratch:chat @skip
+  @opencode @scratch:chat
   Scenario: A subagent still out after the reply ended stays out until it ends
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
@@ -911,11 +920,7 @@ Feature: Choosing a node agent's engine
     Then the chat eventually shows "the watcher reported"
     And the strip lists no agent still out
 
-  # kolu and opencode: no frame on opencode's wire says a background turn began
-  # or ended, so the late report has no turn to close it and stays streaming
-  # (PR #827). The @skip comes off in the change that moves olai's kolu pin
-  # past the fix, whether kolu decides alone or reads a new opencode frame.
-  @opencode @scratch:chat @skip
+  @opencode @scratch:chat
   Scenario: The main agent's late report is a reply of its own, finished once the agent is idle
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
@@ -928,9 +933,7 @@ Feature: Choosing a node agent's engine
     And the agent is idle
     And the chat is not streaming
 
-  # kolu: the same stranding at a cancel; the subagent works on (PR #827).
-  # The @skip comes off in the change that moves olai's kolu pin past the fix.
-  @opencode @scratch:chat @skip
+  @opencode @scratch:chat
   Scenario: After a cancel, the strip keeps a subagent that is still working
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
@@ -1138,6 +1141,10 @@ Feature: Choosing a node agent's engine
     When I unfold the tool call
     Then the tool call is called "$ mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order" underneath
     And the chat shows no question
+    # ... and with no single answer to draw, what came back is under the fold,
+    # after the line that was run.
+    And the tool call's detail mentions "mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order" before "wallTimeNoticeEmitted"
+    And the tool call shows "wallTimeNoticeEmitted" once
 
   @omp @scratch:chat
   Scenario: A shell line that runs one of olai's tools and then one of omp's own is the command it looks like
