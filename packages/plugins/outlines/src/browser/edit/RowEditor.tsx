@@ -57,7 +57,7 @@ import { createCompletion } from "../complete/completing.tsx"
 import { type Draft, type Slot, slotOf } from "./draft.ts"
 import { useEditor } from "./editing.tsx"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
-import { type Caret, type EditAction, type EditField, editKey } from "@olai/web/client/keys.ts"
+import { asksLine, type Caret, type EditAction, type EditField, editKey } from "@olai/web/client/keys.ts"
 
 import { ROW_NOTE as AS_NOTE, ROW_TITLE, SECTION_TITLE } from "@olai/ui-primitives/touch.ts"
 import { written, type Written } from "@olai/markdown-ui/insert.ts"
@@ -66,7 +66,10 @@ export function TitleEditor(props: {
   readonly slot?: Slot
   readonly text: string
   readonly onInput: (text: string) => void
-  readonly onKey: (event: KeyboardEvent) => void
+  /** A key the completion did not take, and where to ask which of the
+   *  title's lines a caret is on ({@link CaretLines}) — this editor's own
+   *  sizer, handed over rather than found. */
+  readonly onKey: (event: KeyboardEvent, lines: CaretLines) => void
   /** `left` is whether the caret went somewhere else, rather than the element
    *  being taken out of the document by a re-render — see `Editor.blur`. */
   readonly onBlur: (left: boolean) => void
@@ -209,6 +212,10 @@ export function TitleEditor(props: {
    *  all unless the answer actually moved. */
   const titleClass = createMemo(() => props.section === true ? SECTION_TITLE : ROW_TITLE)
   const fillsLine = createMemo(() => props.fillsLine === true)
+  /** Which of the title's lines a selection is on, read against THIS editor's
+   *  sizer — the same text wrapped at the same words. */
+  let sizer!: HTMLSpanElement
+  const lines: CaretLines = (start, end) => linesOfCaret(sizer, element, start, end)
 
   return (
     // `relative`, and the field keeps the cell it always had: the popup
@@ -261,6 +268,7 @@ export function TitleEditor(props: {
           a caret in it. It is also what the caret's LINE is read against
           ({@link caretOf}). */}
       <span
+        ref={sizer}
         class="invisible col-start-1 row-start-1 min-w-4 whitespace-pre-wrap break-words"
         aria-hidden="true"
       >
@@ -297,6 +305,11 @@ export function TitleEditor(props: {
         autocomplete="off"
         spellcheck="false"
         onBeforeInput={(event) => {
+          // Only what can be refused and is not mid-composition: an IME's
+          // input cannot be cancelled (its `preventDefault` does nothing, so
+          // words written here as well would arrive twice), and is left to
+          // `onInput`'s repair below.
+          if (!event.cancelable || event.isComposing) return
           // A NEW LINE IS NEVER TYPED INTO A TITLE. Enter is the row's key
           // (`keyHandler`), and every chord it does not claim — Alt+Shift+Enter
           // among them — would otherwise put a line break in a textarea.
@@ -304,9 +317,14 @@ export function TitleEditor(props: {
             event.preventDefault()
             return
           }
-          // Pasted words with line breaks in them are inserted with the
-          // breaks made spaces — by the platform's own insertion, so undo and
-          // the `input` event below stay the field's.
+          // Words with line breaks in them that land AT THE CARET — typed,
+          // pasted, or a replacement the platform offers — are inserted with
+          // the breaks made spaces, by the platform's own insertion, so undo
+          // and the `input` event below stay the field's. Not a DROP: that
+          // lands where it was dropped, which the insertion here would not
+          // know (it writes at the selection), so a drop is the platform's
+          // and `onInput` holds it to one line.
+          if (AT_THE_CARET[event.inputType] !== true) return
           const data = event.data ?? event.dataTransfer?.getData("text/plain") ?? null
           if (data === null || !/[\r\n]/.test(data)) return
           event.preventDefault()
@@ -317,13 +335,15 @@ export function TitleEditor(props: {
         }}
         onInput={(event) => {
           // ...and whatever brought a line break past the door above (a drop,
-          // an extension, an IME) is held to one line here, the caret kept
-          // among the same words.
+          // an extension, an IME) is held to one line here, the selection kept
+          // over the same words: a textarea's value spells every line break
+          // as one `\n`, and each becomes one space, so every offset stands
+          // where it stood.
           const field = event.currentTarget
           if (/[\r\n]/.test(field.value)) {
-            const at = oneLine(field.value.slice(0, field.selectionStart)).length
+            const { selectionStart, selectionEnd, selectionDirection } = field
             field.value = oneLine(field.value)
-            field.setSelectionRange(at, at)
+            field.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined)
           }
           // FIRST of the two that hear a typed character: `selectionchange`
           // comes a task later, and the text moves now, so a trigger read
@@ -349,7 +369,7 @@ export function TitleEditor(props: {
           }
           // A caret this key moves, by the row's handler or by the browser's
           // own default action, is heard from `selectionchange` (above).
-          props.onKey(event)
+          props.onKey(event, lines)
         }}
         onFocus={() => {
           // FIRST to hear where the caret is when the field takes the focus:
@@ -524,13 +544,15 @@ export const keyHandler = (
   field: EditField,
   press: (action: EditAction, at?: Caret) => void,
 ) =>
-(event: KeyboardEvent): void => {
+(event: KeyboardEvent, lines?: CaretLines): void => {
   // Not in a NOTE, where the matcher answers before it would ever look
   // (../keys.ts: a note is prose, and the keys that edit a row are the row's).
   // Reading it anyway would materialise the whole textarea's value per
   // keystroke to take its length — a prose block, on the one field that can be
-  // long.
-  const at = field === "line" ? caretOf(event.currentTarget) : undefined
+  // long. And the LINE only for the two keys whose meaning depends on it
+  // (`asksLine`): it is laid-out text, and asking forces a layout, which a
+  // character typed must not pay for.
+  const at = field === "line" ? caretOf(event.currentTarget, asksLine(event) ? lines : undefined) : undefined
   const action = editKey(event, field, at)
   if (action === null) return
   event.preventDefault()
@@ -545,31 +567,39 @@ export const keyHandler = (
  *  is answered rather than asserted because a handler that threw would take a
  *  keystroke down with it.
  *
- *  For a title's textarea it also says whether the caret is on the title's
- *  FIRST and LAST visual line (`Caret`'s `firstLine` / `lastLine`), which is
- *  what decides whether a bare ↑/↓ walks the title's own lines or leaves the
- *  row. Read against the SIZER beside the field, which holds the same text
- *  wrapped at the same words: a field says where its caret is as an offset,
- *  and only laid-out text says which line that offset is on. */
-const caretOf = (target: EventTarget | null): Caret | undefined => {
+ *  With `lines` — handed over by the title's editor, and only for a key that
+ *  asks — it also says whether the caret is on the title's FIRST and LAST
+ *  visual line (`Caret`'s `firstLine` / `lastLine`), which is what decides
+ *  whether a bare ↑/↓ walks the title's own lines or leaves the row. */
+const caretOf = (target: EventTarget | null, lines: CaretLines | undefined): Caret | undefined => {
   if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement)) {
     return undefined
   }
   const { selectionStart, selectionEnd, value } = target
   if (selectionStart === null || selectionEnd === null) return undefined
   const at: Caret = { start: selectionStart, end: selectionEnd, text: value }
-  return target instanceof HTMLTextAreaElement ? { ...at, ...linesOfCaret(target, selectionStart, selectionEnd) } : at
+  return lines === undefined ? at : { ...at, ...lines(selectionStart, selectionEnd) }
 }
 
-/** Whether `start` is on the sizer's first line and `end` on its last; both
- *  `true` when there is no laid-out text to ask, which is a field of one line. */
+/** Whether a selection from `start` to `end` begins on a title's first visual
+ *  line and ends on its last. A field says where its caret is as an offset,
+ *  and only laid-out text says which line that offset is on — so the answer is
+ *  read against the title editor's SIZER, which holds the same text wrapped at
+ *  the same words. */
+export type CaretLines = (start: number, end: number) => {
+  readonly firstLine: boolean
+  readonly lastLine: boolean
+}
+
+/** {@link CaretLines} against `sizer`; both `true` when there is no laid-out
+ *  text to ask, which is a field of one line. */
 const linesOfCaret = (
+  sizer: HTMLElement,
   field: HTMLTextAreaElement,
   start: number,
   end: number,
 ): { readonly firstLine: boolean; readonly lastLine: boolean } => {
-  const sizer = field.previousElementSibling
-  const text = sizer === null ? null : document.createTreeWalker(sizer, NodeFilter.SHOW_TEXT).nextNode()
+  const text = document.createTreeWalker(sizer, NodeFilter.SHOW_TEXT).nextNode()
   if (!(text instanceof Text) || text.length === 0) return { firstLine: true, lastLine: true }
   const whole = document.createRange()
   whole.selectNodeContents(text)
@@ -596,6 +626,14 @@ const linesOfCaret = (
 /** A title on one line: each line break a space, the way a text `<input>`'s
  *  own insertion turns one (Chromium's and Firefox's single-line paste). */
 const oneLine = (text: string): string => text.replace(/\r\n|[\r\n]/g, " ")
+
+/** The input kinds that write at the caret, which the title's door above
+ *  turns to one line before they land. */
+const AT_THE_CARET: Readonly<Record<string, true>> = {
+  insertText: true,
+  insertFromPaste: true,
+  insertReplacementText: true,
+}
 
 /**
  * Take the caret when the editor opens, and take it BACK whenever the editor

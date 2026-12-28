@@ -137,6 +137,67 @@ Feature: Keyboard editing
     And "house.olai" holds a node titled "choose brass and steel for the hall handles"
     And there should be no page errors
 
+  # The breaks made spaces by the platform's own insertion, so the text box's
+  # own undo takes the paste back whole.
+  Scenario: Undo after three lines pasted into a title gives the old title back
+    When I click the title of "handles"
+    And I select "the" in the line
+    And I paste this text into the focused field:
+      """
+      brass
+      and steel
+      for the hall
+      """
+    Then the row being typed holds "choose brass and steel for the hall handles"
+    When I press "ControlOrMeta+z"
+    Then the row being typed holds "choose the handles"
+    When I click away from the editor
+    Then the node "handles" has the title "choose the handles"
+    And there should be no page errors
+
+  # A DROP lands where it was let go — the browser's own insertion, at the
+  # point under the pointer, not at the caret — and is held to one line there.
+  Scenario: Lines dropped into a title land where they were dropped, as one line
+    When I click the title of "handles"
+    And I put the caret after "choose"
+    And I drop the words "brass\nand steel " before the word "handles" in the title being typed
+    Then the row being typed holds "choose the brass and steel handles"
+    When I click away from the editor
+    Then "house.olai" holds a node titled "choose the brass and steel handles"
+    And there should be no page errors
+
+  # A completion opened past a long title's first line is the same list: ↑/↓
+  # walk the LIST, not the title's lines, and taking one leaves the caret after
+  # it, on the line it was typed on.
+  Scenario: A tag typed on a long title's later line opens its list there, and the arrows walk the list
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home #hob"}
+      {"id":"quotes","parent":"kitchen","ord":"a0","title":"Compare the three countertop quotes from the showroom on the ring road, the online supplier and the salvage yard, then pick one before the fitter comes on the fourteenth, keeping the total under the budget agreed in March, writing down why the other two lost so nobody reopens it in the autumn, and paying the deposit only once the template is cut and checked against the drawing the fitter left"}
+      {"id":"handles","parent":"kitchen","ord":"a1","title":"choose the handles"}
+      """
+    Then the node "quotes" is shown
+    When I open the note of "quotes"
+    And I click the word "only" in the title of "quotes"
+    Then the word clicked was drawn on line 3 or below
+    When I press "ArrowLeft"
+    And I type " #ho"
+    Then the completions include "#home"
+    And the completions include "#hob"
+    And the caret is past the first line of the title being typed
+    And the active completion is "#hob"
+    When I press "ArrowDown"
+    Then the active completion is "#home"
+    And the row "quotes" holds the caret
+    When I press "ArrowUp"
+    Then the active completion is "#hob"
+    When I press "ArrowDown"
+    And I press "Enter"
+    Then no completions are open
+    And the caret is after "the deposit #home" in the title being typed
+    And the caret is past the first line of the title being typed
+    And there should be no page errors
+
   Scenario: A new row typed past the pane's width wraps onto a second line
     When I click the title of "handles"
     And I press "Enter"

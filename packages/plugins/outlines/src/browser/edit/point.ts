@@ -122,8 +122,8 @@ export const offsetOnLines = (
 }
 
 /**
- * The title's own box inside a click that opened it, and a measurer in
- * that box's font.
+ * The title's drawn words inside a click that opened it — the lines they
+ * stand on — and a measurer in their font.
  *
  * The click is on the LINE (`../NodeLine.tsx`), which also holds the
  * filler, the date, the ⇢ of a mirror. The glyphs are `[data-testid=
@@ -136,7 +136,6 @@ export const offsetOnLines = (
 export const titleBox = (
   event: MouseEvent,
 ): {
-  readonly box: Box
   readonly widthOf: (text: string) => number
   /** The words as drawn, and the lines they stand on ({@link linesOf}). */
   readonly drawn: string
@@ -150,9 +149,8 @@ export const titleBox = (
   // from shifting every offset by a character of padding.
   const glyphs = host.querySelector(".olai-md")
   const el = glyphs instanceof HTMLElement ? glyphs : host
-  const rect = el.getBoundingClientRect()
   const { drawn, lines } = linesOf(el)
-  return { box: { left: rect.left, width: rect.width }, widthOf: widthIn(el), drawn, lines }
+  return { widthOf: widthIn(el), drawn, lines }
 }
 
 /**

@@ -136,6 +136,68 @@ Then("the caret is on line {int} of the title being typed", async function (this
   });
 });
 
+Then("the caret is past the first line of the title being typed", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => ((await caretIn(this))?.line ?? 0) > 1, "the caret to stand past the title's first line")
+    .catch(async () => {
+      const now = await caretIn(this);
+      assert.fail(`the caret is on line ${now?.line} of ${now?.lines}`);
+    });
+});
+
+Then("the caret is after {string} in the title being typed", async function (this: OlaiWorld, words: string) {
+  await this.waitUntil(async () => {
+    const now = await caretIn(this);
+    return now !== null && now.value.includes(words) && now.start === now.value.indexOf(words) + words.length;
+  }, `the caret to stand just after "${words}"`).catch(async () => {
+    const now = await caretIn(this);
+    assert.fail(`the caret is at ${now?.start} of ${JSON.stringify(now?.value)}`);
+  });
+});
+
+Then("the title being typed still wraps, with no line break in it", async function (this: OlaiWorld) {
+  const now = await caretIn(this);
+  assert.ok(now !== null, "no title is being typed");
+  assert.ok(!/[\r\n]/.test(now.value), `the title being typed holds a line break: ${JSON.stringify(now.value)}`);
+  assert.ok(now.lines > 1, `the title being typed is drawn on ${now.lines} line(s)`);
+});
+
+/**
+ * A DROP, the browser's own: words dragged in from outside the page — another
+ * app, which is where a person's multi-line text comes from — and let go on
+ * the left of the word's first letter in the title being typed, so the
+ * platform inserts them there, at the point under the pointer. Chromium's own
+ * drag input (`Input.dispatchDragEvent`), so the events are the browser's and
+ * the insertion is its default action; a `\n` in the step is a line break.
+ */
+When(
+  "I drop the words {string} before the word {string} in the title being typed",
+  async function (this: OlaiWorld, words: string, word: string) {
+    const text = words.replaceAll("\\n", "\n");
+    const at = await this.page.evaluate(([editor, wanted]) => {
+      const field = document.activeElement;
+      if (!(field instanceof HTMLTextAreaElement) || !field.matches(editor)) return null;
+      const source = field.previousElementSibling?.firstChild;
+      const found = field.value.indexOf(wanted);
+      if (!(source instanceof Text) || found === -1) return null;
+      const glyph = document.createRange();
+      glyph.setStart(source, found);
+      glyph.setEnd(source, found + 1);
+      const rect = glyph.getBoundingClientRect();
+      return { x: rect.left + rect.width / 4, y: rect.top + rect.height / 2 };
+    }, [TITLE_EDITOR, word] as const);
+    assert.ok(at !== null, `the title being typed holds no "${word}"`);
+    const input = await this.page.context().newCDPSession(this.page);
+    try {
+      const data = { items: [{ mimeType: "text/plain", data: text }], dragOperationsMask: 1 };
+      for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+        await input.send("Input.dispatchDragEvent", { type, x: at.x, y: at.y, data });
+      }
+    } finally {
+      await input.detach();
+    }
+  },
+);
+
 Then("the line being typed wraps onto more than one line", async function (this: OlaiWorld) {
   const field = this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first();
   await field.waitFor({ state: "visible", timeout: POLL_TIMEOUT });

@@ -355,6 +355,15 @@ export interface Caret {
   readonly lastLine?: boolean
 }
 
+/**
+ * Whether {@link editKey} reads `firstLine`/`lastLine` for this key: a bare ↑
+ * or ↓, and nothing else. A field's line is laid-out text, so it costs a layout
+ * to ask; a caller asks only for the keys whose meaning depends on it.
+ */
+export const asksLine = (event: KeyboardEvent): boolean =>
+  (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+  !event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey
+
 export const editKey = (
   event: KeyboardEvent,
   field: EditField,
