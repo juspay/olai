@@ -52,17 +52,20 @@
  * reports whole) against N of its own line heights — so the answer holds in
  * both states, folded and open, and opening a row does not change whether it
  * has a fold to open. It is read when the observer delivers: when the box is
- * first watched, when it resizes, and when what the title DRAWS changes. That
- * last one is the case a box does not report: a clamped box stays two lines
- * tall while its drawing goes from three lines to two — the raw source on a
- * first paint, then the markdown (`./NodeTitle.tsx`). The title says when its
- * drawing changed (`NodeTitle`'s `onDrawn`), and the row hands that to the
- * observer as a fresh delivery for this one element ({@link TitleFold.drawn}),
- * so the reading is still the observer's, after layout, and nothing is read on
- * a frame that left the row's drawing alone.
+ * first watched, when it resizes, and when what a FOLDED title draws changes.
+ * That last one is the case a box does not report: a clamped box stays two
+ * lines tall while its drawing goes from three lines to two — the raw source
+ * on a first paint, then the markdown (`./NodeTitle.tsx`). The title says when
+ * its drawing changed (`NodeTitle`'s `onDrawn`), and a row whose title is
+ * folded hands that to the observer as a fresh delivery for this one element
+ * ({@link TitleFold.drawn}), so the reading is still the observer's, after
+ * layout. A title that is NOT clamped is as tall as its words: a drawing that
+ * changes its height resizes its box, and the observer reports that unasked —
+ * so it asks nothing, and nothing is read on a frame that left the row's
+ * height alone.
  */
 import { litBy } from "@olai/format"
-import { type Accessor, createContext, createSignal, onCleanup, useContext } from "solid-js"
+import { type Accessor, createContext, createSignal, onCleanup, untrack, useContext } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
 /** A fold: how many lines it shows, and the clamp that draws exactly that. One
@@ -148,7 +151,8 @@ export interface TitleFold {
   readonly clamp: Accessor<string | undefined>
   /** The ref for the element that holds the title's words. */
   readonly measure: (el: HTMLElement) => void
-  /** What the title draws changed (`NodeTitle`'s `onDrawn`). */
+  /** What the title draws changed (`NodeTitle`'s `onDrawn`): read again if it
+   *  is folded, the one state whose box may not resize with its words. */
   readonly drawn: () => void
 }
 
@@ -212,7 +216,10 @@ export const createTitleFold = (fold: Fold, row: {
       }
     },
     drawn: () => {
-      if (element !== undefined) watching?.again(element)
+      // Whether it is folded NOW, at the change it is told of — a reading of
+      // the moment, not a subscription: `drawn` is called from the title's own
+      // effect, and the fold changing later is the observer's to report.
+      if (element !== undefined && untrack(folded)) watching?.again(element)
     },
   }
 }
