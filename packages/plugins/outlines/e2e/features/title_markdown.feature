@@ -281,6 +281,66 @@ Feature: Inline markdown in titles
     And the node "order" shows no pilcrow
     And there should be no page errors
 
+  # ...and the same by TYPING, the way a person grows or cuts a title: left
+  # past two lines it is folded with its ¶, and cut short again it loses it.
+  Scenario: A title typed past two lines is folded when left, and one typed short loses its ¶
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets"}
+      """
+    Then the title of "order" is one line
+    And the node "order" shows no pilcrow
+    When I click the title of "order"
+    And I select all and type "order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and then checking it against the drawing the fitter left on the counter last Tuesday before the deposit is paid"
+    And I click away from the editor
+    Then the title of "order" shows two lines and says it is folded
+    And the node "order" shows a pilcrow
+    When I click the title of "order"
+    And I select all and type "order the new cabinets"
+    And I click away from the editor
+    Then the title of "order" is one line
+    And the node "order" shows no pilcrow
+    And there should be no page errors
+
+  # A title is DRAWN TWICE on a fresh load: its source first, then its
+  # markdown, once the pipeline lands (held here, so both drawings are seen).
+  # A link with a long address is four lines of source and two of drawing, and
+  # a box clamped at two lines is the same box both times — the fold is read
+  # again on what is drawn, so no ¶ is left that opens nothing.
+  Scenario: A title whose long link address is drawn as two lines shows no ¶ on a fresh load
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"[Ask the fitter which hinges the carcasses take and whether the corner unit needs the soft-close kit, then write both answers on his drawing](https://example.org/fitters/kitchen-remodel/2026/hinges-and-corner-units/soft-close-kits/the-drawing-left-on-the-counter/last-tuesday/before-the-deposit/is-paid-in-full/and-signed-off-by-everyone-in-the-house/including-the-neighbour-who-lent-the-ladder)"}
+      """
+    And the markdown pipeline is held up
+    And I reload the page
+    Then the title of "order" is waiting illegibly
+    And the title of "order" shows two lines and says it is folded
+    When the markdown pipeline arrives
+    Then the title of "order" is not waiting
+    And the title of "order" is two lines, whole
+    And the node "order" shows no pilcrow
+    And there should be no page errors
+
+  # A FOLDED TITLE KEEPS ITS LINKS, so Tab can reach one on a hidden line. The
+  # title is whole while the focus is inside it — a clamped box would scroll to
+  # show the link and slide its first line away — and folds again once the
+  # focus moves on.
+  Scenario: Tab to a link past a folded title's second line shows the title whole
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets, after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, asking the supplier which hinges the carcasses take, writing all of it down in one place so nobody has to ask again, and reading [the fitter's notes](https://example.org/fitter) before the deposit is paid"}
+      """
+    Then the title of "order" shows two lines and says it is folded
+    When I press Tab until the link "the fitter's notes" in the title of "order" has the focus
+    Then the title of "order" is shown whole
+    When I press "Tab"
+    Then the title of "order" shows two lines and says it is folded
+    And there should be no page errors
+
   # The same row on a DAY: a day page draws a long title folded too, and its ¶
   # opens it whole.
   Scenario: A long title on a day page folds, and its ¶ shows the rest

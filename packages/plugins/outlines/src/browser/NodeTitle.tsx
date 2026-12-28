@@ -38,7 +38,7 @@
  * `../Tree.tsx`'s `clickTitle` is what keeps those two presses apart.
  */
 import { servedDirectory } from "./vault.ts"
-import { createMemo, Show } from "solid-js"
+import { createEffect, createMemo, Show } from "solid-js"
 
 import { shownIn } from "olai-plugin-navigation/address/address.ts"
 import { targetIn, targetFace } from "./routing.ts"
@@ -64,6 +64,13 @@ export function NodeTitle(props: {
    *  (`./filter/lit.ts`) — absent on every title an unfiltered page draws, and
    *  on every title drawn for a row the query did not select. */
   readonly needles?: ReadonlyArray<string>
+  /** Told when what this title DRAWS changes after it was first drawn: the raw
+   *  source giving way to its markdown on a first paint, an edit landing, the
+   *  page an address names arriving. A box clamped at its fold may not resize
+   *  when that happens, and the fold has to be read again
+   *  (`./tall.tsx`). Not told about the first drawing, which the fold's
+   *  observer already reads when it starts watching. */
+  readonly onDrawn?: () => void
 }) {
   const names = useNames()
   /** The place this title names, for the titles that name one. Cheap for every
@@ -87,6 +94,19 @@ export function NodeTitle(props: {
     },
     { equals: sameDrawing },
   )
+  /** Calls `onDrawn` after each change of `drawn` and never for its first
+   *  value, after the change is on the page — an effect runs once the DOM it
+   *  depends on is written. Made only where somebody asked to be told. */
+  const tellChanges = (drawn: () => unknown) => {
+    const told = props.onDrawn
+    if (told === undefined) return
+    let first = true
+    createEffect(drawn, () => {
+      if (first) first = false
+      else told()
+    })
+  }
+  tellChanges(() => address() === undefined ? drawing() : address())
   return (
     <Show when={address()} fallback={<TitleHtml drawing={drawing()} />}>
       {(target) => {
@@ -99,6 +119,7 @@ export function NodeTitle(props: {
         const face = createMemo(() =>
           targetFace(props.title, target(), route => shownIn(names(), route))
         )
+        tellChanges(() => face().name)
         return (
           // The needles are deliberately not carried into a face: what a filter
           // lights is where a WORD sits in the words somebody wrote, and this

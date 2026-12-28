@@ -74,7 +74,7 @@ import { dressed } from "./faces.ts"
  * stays on the title line.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { isOverdue, litBy, type Row, shownRecord } from "@olai/format"
+import { isOverdue, type Row, shownRecord } from "@olai/format"
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, Show, Switch, untrack } from "solid-js"
 
 import { Aside } from "./Aside.tsx"
@@ -107,7 +107,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { NoteMark } from "./note/Mark.tsx"
 import { createNoteExpand } from "./note/expand.ts"
 import { hasBody } from "./body.ts"
-import { createTall, ROW_FOLD, TallTitles } from "./tall.tsx"
+import { createTitleFold, ROW_FOLD } from "./tall.tsx"
 import { NodeBody } from "./NodeBody.tsx"
 import { NodeLine } from "./NodeLine.tsx"
 import { nodeMenuActions } from "./menu/actions.ts"
@@ -128,6 +128,7 @@ import {
   PAST_CONTROLS,
   ROOT_RAIL,
   ROW_LINE,
+  ROW_MARK,
   ROW_TITLE,
 } from "@olai/ui-primitives/touch.ts"
 import { applying } from "./writes.ts"
@@ -168,11 +169,10 @@ export function Tree(props: {
   // A ROW'S TITLE FOLDS AT TWO LINES instead (human ruling,
   // `long-outline-row-titles`): it gets the whole pane, runs to a second line,
   // and from the third on is behind its ¶. Whether a title has a third line is
-  // measured by `TallTitles`, the page's one observer of title boxes
-  // (./tall.tsx) — the page's own where the tree is drawn on one, this tree's
-  // otherwise, and owned by this component rather than by any row.
+  // measured by `TallTitles`, the page's one observer of title boxes, which
+  // the page frame this tree is drawn in owns (./PageView.tsx, ./tall.tsx).
   return (
-    <TallTitles><FoldProvider><RowForms>
+    <FoldProvider><RowForms>
       <ul
         // `olai-tree` is the PRODUCT's own hook: `styles.css` reserves a jump's
         // band on pages that draw a tree (the pinned section row below the bar),
@@ -206,7 +206,7 @@ export function Tree(props: {
           {(row) => <Branch row={row()} depth={0} />}
         </For>
       </ul>
-    </RowForms></FoldProvider></TallTitles>
+    </RowForms></FoldProvider>
   )
 }
 
@@ -318,7 +318,7 @@ function BranchAt(props: {
   /**
    * Has this row a BODY to open? Its note, which is what the pilcrow was
    * asked for, and what it SEES, which is drawn under the note and nowhere else
-   * on a row. ({@link openable} below adds the other thing a ¶ opens: the rest
+   * on a row. (The row's fold below adds the other thing a ¶ opens: the rest
    * of a folded title.)
    *
    * ITS CUSTOM PROPERTIES ARE NOT ON THE LIST ANY MORE. They were, from the day
@@ -345,24 +345,17 @@ function BranchAt(props: {
   }
 
   /**
-   * Is this row's TITLE taller than its fold (./tall.tsx)? Measured on the
-   * title cell this row draws, in this row's owner, and read again when the
-   * title's words change.
+   * This row's TITLE FOLD (./tall.tsx, where the rule is spelled): whether it
+   * is folded, what its ¶ opens, the clamp and the measurement hooks — owned
+   * by this row and asked of what this row is.
    */
-  const tall = createTall(ROW_FOLD, () => shown()?.node.title ?? "")
-  /**
-   * Is the title drawn WHOLE? When the row is open (a pressed ¶, or the
-   * density preference's `Open`), while it is being typed, and on a narrowed
-   * page when the query lit words in it — a match past the second line would
-   * otherwise be a hit nobody can see.
-   */
-  const whole = () =>
-    note.expanded() || typing("title") !== undefined
-    || litBy(shown()?.node.title ?? "", lighting(narrowed, shownId())).length > 0
-  const titleFolded = () => tall.tall() && !whole()
-  /** Has this row anything to OPEN — a body, or the rest of a title past its
-   *  fold. One open state: opening a row shows its whole title and its note. */
-  const openable = () => bodied() || tall.tall()
+  const fold = createTitleFold(ROW_FOLD, {
+    title: () => shown()?.node.title ?? "",
+    bodied,
+    open: note.expanded,
+    typed: () => typing("title") !== undefined,
+    needles: () => lighting(narrowed, shownId()),
+  })
 
   /** Both doors to this row's `•••` menu, whether it is open, and the line all
    *  of that is about: the `•••` in the gutter, and — where that is not drawn,
@@ -597,7 +590,7 @@ function BranchAt(props: {
       data-note-open={note.expanded() ? "true" : "false"}
       // Drawing a FOLDED title right now — the fact, for a scenario, never the
       // clamp it is drawn with (./NodeLine.tsx).
-      data-title-folded={titleFolded() ? "true" : undefined}
+      data-title-folded={fold.folded() ? "true" : undefined}
       data-editing={editing() ? "true" : undefined}
       // Picked, and in the air — the two facts a multi-select and a drag put on
       // a row, said the way `data-editing` beside them is said: as facts, never
@@ -830,8 +823,9 @@ function BranchAt(props: {
                 needles={lighting(narrowed, shownId())}
                 section={section()}
                 open={note.expanded()}
-                folded={titleFolded()}
-                measure={tall.measure}
+                clamp={fold.clamp()}
+                measure={fold.measure}
+                onDrawn={fold.drawn}
                 // The one fact a folded row may say (./hot.ts), plus what this
                 // row's own fold is holding back (./hidden.ts) — counted only
                 // while it is collapsed, because a walk of every subtree on
@@ -843,12 +837,13 @@ function BranchAt(props: {
                   />
                 }
                 mark={
-                  <Show when={openable()}>
+                  <Show when={fold.openable()}>
                     <NoteMark
                       open={note.expanded()}
                       onToggle={note.toggle}
                       ref={note.setTrigger}
-                      door={bodied() ? "note" : "title"}
+                      door={fold.door()}
+                      type={ROW_MARK}
                     />
                   </Show>
                 }

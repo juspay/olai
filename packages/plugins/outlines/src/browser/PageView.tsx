@@ -40,8 +40,7 @@ import { drawnBy, requestFor, fileOf, sameDrawn } from "./page.ts"
 import { createReading, ReadingProvider, useReadings } from "./reading.tsx"
 // THE PAGE'S ONE OBSERVER OF TITLE BOXES (./tall.tsx), owned by this pane's
 // reading and gone with it: an outline's rows, a node page's name and a day's
-// rows all fold under it, and a tree drawn here lends it rather than making
-// its own.
+// rows all fold under it, and nothing else makes one.
 import { TallTitles } from "./tall.tsx"
 import { OutlinePage } from "./OutlinePage.tsx"
 import { useHere, useHereRoute, useLanding, useRouter } from "olai-plugin-navigation/routing"

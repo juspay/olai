@@ -77,7 +77,7 @@ import { useRowElement } from "./row-elements.ts"
  * a press on a sentence. `Change date…` is the door.
  */
 import { TESTID } from "olai-plugin-outlines/testids"
-import { type DayEntry, isOverdue, litBy } from "@olai/format"
+import { type DayEntry, isOverdue } from "@olai/format"
 import { useGo, useRouter } from "olai-plugin-navigation/routing"
 import { Show } from "solid-js"
 
@@ -93,13 +93,13 @@ import { createNoteExpand } from "./note/expand.ts"
 import { NodeBody } from "./NodeBody.tsx"
 import { NodeLine } from "./NodeLine.tsx"
 import { hasBody } from "./body.ts"
-import { createTall, ROW_FOLD } from "./tall.tsx"
+import { createTitleFold, ROW_FOLD } from "./tall.tsx"
 import { density, showsPreview, startsOpen } from "./settings/density.ts"
 
 
 import { useToday } from "./clock.ts"
 import { TookChip } from "./live/duration/index.ts"
-import { GUTTER_GAP, HANGING_MENU, HELD, PAST_BULLET } from "@olai/ui-primitives/touch.ts"
+import { GUTTER_GAP, HANGING_MENU, HELD, PAST_BULLET, ROW_MARK } from "@olai/ui-primitives/touch.ts"
 import { createRowForm } from "./date/memory.tsx"
 import { createDatePicking } from "./date/picking.tsx"
 import { createEdgeEditing } from "./edges/editing.tsx"
@@ -128,15 +128,14 @@ export function DatedRow(props: {
    *  here saying they were one rule, which is the shape where two spellings
    *  drift. They had. */
   const bodied = () => hasBody(node())
-  /** Is the title taller than its fold, and is it drawn whole — the tree row's
-   *  two questions (./Tree.tsx), asked of the record this entry is. A day row
-   *  is never typed in, so it is whole when it is open or when a filter lit
-   *  words in its title. Its observer is the page's (./tall.tsx). */
-  const tall = createTall(ROW_FOLD, () => node().title)
-  const folded = () =>
-    tall.tall() && !note.expanded() && litBy(node().title, lighting(narrowed, node().id)).length === 0
-  /** A body, or the rest of a folded title: one open state, one door. */
-  const openable = () => bodied() || tall.tall()
+  /** This row's TITLE FOLD, by the one rule (./tall.tsx), asked of the record
+   *  this entry is. A day row is never typed in, so it hands no `typed`. */
+  const fold = createTitleFold(ROW_FOLD, {
+    title: () => node().title,
+    bodied,
+    open: note.expanded,
+    needles: () => lighting(narrowed, node().id),
+  })
   /** The ancestry, when there is any — a root has none, and an empty trail is
    *  nothing to draw. Asked once and read by whichever of the two slots below
    *  this row's caller chose. */
@@ -174,7 +173,7 @@ export function DatedRow(props: {
       data-status={props.dated.status}
       data-file={props.dated.shows.file}
       data-note-open={note.expanded() ? "true" : "false"}
-      data-title-folded={folded() ? "true" : undefined}
+      data-title-folded={fold.folded() ? "true" : undefined}
       data-blocked={blockedIds(props.dated.blocked)}
       // Whether the filter SELECTED this row — one spelling, wherever a row
       // says it (../filter/why.ts). Asked of the node this entry IS: a
@@ -247,18 +246,20 @@ export function DatedRow(props: {
           // say here are which words landed, and where.
           needles={lighting(narrowed, node().id)}
           open={note.expanded()}
-          folded={folded()}
-          measure={tall.measure}
+          clamp={fold.clamp()}
+          measure={fold.measure}
+          onDrawn={fold.drawn}
           aside={
             <Aside hot={hotOf(node(), props.dated.progress, props.dated.status)} />
           }
           mark={
-            <Show when={openable()}>
+            <Show when={fold.openable()}>
               <NoteMark
                 open={note.expanded()}
                 onToggle={note.toggle}
                 ref={note.setTrigger}
-                door={bodied() ? "note" : "title"}
+                door={fold.door()}
+                type={ROW_MARK}
               />
             </Show>
           }

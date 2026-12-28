@@ -349,6 +349,14 @@ export const PAST_CONTROLS = "ml-16 md:ml-15"
 export const ROW_TITLE = "font-sans text-[0.875rem] leading-[1.5]"
 
 /**
+ * The ¶ beside a row's title, as type: one step of the title's own size, in a
+ * fixed width so the line's baseline is where it was with or without one. A
+ * page's name has its own in `@olai/web`'s `look.ts` (`PAGE_MARK`), beside
+ * `PAGE_TITLE`, for the reason the titles each have theirs.
+ */
+export const ROW_MARK = "w-3 text-body"
+
+/**
  * A TOP-LEVEL row is a section. One step above a row title — weight and a
  * step, not a second heading size. A section is still a line of the outline.
  *

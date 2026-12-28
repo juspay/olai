@@ -1,49 +1,88 @@
 /**
- * IS THIS TITLE TALLER THAN ITS FOLD — the one piece that answers it, for a
- * tree row, a day's row and a page's own name.
+ * A TITLE'S FOLD — the one piece that decides it, for a tree row, a day's row
+ * and a page's own name: whether the title is taller than its fold, whether
+ * it is drawn folded now, whether its ¶ has anything to open and what that ¶
+ * opens, and the clamp it is drawn with.
  *
  * A title is a row's NAME (human ruling, `long-outline-row-titles`): a closed
  * row shows at most {@link ROW_FOLD} lines of it and a page's name at most
- * {@link PAGE_FOLD}, and the row's ¶ is the door to the rest. Whether there IS
- * a rest is a fact about layout — the same words are two lines in a wide pane
- * and five on a phone — so it is measured, never guessed from a length.
+ * {@link PAGE_FOLD}, and the ¶ is the door to the rest. Whether there IS a rest
+ * is a fact about layout — the same words are two lines in a wide pane and
+ * five on a phone — so it is measured, never guessed from a length.
+ *
+ * ## The rule, once
+ *
+ * A title is WHOLE while its row is open (a pressed ¶, or the density
+ * preference's `Open`), while it is being typed, while the focus is inside it
+ * (a link on a hidden line that Tab reached would otherwise scroll the clamped
+ * box and slide the first line away), and on a narrowed page when the query
+ * lit words in it (a match past the second line would be a hit nobody can
+ * see). It is FOLDED when it is taller than its fold and not whole. The ¶ has
+ * something to open when the node has a body or the title is taller than its
+ * fold, and what it opens is the note when there is a body — the whole title
+ * comes with it, one open state — and only the title when there is not.
+ * {@link createTitleFold} is the only place that is spelled; the rows read it.
  *
  * ## Who owns what
  *
  * ONE `ResizeObserver` per page reading, and {@link TallTitles} owns it: it is
  * made when the provider is drawn and disconnected when the provider goes,
  * which outlives every row under it. The provider stands in the outlines
- * page's own frame (`./PageView.tsx`), so an outline, a node's page and a day
- * share it; `./Tree.tsx` draws one too, which is the same observer wherever a
- * page already has one ({@link TallTitles} lends the enclosing one rather than
- * making a second) and the tree's own anywhere else.
+ * page's own frame (`./PageView.tsx`, beside the page's narrowing), and every
+ * surface that draws a fold is drawn inside that frame:
  *
- * A ROW REGISTERS ITS TITLE in its own owner ({@link createTall}) and takes it
- * back on cleanup, so a row that leaves the page leaves the observer with it.
- * There is no module-level observer and none per row. A title drawn outside
- * any provider is never folded: nothing is watching it, and a fold nobody can
- * measure is words lost for nothing.
+ *   - an outline's tree and a node page's tree (`./Tree.tsx`, in
+ *     `./OutlinePage.tsx` and `./NodePage.tsx`), and the node page's own name;
+ *   - the day page's rows (`./DatedRow.tsx`, contributed at
+ *     `outlines.dated-row` and drawn by `olai-plugin-journal`'s day page,
+ *     whose face is drawn by the same frame). That is the one page that draws
+ *     a `DatedRow`. The agenda's rows are not: they are the Now page's line of
+ *     time (`olai-plugin-journal`'s `agenda/Part.tsx`), which draws the title
+ *     through `outlines.title` in a label the widget kit already cuts to one
+ *     line. A `DatedRow` drawn outside the frame would never fold — nothing
+ *     would be watching it.
  *
- * ## What it reads
+ * A ROW REGISTERS ITS TITLE in its own owner ({@link createTitleFold}) and takes
+ * it back on cleanup, so a row that leaves the page leaves the observer with
+ * it. There is no module-level observer and none per row.
+ *
+ * ## What it reads, and when
  *
  * The title's FULL content height (`scrollHeight`, which a clamped box still
  * reports whole) against N of its own line heights — so the answer holds in
  * both states, folded and open, and opening a row does not change whether it
- * has a fold to open. It is read again when the box resizes (the observer)
- * and on the frame after the title's words change (the text the row hands
- * over): a clamped box that stays two lines tall while its words grow from
- * three lines to four, or shrink from three to two, does not resize. Nothing
- * is read on a published frame that left the row's title alone.
+ * has a fold to open. It is read when the observer delivers: when the box is
+ * first watched, when it resizes, and when what the title DRAWS changes. That
+ * last one is the case a box does not report: a clamped box stays two lines
+ * tall while its drawing goes from three lines to two — the raw source on a
+ * first paint, then the markdown (`./NodeTitle.tsx`). The title says when its
+ * drawing changed (`NodeTitle`'s `onDrawn`), and the row hands that to the
+ * observer as a fresh delivery for this one element ({@link TitleFold.drawn}),
+ * so the reading is still the observer's, after layout, and nothing is read on
+ * a frame that left the row's drawing alone.
  */
-import { type Accessor, createContext, createEffect, createSignal, onCleanup, useContext } from "solid-js"
+import { litBy } from "@olai/format"
+import { type Accessor, createContext, createSignal, onCleanup, useContext } from "solid-js"
 import type { JSX } from "@solidjs/web"
 
-/** How many lines a closed row's title shows — a section's too. */
-export const ROW_FOLD = 2
+/** A fold: how many lines it shows, and the clamp that draws exactly that. One
+ *  value, so the number and the class cannot disagree — the class is spelled
+ *  whole because Tailwind finds its classes by reading this file as text.
+ *  `olai-fold` makes the clamp CLIP rather than hide (`../all.css`), so a
+ *  folded box is no scroll container: Tab reaching a link on a hidden line
+ *  cannot scroll its first line away, before the fold opens or after it
+ *  closes. */
+export interface Fold {
+  readonly lines: number
+  readonly clamp: string
+}
 
-/** How many lines a page's own name shows: its letters are about three times a
- *  row's, so three of its lines are what two of a row's are. */
-export const PAGE_FOLD = 3
+/** A closed row's title — a section's too. */
+export const ROW_FOLD: Fold = { lines: 2, clamp: "olai-fold line-clamp-2" }
+
+/** A page's own name: its letters are about three times a row's, so three of
+ *  its lines are what two of a row's are. */
+export const PAGE_FOLD: Fold = { lines: 3, clamp: "olai-fold line-clamp-3" }
 
 /**
  * Does content this tall run past `lines` lines of `line` pixels?
@@ -58,8 +97,12 @@ export const tallerThan = (content: number, line: number, lines: number): boolea
   line > 0 && content > line * (lines + 0.5)
 
 interface Watching {
-  /** Read `el` again whenever its box resizes; answers how to stop. */
+  /** Read `el` whenever the observer delivers it; answers how to stop. */
   readonly watch: (el: Element, read: () => void) => () => void
+  /** Ask the observer to deliver `el` again — its drawing changed inside a box
+   *  that may not have resized. Observing an element afresh is what makes a
+   *  `ResizeObserver` deliver it once more, after layout. */
+  readonly again: (el: Element) => void
 }
 
 /** `null` outside any provider — an answer, not a gap: nothing is watching. */
@@ -67,9 +110,6 @@ const WatchContext = createContext<Watching | null>(null)
 
 /** The page's one observer of title boxes — see the header. */
 export function TallTitles(props: { readonly children: JSX.Element }) {
-  // An enclosing page already watches: lend its observer rather than make a
-  // second one for the same reading.
-  if (useContext(WatchContext) !== null) return props.children
   const reads = new Map<Element, () => void>()
   const seen = new ResizeObserver((entries) => {
     for (const entry of entries) reads.get(entry.target)?.()
@@ -87,49 +127,92 @@ export function TallTitles(props: { readonly children: JSX.Element }) {
         seen.unobserve(el)
       }
     },
+    again: (el) => {
+      if (!reads.has(el)) return
+      seen.unobserve(el)
+      seen.observe(el)
+    },
   }
   return <WatchContext value={watching}>{props.children}</WatchContext>
 }
 
-export interface Tall {
-  /** Whether the title is taller than its fold, as last measured. */
-  readonly tall: Accessor<boolean>
+export interface TitleFold {
+  /** Drawn folded now — the fact `data-title-folded` publishes. */
+  readonly folded: Accessor<boolean>
+  /** Whether the ¶ has anything to open: a body, or the rest of the title. */
+  readonly openable: Accessor<boolean>
+  /** What the ¶ opens: the note (and the whole title with it), or only the
+   *  title when there is no body (`./note/Mark.tsx`). */
+  readonly door: Accessor<"note" | "title">
+  /** The clamp to draw the title with, or `undefined` when it is whole. */
+  readonly clamp: Accessor<string | undefined>
   /** The ref for the element that holds the title's words. */
   readonly measure: (el: HTMLElement) => void
+  /** What the title draws changed (`NodeTitle`'s `onDrawn`). */
+  readonly drawn: () => void
 }
 
 /**
- * One title's answer, owned by the row that draws it: registered with the
- * page's observer when its element arrives and taken back when the row goes.
- * `text` is the title's own words, read so a change to them is a reason to
- * measure again.
+ * One title's fold, owned by the row that draws it — see the header for the
+ * rule. Everything handed in is the row's own reading of itself; nothing here
+ * is read at setup, so a row may hand over accessors it defines later.
  */
-export const createTall = (lines: number, text: Accessor<string>): Tall => {
+export const createTitleFold = (fold: Fold, row: {
+  /** The title's source, which a filter's words are found in. */
+  readonly title: Accessor<string>
+  /** Whether the node has a body for its ¶ to open (`./body.ts`). */
+  readonly bodied: Accessor<boolean>
+  /** Whether the row is open. */
+  readonly open: Accessor<boolean>
+  /** Whether the title is being typed; absent where nothing is typed. */
+  readonly typed?: Accessor<boolean>
+  /** The words a filter lit in this row (`./filter/why.ts`'s `lighting`);
+   *  absent where nothing is narrowed. */
+  readonly needles?: Accessor<ReadonlyArray<string>>
+}): TitleFold => {
   const watching = useContext(WatchContext)
   const [tall, setTall] = createSignal(false)
+  const [focused, setFocused] = createSignal(false)
   let element: HTMLElement | undefined
-  let unwatch: (() => void) | undefined
+  let release: (() => void) | undefined
   const read = () => {
     if (element === undefined || !element.isConnected) return
-    setTall(tallerThan(element.scrollHeight, Number.parseFloat(getComputedStyle(element).lineHeight), lines))
+    setTall(tallerThan(element.scrollHeight, Number.parseFloat(getComputedStyle(element).lineHeight), fold.lines))
   }
-  // A CHANGE OF WORDS IS READ ON THE NEXT FRAME, never inside the effect that
-  // heard it: the answer is a fact about layout, so it is read once the new
-  // words are laid out, and an effect that wrote what the row's own render
-  // reads would run that render twice for one change (Solid says so:
-  // EFFECT_RELAY_TEAR). The frame is the row's, and cancelled with it.
-  createEffect(text, () => {
-    const frame = requestAnimationFrame(read)
-    return () => cancelAnimationFrame(frame)
-  })
-  onCleanup(() => unwatch?.())
+  // The focus is the DOM's own fact, heard where it happens: a link on a
+  // hidden line takes it, and the title is whole until it leaves.
+  const focusIn = () => setFocused(true)
+  const focusOut = (event: FocusEvent) => {
+    if (!(event.relatedTarget instanceof Node && element?.contains(event.relatedTarget) === true)) setFocused(false)
+  }
+  onCleanup(() => release?.())
+
+  const whole = (): boolean => {
+    if (row.open() || row.typed?.() === true || focused()) return true
+    const needles = row.needles?.() ?? []
+    return needles.length > 0 && litBy(row.title(), needles).length > 0
+  }
+  const folded = () => tall() && !whole()
   return {
-    tall,
+    folded,
+    openable: () => row.bodied() || tall(),
+    door: () => row.bodied() ? "note" : "title",
+    clamp: () => folded() ? fold.clamp : undefined,
     measure: (el) => {
-      if (watching === null || el === element) return
-      unwatch?.()
+      if (el === element) return
+      release?.()
       element = el
-      unwatch = watching.watch(el, read)
+      el.addEventListener("focusin", focusIn)
+      el.addEventListener("focusout", focusOut)
+      const unwatch = watching?.watch(el, read)
+      release = () => {
+        el.removeEventListener("focusin", focusIn)
+        el.removeEventListener("focusout", focusOut)
+        unwatch?.()
+      }
+    },
+    drawn: () => {
+      if (element !== undefined) watching?.again(element)
     },
   }
 }

@@ -3,6 +3,16 @@
 @import "@olai/markdown-ui/all.css";
 @source "./browser";
 
+/* A FOLDED TITLE IS CLIPPED, NOT SCROLLED (`browser/tall.tsx`). A `line-clamp-*`
+ * box is `overflow: hidden`, which is a scroll container: the focus reaching a
+ * link on a hidden line scrolls it to show the link, the first line slides out
+ * of the top, and the offset is still there when the title folds again. `clip`
+ * cuts the same lines and is no scroll container, so nothing can move what a
+ * fold shows. Unlayered, so it outranks the utility it amends. */
+.olai-fold {
+  overflow: clip;
+}
+
 /* …and the bar is not the only thing that holds its place. On a page that draws
  * a TREE, a section heading pins under the bar while its branch scrolls past
  * (`browser/Tree.tsx`) — so the top `--height-chrome + section row` of the

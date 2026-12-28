@@ -24,9 +24,10 @@
  * is a row's NAME, so a row is as tall as a name needs whoever wrote it: a
  * closed row shows at most two lines (`./tall.tsx`'s `ROW_FOLD`) and the third on is folded
  * behind the pilcrow, which is the door that already meant "there is more of
- * this row". The caller decides WHEN it is folded (`folded`: a row that is
- * open, being typed, or lit by a filter in its title is whole) and measures
- * whether there is anything to fold (`./tall.tsx`); this file draws the clamp.
+ * this row". When it is folded is `./tall.tsx`'s, the one place that rule is
+ * spelled; the caller hands over the clamp that answer draws (`clamp`) and
+ * the two hooks the measurement needs (`measure`, `onDrawn`), and this file
+ * draws them.
  *
  * THE TITLE AND ITS PILCROW ARE ONE UNIT that never wraps apart: the ¶ sits at
  * the end of the title's first line, on a phone too, where it used to drop
@@ -119,13 +120,14 @@ export function NodeLine(props: {
   /** The door to the note, when the node has one (./note/Mark.tsx) — and to
    *  the rest of a folded title. */
   readonly mark?: JSX.Element
-  /** Draw the title folded at two lines (`./tall.tsx`'s `ROW_FOLD`, which
-   *  `line-clamp-2` below spells as a class). The caller's to decide: see the
-   *  header. */
-  readonly folded?: boolean
+  /** The clamp the title is drawn with while it is folded (`./tall.tsx`'s
+   *  `TitleFold.clamp`), absent while it is whole. */
+  readonly clamp?: string
   /** The ref for the element that holds the title's words, so the caller can
    *  measure whether it is taller than its fold (`./tall.tsx`). */
   readonly measure?: (el: HTMLElement) => void
+  /** Told when what the title draws changes (`./NodeTitle.tsx`'s `onDrawn`). */
+  readonly onDrawn?: () => void
   /** What the date pill beside the title SAYS, and whether there is one at
    *  all: absent draws none. The stored date wherever a row draws its own; on
    *  the agenda, the one fact the day it is under has not already given
@@ -206,7 +208,8 @@ export function NodeLine(props: {
             "min-w-0 break-words",
             props.section === true ? SECTION_TITLE : ROW_TITLE,
             toneOf(props.status),
-            { [TITLE_OPEN]: props.open === true, "line-clamp-2": props.folded === true },
+            { [TITLE_OPEN]: props.open === true },
+            props.clamp,
           ]}
           data-testid={TESTID.nodeTitle}
         >
@@ -215,7 +218,7 @@ export function NodeLine(props: {
             when={props.titleEditor}
             keyed
             fallback={
-              <NodeTitle title={props.title} from={props.from} needles={props.needles} />
+              <NodeTitle title={props.title} from={props.from} needles={props.needles} onDrawn={props.onDrawn} />
             }
           >
             {/* The editor is MADE here and nowhere else: reading the thunk is

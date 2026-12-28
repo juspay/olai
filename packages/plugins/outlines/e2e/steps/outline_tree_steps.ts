@@ -223,6 +223,41 @@ Then(
   },
 );
 
+/** Two lines and nothing past them: a title that fits its fold exactly, which
+ *  is the case a stale reading leaves with a ¶ that opens nothing. */
+Then(
+  "the title of {string} is two lines, whole",
+  async function (this: OlaiWorld, id: string) {
+    await this.waitUntil(
+      async () => {
+        const now = await foldOf(this, id);
+        return now.lines === 2 && !now.cut && !now.folded;
+      },
+      `the title of "${id}" to be two lines, whole`,
+    ).catch(async () => {
+      const now = await foldOf(this, id);
+      assert.fail(`the title of "${id}" is ${now.lines} line(s), ${now.cut ? "cut" : "whole"}, and says it is${now.folded ? "" : " not"} folded`);
+    });
+  },
+);
+
+/** Tab, a key at a time, from the row's first control to a link in its title
+ *  — the way a keyboard reaches a link on a line the fold hides. */
+When(
+  "I press Tab until the link {string} in the title of {string} has the focus",
+  async function (this: OlaiWorld, label: string, id: string) {
+    const row = this.visibleNode(id).first();
+    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await row.locator("a[href], button").first().focus();
+    const link = this.nodeTitle(id).locator("a", { hasText: label }).first();
+    for (let presses = 0; presses < 30; presses += 1) {
+      if (await link.evaluate((el) => el === document.activeElement)) return;
+      await this.page.keyboard.press("Tab");
+    }
+    assert.fail(`thirty presses of Tab from the row "${id}" never reached the link "${label}" in its title`);
+  },
+);
+
 Then(
   "the pilcrow of {string} says {string}",
   async function (this: OlaiWorld, id: string, said: string) {

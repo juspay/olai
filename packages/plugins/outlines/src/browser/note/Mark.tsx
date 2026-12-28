@@ -39,8 +39,10 @@ export function NoteMark(props: {
    *  taller than its fold opens only the TITLE, and says so: "Open note" on a
    *  row with no note would be a door that lies about the room. */
   readonly door?: "note" | "title"
-  /** Set at a page's display-size name rather than at a row's. */
-  readonly big?: boolean
+  /** Its size, as a type token from the caller — `@olai/ui-primitives`'
+   *  `ROW_MARK` beside a row's title, `@olai/web`'s `PAGE_MARK` beside a
+   *  page's name — the way the titles take theirs. */
+  readonly type: string
 }) {
   const said = (): string =>
     props.door === "title"
@@ -75,7 +77,7 @@ export function NoteMark(props: {
         // radius.
         class={[
           "inline-flex shrink-0 cursor-pointer select-none justify-center border-0 bg-transparent p-0 align-baseline leading-none transition-colors duration-100 hover:text-accent",
-          props.big === true ? "w-5 text-[1.25rem]" : "w-3 text-body",
+          props.type,
           { "text-accent": props.open, "text-muted/60": !props.open },
         ]}
         data-testid={TESTID.noteMark}
