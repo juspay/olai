@@ -1,6 +1,6 @@
 # Typing an outline
 
-An outline is a file of rows, one line each. Click a row's title and type.[^fold] What you type is Markdown source, rendered when you leave the row.[^source]
+An outline is a file of rows, one line each. Click a row's title[^fold] and type.[^typing] What you type is Markdown source, rendered when you leave the row.[^source]
 
 Shortcuts here use `Cmd` on a Mac and `Ctrl` elsewhere.[^chord]
 
@@ -36,7 +36,9 @@ In a title, four openers bring up a list under the line. `!` offers a day writte
 
 [^source]: What you type is the row's Markdown source, so `**bold**` and `#tags` stay as you wrote them while you are in the row. The app lists these same keys under **Keyboard shortcuts** in the palette, the list of commands `Cmd` + `K` opens.
 
-[^fold]: A long title is folded: a closed row shows two lines of it. The ¶ at the end of its first line shows it whole, and the ¶, a click away or `Escape` folds it again. It is whole while you type in it, under the **Open** density, and when a filter finds words in it. Click any word to put the caret there; `↑` and `↓` walk its lines before leaving the row. A line break you paste becomes a space.
+[^fold]: A closed row shows two lines of a long title. The ¶ at the end of its first line shows it whole, and the ¶, a click away or `Escape` folds it again. It is whole while you type in it, while `Tab` has a link in it, under the **Open** density, and when a filter finds words in it.
+
+[^typing]: Click any word of a long title to put the caret there; `↑` and `↓` walk its lines before leaving the row. A line break you paste or drop becomes a space.
 
 [^chord]: Zooming is the one shortcut that differs: `Cmd` + `.` on a Mac, `Alt` + `.` elsewhere, as the app's own shortcut list shows.
 

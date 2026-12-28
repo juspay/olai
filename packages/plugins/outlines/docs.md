@@ -30,7 +30,7 @@ Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one ro
 
 [^elsewhere]: Typing in an outline is [../editing.md](../editing.md); moving work about is [../organising.md](../organising.md).
 
-[^fold]: A long title is folded. A closed row shows at most two lines of it, and the ¶ at the end of its first line shows the rest; on a row with no note that ¶ is named **Show whole title**. A row's own page folds its name at three lines. The name of another row, such as a crumb or a link, is one line cut short with `…`, and the link opens the whole of it.
+[^fold]: A closed row shows at most two lines of a long title, and the ¶ at the end of its first line shows the rest; with no note, that ¶ is named **Show whole title**. A row's own page folds its name at three lines. Another row's name, in a crumb, a link, a link's preview or the agenda, is one line cut short with `…`, and the link opens the whole of it.
 
 [^hosted]: Outlines claims those files by registering one bullet glyph and one page, rather than by naming a file format plugin. It also draws the pages other plugins define over a reading of rows, such as the journal's day page and Agenda. A page a plugin draws for itself belongs to [navigation.md](navigation.md) instead.
 
