@@ -12,9 +12,12 @@ import { expect, test } from "bun:test"
 import { NotFoundFailure, type OpFailure } from "@olai/format"
 import type { Edit, Applied } from "@olai/surface"
 import { RequestAuthority } from "@olai/plugin-api/authority"
-import { Deferred, Effect, Fiber } from "effect"
+import { Deferred, Effect, Fiber, Result } from "effect"
 
-import { editPresses } from "./apply.ts"
+import type { Ops, Request } from "@olai/ops"
+import { planning, readingOf, setOf } from "@olai/ops/testlib"
+
+import { applyEdit, editPresses } from "./apply.ts"
 
 const EDIT: Edit = { verb: "title", id: "a", title: "b" }
 
@@ -93,6 +96,41 @@ test("an edit with no press is written every time it is sent, as before presses"
   })))
   expect(row.writes()).toBe(2)
   expect([first.title, second.title]).toEqual(["write 1", "write 2"])
+})
+
+/**
+ * A PERSON IS NEVER TOLD THEIR TITLE IS LONG (human ruling,
+ * `long-outline-row-titles`). The browser's door, `applyEdit`, answers with
+ * the planner's own nudge and nothing else: the long-title hint is added where
+ * olai answers an AGENT's tool call (`olai-plugin-mcp`'s `tools.ts`), which
+ * this door never passes. Over the real planner, so a hint that moved into it
+ * would show here.
+ */
+const LONG = "Compare the three countertop quotes, laminate from the showroom, quartz from the online supplier and reclaimed oak from the yard, and pick one"
+
+const overPlanner = (): Ops => {
+  const set = setOf({ "house.olai": `{"id":"kitchen","ord":"a0","title":"Kitchen"}\n` })
+  return {
+    read: Effect.succeed(readingOf(set)),
+    run: (request: Request) => {
+      const planned = planning(set, request)
+      return Result.isFailure(planned)
+        ? Effect.fail(planned.failure)
+        : Effect.succeed({ ...planned.success, rev: 1, why: "waiting" })
+    },
+  } as unknown as Ops
+}
+
+test("a long title saved through the browser's door answers no long-title nudge, and keeps the planner's", async () => {
+  const ops = overPlanner()
+  const retitled = await Effect.runPromise(applyEdit(ops, { verb: "title", id: "kitchen", title: `${LONG} [plan](nowhere.md)` }))
+  expect(retitled.nudge).toContain("link resolves to nothing served")
+  expect(retitled.nudge).not.toContain("row's name")
+  expect(retitled.nudge).not.toContain("characters")
+
+  const added = await Effect.runPromise(applyEdit(ops, { verb: "add", at: { kind: "after", id: "kitchen" }, title: LONG }))
+  expect(added.title).toBe(LONG)
+  expect(added.nudge).toBeUndefined()
 })
 
 test("the write runs as the caller that sent it, though it runs on the row's scope", async () => {

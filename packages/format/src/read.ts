@@ -22,6 +22,7 @@
  */
 import { proseIn } from "@olai/prose/frontmatter.ts"
 import { read, type Read } from "@olai/prose/read.ts"
+import { LONG_TITLE, type LongTitle, longTitleSaid, titlesSent, type WriteRequest, type WriteResult } from "./writing.ts"
 import type { Refusal } from "@olai/prose/parse.ts"
 import type { Slug } from "@olai/prose/slug.ts"
 
@@ -67,6 +68,35 @@ export const readOutline = (
   if (previous !== undefined && previous.holds === "nodes") carryRecordReads(nodes, previous.nodes)
   for (const located of nodes) if (!isMirror(located.node)) readRecord(located.node)
   return outlineDocument(claims, file, nodes)
+}
+
+/**
+ * WHAT AN AGENT IS TOLD ABOUT THE LONG TITLES ITS CALL SENT — `./writing.ts`'s
+ * {@link longTitleSaid}, over every title {@link titlesSent} finds that runs
+ * past {@link LONG_TITLE} AS READ: a link counts as its words, so a short name
+ * with a long link says nothing. Here and not beside the sentence because
+ * counting a title as read is a parse, and this is the door that may make one.
+ *
+ * A born node's id is read off `captured`, matched by its title: the answer
+ * lists the nodes it made with the titles they were sent, so a minted id is
+ * still named. A request's own chosen id is the fallback.
+ */
+export const longTitlesIn = (request: WriteRequest, result: WriteResult): string | undefined => {
+  const minted = [...(result.captured ?? [])]
+  const long: Array<LongTitle> = []
+  for (const sent of titlesSent(request)) {
+    let id = sent.id
+    if (sent.born) {
+      const at = minted.findIndex((made) => made.title === sent.title)
+      if (at >= 0) id = minted.splice(at, 1)[0]!.id
+    }
+    // A reading never draws more than was written, so a title short as typed
+    // is short as read, and needs no parse.
+    if ([...sent.title].length <= LONG_TITLE) continue
+    const length = [...read(sent.title).words].length
+    if (length > LONG_TITLE) long.push(id === undefined ? { length } : { id, length })
+  }
+  return longTitleSaid(long)
 }
 
 /** What a whole BODY says: its prose — the text with any frontmatter taken

@@ -76,7 +76,9 @@ Where the row sorts among its siblings, written as a fractional index: a string 
 
 ### `title`
 
-The text of the row, stored exactly as it was typed. Tags are written inside it and are picked out when the row is drawn. `#topic` and `@person` are two markers over one set of characters (`[A-Za-z0-9_/-]`), so `#work/olai` is one tag. They are two separate sets of tags, so `#alice` and `@alice` are different tags. An `@` only starts a mention where a word starts, so `srid@srid.ca` stays an email address, while a `#` starts a tag anywhere.
+The row's name: one short line a person scans, stored exactly as it was typed. Everything else about the row goes in its note, `desc`. olai sets no length on a title and refuses none. A long one is folded to two lines where the row is drawn, and an agent that writes one over 120 characters is told so in its answer ([mcp.md](plugins/mcp.md)).
+
+Tags are written inside the title and are picked out when the row is drawn. `#topic` and `@person` are two markers over one set of characters (`[A-Za-z0-9_/-]`), so `#work/olai` is one tag. They are two separate sets of tags, so `#alice` and `@alice` are different tags. An `@` only starts a mention where a word starts, so `srid@srid.ca` stays an email address, while a `#` starts a tag anywhere.
 
 A title is drawn as inline markdown only: bold, links and code work, and block elements such as headings and lists do not. A wikilink, `[[finishes]]`, is a link to the file its name finds, and `[[kitchen-sink#Tables]]` names a heading rather than the tag `#Tables` ([wikilinks.md](wikilinks.md)). It goes through the same sanitiser a note goes through.
 

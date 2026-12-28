@@ -68,7 +68,7 @@ Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one ro
 
     `fields` names what each row carries: in `outlines_read` it shapes the list of children, and in `outlines_subtree` it shapes every row, including the one you asked for. The closed block below lists every name `fields` takes, what a read refuses, and `withDesc`, the switch for notes.
 
-[^paragraph]: The MCP plugin puts that paragraph into the instructions an agent receives when it starts. It says that a person reads a row's note, so an agent writes one as well-formed markdown rather than as a raw tool result or a wall of text. The paragraph is sent along with this plugin, so a serve without outlines says nothing about notes.
+[^paragraph]: The MCP plugin puts that paragraph into the instructions an agent receives when it starts. It says that a row's title is its name, one short line, and that the rest goes in the note. It also says a person reads the note, so an agent writes it as short markdown rather than as a raw tool result or a wall of text. A serve without outlines sends no paragraph.
 
 [^off]: Switching outlines off also removes the calls it answers on the server, closes the updates it was listening for, and withdraws the way it drew properties. Documents keep working ([markdown.md](markdown.md)), and an address you kept can draw its page again once outlines is back on. Switching it on again reads the directory and your stored preferences afresh. It does not bring back an unsaved draft from before.
 

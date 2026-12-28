@@ -35,6 +35,19 @@ Feature: Talking to a node agent
     Then node "kitchen" is done
 
   @scratch:chat
+  Scenario: An agent that writes a long title is told a title is a name, and the row lands
+    # A title is a row's NAME and the rest is its note. An agent is told so
+    # before it writes, and one that writes a title past 120 characters anyway
+    # is told again in the write's own answer — advice on a write that LANDED,
+    # where the person who asked for it is looking.
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent "add Compare the three countertop quotes, laminate from the showroom, quartz from the online supplier and reclaimed oak from the yard, and pick one"
+    Then the chat shows no refusal
+    And the write's nudge says "A title is the row's name, one short line a person scans"
+    And the agent's answer mentions "added"
+
+  @scratch:chat
   Scenario: A refused write shows its detail in chat
     When I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready

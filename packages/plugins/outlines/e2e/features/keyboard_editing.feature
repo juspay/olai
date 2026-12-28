@@ -66,6 +66,20 @@ Feature: Keyboard editing
     Then the node "knobs" has the title "pick the little brass knobs"
     And no row is being edited
 
+  Scenario: A long title a person types is saved, and nothing is said about its length
+    # An AGENT that sends a title past 120 characters is told a title is a name
+    # (the_agent.feature). A person is not (human ruling): the browser's door
+    # answers with the planner's own remarks and nothing more — so a long title
+    # saved while the caret is still in it, and again on leaving, says nothing.
+    When I click the title of "knobs"
+    And I select all and type "Pick the little brass knobs for every drawer in the kitchen, matching the handles on the tall cupboard and the one by the back door"
+    Then "house.olai" holds a node titled "Pick the little brass knobs for every drawer in the kitchen, matching the handles on the tall cupboard and the one by the back door"
+    And nothing is being said about the row
+    When I click away from the editor
+    Then the node "knobs" has the title "Pick the little brass knobs for every drawer in the kitchen, matching the handles on the tall cupboard and the one by the back door"
+    And no row is being edited
+    And nothing is being said about the row
+
   Scenario: Blur commits a BRAND-NEW line, and leaves it too
     # The same promise for the other kind of draft, and it was half kept: the
     # line was written and the caret stayed in the row it had just made. A

@@ -19,7 +19,7 @@ Nothing is pushed down this route: one message in, one answer out.[^push] A requ
 
 ## Which tools an agent sees
 
-Every tool is named `<plugin>_<verb>`, such as `outlines_read` or `git_commit`, so a plugin that is off has no tools here, and a tool you cannot see is one you cannot call.[^resources] The list follows which plugins are running.[^changed] It works on a serve with no directory.[^nodirectory] A tool's description stays under 2,000 bytes.[^size]
+Every tool is named `<plugin>_<verb>`, such as `outlines_read` or `git_commit`, so a plugin that is off has no tools here, and a tool you cannot see is one you cannot call.[^resources] The list follows which plugins are running.[^changed] It works with no directory.[^nodirectory] A tool's description stays under 2,000 bytes.[^size] A long title still lands, with a hint.[^long]
 
 ## What a client is told when it connects
 
@@ -42,6 +42,8 @@ A conversation attached to a row of an outline is handed its own bearer token, a
 [^resources]: The `surface://` resources come from the same plugins.
 
 [^size]: Some MCP clients drop a tool whose declaration is too large; the Antigravity CLI reports a limit near 2.2 KB. Every olai tool description stays under 2,000 bytes, and a serve test checks the full bundle, the mail tools included.
+
+[^long]: A title over 120 characters in a tool call: the write lands, and the answer's `nudge` names the row and the title's length, and says a title is the row's name and the rest belongs in the note. A link counts as its words, not its address. Only an agent's answer carries this, a call made with `olai surface` included. A person who saves a long title in the app is told nothing.
 
 [^changed]: Switching a plugin on or off while a client is connected sends `tools/list_changed` and `resources/list_changed`, and the tools and resources that plugin brought arrive or leave with it.
 
