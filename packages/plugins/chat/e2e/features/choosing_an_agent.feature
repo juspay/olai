@@ -123,6 +123,10 @@ Feature: Choosing a node agent's engine
     When I unfold the tool call
     Then the tool call is called "execute" underneath
     And the chat shows no question
+    # ... and with no single answer to draw, what came back is under the fold,
+    # after what the script was asked to run.
+    And the tool call's detail mentions "return [read, done];"
+    And the tool call shows "toolCalls" once
 
   @opencode @scratch:chat
   Scenario: One of olai's own is answered without anybody being asked
@@ -575,6 +579,14 @@ Feature: Choosing a node agent's engine
     And I ask the agent "mcp fail"
     Then the chat shows 1 failed tool calls
     And the chat shows a tool call named "Mark done"
+    # A FAILED CALL HAS NO REPLY, only an error, and the error is the row's
+    # own: its reason, under the arguments. The owning plugin draws no card of
+    # its own for it, so the error's words are said once.
+    And the chat shows no story under the call
+    When I unfold the tool call
+    Then the tool call shows no reply
+    And the tool call's detail mentions "no-such-node"
+    And the tool call shows "is not a node in the loaded set" once
 
   @pi @scratch:chat
   Scenario: A message sent mid-turn to pi is queued and answered in order, and Interrupt is offered
@@ -1138,6 +1150,10 @@ Feature: Choosing a node agent's engine
     When I unfold the tool call
     Then the tool call is called "$ mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order" underneath
     And the chat shows no question
+    # ... and with no single answer to draw, what came back is under the fold,
+    # after the line that was run.
+    And the tool call's detail mentions "mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order"
+    And the tool call shows "wallTimeNoticeEmitted" once
 
   @omp @scratch:chat
   Scenario: A shell line that runs one of olai's tools and then one of omp's own is the command it looks like

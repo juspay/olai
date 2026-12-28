@@ -5499,6 +5499,13 @@ Then("the chat shows no story under the call", async function (this: OlaiWorld) 
 Then("the tool call shows no outline", async function (this: OlaiWorld) {
   assert.equal(await heldTool(this).locator(CHAT_TOOL_FILE).count(), 0);
 });
+/** The open row draws no reply block of olai's under its fold. Asked after the
+ *  fold is open, where the block would be. */
+Then("the tool call shows no reply", async function (this: OlaiWorld) {
+  const tool = heldTool(this);
+  await tool.locator(CHAT_TOOL_DETAIL).waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  assert.equal(await tool.locator(CHAT_TOOL_REPLY).count(), 0);
+});
 
 Then("the foreign tool reply remains ordinary detail", async function (this: OlaiWorld) {
   const tool = heldTool(this);

@@ -172,7 +172,7 @@ A model you chose comes back after a restart, and the agent line names it before
 
 Output keeps the newest whole characters and says that it was cut: 64 KiB by default, and up to 1 MiB where the agent asks for more. Commands that olai itself runs start in the directory olai serves, unless the agent gives an absolute directory, and cancelling stops them together with the processes they started.
 
-A tool call that failed discloses what it was asked to do rather than what came back, since the reason is already on the call's own line.
+A tool call that failed shows what it was asked to do and why it failed: the agent's reason when it gave one, otherwise what came back. A failed call of one of olai's own tools shows no card of its own, only that error.
 
 When the agent asks you something through a form, the call it asked through gets no line of its own.
 
