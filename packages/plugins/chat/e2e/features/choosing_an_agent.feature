@@ -907,10 +907,7 @@ Feature: Choosing a node agent's engine
     When the agent is released
     Then the chat eventually shows "the watcher reported: the kitchen is quiet"
 
-  # kolu: @kolu/acp-harness strands a still-running call when its turn ends, and
-  # a subagent's card is one, so it reads ended and leaves the strip (PR #827).
-  # The @skip comes off in the change that moves olai's kolu pin past the fix.
-  @opencode @scratch:chat @skip
+  @opencode @scratch:chat
   Scenario: A subagent still out after the reply ended stays out until it ends
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
@@ -923,11 +920,7 @@ Feature: Choosing a node agent's engine
     Then the chat eventually shows "the watcher reported"
     And the strip lists no agent still out
 
-  # kolu and opencode: no frame on opencode's wire says a background turn began
-  # or ended, so the late report has no turn to close it and stays streaming
-  # (PR #827). The @skip comes off in the change that moves olai's kolu pin
-  # past the fix, whether kolu decides alone or reads a new opencode frame.
-  @opencode @scratch:chat @skip
+  @opencode @scratch:chat
   Scenario: The main agent's late report is a reply of its own, finished once the agent is idle
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready
@@ -940,9 +933,7 @@ Feature: Choosing a node agent's engine
     And the agent is idle
     And the chat is not streaming
 
-  # kolu: the same stranding at a cancel; the subagent works on (PR #827).
-  # The @skip comes off in the change that moves olai's kolu pin past the fix.
-  @opencode @scratch:chat @skip
+  @opencode @scratch:chat
   Scenario: After a cancel, the strip keeps a subagent that is still working
     When I open the "opencode" agent on node "kitchen"
     And the node agent's fold is ready

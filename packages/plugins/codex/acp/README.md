@@ -55,7 +55,7 @@ client meta, read from source at `v2.16.0` and `v2.18.0`, not recorded:
 
 | Surface | 2.18.0 | olai |
 | --- | --- | --- |
-| a finished command whose streamed output fell short | when part had streamed, the completion now carries the whole output again as a text `content` block beside `terminal_exit` ([PR #830](https://github.com/agentclientprotocol/codex-acp/pull/830)); 2.16.0 sent only `terminal_exit` then, and lost the rest. When nothing streamed, both send the whole output as one `terminal_output` chunk | when nothing streamed, the output shows once, then the exit status; when part had streamed, the terminal keeps that part and the whole output is drawn under it, so that part shows twice |
+| a finished command whose streamed output fell short | when part had streamed, the completion now carries the whole output again as a text `content` block beside `terminal_exit` ([PR #830](https://github.com/agentclientprotocol/codex-acp/pull/830)); 2.16.0 sent only `terminal_exit` then, and lost the rest. When nothing streamed, both send the whole output as one `terminal_output` chunk | when nothing streamed, the output shows once, then the exit status; when part had streamed, the whole output shows once, as text, and no exit status is shown: a call's panes come from its content alone, and this content names no terminal |
 | token usage | `token_usage` per model call only to a client that advertises `tokenUsage`; `usage_update` unchanged | advertises none; reads `usage_update` |
 | modes | `AgentMode.all()` adds a fifth mode only under `CODEX_ACP_EXTERNAL_SANDBOX=true` | sets nothing there; sets `agent-full-access` on every open |
 | oldest Codex | `minimumCodexVersion: "0.166.0"` in `package.json` (2.17.0) | downloads 0.180.0 |

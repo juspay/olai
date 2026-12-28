@@ -48,7 +48,7 @@ If its adapter or its program is missing, Codex is listed but cannot start.[^mis
 
 [^background]: A terminal left running in the background outlives the reply. Running, completed, failed and stopped are shown both on the command's own line and in the strip of running tasks, and tasks that were already running when you open a conversation reappear there. Codex can stop such a task, but olai draws no stop button for one, as with its other task lines.
 
-[^line]: The line above the box you type in shows the settings Codex reports, such as reasoning effort and collaboration mode, with the **Execution plan** drawn below it and kept up to date. Output from a shell command arrives under the line for that command, and ends with the command's exit status. Output that did not arrive while the command ran is shown when it finishes. If part of it had arrived, that part shows twice.
+[^line]: The line above the box you type in shows the settings Codex reports, such as reasoning effort and collaboration mode, with the **Execution plan** drawn below it and kept up to date. Output from a shell command arrives under the line for that command, and ends with the command's exit status. Output that did not arrive while the command ran is shown when it finishes. If part had arrived, the whole output shows once, with no exit status.
 
 [^models]: You switch models from that line, and only while no reply is running. olai applies your choice with `session/set_config_option`, the names in the picker are exact model ids, and a choice that was accepted survives restarting the conversation. Codex's adapter has no `/model` command.
 
