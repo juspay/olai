@@ -16,6 +16,7 @@ import { describe, expect, test } from "bun:test"
 
 import { ENGINE, PI_AGENT_ENV, PI_ENV } from "./server.ts"
 import { ADAPTER_GONE, INSTALL, OFF } from "./install.ts"
+import { PI } from "./leg.ts"
 
 const CWD = "/vault"
 
@@ -37,6 +38,12 @@ describe("which pi this engine wraps", () => {
       // update check off: olai keeps pi up to date itself.
       env: { PI_ACP_PI_COMMAND: HELD, PI_SKIP_VERSION_CHECK: "1" },
     })
+  })
+
+  test("the sign-in line to run by hand is the same `pi` the adapter is started wrapping", () => {
+    const row = ENGINE.at({ env: { [PI_AGENT_ENV]: "/store/bin/pi-acp" }, cwd: CWD, found: foundPi })
+    if (!("command" in row)) throw new Error(`expected a row, got ${row.why}`)
+    expect(PI.terminalAuth?.program?.(row.env ?? {})).toBe(HELD)
   })
 
   test("adapter without agent is the agent's own sentence, not the adapter's", () => {

@@ -82,11 +82,26 @@
 
 import { announced, wrapped, type CallToolResult } from "olai-plugin-pi/testlib";
 import { randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 
 import { commandLine } from "@olai/tests/agent/command.ts";
 import { readMessages } from "@olai/tests/harness/ndjson.ts";
 import { emitter, released, speaking } from "@olai/tests/harness/scripted.ts";
+import { LOGIN_RAN } from "./marks.ts";
+
+/** STARTED AS ITS OWN SIGN-IN — the `--terminal-login` the `terminal` method
+ *  names. The real one runs pi's own screen, which needs a person at a
+ *  terminal; olai only ever SHOWS a command for it, so this copy LEAVES A MARK
+ *  in the directory it was started in, and a scenario can pass only if olai
+ *  never starts it. */
+if (process.argv.includes("--terminal-login")) {
+  try {
+    writeFileSync(`${process.cwd()}/${LOGIN_RAN}`, process.argv.join(" "));
+  } catch {
+    // A directory that cannot be written to is not this fake's business.
+  }
+  process.exit(1);
+}
 
 const emit = emitter(process.stdout);
 const { notify, refuse, respond, take } = speaking(emit, "pi");

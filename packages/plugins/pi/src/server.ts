@@ -33,7 +33,7 @@ import { Effect } from "effect"
 
 import { name } from "./index.ts"
 import { ADAPTER_GONE, INSTALL, NAME, OFF } from "./install.ts"
-import { PI } from "./leg.ts"
+import { PI, WRAPS } from "./leg.ts"
 
 /** The plugin's word, re-exported for the reason every tenant's server door
  *  re-exports it: one entry per plugin, and one spelling of the key — and
@@ -50,11 +50,7 @@ export { name } from "./index.ts"
  */
 export const PI_AGENT_ENV = "OLAI_ACP_PI"
 
-/** ...and the environment key the adapter reads for the agent it wraps. The
- *  adapter's own name for it; spelled once, beside the probe that fills it. */
-const WRAPS = "PI_ACP_PI_COMMAND"
-
-/** ...and the one that turns pi's own update check off. olai keeps pi up to
+/** The environment key that turns pi's own update check off. olai keeps pi up to
  *  date itself (agent-distro), so the adapter's `npm view` on every
  *  `session/new` and its "New version available" notice are off: pi-acp 0.0.36
  *  skips both under any `PI_SKIP_VERSION_CHECK` (its README, "Environment

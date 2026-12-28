@@ -107,6 +107,14 @@ describe("steering", () => {
     expect(taken(null)).toBe(false)
   })
 
+  test("signing in by hand is the wrapped `pi`, run bare", () => {
+    // pi-acp's `--terminal-login` runs `PI_ACP_PI_COMMAND`, else the word `pi`,
+    // with no arguments of its own.
+    expect(PI.terminalAuth?.byHand).toEqual([])
+    expect(PI.terminalAuth?.program?.({ PI_ACP_PI_COMMAND: "/home/alice/bin/pi" })).toBe("/home/alice/bin/pi")
+    expect(PI.terminalAuth?.program?.({})).toBe("pi")
+  })
+
   test("only the idle answer says no turn was running", () => {
     const noTurn = PI.steering!.noTurn!
     expect(noTurn({ outcome: "promptRequired", reason: "noRunningTurn" })).toBe(true)
