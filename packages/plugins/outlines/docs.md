@@ -1,8 +1,10 @@
 # Outlines
 
-A row is one line of an outline. This plugin draws the page of every file of rows: the tree, each row's title, note, mark and properties.[^elsewhere]
+A row is one line of an outline. This plugin draws the page of every file of rows: the tree, each row's title,[^fold] note, mark and properties.[^elsewhere]
 
 It also draws the breadcrumbs and the filter box. A note is the text under a row, a mark is **To do**, **Doing**, **Done** or **Cancelled**, and a property is a key and a value. Every mark is spoken as well as drawn.[^spoken]
+
+![Long titles folded at two lines, each with its ¶ on the first line](../images/long-titles/rows-after-desktop.png)
 
 ## The pages it draws
 
@@ -27,6 +29,8 @@ Two rows under **Outlines** in the preferences panel ([preferences.md](preferenc
 Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one row and its children, `outlines_subtree` everything under a row.[^fields] Outlines also adds a paragraph to an agent's instructions ([mcp.md](mcp.md)).[^paragraph] Switching outlines off takes its pages with it.[^off]
 
 [^elsewhere]: Typing in an outline is [../editing.md](../editing.md); moving work about is [../organising.md](../organising.md).
+
+[^fold]: A long title is folded. A closed row shows at most two lines of it, and the ¶ at the end of its first line shows the rest; on a row with no note that ¶ is named **Show whole title**. A row's own page folds its name at three lines. The name of another row, such as a crumb or a link, is one line cut short with `…`, and the link opens the whole of it.
 
 [^hosted]: Outlines claims those files by registering one bullet glyph and one page, rather than by naming a file format plugin. It also draws the pages other plugins define over a reading of rows, such as the journal's day page and Agenda. A page a plugin draws for itself belongs to [navigation.md](navigation.md) instead.
 
