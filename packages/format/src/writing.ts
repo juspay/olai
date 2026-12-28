@@ -1607,9 +1607,10 @@ export interface SentTitle {
   readonly born: boolean
 }
 
-const captureTitles = (capture: Capture): ReadonlyArray<SentTitle> => [
-  { title: capture.title, born: true, ...(capture.id === undefined ? {} : { id: capture.id }) },
-  ...(capture.children ?? []).flatMap(captureTitles),
+/** A born node's title and its children's, depth first. */
+const bornTitles = (node: Capture): ReadonlyArray<SentTitle> => [
+  { title: node.title, born: true, ...(node.id === undefined ? {} : { id: node.id }) },
+  ...(node.children ?? []).flatMap(bornTitles),
 ]
 
 /**
@@ -1625,9 +1626,9 @@ const captureTitles = (capture: Capture): ReadonlyArray<SentTitle> => [
 export const titlesSent = (request: WriteRequest): ReadonlyArray<SentTitle> => {
   switch (request.op) {
     case "add":
-      return captureTitles(request)
+      return bornTitles(request)
     case "create":
-      return request.seed === undefined ? [] : captureTitles(request.seed)
+      return request.seed === undefined ? [] : bornTitles(request.seed)
     case "title":
       return [{ title: request.title, id: request.id, born: false }]
     case "update":

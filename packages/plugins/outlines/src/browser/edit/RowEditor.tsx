@@ -53,6 +53,7 @@ import { TESTID } from "olai-plugin-outlines/testids"
 import { createMemo, createEffect, createSignal, onCleanup, onSettled, Show } from "solid-js"
 
 import { takingOfflineFocus } from "@olai/web/client/connection/focus.ts"
+import { composingInput } from "@olai/web/client/composition.ts"
 import { createCompletion } from "../complete/completing.tsx"
 import { type Draft, type Slot, slotOf } from "./draft.ts"
 import { useEditor } from "./editing.tsx"
@@ -309,7 +310,7 @@ export function TitleEditor(props: {
           // input cannot be cancelled (its `preventDefault` does nothing, so
           // words written here as well would arrive twice), and is left to
           // `onInput`'s repair below.
-          if (!event.cancelable || event.isComposing) return
+          if (!event.cancelable || composingInput(event)) return
           // A NEW LINE IS NEVER TYPED INTO A TITLE. Enter is the row's key
           // (`keyHandler`), and every chord it does not claim — Alt+Shift+Enter
           // among them — would otherwise put a line break in a textarea.

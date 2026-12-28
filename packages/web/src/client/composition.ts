@@ -8,6 +8,12 @@
 export const composing = (event: KeyboardEvent): boolean =>
   event.isComposing || event.keyCode === 229
 
+/** IS THIS INPUT THE PLATFORM IME'S, still being composed? The same question
+ *  asked of an `InputEvent` (a `beforeinput`), which carries no key code, so
+ *  its own flag is the whole answer. Here beside {@link composing} so that one
+ *  file is still the only one asking. */
+export const composingInput = (event: InputEvent): boolean => event.isComposing
+
 /** Candidate-selection keys belong to the platform IME. The navigation
  * activation owns this listener, including the legacy confirmation key. */
 export const protectComposition = (): (() => void) => {

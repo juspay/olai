@@ -31,7 +31,7 @@
     "src/browser/Note.tsx": 2,
     "src/browser/document-properties.tsx": 2,
     "src/browser/note/Line.tsx": 2,
-    "src/charter.ts": 2,
+    "src/charter.ts": 1,
     "src/tools.ts": 2
   },
   "navigation": {
