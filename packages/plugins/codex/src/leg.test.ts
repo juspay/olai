@@ -32,6 +32,13 @@ describe("Codex steering", () => {
     for (const answered of [null, {}, "injected"]) expect(steering?.taken(answered)).toBe(false)
     expect(CODEX.queues(HANDSHAKE)).toBe(false)
   })
+
+  test("only the idle answer says no turn was running, so only its words are sent as a prompt", () => {
+    const noTurn = steering!.noTurn!
+    expect(noTurn({ outcome: "promptRequired", reason: "noRunningTurn" })).toBe(true)
+    for (const outcome of ["injected", "failed", "startedNewTurn", "future"]) expect(noTurn({ outcome })).toBe(false)
+    for (const answered of [null, "promptRequired"]) expect(noTurn(answered)).toBe(false)
+  })
 })
 
 describe("Codex's conservative wire readings", () => {

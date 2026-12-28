@@ -1533,6 +1533,14 @@ Then("the chat says the turn was cancelled", async function (this: OlaiWorld) {
   );
 });
 
+/** ... and the opposite, as a read: the step before it has waited for what the
+ *  same answer brought (the refused row and its notice), so a cancellation it
+ *  caused would already be on the page. */
+Then("the chat has not said the turn was cancelled", async function (this: OlaiWorld) {
+  const said = await transcriptText(this);
+  assert.ok(!said.includes("cancelled"), `the chat reports a cancellation; it reads: ${said}`);
+});
+
 /** ... and says it ONCE, which is a claim about a press rather than about a
  *  turn. A cancel stops everything in flight, so each turn answers `cancelled`
  *  — one press, one decision, one line. Counted over the notice rows rather

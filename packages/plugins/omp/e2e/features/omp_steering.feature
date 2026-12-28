@@ -35,18 +35,24 @@ Feature: Messages sent while Oh My Pi works go into its current turn
       | the agent is released |
       | I cancel the turn     |
 
-  Scenario: A failed steer keeps the words, which then end the running turn
+  Scenario: A failed steer keeps the words on their row, and the running turn goes on
     When I ask the agent "fail steering"
     Then the agent is idle
     When I ask the agent "slow"
     Then the agent is working
-    # `failed` is not `injected`, so the words come back to olai, which sends
-    # them as an ordinary prompt straight away. They are answered, and omp ends
-    # the running turn for them, as a plain prompt mid-turn does on this wire.
+    # `failed` is neither taken nor "no turn", and omp keeps no queue: a plain
+    # prompt now would cancel the running turn. So the words stay on their row,
+    # not sent, and the turn goes on.
     When I ask the agent "done order"
+    Then the chat shows my message "done order" as "refused"
+    And the chat eventually shows "so they were not sent"
+    And node "order" is not done
+    And the chat has not said the turn was cancelled
+    And the agent is working
+    When the agent is released
+    Then the agent is idle
+    When I send the undelivered message again
     Then node "order" is done
-    And the chat says the turn was cancelled
-    And the agent is idle
 
   Scenario: A steer arriving after completion starts a tracked normal turn
     When I ask the agent "slow steering"

@@ -383,15 +383,16 @@ export const OPENCODE: Leg = {
     method: "_session/steering",
     meta: { steering: { idleBehavior: "promptRequired" } },
     timeout: "30 seconds",
-    // ONE OUTCOME MEANS TAKEN and the other does not, which is the whole list:
-    // opencode answers `{outcome:"injected"}` when the words went into the
-    // running turn and `{outcome:"promptRequired",reason:"noRunningTurn"}`
-    // when there was no turn to put them in. The second falls back to an
+    // ONE OUTCOME MEANS TAKEN and the other means NO TURN, which is the whole
+    // list: opencode answers `{outcome:"injected"}` when the words went into
+    // the running turn and `{outcome:"promptRequired",reason:"noRunningTurn"}`
+    // when there was no turn to put them in. The second is sent as an
     // ordinary prompt, which is exactly right — there is no turn running, so
     // an ordinary prompt is what the person meant. Anything unrecognised is
-    // NOT taken: a message the agent hears twice is recoverable, a message
-    // nobody has is not.
+    // neither, and opencode keeps no queue, so the words stay on their row,
+    // not sent: a prompt sent then could land while the turn still runs.
     taken: (answered) => record(answered)?.["outcome"] === "injected",
+    noTurn: (answered) => record(answered)?.["outcome"] === "promptRequired",
     // Read off the handshake's own top-level corner, `_meta.steering.supported`.
     advertised: (initialized) =>
       record(record(record(initialized)?.["_meta"])?.["steering"])?.["supported"] === true,

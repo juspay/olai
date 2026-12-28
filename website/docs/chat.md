@@ -142,7 +142,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^status]: A line under the transcript says what is happening (*working…*, *starting…* or waiting on your answer) and goes when nothing is. A desktop chat page shows it on the agent line. *Queued* means your message waits until the turns in front of it end, then the word goes.
 
-    *Not sent* means the message or interruption was refused, the agent was not running, or you cancelled it on its way. Under it and *Cancelled before it ran*, **Send again** sends it as an ordinary message. *No reply. It may not have arrived.* has no button, since a second copy could arrive.
+    *Not sent* means the message or interruption was refused or not taken into the running turn, the agent was not running, or you cancelled it on its way. Under it and *Cancelled before it ran*, **Send again** sends it as an ordinary message. *No reply. It may not have arrived.* has no button, since a second copy could arrive.
 
 [^scroll]: A conversation opens at its newest message. **Earlier messages**, above the transcript while older ones exist, fetches the page before what is on screen, and goes once you reach the first message.
 

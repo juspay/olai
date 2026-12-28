@@ -142,10 +142,17 @@ function record(value: unknown): Record<string, unknown> | undefined {
 /**
  * Only `injected` put the message into the running turn. `failed` (pi would
  * not take it) and `promptRequired` (no turn was running, under
- * {@link STEER_WHEN_IDLE}) are not taken, and nor is anything unknown, so olai
- * sends the words as an ordinary prompt — which, mid-turn, pi queues.
+ * {@link STEER_WHEN_IDLE}) are not taken, and nor is anything unknown.
  */
 export const steerTaken = (answered: unknown): boolean => record(answered)?.["outcome"] === "injected"
+
+/**
+ * Only `promptRequired` says no turn was running. pi queues a prompt sent
+ * mid-turn, so olai sends a steer pi did not take as an ordinary prompt
+ * whichever way it was answered: this changes nothing on pi's screen, and is
+ * declared so the leg says what the answer means.
+ */
+export const steerNoTurn = (answered: unknown): boolean => record(answered)?.["outcome"] === "promptRequired"
 
 /** The extension is advertised at the initialize response's top-level meta. */
 export const steeringAdvertised = (initialized: unknown): boolean =>
@@ -197,6 +204,7 @@ export const PI: Leg = {
     meta: STEER_WHEN_IDLE,
     timeout: "30 seconds",
     taken: steerTaken,
+    noTurn: steerNoTurn,
     advertised: steeringAdvertised,
   },
   // YES, and it is THIS LEG'S WORD: nothing at `initialize` advertises a

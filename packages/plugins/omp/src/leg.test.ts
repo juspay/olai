@@ -372,14 +372,22 @@ describe("a message sent while it works", () => {
 
   test("went into the running turn only when omp says `injected`", () => {
     expect(steering.taken({ outcome: "injected", queue: "steering" })).toBe(true)
-    // An idle session's answer, a failure, and anything unknown hand the words
-    // back to olai, which sends them as an ordinary prompt: the next turn
-    // after `promptRequired`, and mid-turn after a `failed` the turn outlives.
+    // An idle session's answer, a failure, and anything unknown are not taken.
     expect(steering.taken({ outcome: "promptRequired", queue: "steering" })).toBe(false)
     expect(steering.taken({ outcome: "failed", queue: "steering", reason: "aborted" })).toBe(false)
     expect(steering.taken({ outcome: "queued" })).toBe(false)
     expect(steering.taken(null)).toBe(false)
     expect(steering.taken("injected")).toBe(false)
+  })
+
+  test("said no turn was running only when omp answers `promptRequired`, which carries no reason", () => {
+    const noTurn = steering.noTurn!
+    expect(noTurn({ outcome: "promptRequired", queue: "steering" })).toBe(true)
+    // A failure and anything unknown leave the words on their row: omp keeps
+    // no queue, and a prompt sent while its turn runs cancels that turn.
+    expect(noTurn({ outcome: "failed", queue: "steering", reason: "aborted" })).toBe(false)
+    for (const outcome of ["injected", "startedNewTurn", "queued"]) expect(noTurn({ outcome })).toBe(false)
+    for (const answered of [null, "promptRequired"]) expect(noTurn(answered)).toBe(false)
   })
 })
 

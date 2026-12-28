@@ -44,7 +44,7 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
 [^asks]: omp asks about the `bash` call the line rides in, so `bash` is the only name olai has for it, and olai does not read the command to find out which tool it runs. A call olai cannot identify for certain is one it asks you about. With `--approval-mode yolo` that rarely happens; a `tools.approval` rule of your own is what would bring it up.
 
-[^replace]: olai sends a message typed during a reply through omp's steering extension, because omp keeps no queue, and a plain second message would cancel the reply in progress. If omp answers that it could not take the message, olai sends it as a new message, and omp ends the reply in progress as **Cancel** would. A message arriving during a reply omp started itself answers `-32000 session_busy`.
+[^replace]: olai sends a message typed during a reply through omp's steering extension, because omp keeps no queue, and a plain second message would cancel the reply in progress. If omp answers that it could not take the message, the reply goes on and your message is marked *not sent*, with **Send again** under it. A message arriving during a reply omp started itself answers `-32000 session_busy`.
 
 [^steering]: omp says it takes steering when olai connects, so the composer offers **Interrupt** while a reply runs. A steer omp answers after its reply has ended is sent as a new message. One answered after you pressed **Cancel** is marked as not sent, and starts nothing.
 
