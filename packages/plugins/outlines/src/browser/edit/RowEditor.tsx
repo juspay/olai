@@ -4,18 +4,31 @@ import { useShown } from "olai-plugin-navigation/routing"
  * The caret: a title being typed, a note being written, and what the last
  * write said back.
  *
- * **An `<input>`, not a `contenteditable`** — the one design choice in this
- * file, and it follows from what a title IS. A title is one verbatim line of
- * text in a JSON record. What the page DRAWS is a rendering of it — inline
+ * **A text field, not a `contenteditable`** — the one design choice in this
+ * file, and it follows from what a title IS. A title is one verbatim string
+ * of text in a JSON record. What the page DRAWS is a rendering of it — inline
  * markdown and `#tags`, sanitised at view time (`../markdown/title.ts`) — and
- * that is the argument for an input rather than against it: a
+ * that is the argument for a field rather than against it: a
  * `contenteditable` would be that rendered HTML, made editable, and every
  * keystroke would have to be turned back into the one string the record
  * actually holds. What it would cost is the rest of the file — an innerHTML
  * this app writes rather than sanitises, a caret that jumps when a live frame
  * re-renders the row underneath it, and paste arriving as somebody else's
- * markup. An input is one string in and one string out, and it gives us the
+ * markup. A field is one string in and one string out, and it gives us the
  * platform's own caret, selection, undo, IME and autofill for nothing.
+ *
+ * **A `<textarea>`, not an `<input>`, because a title WRAPS.** It runs onto a
+ * second line wherever it is drawn (`../NodeLine.tsx`), and an `<input>` is
+ * one line by definition: the moment the caret arrived, a title drawn on
+ * three lines collapsed to one clipped line that scrolled sideways, and a
+ * click on its second line landed nowhere near the word clicked (human
+ * ruling, `long-outline-row-titles`; #591 listed it as a known limitation).
+ * The textarea wraps exactly as the title it replaces did, in the same box.
+ * WHAT IT DOES NOT BECOME is a place for a second line of text: a title holds
+ * no newline, so Enter stays the row's key, and a line break that arrives any
+ * other way — pasted, dropped, dictated — becomes a space, the way a text
+ * `<input>` turns one, with the caret kept among the same words
+ * ({@link oneLine}).
  *
  * The trade is visible and deliberate: WHILE YOU TYPE, a title reads as its
  * SOURCE — `**bold**` and `#tags` as they are written — and the rendering
@@ -24,12 +37,12 @@ import { useShown } from "olai-plugin-navigation/routing"
  * textarea shows markdown until it closes.
  *
  * Styled to be invisible: the same font, size, weight, colour and leading as
- * the title it replaces, no border, no background, no ring. A row must not
- * jump when it becomes editable, so the input's box is the title span's box
- * — `w-full` inside the same flex cell, `appearance-none`, and an explicit
- * `1.5em` height (the markdown body's leading) so the UA's own line box
- * cannot win. A section keeps its heavier type (`section`), or a top-level
- * row would shrink the moment the caret arrived.
+ * the title it replaces, no border, no background, no ring, no resize handle.
+ * A row must not jump when it becomes editable, so the field's box is the
+ * title's box: it lies over a sizer that wraps exactly as the field does, and
+ * the cell is as tall as the text in it — one line or five. A section keeps
+ * its heavier type (`section`), or a top-level row would shrink the moment the
+ * caret arrived.
  *
  * {@link DraftSaid} is drawn wherever an editor is, and that is why it lives
  * here rather than in the tree: a refusal must be visible for EVERY draft, and
@@ -67,13 +80,13 @@ export function TitleEditor(props: {
    *  handing the row back. */
   readonly caret?: number
   /** This row is a section heading — the same fact {@link ../NodeLine.tsx}
-   *  draws, so the input is the same type as the title it replaces. Absent
+   *  draws, so the field is the same type as the title it replaces. Absent
    *  is a row. */
   readonly section?: boolean
   /** The outline the row is written in — what a wikilink typed here is looked
    *  up from. Absent is the top of the directory. */
   readonly from?: string | undefined
-  /** This editor holds the caret. A parked empty draft is an input so it
+  /** This editor holds the caret. A parked empty draft is a field so it
    *  can be clicked back into, but it must not take focus on mount — there
    *  is still only one caret. Absent is live, which is every other caller. */
   readonly active?: boolean
@@ -98,7 +111,7 @@ export function TitleEditor(props: {
 }) {
   const shown = useShown()
   const afterGesture = createAfterGesture()
-  let element!: HTMLInputElement
+  let element!: HTMLTextAreaElement
 
   /**
    * WHERE the caret is, as a signal — the one fact the input widgets need that
@@ -141,11 +154,15 @@ export function TitleEditor(props: {
    *  is set after the value is there. What a completion takes and what is typed
    *  at the caret by something that is not a key both come through here. */
   const rewrite = (next: Written): void => {
-    element.value = next.text
-    element.setSelectionRange(next.caret, next.caret)
-    setCaret(next.caret)
-    if (props.active === false) props.onParkedInput?.(next.text)
-    else props.onInput(next.text)
+    // Dictation and a completion write through here; what they bring is held
+    // to a title's one line, and the caret to the same place among the words.
+    const text = oneLine(next.text)
+    const at = oneLine(next.text.slice(0, next.caret)).length
+    element.value = text
+    element.setSelectionRange(at, at)
+    setCaret(at)
+    if (props.active === false) props.onParkedInput?.(text)
+    else props.onInput(text)
   }
 
   takeCaret(() => element, {
@@ -194,22 +211,23 @@ export function TitleEditor(props: {
   const fillsLine = createMemo(() => props.fillsLine === true)
 
   return (
-    // `relative`, and the input keeps the cell it always had: the popup
+    // `relative`, and the field keeps the cell it always had: the popup
     // hangs off this box (Kobalte's popper, portalled) so the row's own
     // geometry is untouched (../complete/Completions.tsx says why it is
     // not in flow).
     <span
-      // A GRID whose one cell holds the sizer below and the input OVER it:
-      // the cell is exactly as wide as the source, and nothing measured it —
-      // a width in JS would be a number to keep in step with the font, and a
-      // `size` attribute would be an average that no proportional title
-      // agrees with. `overflow-hidden` because the sizer does not wrap (an
-      // input does not either), so a title longer than its line would
-      // otherwise hang off the pane invisible and scroll it sideways.
+      // A GRID whose one cell holds the sizer below and the field OVER it:
+      // the cell is exactly as wide and as tall as the source, and nothing
+      // measured it — a size in JS would be a number to keep in step with the
+      // font. The sizer WRAPS as the field does, inside the width the title
+      // had (`max-w-full`), so a long title is the same lines being typed as
+      // it was being read, and the row keeps its height when the caret
+      // arrives. `overflow-hidden` keeps anything the two disagree about by a
+      // pixel from scrolling the pane sideways.
       //
       // `min-h-[1.5em]` because an EMPTY source draws no line box at all: the
-      // cell would be nothing tall, the input (out of flow, one line high)
-      // would hang out of the LINE and over whatever the row says under it —
+      // cell would be nothing tall, the field (out of flow) would hang out of
+      // the LINE and over whatever the row says under it —
       // and a title being retyped is empty for as long as it takes to type
       // (`outline_drafts_lifecycle.feature`'s refusal, which draws a line
       // there, is where this was found).
@@ -223,7 +241,7 @@ export function TitleEditor(props: {
       // SIZER is what the line aligns on in both cases now; a filling line
       // only grows the cell to the rest of the row (`flex-1`).
       //
-      // THE FONT IS THE CELL'S, not only the input's. `1.5em` and the sizer's
+      // THE FONT IS THE CELL'S, not only the field's. `1.5em` and the sizer's
       // width are both measured in this box's font, and a blank line draws
       // this cell straight in the row line (18px, the outline's) where a row
       // draws it in its title cell (the title's): the same `em` was two
@@ -235,13 +253,15 @@ export function TitleEditor(props: {
         { "flex-1": fillsLine() },
       ]}
     >
-      {/* The sizer: the SOURCE, which is exactly what the input shows while
+      {/* The sizer: the SOURCE, which is exactly what the field shows while
           it is open (`./RowEditor.tsx`'s header — a title reads as its markdown
-          until the caret leaves it). `whitespace-pre` because an input does
-          not wrap either, and `min-w-4` because an emptied title still has to
-          be a box with a caret in it. */}
+          until the caret leaves it). `whitespace-pre-wrap break-words`, the
+          textarea's own wrapping, so the two break their lines at the same
+          words; `min-w-4` because an emptied title still has to be a box with
+          a caret in it. It is also what the caret's LINE is read against
+          ({@link caretOf}). */}
       <span
-        class="invisible col-start-1 row-start-1 min-w-4 whitespace-pre"
+        class="invisible col-start-1 row-start-1 min-w-4 whitespace-pre-wrap break-words"
         aria-hidden="true"
       >
         {/* A zero-width space when there is nothing to show: an empty span
@@ -250,15 +270,14 @@ export function TitleEditor(props: {
             line six pixels under the bullet beside a typed one. */}
         {props.text === "" ? "\u200B" : props.text}
       </span>
-      <input
+      <textarea
         ref={element}
-        type="text"
-        // OUT of the grid, so the sizer alone decides the cell's width: an
-        // input's own intrinsic width is `size`'s twenty characters, and an
-        // in-flow item would make the box at least that wide whatever the
-        // title said.
+        rows={1}
+        // OUT of the grid, so the sizer alone decides the cell's size: a
+        // textarea's own intrinsic size is `cols` by `rows`, and an in-flow
+        // item would make the box at least that big whatever the title said.
         class={[
-          "absolute left-0 right-0 top-0 m-0 h-[1.5em] w-full min-h-0 appearance-none border-0 bg-transparent p-0 text-ink outline-none",
+          "absolute inset-0 m-0 h-full w-full min-h-0 resize-none appearance-none overflow-hidden whitespace-pre-wrap break-words border-0 bg-transparent p-0 text-ink outline-none",
           titleClass(),
         ]}
         data-testid={TESTID.titleEditor}
@@ -277,7 +296,35 @@ export function TitleEditor(props: {
         enterkeyhint="next"
         autocomplete="off"
         spellcheck="false"
+        onBeforeInput={(event) => {
+          // A NEW LINE IS NEVER TYPED INTO A TITLE. Enter is the row's key
+          // (`keyHandler`), and every chord it does not claim — Alt+Shift+Enter
+          // among them — would otherwise put a line break in a textarea.
+          if (event.inputType === "insertLineBreak" || event.inputType === "insertParagraph") {
+            event.preventDefault()
+            return
+          }
+          // Pasted words with line breaks in them are inserted with the
+          // breaks made spaces — by the platform's own insertion, so undo and
+          // the `input` event below stay the field's.
+          const data = event.data ?? event.dataTransfer?.getData("text/plain") ?? null
+          if (data === null || !/[\r\n]/.test(data)) return
+          event.preventDefault()
+          if (!document.execCommand("insertText", false, oneLine(data))) {
+            element.setRangeText(oneLine(data), element.selectionStart, element.selectionEnd, "end")
+            element.dispatchEvent(new Event("input", { bubbles: true }))
+          }
+        }}
         onInput={(event) => {
+          // ...and whatever brought a line break past the door above (a drop,
+          // an extension, an IME) is held to one line here, the caret kept
+          // among the same words.
+          const field = event.currentTarget
+          if (/[\r\n]/.test(field.value)) {
+            const at = oneLine(field.value.slice(0, field.selectionStart)).length
+            field.value = oneLine(field.value)
+            field.setSelectionRange(at, at)
+          }
           // FIRST of the two that hear a typed character: `selectionchange`
           // comes a task later, and the text moves now, so a trigger read
           // between them would pair the new text with the old caret.
@@ -496,15 +543,59 @@ export const keyHandler = (
 /** The selection in the field a key was pressed in, or `undefined` for
  *  anything that is not one — which is not a case a row's editor reaches, and
  *  is answered rather than asserted because a handler that threw would take a
- *  keystroke down with it. */
+ *  keystroke down with it.
+ *
+ *  For a title's textarea it also says whether the caret is on the title's
+ *  FIRST and LAST visual line (`Caret`'s `firstLine` / `lastLine`), which is
+ *  what decides whether a bare ↑/↓ walks the title's own lines or leaves the
+ *  row. Read against the SIZER beside the field, which holds the same text
+ *  wrapped at the same words: a field says where its caret is as an offset,
+ *  and only laid-out text says which line that offset is on. */
 const caretOf = (target: EventTarget | null): Caret | undefined => {
   if (!(target instanceof HTMLInputElement) && !(target instanceof HTMLTextAreaElement)) {
     return undefined
   }
   const { selectionStart, selectionEnd, value } = target
   if (selectionStart === null || selectionEnd === null) return undefined
-  return { start: selectionStart, end: selectionEnd, text: value }
+  const at: Caret = { start: selectionStart, end: selectionEnd, text: value }
+  return target instanceof HTMLTextAreaElement ? { ...at, ...linesOfCaret(target, selectionStart, selectionEnd) } : at
 }
+
+/** Whether `start` is on the sizer's first line and `end` on its last; both
+ *  `true` when there is no laid-out text to ask, which is a field of one line. */
+const linesOfCaret = (
+  field: HTMLTextAreaElement,
+  start: number,
+  end: number,
+): { readonly firstLine: boolean; readonly lastLine: boolean } => {
+  const sizer = field.previousElementSibling
+  const text = sizer === null ? null : document.createTreeWalker(sizer, NodeFilter.SHOW_TEXT).nextNode()
+  if (!(text instanceof Text) || text.length === 0) return { firstLine: true, lastLine: true }
+  const whole = document.createRange()
+  whole.selectNodeContents(text)
+  const lines = whole.getClientRects()
+  if (lines.length === 0) return { firstLine: true, lastLine: true }
+  const half = (Number.parseFloat(getComputedStyle(field).lineHeight) || lines[0]!.height) / 2
+  // The line of the CHARACTER AFTER the caret, not of the caret itself: an
+  // offset where a line wraps is both the end of one line and the start of
+  // the next, and a field's caret stands at the start of the next — which is
+  // where the character after it is drawn. At the very end, the last one.
+  const at = (offset: number): DOMRect => {
+    const from = Math.min(offset, text.length - 1)
+    const glyph = document.createRange()
+    glyph.setStart(text, from)
+    glyph.setEnd(text, from + 1)
+    return glyph.getBoundingClientRect()
+  }
+  return {
+    firstLine: at(start).top < lines[0]!.top + half,
+    lastLine: at(end).bottom > lines[lines.length - 1]!.bottom - half,
+  }
+}
+
+/** A title on one line: each line break a space, the way a text `<input>`'s
+ *  own insertion turns one (Chromium's and Firefox's single-line paste). */
+const oneLine = (text: string): string => text.replace(/\r\n|[\r\n]/g, " ")
 
 /**
  * Take the caret when the editor opens, and take it BACK whenever the editor
@@ -549,7 +640,7 @@ const takeCaret = (
      *  this function moved it, so anything tracking it has to be told rather
      *  than left waiting for an event that will not come. */
     readonly then?: () => void
-    /** Whether this editor is the caret. A parked empty draft is an input
+    /** Whether this editor is the caret. A parked empty draft is a field
      *  so it can be clicked; it must not take the caret when another one
      *  bumps. Absent is live. */
     readonly armed?: () => boolean

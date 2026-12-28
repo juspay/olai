@@ -343,6 +343,16 @@ export interface Caret {
   readonly start: number
   readonly end: number
   readonly text: string
+  /**
+   * Whether the caret stands on the field's FIRST and LAST visual line. A
+   * title WRAPS (`olai-plugin-outlines`' `RowEditor.tsx`), so a bare ↑/↓ is
+   * the platform's walk between its lines until there is no line left to walk
+   * to — and only then the row above or below. Read off the DOM where the rest
+   * of this value is, so {@link editKey} stays a function of numbers. Absent is
+   * a field that does not wrap: every line is the first and the last.
+   */
+  readonly firstLine?: boolean
+  readonly lastLine?: boolean
 }
 
 export const editKey = (
@@ -476,6 +486,10 @@ export const editKey = (
       return down ? "selectDown" : "selectUp"
     }
     if (!event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+      // Inside a wrapped title the bare arrow is the caret's, between the
+      // title's own lines: the row is left only from its first line going up
+      // and its last going down.
+      if (down ? at?.lastLine === false : at?.firstLine === false) return null
       return down ? "next" : "prev"
     }
   }

@@ -499,7 +499,7 @@ export const createEditor = (
     // walk (`./draft.ts`'s `seatKept` carries that argument). The frame can
     // beat the reply, and a seat that moved onto that row would draw the line
     // in the row's own list — a different keyed `<For>` over a different array
-    // (`../Tree.tsx`), which is the `<input>` a person is typing in destroyed
+    // (`../Tree.tsx`), which is the field a person is typing in destroyed
     // and made again. `follow` moves the caret onto the row itself in this same
     // frame, and THAT is what ends the ghost.
     //
@@ -538,7 +538,7 @@ export const createEditor = (
   // line gone and one line arrived — and under an array both of those land on
   // the index the other used to hold, which is a fresh line written over an
   // all-but-identical one in the store (Solid says so,
-  // IMMUTABLE_UPDATE_IN_STORE) and the `<input>` of a line nobody touched
+  // IMMUTABLE_UPDATE_IN_STORE) and the field of a line nobody touched
   // rebuilt under the caret. Keyed by the slot, an arrival is a key that was
   // not there, a departure is a key deleted, and a line that only MOVED moves
   // a string in {@link Seat.order}.
@@ -1513,7 +1513,7 @@ export const createEditor = (
     // the row's own editor opening are one update, so the caret a person left
     // mid-word has nothing but that address to travel on. Read from
     // `memory.range` rather than `retainedRange` because this is not a rebuild:
-    // the `<input>` that remembered it is still attached, and its last word
+    // the field that remembered it is still attached, and its last word
     // (`rememberRange`, DOM-driven) is the current one.
     //
     // AND LEFT WHERE IT IS: more than one box can open at that address inside

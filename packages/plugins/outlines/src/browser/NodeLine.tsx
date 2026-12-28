@@ -177,7 +177,7 @@ export function NodeLine(props: {
    *
    * A THUNK, and that is not decoration: a component prop is read as a getter,
    * so an element handed over directly would be MADE AGAIN every time anything
-   * around it re-read it — and the `<input>` a person is typing in made again
+   * around it re-read it — and the field a person is typing in made again
    * is the caret they were typing with. The `<Show>` below is where "once per
    * editing session" is decided, and it is the only reader. */
   readonly titleEditor?: () => JSX.Element
@@ -220,7 +220,7 @@ export function NodeLine(props: {
           >
             {/* The editor is MADE here and nowhere else: reading the thunk is
                 what creates the component, and this child runs once per editing
-                session, which is what keeps the `<input>` — and the caret in it
+                session, which is what keeps the field — and the caret in it
                 — across every character typed. KEYED, so the thunk arrives as
                 the value it is: a child handed an accessor would have to call
                 it in its own body, which is not a tracking scope, and the only

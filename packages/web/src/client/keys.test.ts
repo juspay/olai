@@ -176,6 +176,35 @@ test("the bare arrows move between rows; a Ctrl+arrow on a Mac is the OS's", () 
   expect(editKey(key("ArrowUp", { ctrl: true }), "line", undefined, "MacIntel")).toBeNull()
 })
 
+test("in a wrapped title the bare arrows walk its lines, and leave the row only from the first or the last", () => {
+  const text = "a title long enough to wrap onto three lines of the pane"
+  const first = { start: 4, end: 4, text, firstLine: true, lastLine: false }
+  const middle = { start: 24, end: 24, text, firstLine: false, lastLine: false }
+  const last = { start: 50, end: 50, text, firstLine: false, lastLine: true }
+  // The first line: ↑ leaves for the row above, ↓ is the platform's, inside.
+  expect(editKey(key("ArrowUp"), "line", first)).toBe("prev")
+  expect(editKey(key("ArrowDown"), "line", first)).toBeNull()
+  // A middle line: both are the platform's.
+  expect(editKey(key("ArrowUp"), "line", middle)).toBeNull()
+  expect(editKey(key("ArrowDown"), "line", middle)).toBeNull()
+  // The last line: ↓ leaves for the row below, ↑ stays inside.
+  expect(editKey(key("ArrowDown"), "line", last)).toBe("next")
+  expect(editKey(key("ArrowUp"), "line", last)).toBeNull()
+  // One line is both, so both leave — and a caret that cannot say is a line.
+  expect(editKey(key("ArrowUp"), "line", { start: 0, end: 0, text: "short", firstLine: true, lastLine: true })).toBe("prev")
+  expect(editKey(key("ArrowDown"), "line", { start: 0, end: 0, text: "short" })).toBe("next")
+})
+
+test("in a wrapped title the modified arrows keep their meanings on every line", () => {
+  const middle = { start: 24, end: 24, text: "a title long enough to wrap onto three lines", firstLine: false, lastLine: false }
+  expect(editKey(key("ArrowUp", { shift: true }), "line", middle)).toBe("selectUp")
+  expect(editKey(key("ArrowDown", { shift: true }), "line", middle)).toBe("selectDown")
+  expect(editKey(key("ArrowUp", { alt: true, shift: true }), "line", middle)).toBe("up")
+  expect(editKey(key("ArrowDown", { alt: true, shift: true }), "line", middle)).toBe("down")
+  expect(editKey(key("ArrowUp", { ctrl: true }), "line", middle, "Linux x86_64")).toBe("collapse")
+  expect(editKey(key("ArrowDown", { meta: true }), "line", middle, "MacIntel")).toBe("expand")
+})
+
 test("one arrow, three readings, told apart by what is held", () => {
   // The whole grammar of the row layer in one key: bare is the caret, Shift
   // leaves it and picks rows, Alt+Shift moves the row itself.

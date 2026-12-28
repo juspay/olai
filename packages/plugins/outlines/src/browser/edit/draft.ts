@@ -118,7 +118,7 @@ export interface Editing extends Replied {
    * inside it.
    *
    * A CLICK is the fourth: the offset it landed on, measured against the
-   * source (`./point.ts`), because the `<input>` that will hold the caret
+   * source (`./point.ts`), because the field that will hold the caret
    * is not on the page yet. Absent is still the end of the text — the
    * filler, a note, a row handed back from the move-to picker.
    *
@@ -283,7 +283,7 @@ export const refused = (draft: Draft, failure: OpFailure): Draft => ({
  * is NOT a pending, and this file does not dress it as one. What a pending and
  * a landed line genuinely do not spell the same way is the ADDRESS — a pending
  * minted a slot, and a landed line keeps the one it was typed at — so that is
- * the one thing projected, and it is the one thing the `<input>` needs
+ * the one thing projected, and it is the one thing the field needs
  * (`../Tree.tsx` keys its list of ghosts by it, which is what keeps this the
  * same box instead of a remounted one).
  *
@@ -294,7 +294,7 @@ export const refused = (draft: Draft, failure: OpFailure): Draft => ({
  */
 export interface Ghost {
   readonly draft: Draft
-  /** What the `<input>` is keyed by, and the address a blur arrives with. */
+  /** What the field is keyed by, and the address a blur arrives with. */
   readonly slot: string
 }
 
@@ -404,7 +404,7 @@ export const walked = (
  * frame that draws it may arrive before, after or between those two facts. A
  * walk that stopped at the drawn row would draw the line in that row's own list
  * instead of the anchor's, which for `../Tree.tsx` is a different keyed `<For>`
- * over a different array — the `<input>` a person is typing in destroyed and
+ * over a different array — the field a person is typing in destroyed and
  * made again, and the caret with it.
  *
  * `null` when nothing records it: a write that has not answered yet, or a

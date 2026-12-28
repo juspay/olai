@@ -89,7 +89,7 @@ import { createDatePicking } from "./date/picking.tsx"
 import { createEdgeEditing } from "./edges/editing.tsx"
 import { useEditor } from "./edit/editing.tsx"
 import { Ghosts } from "./edit/Ghosts.tsx"
-import { offsetAt, titleBox } from "./edit/point.ts"
+import { offsetOnLines, titleBox } from "./edit/point.ts"
 import { useMoving } from "./move/moving.tsx"
 import { useNarrowed } from "./filter/narrowed.tsx"
 import { behindTheMark, CONTEXT_DIM, lighting, matchedAttr } from "./filter/why.ts"
@@ -469,7 +469,7 @@ function BranchAt(props: {
    * other time — the cell, so that everything after it stays put.
    *
    * A THUNK, made once per row and READ once per editing session: reading it is
-   * what creates the component, and a component made again is the `<input>` a
+   * what creates the component, and a component made again is the field a
    * person is typing in made again (`../NodeLine.tsx`'s `titleEditor`).
    */
   const titleCell = () => (
@@ -568,7 +568,7 @@ function BranchAt(props: {
     const here = titleBox(event)
     const caret = here === null
       ? undefined
-      : offsetAt(title, here.box, event.clientX, here.widthOf)
+      : offsetOnLines(title, here.drawn, here.lines, event.clientX, event.clientY, here.widthOf)
     editor.open(props.row, "title", caret === undefined ? undefined : { caret })
   }
 
