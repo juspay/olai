@@ -222,6 +222,22 @@
 #     `website/docs/architecture/adding-a-plugin.md`. kolu's `NoFn` is gone;
 #     olai never imported it. https://github.com/juspay/kolu/pull/2489
 #
+#   * PR #2515 — the chat fixes olai waited on. A tool event carries a call's
+#     arguments and answer apart, and the transcript keeps each until a frame
+#     states it again; a call's panes come from its content alone; a helper's
+#     card says its end comes on its own channel. Every steering leg here
+#     declares `Steering.noTurn`, so a steer an agent with no queue did not
+#     take stays on its row, not sent. Pi's leg declares
+#     `terminalAuth.program`, and OpenCode's `listedIn` answers `childOf`.
+#     https://github.com/juspay/kolu/pull/2515
+#
+#   * PR #2516 — the fold under a tool row is kolu's, from the two halves it
+#     keeps. `packages/plugins/chat/src/read-call.ts` writes no `detail` and
+#     answers `drawsAnswer` for the one reply olai draws; the client's
+#     `advertised` option and the frame's `row` / `reply` are gone, and chat's
+#     browser draws no reply on a failed row.
+#     https://github.com/juspay/kolu/pull/2516
+#
 # NOTE THE ATTR RENAME. Members are `kolu-surface`, not `kolu-src-surface`:
 # the slug is kolu's now, and a consumer inventing its own would be one more
 # thing to keep in step.

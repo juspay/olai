@@ -305,8 +305,13 @@ export interface PanelOptions {
    *  whose integrations are fibers answers a different list per conversation, so
    *  this side holds no copy of one. Omitting it is a chat that asks this
    *  machine nothing. */
-  readonly advertised?: Advertising
   readonly probes?: () => Effect.Effect<ReadonlyArray<Probe>>
+  /** WHAT OLAI ADVERTISES EACH OF ITS OWN TOOLS AS — the composition root's
+   *  lookup, handed to this panel's reader of tool calls (`./read-call.ts`),
+   *  which is the one place that decides whose a call is. The client is
+   *  handed none of it: kolu's client composes no card. Omitting it is a chat
+   *  in which no call is olai's. */
+  readonly advertised?: Advertising
   /**
    * WHERE THE DOORBELL PICKS ARE KEPT — which conversations somebody pointed a
    * plugin's doorbell at, and at which file ({@link ./scopes.ts}).
@@ -1101,7 +1106,6 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
         // which is the order a person reads the roster in ({@link ownServers}).
         tools: () => ownServers(row),
         probes: options.probes,
-        advertised: options.advertised,
         memory,
         models: options.models,
         onEvent: () => {},
@@ -2503,7 +2507,9 @@ export const makePanel = (options: PanelOptions): Effect.Effect<Panel, never, ne
               // never had to put one.
               ...(options.models === undefined ? {} : { models: options.models }),
               // WHAT A TOOL CALL IS, AS OLAI READS IT, with this panel's own
-              // advertisement of olai's tools (`./read-call.ts`).
+              // advertisement of olai's tools (`./read-call.ts`): whose the
+              // call is, its name, its reply, and that olai draws that reply,
+              // so kolu's fold under the row leaves it out.
               readCall: (frame, held) => readCall(frame, held, options.advertised),
               // The row's NAME comes off the advertisement in `readCall`'s own
               // `extra`, which is why no `retitle` rule is passed: olai's

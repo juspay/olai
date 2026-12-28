@@ -1400,12 +1400,14 @@ export default definePlugin({
         prepare,
         cwd: vault.served,
         tools: () => address,
+        // WHAT EACH OF OLAI'S TOOLS IS ADVERTISED AS, for the panel's reader of
+        // tool calls: whose a call is, and its name.
+        advertised: tools.advertised,
         // WHATEVER ELSE THIS HOST IS RUNNING, asked once per conversation — the
         // registrations, read afresh per opening so a plugin that unloaded
         // between conversations contributes nothing to the next one. The ORDER
         // is the build's, imposed here, because registration order is the order
         // two dynamic imports came back in and a person reads these lists.
-        advertised: tools.advertised,
         probes: () =>
           Effect.sync(() =>
             inBundleOrder(asking, (one) => one.who, bundle.rank).map((one) => ({
