@@ -266,7 +266,7 @@ export function TitleEditor(props: {
           textarea's own wrapping, so the two break their lines at the same
           words; `min-w-4` because an emptied title still has to be a box with
           a caret in it. It is also what the caret's LINE is read against
-          ({@link caretOf}). */}
+          ({@link linesOfCaret}, handed to the key handler as `lines`). */}
       <span
         ref={sizer}
         class="invisible col-start-1 row-start-1 min-w-4 whitespace-pre-wrap break-words"

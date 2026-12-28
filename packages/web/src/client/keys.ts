@@ -494,7 +494,7 @@ export const editKey = (
     if (event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
       return down ? "selectDown" : "selectUp"
     }
-    if (!event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    if (asksLine(event)) {
       // Inside a wrapped title the bare arrow is the caret's, between the
       // title's own lines: the row is left only from its first line going up
       // and its last going down.
