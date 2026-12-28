@@ -77,7 +77,7 @@ The picker lists the model ids opencode reports, under its own labels.[^models] 
 <details>
 <summary>Saved conversations, memory, and where the sign-in writes</summary>
 
-opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It also lists a subagent's own conversation, marked with `_meta["opencode/child-session"]`, which olai has no place for, so it appears among earlier chats as an ordinary conversation.
+opencode's list of saved conversations holds the protocol's four fields: `sessionId`, `cwd`, `title` and `updatedAt`. It also lists a subagent's own conversation, marked with `_meta["opencode/child-session"]`. olai leaves that one out: it is part of the conversation that sent the subagent out, so it is never offered as an earlier chat.
 
 The list answers a page of at most 100 conversations, with a cursor for the next page when its own server has one. On version 2.2.7, three saved conversations came with a cursor anyway, and following it returned no rows. olai asks for no next page, so a directory with more than 100 saved conversations shows only that first page.
 

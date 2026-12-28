@@ -63,7 +63,7 @@
 
 import { allowFlavoured, type Leg, namedExactly } from "@kolu/acp/engine"
 
-import { CHILD_SESSIONS } from "./activity.ts"
+import { CHILD_SESSIONS, CHILD_STAMP } from "./activity.ts"
 import { type Called, toolsCalledIn } from "./script.ts"
 
 const record = (value: unknown): Record<string, unknown> | undefined =>
@@ -367,13 +367,16 @@ export const OPENCODE: Leg = {
   // (`<background-result kind="subagent">`, hidden), never as a user turn, so a
   // user chunk on this wire is a person speaking.
   taskNotification: () => null,
-  // ... and its `session/list` rows carry nothing olai's listing facts have a
-  // field for — `sessionId`, `cwd`, `title`, `updatedAt` and a paging cursor.
-  // opencode marks a child conversation's row with
-  // `_meta["opencode/child-session"] { id, parentID, title? }`, and kolu's
-  // `ListedFacts` has no field for it, so such a row is listed as an ordinary
-  // conversation.
-  listedIn: () => null,
+  // ... and its `session/list` rows carry one fact olai's listing facts have a
+  // field for. Beside `sessionId`, `cwd`, `title`, `updatedAt` and a paging
+  // cursor, opencode marks a helper's own conversation with
+  // `_meta["opencode/child-session"] { id, parentID, title? }`: that row is
+  // `childOf` its parent, so it is never offered as an earlier chat. A row
+  // without the mark, or with no `parentID` string in it, says nothing.
+  listedIn: (meta) => {
+    const parent = record(meta?.[CHILD_STAMP])?.["parentID"]
+    return typeof parent === "string" ? { messageCount: null, supersededBy: null, childOf: parent } : null
+  },
   // ... and its `session/new` says nothing it will repeat as a chunk: an
   // answer on this wire is a row and a field, never both.
   prologueIn: () => null,

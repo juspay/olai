@@ -410,6 +410,24 @@ describe("child sessions", () => {
   })
 })
 
+describe("a helper's own conversation in the listing", () => {
+  test("a row stamped with its parent is that parent's, and says nothing else", () => {
+    expect(OPENCODE.listedIn({ "opencode/child-session": { id: "ses_child", parentID: "ses_main", title: "Survey the kitchen" } }))
+      .toEqual({ messageCount: null, supersededBy: null, childOf: "ses_main" })
+  })
+
+  test("a row without the stamp is a conversation of its own", () => {
+    expect(OPENCODE.listedIn(undefined)).toBeNull()
+    expect(OPENCODE.listedIn({ other: true })).toBeNull()
+  })
+
+  test("a stamp with no parent named as a string says nothing", () => {
+    expect(OPENCODE.listedIn({ "opencode/child-session": { id: "ses_child" } })).toBeNull()
+    expect(OPENCODE.listedIn({ "opencode/child-session": { id: "ses_child", parentID: 7 } })).toBeNull()
+    expect(OPENCODE.listedIn({ "opencode/child-session": "ses_main" })).toBeNull()
+  })
+})
+
 describe("steering, and what replaced queueing", () => {
   const HANDSHAKE = {
     protocolVersion: 1,
