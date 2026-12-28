@@ -82,13 +82,13 @@ Press **Send** any time.[^send][^grow][^talk] **Cancel** stops the turn: the age
 
 A conversation opens with its newest sixty messages.[^scroll] A restart reopens up to eight that were open.[^restart][^loaded]
 
-[^plugin]: Each agent is a plugin, one of the parts the **Plugins** panel lists. Switching that plugin off takes away the choice of that agent and leaves the other agents alone ([choosing what runs](settings.md)). Which rows and documents can have a chat, and every way to start one, are on [node agents](node-agents.md).
+[^plugin]: Each agent is a plugin, one of the parts the **Plugins** panel lists. Switching that plugin off removes that agent and leaves the others alone ([choosing what runs](settings.md)). Which rows and documents can have a chat, and every way to start one, are on [node agents](node-agents.md).
 
 [^path]: The helper program that starts Claude Code, Codex or Pi is an adapter, and you can name a different one: `KOLU_ACP_AGENT` for Claude Code, `OLAI_ACP_CODEX` for Codex, `OLAI_ACP_PI` for Pi. An empty value for one of the three variables makes that agent unavailable, with an explanation, and leaves the other agents alone.
 
     Each engine plugin also names the agent's own program in a variable of its own: `OLAI_CLAUDE`, `OLAI_OPENCODE`, `OLAI_OMP`, `OLAI_AGY`, `OLAI_PI` and `OLAI_CODEX`. Unset, olai downloads that agent the first time you talk to it. A path runs that copy, and an empty value makes that agent unavailable ([agent downloads](plugins/agent-distro.md)).
 
-[^none]: Under **No agent yet.**, the heading **Install one of these to start an agent:** lists every agent whose plugin is on and that cannot start. The **Agent downloads** plugin may be off, or the agent's own variable or its adapter's set empty. Each entry says why that agent is unavailable, with a link where a link helps. The last line says your notes work without any agent. Switching **Agent downloads** on makes every downloaded agent available again.
+[^none]: Under **No agent yet.**, the heading **Install one of these to start an agent:** lists every agent whose plugin is on and that cannot start. The **Agent downloads** plugin may be off, or the agent's own variable or its adapter's set empty. Each entry says why that agent is unavailable, with a link where a link helps. Switching **Agent downloads** on makes every downloaded agent available again.
 
 [^methods]: You need not wait to be refused: as soon as the agent reports that nobody is signed in, the ways in are on screen. A refusal for want of a signature is the other door, and olai reads one as a request to sign in.
 
@@ -118,7 +118,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
     The closed block at the foot of this page covers the agent's other settings and `/model`.
 
-[^context]: `22k/967k` means the conversation holds 22,000 tokens of the 967,000 it is compacted at. The agent sends it several times a turn, so it moves while the agent works. A fraction rather than a percentage, because the limit changes.
+[^context]: `22k/967k` means the conversation holds 22,000 tokens of the 967,000 it is compacted at. The agent sends it several times a turn, so it moves while the agent works.
 
     An agent that reports no number leaves the line blank, which is different from a conversation that has spent nothing and says `0/167k`. You see that before a new conversation's first turn, and when you open a stored conversation, which replays its messages without any report of usage. The next turn fills the number in.
 
@@ -142,7 +142,7 @@ A conversation opens with its newest sixty messages.[^scroll] A restart reopens 
 
 [^status]: A line under the transcript says what is happening (*working…*, *starting…* or waiting on your answer) and goes when nothing is. A desktop chat page shows it on the agent line. *Queued* means your message waits until the turns in front of it end, then the word goes.
 
-    *Not sent* means the message or interruption was refused or not taken into the running turn, the agent was not running, or you cancelled it on its way. Under it and *Cancelled before it ran*, **Send again** sends it as an ordinary message. *No reply. It may not have arrived.* has no button, since a second copy could arrive.
+    *Not sent* means the message was refused, not taken into the running turn or cancelled on its way, or no agent was running. Under it and *Cancelled before it ran*, **Send again** sends it as an ordinary message. *No reply. It may not have arrived.* has no button: a second copy could arrive.
 
 [^scroll]: A conversation opens at its newest message. **Earlier messages**, above the transcript while older ones exist, fetches the page before what is on screen, and goes once you reach the first message.
 
@@ -172,7 +172,7 @@ A model you chose comes back after a restart, and the agent line names it before
 
 Output keeps the newest whole characters and says that it was cut: 64 KiB by default, and up to 1 MiB where the agent asks for more. Commands that olai itself runs start in the directory olai serves, unless the agent gives an absolute directory, and cancelling stops them together with the processes they started.
 
-A tool call that failed shows what it was asked to do and why it failed: the agent's reason when it gave one, otherwise what came back. A failed call of one of olai's own tools shows no card of its own, only that error.
+A tool call that failed shows what it was asked to do and why: the agent's reason, or else what came back. A failed call of one of olai's own tools has no card of its own.
 
 When the agent asks you something through a form, the call it asked through gets no line of its own.
 
@@ -191,7 +191,7 @@ A message, a resend or a file you attach to a chat olai could not open gives tha
 <details>
 <summary>What comes back after a restart, and unsent words</summary>
 
-When olai starts again it reopens the conversations that were open when the process stopped. It keeps at most eight. A turn that was running is not recovered, so the reopened conversation is idle and its box is ready for you.
+A turn that was running is not recovered, so a reopened conversation is idle and its box is ready for you.
 
 olai drops the entry for a row that was trashed or whose link to its chat was taken off, for an agent that refuses to resume or asks to be signed in, and for an agent that has been uninstalled.
 

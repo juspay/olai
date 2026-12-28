@@ -40,7 +40,7 @@ The picker lists the model ids omp reports, such as `litellm/kimi-k3`, under omp
 
 [^yolo]: `--approval-mode yolo` still asks before a command omp counts as critical, a command matching a prompt pattern in omp's `bash.patterns`, and an edit that deletes, moves or renames a file. A `tools.approval` rule of your own, in omp's settings, narrows what it covers, and olai never answers more than that rule allows.
 
-[^commands]: When a shell line finishes, omp reports every tool it ran, and olai reads that report, never the command text. Until then the line is the plain command. The report gives it the tool's friendly name, outline link and summary. A line that ran two of olai's tools is named after both, with no single answer, so what came back shows under the command when you open the call. A line that only asked for `--help`, or also ran a tool that is not olai's, stays a plain command.
+[^commands]: When a shell line finishes, omp reports every tool it ran, and olai reads that, never the command text. Until then it is the plain command. That gives it the tool's friendly name, outline link and summary. A line that ran two of olai's tools is named after both; with no single answer, opening it shows what came back. A line that only asked for `--help`, or also ran a tool that is not olai's, stays a plain command.
 
 [^asks]: omp asks about the `bash` call the line rides in, so `bash` is the only name olai has for it, and olai does not read the command to find out which tool it runs. A call olai cannot identify for certain is one it asks you about. With `--approval-mode yolo` that rarely happens; a `tools.approval` rule of your own is what would bring it up.
 
