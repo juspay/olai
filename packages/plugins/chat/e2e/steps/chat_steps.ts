@@ -2181,6 +2181,23 @@ Then(
   },
 );
 
+/** ... and the ORDER of two things in it: the fold is a call's arguments, then
+ *  its answer, whichever frames brought each. */
+Then(
+  "the tool call's detail mentions {string} before {string}",
+  async function (this: OlaiWorld, first: string, second: string) {
+    const detail = heldTool(this).locator(CHAT_TOOL_DETAIL);
+    await detail.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    const said = oneLine(await detail.innerText());
+    const at = said.indexOf(first);
+    assert.ok(at >= 0, `the tool call's detail does not mention "${first}"; it reads: ${said}`);
+    assert.ok(
+      said.indexOf(second, at + first.length) >= 0,
+      `the tool call's detail does not mention "${second}" after "${first}"; it reads: ${said}`,
+    );
+  },
+);
+
 /**
  * ... and what the frame must say NOWHERE — line, fold, terminal pane and all.
  * A negative claim, and it has to be: a client that did not ask the Claude

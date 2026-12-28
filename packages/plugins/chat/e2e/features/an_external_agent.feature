@@ -340,6 +340,20 @@ Feature: An agent olai did not start
     When I unfold the tool call
     Then the foreign tool reply remains ordinary detail
 
+  @kolu
+  Scenario: A foreign call's fold holds what it was asked, then what it answered
+    # The arguments ride the call's announcement and the answer a later frame
+    # that repeats none of them. The fold keeps both halves, arguments first,
+    # for a call that is not olai's: nothing else draws its answer.
+    Given I open the outline "house.olai"
+    When I open the "claude" agent on node "kitchen"
+    And the node agent's fold is ready
+    When I ask the agent 'external kolu outlines_done {"id": "order"}'
+    Then the agent is idle
+    And the chat shows a tool call named "mcp__kolu__outlines_done"
+    When I unfold the tool call
+    Then the tool call's detail mentions '"id": "order"' before "foreign write-shaped reply"
+
   Scenario: A kolu that reached no daemon refuses EVERY call, and the next init says so
     # THE OTHER HOST, and the scenario that tells the two apart. No `@kolu`
     # tag, so the server this suite spawns finds the same fake first on its
