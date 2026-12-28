@@ -506,14 +506,13 @@ let cancelled = false
 /** Whether we shut our own stdin (`deaf`). Read where the end of that pipe
  *  would otherwise mean the client had gone. */
 let deaf = false
-/** Whether a turn is in flight right now. The one flag `_session/steering`
- *  reads, and the reason it is a flag rather than a look at the queue: a steer
- *  is answered from the READ LOOP, while the turn it is about is still sitting
- *  in `handle`. */
-let running = false
-/** Settled when the turn in flight stops, however it ends; `null` between
- *  turns. What a `slow steering` answer waits on. */
-let stopped: PromiseWithResolvers<void> | null = null
+/** THE TURN IN FLIGHT, as the promise settled when it stops however it ends,
+ *  or `null` between turns. One value for both facts `_session/steering` reads
+ *  — whether a turn is running, and when it has stopped (what a `slow
+ *  steering` answer waits on) — so the two cannot disagree. Held here rather
+ *  than read off the queue because a steer is answered from the READ LOOP,
+ *  while the turn it is about is still sitting in `handle`. */
+let inFlight: PromiseWithResolvers<void> | null = null
 /** What has been steered into the turn in flight and not yet acted on, in the
  *  order it arrived. Drained by the turn itself ({@link takeSteering}) — which
  *  is the whole difference a scenario can see between a message that steered a
@@ -4145,7 +4144,7 @@ const steerTurn = (id: unknown, params: Record<string, unknown>): void => {
       refuse(id, -32000, "this turn cannot be steered")
       return
     }
-    if (!running) {
+    if (inFlight === null) {
       respond(id, { outcome: "promptRequired", reason: "noRunningTurn" })
       return
     }
@@ -4156,7 +4155,7 @@ const steerTurn = (id: unknown, params: Record<string, unknown>): void => {
     steered.push(promptTextOf(params))
     respond(id, { outcome: "injected" })
   }
-  const aimed = stopped
+  const aimed = inFlight
   if (steerSlow && aimed !== null) void aimed.promise.then(answer)
   else answer()
 }
@@ -4581,17 +4580,15 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
           messageCount: (had?.messageCount ?? 0) + 2,
         })
       }
-      // The flag the steer handler reads, and it must come off however the
+      // The turn the steer handler reads, and it must come off however the
       // turn ends — a crash of a turn that left it set would make every later
       // steer claim to have been injected into nothing.
-      running = true
       const mine = Promise.withResolvers<void>()
-      stopped = mine
+      inFlight = mine
       try {
         await runTurn(id, text)
       } finally {
-        running = false
-        stopped = null
+        inFlight = null
         mine.resolve()
         // Anything steered into a turn that never paused to look goes with
         // that turn. The instant verbs here are over before a steer can land,
@@ -4690,7 +4687,7 @@ export function scripted(options: {
       // whole shape of an agent with no queue: the refusal comes back at once
       // rather than when the running turn ends, and nothing about the turn in
       // flight changes.
-      if ((busyRefused || isCodex) && running) {
+      if ((busyRefused || isCodex) && inFlight !== null) {
         // Output belongs to the still-running earlier turn. Put it before the
         // refusal deterministically: a conversation-wide output counter must
         // not make the queued prompt appear delivered because its sibling spoke.

@@ -432,11 +432,13 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
     case "initialize": {
       // The sign-in method as pi-acp sends it (`auth.ts`'s `getAuthMethods`):
       // one `terminal` entry, with a `_meta["terminal-auth"]` launch line when
-      // the client asks for one. That line names the adapter itself when it
-      // was started as `<runtime> <script>` (`terminalAuthLaunchSpec`: argv0,
-      // argv1, `--terminal-login`), so this copy names itself the same way: a
-      // client that ran the method would start THIS file, and it would leave
-      // its mark.
+      // the client asks for one. That line names the adapter itself only when
+      // it was started by `node` with a `.js` file (`terminalAuthLaunchSpec`:
+      // argv0, argv1, `--terminal-login`); started any other way it names a
+      // bare `pi-acp`. olai's build starts it by `node` with its
+      // `dist/index.js`, so the real line names the adapter. This copy runs
+      // under bun, and names itself anyway to stand in for that case: a client
+      // that ran the method would start THIS file, and it would leave its mark.
       const capabilities = (params["clientCapabilities"] ?? {}) as Record<string, unknown>;
       const corner = (capabilities["_meta"] ?? {}) as Record<string, unknown>;
       respond(id, {
