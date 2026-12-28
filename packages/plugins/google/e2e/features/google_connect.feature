@@ -163,6 +163,6 @@ Feature: The Google line signs in, and the header says whose account it is
     Then the Google line names the address "carol@olai.example.com"
     When I close the plugins panel
     And I ask the agent "call tool google_mail_attachment with {\"message\":\"m-quote\",\"attachment\":\"att-quote\"}"
-    Then the Google refused story says "Read the thread with google_mail_thread first"
+    Then the failed tool call, opened, says "Read the thread with google_mail_thread first"
     And the fake Google received 1 attachments.get call
     And there should be no page errors

@@ -5524,6 +5524,19 @@ Then("the chat shows no story under the call", async function (this: OlaiWorld) 
 Then("the tool call shows no outline", async function (this: OlaiWorld) {
   assert.equal(await heldTool(this).locator(CHAT_TOOL_FILE).count(), 0);
 });
+/** WHAT A FAILED CALL SAYS, read where its error is: a failed row draws no
+ *  reply and no story of the owning plugin's, so its reason shows in its own
+ *  fold. The newest failed call in the conversation, opened if it is shut. */
+Then("the failed tool call, opened, says {string}", async function (this: OlaiWorld, words: string) {
+  // One loop for both, because the newest failed call may not have arrived
+  // yet: the one opened is whichever is newest when its words are read.
+  const failed = this.chat(`${CHAT_TOOL}[data-tool-status="failed"]`).last();
+  await this.waitUntil(async () => {
+    if (await failed.count() === 0) return false;
+    if (await failed.getAttribute("data-unfolded") !== "true") await failed.locator(CHAT_TOOL_FOLD).click();
+    return (await failed.innerText()).includes(words);
+  }, `the failed tool call to say ${JSON.stringify(words)}`, HYDRATION_TIMEOUT);
+});
 /** The open row draws no reply block of olai's under its fold. Asked after the
  *  fold is open, where the block would be. */
 Then("the tool call shows no reply", async function (this: OlaiWorld) {

@@ -37,7 +37,7 @@ Feature: An agent reads the calendar
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_calendar_events with {}"
-    Then the Google refused story says "No Google account is connected"
+    Then the failed tool call, opened, says "No Google account is connected"
     And the fake Google received no calls at all
 
   @scratch:google @rows-on:google @google:disabled @google-doors
@@ -53,7 +53,7 @@ Feature: An agent reads the calendar
     And I open the "claude" agent on node "kitchen"
     And the node agent's fold is ready
     When I ask the agent "call tool google_calendar_list with {}"
-    Then the Google refused story says "Calendar MCP API has not been used in project olai-example"
+    Then the failed tool call, opened, says "Calendar MCP API has not been used in project olai-example"
     When I open the plugins panel
     Then the Google row says Google refused Calendar with "Calendar MCP API has not been used in project olai-example before or it is disabled"
     When the Google fixture is granted
