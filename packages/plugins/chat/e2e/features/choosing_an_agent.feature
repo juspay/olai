@@ -125,7 +125,7 @@ Feature: Choosing a node agent's engine
     And the chat shows no question
     # ... and with no single answer to draw, what came back is under the fold,
     # after what the script was asked to run.
-    And the tool call's detail mentions "return [read, done];"
+    And the tool call's detail mentions "return [read, done];" before "toolCalls"
     And the tool call shows "toolCalls" once
 
   @opencode @scratch:chat
@@ -1143,7 +1143,7 @@ Feature: Choosing a node agent's engine
     And the chat shows no question
     # ... and with no single answer to draw, what came back is under the fold,
     # after the line that was run.
-    And the tool call's detail mentions "mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order"
+    And the tool call's detail mentions "mcp__olai_outlines_done --id order; mcp__olai_outlines_read --id order" before "wallTimeNoticeEmitted"
     And the tool call shows "wallTimeNoticeEmitted" once
 
   @omp @scratch:chat
