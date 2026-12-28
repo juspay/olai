@@ -123,8 +123,9 @@ import { nativeActivity } from "./native-activity.ts"
  *                a scenario can see the other face: an agent that went quiet
  *                with a person's words on the wire, where nothing here can say
  *                whether they landed
- *   slow steering  make `_session/steering` answer two seconds late from here
- *                on, so a cancel can overtake a steer already in flight
+ *   slow steering  make `_session/steering` answer only once the turn it
+ *                arrived in has stopped, from here on, so a cancel or a release
+ *                always lands before the answer to a steer already in flight
  *   model <id>   switch the model the way the wrapped CLI does — which is to
  *                say silently, and not observably until the NEXT turn
  *   reconfig     re-announce the session's config options unchanged, the way
@@ -510,6 +511,9 @@ let deaf = false
  *  is answered from the READ LOOP, while the turn it is about is still sitting
  *  in `handle`. */
 let running = false
+/** Settled when the turn in flight stops, however it ends; `null` between
+ *  turns. What a `slow steering` answer waits on. */
+let stopped: PromiseWithResolvers<void> | null = null
 /** What has been steered into the turn in flight and not yet acted on, in the
  *  order it arrived. Drained by the turn itself ({@link takeSteering}) — which
  *  is the whole difference a scenario can see between a message that steered a
@@ -550,20 +554,16 @@ let busyRefused = false
  */
 let steerSwallowed = false
 /**
- * How long `_session/steering` sits on a steer before answering (`slow
- * steering`). Zero answers off the read loop, which is what every other
- * scenario wants and what a real adapter does.
+ * Whether `_session/steering` waits for the turn it arrived in to stop before
+ * answering (`slow steering`). Off answers off the read loop, which is what
+ * every other scenario wants and what a real adapter does.
  *
- * A delay is the only way to stage the ORDERING a client can get wrong: a
- * person sends mid-turn and then cancels, and the steer answers after the turn
- * it was aimed at is gone. Long enough that the cancel always wins — the
- * scenario presses one button after the other, which is hundreds of
- * milliseconds — and it is the only direction that can flake, since a steer
- * that answered too EARLY would simply be injected and the scenario would say
- * so.
+ * It stages the ORDERING a client can get wrong: a steer whose answer comes
+ * after the turn it was aimed at is gone, cancelled or finished. Decided by
+ * order and not by time, as the pi and Oh My Pi stand-ins do it, so the cancel
+ * or the release always lands first however slow the machine is.
  */
-let steerDelayMs = 0
-const SLOW_STEER_MS = 2_000
+let steerSlow = false
 /** Whether `session/list` refuses from here on (`lose the conversations`). A
  *  prompt rather than an environment variable, because boot ASKS — a server
  *  that refused from the start would fail its own boot instead of reaching the
@@ -2402,10 +2402,11 @@ const runTurn = async (id: unknown, text: string): Promise<void> => {
   }
 
   // BEFORE the bare `slow` below, which would otherwise swallow it. From here
-  // on a steer takes {@link SLOW_STEER_MS} to answer, which is how a scenario
-  // gets a cancel onto the wire ahead of a steer that is already in flight.
+  // on a steer is answered only once its turn has stopped ({@link steerSlow}),
+  // which is how a scenario gets a cancel or a release ahead of a steer that
+  // is already in flight.
   if (verb === "slow" && argument === "steering") {
-    steerDelayMs = SLOW_STEER_MS
+    steerSlow = true
     say("steering will answer slowly from here on.")
     respond(id, { stopReason: "end_turn" })
     return
@@ -4132,10 +4133,9 @@ const promptTextOf = (params: Record<string, unknown>): string =>
  */
 const steerTurn = (id: unknown, params: Record<string, unknown>): void => {
   // WHETHER A TURN IS RUNNING IS READ WHEN THE ANSWER IS SENT, not when the
-  // request arrives, and with `slow steering` armed those are different
-  // moments. That is the whole of what the delay buys: a cancel can overtake a
-  // steer on the wire, and the answer that comes back — "nothing to steer" —
-  // is then about a turn a PERSON stopped rather than one that finished.
+  // request arrives, and with `slow steering` armed the answer is sent after
+  // the turn the steer arrived in has stopped. So the answer is "nothing to
+  // steer", about a turn a person stopped or one that finished.
   const answer = (): void => {
     // NEVER ANSWERED, and the request is left open rather than errored: the
     // client's own deadline is the only thing that can end this, which is the
@@ -4156,11 +4156,9 @@ const steerTurn = (id: unknown, params: Record<string, unknown>): void => {
     steered.push(promptTextOf(params))
     respond(id, { outcome: "injected" })
   }
-  if (steerDelayMs === 0) {
-    answer()
-    return
-  }
-  setTimeout(answer, steerDelayMs)
+  const aimed = stopped
+  if (steerSlow && aimed !== null) void aimed.promise.then(answer)
+  else answer()
 }
 
 /**
@@ -4587,10 +4585,14 @@ const handle = async (message: Record<string, unknown>): Promise<void> => {
       // turn ends — a crash of a turn that left it set would make every later
       // steer claim to have been injected into nothing.
       running = true
+      const mine = Promise.withResolvers<void>()
+      stopped = mine
       try {
         await runTurn(id, text)
       } finally {
         running = false
+        stopped = null
+        mine.resolve()
         // Anything steered into a turn that never paused to look goes with
         // that turn. The instant verbs here are over before a steer can land,
         // and carrying one into the NEXT turn would be this file keeping the

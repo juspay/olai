@@ -68,13 +68,15 @@ Feature: Messages sent while Codex works steer its current turn
   Scenario: A steer arriving after completion starts a tracked normal turn
     When I ask the agent "slow steering"
     Then the agent is idle
-    # A turn that ends when it is released, so the steer, answered two seconds
-    # late, finds no turn: `promptRequired`, and the words are sent as a prompt.
+    # A turn that ends when it is released. The steer is answered only once
+    # that turn has stopped, so it finds no turn: `promptRequired`, and the
+    # words go as an ordinary prompt.
     When I ask the agent "hold"
     Then the agent is working
     When I ask the agent "done order"
     And the agent is released
     Then node "order" is done
+    And the agent has answered "marked order done" exactly once
     And the agent is idle
     And the header has stopped saying the agent is working
     And the panel does not say it is busy
