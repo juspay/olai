@@ -55,7 +55,7 @@
 import { type Accessor, createSignal } from "solid-js"
 
 import { createDrags, TRAVEL_PX } from "@olai/web/client/pointer.ts"
-import { type Line, measureLines } from "./lines.ts"
+import { type Line, measureLines, scrollMoves } from "./lines.ts"
 import { planSweep, type Run, type Sweep } from "./sweep.ts"
 
 /**
@@ -110,6 +110,8 @@ export const createSweeping = (
     // The secondary button opens a context menu, and a finger is scrolling.
     if (event.button !== 0 || event.pointerType === "touch") return
     const on = event.target
+    // A press on a branch's SCROLLBAR never gets here: the list that scrolls
+    // is not scaffolding (`@olai/ui-primitives`' `BRANCH_SCROLL`).
     if (!(on instanceof Element) || !on.hasAttribute(SWEEP)) return
     // A press on the SCAFFOLDING puts the pick away, whether or not it becomes
     // a sweep — which is what pressing outside a selection means everywhere,
@@ -136,6 +138,9 @@ export const createSweeping = (
      *  growing rather than sliding. */
     const from = event.pageY
     let rows: ReadonlyArray<Line> = []
+    /** Where the pull is now, on the page — what a re-measure plans again
+     *  from when a branch scrolls under a pointer that has not moved. */
+    let to = from
     /** What the pick was last told. The band is re-planned on every frame the
      *  page moves, and nearly all of those cross the same rows as the one
      *  before — writing the pick anyway would re-key every row of the tree per
@@ -143,6 +148,7 @@ export const createSweeping = (
     let told: Run | null = null
 
     const plan = (y: number): void => {
+      to = y
       const next = planSweep(rows, from, y)
       setBand(next)
       const run = next?.run ?? null
@@ -174,6 +180,17 @@ export const createSweeping = (
       // Y only, and ON THE PAGE — which moves under a pointer held near an edge
       // of the window, so a sweep reaches past the fold (`../pointer.ts`).
       onPage: (_x, y) => plan(y),
+      // A BRANCH scrolled sideways under the pull moves the lines the band is
+      // drawn across: measured again, and planned again where the pull is —
+      // when the box that scrolled moved this page's lines (`./lines.ts`'s
+      // `scrollMoves`). The listener is the gesture's own (`@olai/web`'s
+      // `pointer.ts`).
+      onScroll: (scrolled: Element) => {
+        const box = page()
+        if (box === undefined || !scrollMoves(box, scrolled)) return
+        rows = measureLines(box)
+        plan(to)
+      },
       // A cancelled sweep keeps what it picked, and that is not the drop's
       // rule turned round: a drop is a WRITE and half of one is a shape nobody
       // asked for, while a pick is a reading — the rows are still on screen,

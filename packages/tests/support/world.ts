@@ -2594,8 +2594,15 @@ export class OlaiWorld extends World {
    * the shorter gesture is written in terms of this one rather than beside it.
    */
   async holdDown(target: Locator): Promise<void> {
-    this.held = await this.middleOf(target, "held");
-    await this.finger("touchStart", this.held);
+    await this.holdDownAt(await this.middleOf(target, "held"));
+  }
+
+  /** ...at a POINT rather than at the middle of something: for a thing only
+   *  part of which is on the screen — a row in a branch scrolled sideways —
+   *  where its middle is a place no finger can press. */
+  async holdDownAt(at: Point): Promise<void> {
+    this.held = at;
+    await this.finger("touchStart", at);
     await this.page.waitForTimeout(LONG_PRESS_MS + LONG_PRESS_MARGIN_MS);
     await this.waitForFrame();
   }
@@ -2719,10 +2726,16 @@ export class OlaiWorld extends World {
    * following its newest words decides whether a hand has taken it.
    */
   async drag(at: Point, by: number, perFrame = 3): Promise<void> {
+    await this.slide(at, { x: 0, y: by }, perFrame);
+  }
+
+  /** The same slow finger in any direction — sideways, for a box that
+   *  scrolls sideways under it. `by` is how far it travels each way. */
+  async slide(at: Point, by: Point, perFrame = 3): Promise<void> {
     await this.finger("touchStart", at);
-    const steps = Math.max(1, Math.ceil(Math.abs(by) / perFrame));
+    const steps = Math.max(1, Math.ceil(Math.hypot(by.x, by.y) / perFrame));
     for (let step = 1; step <= steps; step++) {
-      await this.finger("touchMove", { x: at.x, y: at.y + (by * step) / steps });
+      await this.finger("touchMove", { x: at.x + (by.x * step) / steps, y: at.y + (by.y * step) / steps });
       await this.waitForFrame();
     }
     await this.finger("touchEnd");

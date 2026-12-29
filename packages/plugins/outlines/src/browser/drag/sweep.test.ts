@@ -14,11 +14,13 @@ import { planSweep } from "./sweep.ts"
 /** Four rows down the page, the second and third indented — the shape that
  *  makes "a band is not a box" checkable: a rectangle drawn down the left of
  *  this would miss them. */
+const line = (key: string, at: number, left: number): Line =>
+  ({ key, top: at * 20, bottom: at * 20 + 20, left, right: 500, start: left, frame: null, inner: null })
 const ROWS: ReadonlyArray<Line> = [
-  { key: "/a", top: 0, bottom: 20, left: 100, right: 500 },
-  { key: "/a/b", top: 20, bottom: 40, left: 132, right: 500 },
-  { key: "/a/b/c", top: 40, bottom: 60, left: 164, right: 500 },
-  { key: "/d", top: 60, bottom: 80, left: 100, right: 500 },
+  line("/a", 0, 100),
+  line("/a/b", 1, 132),
+  line("/a/b/c", 2, 164),
+  line("/d", 3, 100),
 ]
 
 describe("planSweep", () => {

@@ -590,7 +590,21 @@ const sameDoors = (
 /** The box one fact sits in. A pill for the ordinary chip; the corners are
  *  eased off when it has a fold in it, because a disclosure opening inside a
  *  `rounded-full` box has its body pinched at both ends. */
-const CHIP = "inline-flex min-w-0 max-w-full gap-1.5 border border-rule bg-panel px-2 py-px"
+const CHIP_FACE = "inline-flex max-w-full gap-1.5 border border-rule bg-panel px-2 py-px"
+const CHIP = `${CHIP_FACE} min-w-0`
+
+/** The ADD chip, which is a panel opened in place rather than a fact: never
+ *  narrower than the two boxes it holds at the narrowest each may be drawn
+ *  (`min-w-min`, which beats the `max-w-full` beside it; the value box's own
+ *  `w-full` is what makes its narrowest its `min-w-28` rather than its natural
+ *  width — a text box with a percentage width contributes only its minimum,
+ *  in all three engines, and grows as before wherever there is room). A row
+ *  at its floor (`@olai/ui-primitives`' `ROW_FLOOR`) leaves its
+ *  note a few rem, and a chip held to that drew its border round a third of
+ *  the value box with the rest spilling out of it. It runs past the row
+ *  instead, and the branch scrolls to it; under a row with room nothing
+ *  changes, because the row is wider than that. */
+const NEW_CHIP = `${CHIP_FACE} min-w-min`
 
 function Chip(props: {
   readonly entry: Entry
@@ -1020,7 +1034,7 @@ function NewChip(props: {
   }
   return (
     <span
-      class={`${CHIP} items-baseline rounded-full`}
+      class={`${NEW_CHIP} items-baseline rounded-full`}
       onFocusOut={(event) => {
         // Still inside this chip — the caret moving from the key to the value —
         // is not leaving it.
@@ -1124,7 +1138,7 @@ function Box(props: {
           // because there is no content for the chip to size itself around. An
           // add chip on a 390pt screen drew a key box and a value box nobody
           // could see or type in.
-          "flex-1 min-w-28 text-body": props.wide === true,
+          "flex-1 min-w-28 w-full text-body": props.wide === true,
         },
       ]}
       data-testid={props.testid}

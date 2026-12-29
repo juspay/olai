@@ -1,6 +1,7 @@
 import { scrollManner } from "@olai/appearance/motion.ts"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import { rowElements } from "./row-elements.ts"
+import { ROW_KEY, sidewaysTo } from "./reach.ts"
 /** Outlines owns the row registry and selection/scroll act. Navigation owns
  * whether a reference reveals here or needs a file landing elsewhere. */
 import { type Accessor, createSignal, createContext, useContext } from "solid-js"
@@ -69,9 +70,16 @@ export const clearNode = (): void => {
  *  system for less motion, in which case the row is simply there. The manner
  *  is the app's one answer to that question (`@olai/appearance/motion.ts`),
  *  read here at the moment of the scroll: a reveal half an hour into a session
- *  obeys the switch the reader has just flipped. */
+ *  obeys the switch the reader has just flipped.
+ *
+ *  THE ROW'S LINE, not its item: an item holds every row nested under it, so
+ *  centring the item of a row with a tall open branch centred the BRANCH and
+ *  put the row itself above the window. And sideways, a branch scrolled past
+ *  the row brings its start back, with the room a row has at rest beside it
+ *  (`./reach.ts`). */
 export const bringOntoScreen = (row: Element): void => {
-  row.scrollIntoView({ block: "center", behavior: scrollManner() })
+  const line = row.querySelector(`[${ROW_KEY}]`) ?? row
+  line.scrollIntoView({ block: "center", inline: sidewaysTo(line), behavior: scrollManner() })
 }
 
 /** Select only a visible row in the requested pane. Navigation chooses the

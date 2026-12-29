@@ -67,6 +67,30 @@ export interface Gesture {
    * outline behind it would be this option used by accident.
    */
   readonly onPage?: (x: number, y: number) => void
+  /**
+   * A BOX ON THE PAGE SCROLLED under the gesture, and WHICH box — anything but
+   * the document, whose scroll {@link onPage} already answers. What it is for
+   * is an outline branch scrolled sideways while a row is held over it
+   * (`olai-plugin-outlines`' `drag/lines.ts`): the rows moved, the pointer did
+   * not, and a gesture that measured them keeps promising the old boxes until
+   * it measures again. The box is said because every scroller on the page
+   * scrolls through here — a conversation streaming beside the outline scrolls
+   * every frame — and only the gesture knows which boxes hold what it measured.
+   *
+   * THE LISTENER IS THE GESTURE'S, for the reason the pointer's own are: it is
+   * removed in the one place every ending goes through — a release, a cancel,
+   * `Escape`, and the owner's cleanup through {@link createDrags} — so no
+   * ending can leave it behind. One capturing listener on the document,
+   * because `scroll` does not bubble and the box that will scroll is not known
+   * at the press.
+   *
+   * READ WHEN THE GESTURE STARTS, not when it is made: it is added once the
+   * pointer has travelled past the threshold, because before that nothing has
+   * been measured and nothing can be out of date — and a gesture that decides
+   * only then what it is (`./lifting.ts`, whose carrier is asked at the start)
+   * answers with what it decided. Absent then means nothing is listened for.
+   */
+  readonly onScroll?: (box: Element) => void
   /** The gesture is over. `null` means it was CANCELLED — the pointer was
    *  taken away rather than released — which is a different answer from "let
    *  go here" and the one a caller must not read as a drop. */
@@ -138,11 +162,22 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
     ? undefined
     : edgeScrolling(gesture.onPage)
 
+  /** What the gesture said, when it started, it listens to — if anything. */
+  let listening: ((box: Element) => void) | undefined
+  const onScroll = (event: Event) => {
+    const box = event.target
+    // Any scroll target but the document is an element: the window's own
+    // scroll is dispatched to the document.
+    if (box !== null && box !== document) listening?.(box as Element)
+  }
   const onMove = (event: PointerEvent) => {
     if (!started) {
       if (Math.hypot(event.pageX - originX, event.pageY - originY) < threshold) return
       started = true
       gesture.onStart?.(event)
+      listening = gesture.onScroll
+      // `true`: heard on the way down, since a box's scroll does not bubble.
+      if (listening !== undefined) document.addEventListener("scroll", onScroll, true)
     }
     gesture.onMove?.(event)
     following?.at(event.clientX, event.clientY)
@@ -155,6 +190,7 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
     window.removeEventListener("pointerup", onUp)
     window.removeEventListener("pointercancel", onCancel)
     document.removeEventListener("keydown", onKey, true)
+    if (listening !== undefined) document.removeEventListener("scroll", onScroll, true)
     document.body.style.userSelect = selection
     following?.stop()
     gesture.onEnd(event)
@@ -213,6 +249,9 @@ export const createDrags = (): Drags => {
       inFlight?.()
       inFlight = drag(from, {
         ...gesture,
+        // Forwarded rather than copied: it is read when the gesture starts
+        // (`Gesture.onScroll`), and a spread reads it now.
+        get onScroll() { return gesture.onScroll },
         onEnd: (event) => {
           inFlight = undefined
           gesture.onEnd(event)

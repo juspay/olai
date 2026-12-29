@@ -136,7 +136,13 @@ export function RowPanel(props: {
 
   return (
     <div
-      class="my-1"
+      // NEVER NARROWER THAN WHAT IT HOLDS (`min-w-min`): a row at the floor
+      // (`@olai/ui-primitives`' `ROW_FLOOR`) leaves a panel under it a few
+      // rem, and the boxes in it would be squeezed under their own words.
+      // At its natural width it runs past the row instead, and the branch
+      // that row is in scrolls to all of it (`BRANCH_SCROLL`). Under a row
+      // with room this changes nothing: the row is wider than its widest box.
+      class="my-1 min-w-min"
       data-testid={props.ids.panel}
       data-key={props.about}
       onKeyDown={(event) => {

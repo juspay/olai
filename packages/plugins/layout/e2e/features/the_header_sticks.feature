@@ -124,6 +124,24 @@ Feature: The header sticks
     Then the row "install" is clear of the pinned section "kitchen"
     And there should be no page errors
 
+  # ...and a pinned heading never slides. Past the row floor a top-level row's
+  # branch scrolls sideways (`BRANCH_SCROLL`), and the heading is the branch's
+  # sibling rather than its content: scrolled sideways and then down, the
+  # heading is pinned under the bar exactly where it stood. The outline is
+  # invented — a branch twenty levels deep.
+  @scratch:good
+  Scenario: A heading whose branch is scrolled sideways is still pinned, unmoved
+    When I open the outline "house.olai"
+    And I write the boat refit into "house.olai"
+    Then the node "licence" is shown
+    When the window is 1024 by 600
+    And I note where the page's chrome stands
+    And I scroll the branch of "refit" sideways to its end
+    And a jump lands the row "threads" at the top of the window
+    Then the heading of "refit" is pinned under the bar where it stood
+    And the page is no wider than the screen
+    And there should be no page errors
+
   # ONE BAND above a page on a desktop: the tabs stand in the bar, between the
   # app's name and its tools, and the page starts at the bar's bottom edge.
   # The bar keeps its own height with the tabs in it.

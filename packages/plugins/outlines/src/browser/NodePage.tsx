@@ -49,6 +49,7 @@ import { ProgressBadge } from "@olai/web/client/ProgressBadge.tsx"
 import { RepeatBadge } from "./RepeatBadge.tsx"
 import { doneHiddenOn } from "./settings/done.ts"
 import { PAGE_MARK, PAGE_TITLE } from "@olai/web/client/look.ts"
+import { LINE_SCOPE } from "@olai/ui-primitives/touch.ts"
 import { applying } from "./writes.ts"
 
 import { useToday } from "./clock.ts"
@@ -193,7 +194,12 @@ function Zoom(props: {
           </div>
           <header ref={setHead} class={`relative md:sticky md:top-[var(--height-chrome)] ${LAYER.page} bg-paper pb-2`}>
             <Breadcrumbs file={props.zoomed.shows.file} trail={props.zoomed.trail} />
-          <div class="group/row mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          {/* The head's line is a row line to the plugin offer it draws
+              (`PluginAsides`, whose offer is `OFFER_REVEAL`): `LINE_SCOPE` is
+              the group that offer is revealed by and the container it asks
+              about room on. Without the container its roomy arm would never
+              match here, and the page's own offer would never be drawn. */}
+          <div class={`${LINE_SCOPE} mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1`}>
             {/* THE NAME AND ITS ¶ ARE ONE UNIT, the row's own rule
                 (./NodeLine.tsx) at display size: the name folds at three
                 lines, and the ¶ that opens the rest stands at the end of its

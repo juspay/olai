@@ -145,6 +145,24 @@ Feature: An agent is offered only where one can start
     And the agent standing on "door-implement" is shown
     And the agent start pill on "lane-fresh" is absent
 
+  # A day page draws its rows with a line of its own (`DatedRow`), and that
+  # line is a row line to the offer it holds: the group the offer is revealed
+  # by, and the container it asks about room on. A wide day row keeps the
+  # offer in place, unseen until a hand is on the row.
+  @scratch:chat
+  Scenario: On a day page a row's start offer shows when the row is hovered
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"order","parent":"kitchen","ord":"a0","title":"order the new cabinets","date":"2026-08-10"}
+      """
+    And I open the day "2026-08-10"
+    Then the line of "order" is at least 28rem wide
+    And the agent offer on "order" waits unseen in its place
+    When I hover the node "order"
+    Then the agent start pill on "order" is visible
+    And there should be no page errors
+
   @phone @scratch:chat
   Scenario: On a phone the start offer waits for the tapped row
     Given I open the outline "house.olai"

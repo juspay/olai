@@ -122,6 +122,53 @@ export const GUTTER_GAP = "gap-1"
 export const ROW_LINE = `relative flex items-baseline py-[3px] ${GUTTER_GAP}`
 
 /**
+ * WHAT MAKES AN ELEMENT "THE ROW LINE" for everything drawn inside it, and it
+ * is two marks spelled as one: the GROUP a reveal asks about a hand or a caret
+ * on (`group/row`), and the CONTAINER a layout asks about room on
+ * (`@container/line`, an inline-size query container named `line`).
+ *
+ * ONE CONSTANT because the two questions are asked of the same box and can only
+ * be worn apart by accident: a line that is a group but no container draws its
+ * offer on no width at all ({@link OFFER_REVEAL}'s roomy arm never matches), and
+ * a container that is no group reveals nothing on hover. Every place that draws
+ * a `NodeLine` or anything wearing `OFFER_REVEAL` stands inside one — a tree row
+ * (`Tree.tsx`), the blank about to be one (`edit/NewRow.tsx`), a day's row
+ * (`DatedRow.tsx`) and a row page's head (`NodePage.tsx`) — and
+ * `touch.test.ts` holds the reveal recipes to the names spelled here.
+ *
+ * THE QUESTION IT ANSWERS is whether THIS LINE is wide, which is the question
+ * `md:` was standing in for (human ruling, `deep-outline-rows`). A row fifteen
+ * levels down on a wide window has a narrower line than a top-level row on a
+ * phone, and asked the window, it kept the wide layout: every piece on the line
+ * refused to shrink but the title, and the title alone paid for each level of
+ * indent, down to a few letters. A CSS container query is the measurement — no
+ * script measures a line, no observer is kept per row — and it is an
+ * inline-size one, which is safe on this box for the reason it is safe on a
+ * block: a line's width comes from the list it sits in, never from its content.
+ *
+ * A line is ROOMY when the window is at least `md` AND the line is at least
+ * `@md` (28rem, in the person's own text size, so the threshold grows with the
+ * furniture it is weighed against: 504px at the default 18px). At that width a
+ * row carrying every fact still leaves its title the floor. Anything else is
+ * TIGHT, which is exactly the phone's arrangement of the line. A window below
+ * `md` is tight at every width, as it always was.
+ */
+export const LINE_SCOPE = "group/row @container/line"
+
+/**
+ * WHETHER A ROW'S LINE WRAPS — the one layout decision on the line that is
+ * about its ROOM rather than about fingers, and so the one asked of
+ * {@link LINE_SCOPE}'s container as well as the window.
+ *
+ * A TIGHT line wraps: the facts drop under the title, which keeps the whole
+ * line for its words. A ROOMY one does not: an offer waiting for a hover
+ * ({@link OFFER_REVEAL}) still takes its width while invisible, and wrapping it
+ * would leave an empty line under some rows. Worn by the cell `NodeLine.tsx`
+ * lays the title and its facts out in.
+ */
+export const LINE_WRAP = "flex-wrap md:@md/line:flex-nowrap"
+
+/**
  * The box a line's GLYPH is drawn in: the span a tree row wraps its bullet in
  * so the bullet can be picked up (`../client/drag/Handle.tsx`), and the same
  * box around a blank's dot — the two lines are one layout (`@olai/outlines` and
@@ -187,10 +234,13 @@ export const HELD = "[-webkit-touch-callout:none]"
  *
  * A fade-in-on-hover control has three states and only two of them were here:
  * hovered, focused, and the device that can do neither. `md:` was standing in
- * for the third, and it cannot: it answers a question about ROOM (is this the
- * two-column layout; is there space on the line for a `•••`), and a wide
- * touch screen answers that question YES while having no pointer to reveal
- * anything with. Every control below `md:opacity-0` was therefore drawn
+ * for the third, and it cannot: it answers a question about the WINDOW (is
+ * this the two-column layout, with a pointer's compact gutter and room for a
+ * `•••`), and a wide touch screen answers that question YES while having no
+ * pointer to reveal anything with. (Whether a LINE has room was once asked of
+ * `md:` as well; it is now asked of the line itself as well as the window,
+ * {@link LINE_SCOPE}, and the `md:` left in the gutter's recipes is about
+ * fingers only.) Every control below `md:opacity-0` was therefore drawn
  * transparent on a tablet and revealed by nothing a finger could do — a
  * control that exists, takes its width, and cannot be found (WCAG 1.4.13's
  * other half: content revealed on hover must be reachable without one).
@@ -247,24 +297,35 @@ export const HOVER_REVEAL =
  * Reveal for an OFFER a plugin hangs on a row — a verb a person may want
  * here, as against a fact about the row (which is always drawn).
  *
- * Above 48rem it is {@link HOVER_REVEAL}'s: in the row's box, invisible until
- * a hand is on the row or the keyboard is on a control in it.
+ * On a ROOMY line ({@link LINE_SCOPE}) it is {@link HOVER_REVEAL}'s: in the
+ * row's box, invisible until a hand is on the row or the keyboard is on a
+ * control in it.
  *
- * Below 48rem it is NOT drawn at all until the row is the ACTIVE one — the row
- * a finger tapped, which the row line says with `data-active`. A phone has no
- * hover to wait for, and an offer drawn permanently on every line took a line
- * of its own per row: five rows filled the screen.
+ * On a TIGHT line — every line of a window below 48rem, and a narrow line on
+ * any window — it is NOT drawn at all until the row is the ACTIVE one: the row
+ * a finger tapped or the caret is in, which the row line says with
+ * `data-active`. A phone has no hover to wait for, and an offer drawn
+ * permanently on every line took a line of its own per row: five rows filled
+ * the screen.
  *
  * It carries the DISPLAY (`hidden`, then `inline-flex` where it shows), so the
  * element wearing it must not spell a display of its own — two display
  * utilities on one box are settled by emission order, not by the page.
  *
- * The two branches answer two questions and the `md:` one is kept for the
- * question it really answers: whether a LINE has room for a pill beside the
- * title. Below 48rem it does not, which is why the offer waits there for the
- * tapped row. Above it there is room, so a touch screen gets the offer the
+ * The two branches answer one question: whether the LINE has room for a pill
+ * beside the title. It used to be asked of the window alone (`md:`), which
+ * answers it for a top-level row and gets it wrong for a deep one or a narrow
+ * side-by-side column — an invisible offer held its width on every such line
+ * and the title paid for it (human ruling, `deep-outline-rows`). So the roomy
+ * arm now needs both: a window at least `md` AND a line at least `@md/line`
+ * ({@link LINE_SCOPE}), stacked on every class of it, because a class name has
+ * to appear whole in source for Tailwind to find it. A TIGHT line is the
+ * phone's: the offer waits for the tapped row, and the row's `•••` menu carries
+ * it meanwhile (a row page's head has no `•••`; that row's own, on its outline,
+ * does). A roomy one keeps it in place, so a touch screen gets the offer the
  * way the guide asks for it — drawn, and not waiting on a hover it cannot
- * perform ({@link SHOWN_WITHOUT_HOVER}).
+ * perform ({@link SHOWN_WITHOUT_HOVER}, still the last word, which the built
+ * stylesheet was read to confirm).
  */
 export const OFFER_REVEAL =
   // `self-center`: a pill in a baseline-aligned line would otherwise STEER
@@ -273,9 +334,9 @@ export const OFFER_REVEAL =
   // an offer on it sat lower than the blank it was typed as
   // (`a_new_line_keeps_its_box.feature`). Centred on the line, it moves
   // nothing beside it.
-  "hidden items-center self-center group-data-[active]/row:inline-flex md:inline-flex " +
-  "md:opacity-0 md:group-hover/row:opacity-100 " +
-  "md:group-has-[:focus:not(input):not(textarea)]/row:opacity-100 " +
+  "hidden items-center self-center group-data-[active]/row:inline-flex md:@md/line:inline-flex " +
+  "md:@md/line:opacity-0 md:@md/line:group-hover/row:opacity-100 " +
+  "md:@md/line:group-has-[:focus:not(input):not(textarea)]/row:opacity-100 " +
   SHOWN_WITHOUT_HOVER
 
 /**
@@ -406,8 +467,98 @@ export const ROW_NOTE = "text-[0.75rem] leading-normal text-muted"
  * picker's heading — is one line cut with an ellipsis, and the link is its door.
  */
 
-/** How far a child list indents from its parent, and the vertical guide. */
+/** How far a child list indents from its parent, and the vertical guide. Its
+ *  padding (`pl-3`, `md:pl-4`) is spelled twice more and changes with it: the
+ *  strip {@link ROOT_RAIL} reaches over, and the room an arrival leaves in a
+ *  branch ({@link BRANCH_SCROLL}'s `scroll-pl-*`). */
 export const CHILD_INDENT = "ml-3 list-none border-l border-rule/70 pl-3 md:ml-[0.5625rem] md:pl-4"
+
+/**
+ * THE FLOOR: a row is never narrower than this, however deep it is (human
+ * ruling, `deep-outline-rows`). Worn by the row's ITEM — the tree's `<li>`, and
+ * the box a blank about to be a row is drawn in (`edit/NewRow.tsx`, which is
+ * also every parked ghost) — so its line, its note and whatever opens in place
+ * under it all get it.
+ *
+ * Past the floor something has to give, and only three things can: the name
+ * (letters in a column, which is what a deep row was), the indent (which would
+ * lie about what is under what), or the pane. The pane gives: a row keeps its
+ * floor and runs past the right edge, and its branch scrolls sideways to reach
+ * it ({@link BRANCH_SCROLL}). Nothing is hidden and nothing is misdrawn.
+ *
+ * 10rem FOR THE WHOLE ROW, and the number is an argument. It is the row's own
+ * controls (`PAST_CONTROLS`: 3.75rem on a desk, 4rem on a phone) plus about six
+ * rem of title — a dozen letters a line of `ROW_TITLE`, which a two-line fold
+ * still reads as words. 12rem for the title alone was the first proposal; on a
+ * 390px phone at the default text size that starts the sideways scroll at level
+ * 5, where titles still read fine, and 10rem for the row starts it at level 7,
+ * where they were already down to two words. In rem, so it grows with the text
+ * it is weighed against.
+ *
+ * AND A RING'S ROOM ON ITS FAR SIDE (`ring-room`, `@olai/appearance`'s
+ * tokens), padding with a matching negative margin, so the row's content box
+ * is exactly where it always was. A branch that scrolls
+ * ({@link BRANCH_SCROLL}) reaches as far as the furthest BOX in it, not that
+ * box's ring: a row at the floor ends where its line ends, and scrolled to the
+ * far end its focus ring and outline were cut by the edge. The item's own
+ * padding is that room, at every depth, so a floored row and one filling its
+ * list stand on the same rule. `box-content` is what lets the floor say 10rem:
+ * it is the width of the row's CONTENT, and the room (and the strip a
+ * first-level row keeps beside it, {@link ROOT_RAIL}) is outside it.
+ */
+export const ROW_FLOOR = "box-content min-w-[10rem] -mr-ring-room pr-ring-room"
+
+/**
+ * THE BRANCH THAT SCROLLS SIDEWAYS: the child list directly under a TOP-LEVEL
+ * row, and nothing else — not the page, not `<main>` (which clips sideways on
+ * purpose, and `clip` makes no scroll container, which is what keeps a pinned
+ * heading pinned), not a nested list.
+ *
+ *   - THAT LIST, because a section's heading is its SIBLING rather than its
+ *     child: the heading is pinned within its own item and never inside the
+ *     scroller, so it never slides, and the trail, the sidebar and the page's
+ *     name above never move. One scroller per branch means a deep branch costs
+ *     its neighbours nothing, and no list ever scrolls inside another.
+ *   - `overflow-y-hidden`: a box that scrolls on one axis cannot be `visible`
+ *     on the other, and `clip` is not allowed beside `auto`. Hidden, because
+ *     the branch never scrolls up and down on its own — the document does.
+ *   - `overscroll-x-contain`: a sideways flick past the branch's end stops
+ *     there, rather than carrying on into the page or the browser's back
+ *     gesture.
+ *   - THE ROOM, padding with a matching negative margin, so nothing moves: a
+ *     scroller clips at its padding box, and a row draws past its own line —
+ *     the focus ring, the ring of the row a reference points at, the first
+ *     row's top edge. A ring's room above and below holds them (`ring-room`,
+ *     `@olai/appearance`'s tokens); on the right it holds the room every row
+ *     item keeps beside itself ({@link ROW_FLOOR}), so a branch with nothing
+ *     past the floor has nothing to scroll. The left needs none: the indent's
+ *     own padding already holds the rail and anything a row draws left of its
+ *     line. The top's negative margin collapses with the bottom margin of
+ *     whatever is drawn above the branch in its section — the heading's line,
+ *     the section's note, a panel open under it — so the room lies over that
+ *     margin and over nothing drawn; the bottom's collapses with the next
+ *     section's top margin, so the next heading starts exactly where it did.
+ *   - `scroll-pl-*`, THE ROOM A ROW HAS AT REST, which is the indent's own
+ *     padding ({@link CHILD_INDENT}): what an ARRIVAL leaves beside the start
+ *     of the row it brings into view. Said here, in the platform's own word
+ *     for it, and read by the browser's `scrollIntoView` for both arrivals
+ *     (`olai-plugin-outlines`' `reach.ts`), so neither does the arithmetic:
+ *     arriving at a first-level row puts the branch back at rest, and any
+ *     other row lands where a first-level one stands, its ring whole.
+ *   - NOT SCAFFOLDING. The list that scrolls is the one box in the tree that
+ *     is NOT marked as a press a sweep may begin on, because its scrollbar is
+ *     drawn inside it: a classic bar takes room under the rows, but an overlay
+ *     bar takes none, so no geometry can tell a press on the bar from one on
+ *     the list. The strip beside its rows is still pressable: each
+ *     first-level row's item reaches over it ({@link ROOT_RAIL}).
+ *
+ * The other halves of a branch that scrolls are elsewhere: a gesture measures
+ * what is visible of its rows (`olai-plugin-outlines`' `drag/lines.ts`), and
+ * arriving at a row brings its start into view sideways
+ * (`olai-plugin-outlines`' `reach.ts`).
+ */
+export const BRANCH_SCROLL =
+  "overflow-x-auto overflow-y-hidden overscroll-x-contain -my-ring-room py-ring-room -mr-ring-room pr-ring-room scroll-pl-3 md:scroll-pl-4"
 
 /**
  * The outline's own left RAIL: the strip a press can land on beside a row that
@@ -424,5 +575,10 @@ export const CHILD_INDENT = "ml-3 list-none border-l border-rule/70 pl-3 md:ml-[
  * margin and the padding are the same number — so the rail exists at depth 0
  * and nothing moves by a pixel. The numbers are the nested list's own, because
  * it is the same strip one level up.
+ *
+ * And worn by each FIRST-LEVEL row's item, the same strip one level down: the
+ * list a section's rows hang in scrolls sideways and is not scaffolding
+ * ({@link BRANCH_SCROLL}), so the item reaches back over the indent's padding
+ * and the strip beside the row is a press a sweep begins on, as it was.
  */
 export const ROOT_RAIL = "-ml-3 pl-3 md:-ml-4 md:pl-4"

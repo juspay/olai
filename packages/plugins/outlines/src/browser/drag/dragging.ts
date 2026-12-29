@@ -84,7 +84,7 @@ import { chainOf } from "../select/range.ts"
 import { useAir } from "./air.ts"
 import { type Aim, type Aimed, aimAt, sameAim } from "./aim.ts"
 import { useFields } from "./fields.ts"
-import { measureBox, paneOf } from "./lines.ts"
+import { measureBox, paneOf, scrollMoves } from "./lines.ts"
 import type { Landing } from "./plan.ts"
 
 /**
@@ -125,6 +125,9 @@ interface Lifted {
   readonly rows: ReadonlyArray<Row>
   readonly from: string
   readonly pages: ReadonlyArray<Aimed>
+  /** The boxes the pages were measured in: what a scroll has to move for the
+   *  measuring to be out of date (`./lines.ts`'s `scrollMoves`). */
+  readonly measuredIn: ReadonlyArray<Element>
 }
 
 export interface Dragging {
@@ -266,9 +269,11 @@ export const createDragging = (
     const from = rows[0]?.at.file
     if (from === undefined) return null
     const held = new Set(rows.map((one) => one.at.node.id))
+    const boxes: Array<Element> = []
     const pages = fields.all().flatMap((field): ReadonlyArray<Aimed> => {
       const drawn = field.element()
       if (drawn === undefined) return []
+      boxes.push(drawn)
       // THE PANE'S box, and it is the one thing here that is a pane's rather
       // than a page's: which COLUMN the pointer is in is a question about the
       // column, and the answer has to cover the whole of it — the chrome above
@@ -278,15 +283,20 @@ export const createDragging = (
       if (box === null) return []
       return [{ file: field.file, box, placed: placeable(field, drawn, from, held) }]
     })
-    return { rows, from, pages }
+    return { rows, from, pages, measuredIn: boxes }
   }
 
   const gesture = createLifting((row: Row) => {
     const picked = page.selection.keys()
     const carried = picked.has(row.key) ? page.selection.rows() : [row]
     if (!picked.has(row.key)) page.selection.clear()
-    const lifted = measure(carried)
-    if (lifted === null) return null
+    const measured = measure(carried)
+    if (measured === null) return null
+    // `let`, and the one reason it is: a BRANCH scrolled sideways under the
+    // held row moves the rows it was measured against, and the line promising
+    // the landing has to move with them (`./lines.ts`). The page scrolling is
+    // not that case — the rows were measured in its coordinates.
+    let lifted = measured
     air.lift(new Set(carried.map(one => one.at.node.id)))
     // Moving retains outline order. Context chips retain the order picked.
     const ids = [...picked]
@@ -294,9 +304,23 @@ export const createDragging = (
       .concat(picked.has(row.key) ? [] : [row.at.node.id])
     const table = landings()
     const receiver = table && carrySession({ kind: "outlines.nodes", ids, file: lifted.from } satisfies CarriedNodes, table)
+    /** Where the pointer last was on the page, which a re-measure aims again
+     *  from: a branch scrolling moves the rows and not the pointer. */
+    let at: { readonly x: number; readonly y: number } | null = null
+    const aimFrom = (x: number, y: number): void => {
+      at = { x, y }
+      setAim(receiver?.aim(x, y) ? null : aimAt(lifted.pages, lifted.from, x, y))
+    }
     return {
-      onPage: (x: number, y: number) => {
-        setAim(receiver?.aim(x, y) ? null : aimAt(lifted.pages, lifted.from, x, y))
+      onPage: aimFrom,
+      // MEASURED AGAIN, AND AIMED AGAIN FROM WHERE THE POINTER IS — when the
+      // box that scrolled moved rows that were measured (`./lines.ts`'s
+      // `scrollMoves`). The listener that calls this is the gesture's own
+      // (`@olai/web`'s `pointer.ts`).
+      onScroll: (box: Element) => {
+        if (!lifted.measuredIn.some((page) => scrollMoves(page, box))) return
+        lifted = measure(carried) ?? lifted
+        if (at !== null) aimFrom(at.x, at.y)
       },
       onEnd: (up: PointerEvent | null) => {
         void receiver?.end(up !== null).then(why => { if (why) page.selection.say({ tone: "alarm", text: why }) })

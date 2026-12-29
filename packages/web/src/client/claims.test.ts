@@ -316,7 +316,20 @@ test("only the outline's scaffolding is marked as a sweep surface", () => {
 test("a row's line is marked in exactly the module that reads it and the tree that draws it", () => {
   expect(filesSpelling(/data-row-key/)).toEqual([
     "plugins/outlines/src/browser/Tree.tsx",
-    "plugins/outlines/src/browser/drag/lines.ts"
+    "plugins/outlines/src/browser/reach.ts"
+  ])
+})
+
+// A section's BRANCH — the child list that scrolls sideways past the row floor
+// — swept for the same reason and with the same shape: the tree writes it as a
+// literal on the list, and the one module that says how a row is reached reads
+// it (`reach.ts`'s `BRANCH`: a gesture clips the lines it measures to it, an
+// arrival scrolls it). A third file spelling it is a second answer to "what is
+// this row seen through".
+test("a section's branch is marked in exactly the module that reads it and the tree that draws it", () => {
+  expect(filesSpelling(/data-branch/)).toEqual([
+    "plugins/outlines/src/browser/Tree.tsx",
+    "plugins/outlines/src/browser/reach.ts"
   ])
 })
 

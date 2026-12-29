@@ -35,7 +35,7 @@
  * twice: a place the write could not go is a place the pointer cannot ask for.
  */
 
-import type { Line } from "./lines.ts"
+import type { Frame, Line } from "./lines.ts"
 
 /**
  * One row the drop can land beside: a measured LINE (`./lines.ts`), plus the
@@ -96,12 +96,17 @@ export interface Landing {
   readonly depth: number
 }
 
-/** The placement half, before the line is measured for it. */
+/** The placement half, before the line is measured for it — and WHERE a row
+ *  of its level would be drawn, which is what the line is aimed at and drawn
+ *  across: the frame of the row it would sit beside (a sibling's own, or the
+ *  branch a parent heads), and that row's right edge. */
 interface Drop {
   readonly parent: string | null
   readonly after: string | null
   readonly gap: number
   readonly depth: number
+  readonly frame: Frame | null
+  readonly right: number
 }
 
 /**
@@ -116,7 +121,7 @@ const indentOf = (rows: ReadonlyArray<Placed>): number | null => {
   if (first === undefined) return null
   for (const row of rows) {
     if (row.depth === first.depth) continue
-    return Math.abs(row.left - first.left) / Math.abs(row.depth - first.depth)
+    return Math.abs(row.start - first.start) / Math.abs(row.depth - first.depth)
   }
   return null
 }
@@ -166,23 +171,6 @@ const depthsAt = (
   return { min: Math.min(min, max), max }
 }
 
-/** The depth the pointer is asking for, clamped to what the gap can hold. The
- *  origin is read off a row rather than off the page: `left - depth × indent`
- *  is where depth 0 starts, and every row agrees about it. */
-const depthAt = (
-  rows: ReadonlyArray<Placed>,
-  gap: number,
-  x: number,
-  indent: number,
-): number => {
-  const { min, max } = depthsAt(rows, gap)
-  const first = rows[0]
-  if (first === undefined) return min
-  const origin = first.left - first.depth * indent
-  const asked = Math.round((x - origin) / indent)
-  return Math.min(max, Math.max(min, asked))
-}
-
 /**
  * The placement a gap and a depth add up to.
  *
@@ -195,6 +183,12 @@ const depthAt = (
  *     sibling this one lands after. It is always found: the rows before a gap
  *     contain an ancestor of the row above at every depth down to the page's
  *     roots, which is what a tree is.
+ *
+ * Each case also says where a row of that level would be DRAWN: in the frame
+ * of the row it would sit beside — the row below for the first case, the
+ * branch the row above heads for the second (a section's first child is drawn
+ * in its branch, not beside its heading), the sibling's own for the third (the
+ * top level is the page's, however far the branch above it is scrolled).
  */
 const dropAt = (
   rows: ReadonlyArray<Placed>,
@@ -206,22 +200,62 @@ const dropAt = (
     const below = rows[gap]
     return below === undefined
       ? null
-      : { parent: below.parent, after: null, gap, depth: below.depth }
+      : { parent: below.parent, after: null, gap, depth: below.depth, frame: below.frame, right: below.right }
   }
   // The NODE it goes under, which for a mirror of a same-file node is the node
   // rather than the placement — the rule `move in` follows. `into` is `null`
   // exactly where the depth above is unreachable, so this is the same condition
   // read twice rather than a second policy.
   if (depth > above.depth && above.into !== null) {
-    return { parent: above.into, after: null, gap, depth: above.depth + 1 }
+    return { parent: above.into, after: null, gap, depth: above.depth + 1, frame: above.inner, right: above.right }
   }
   for (let at = gap - 1; at >= 0; at--) {
     const row = rows[at]
     if (row !== undefined && row.depth === depth) {
-      return { parent: row.parent, after: row.id, gap, depth }
+      return { parent: row.parent, after: row.id, gap, depth, frame: row.frame, right: row.right }
     }
   }
   return null
+}
+
+/** Where a level's line STARTS on screen: its offset at rest, moved by how
+ *  far its frame is scrolled. `origin` is where depth 0 starts at rest, read
+ *  off a row (`start − depth × indent`), which every row agrees about. */
+const startOf = (drop: Drop, origin: number, indent: number): number =>
+  origin + drop.depth * indent - (drop.frame?.shift ?? 0)
+
+/**
+ * The level the pointer is asking for: of every depth the gap can hold, the
+ * one whose line starts nearest the pointer, each START taken where a row of
+ * that level is drawn ({@link dropAt}). So a pointer at the start of a row it
+ * can see asks for that row's depth however far its branch has gone, and one
+ * at the start of the top level asks for the top level beside a branch
+ * scrolled past it.
+ *
+ * A level whose start its branch has scrolled out of sight is not on offer
+ * while one that shows is: a person aims at what they can see, and the only
+ * place such a level could be pointed at is outside the branch. Ties go
+ * deeper, as `Math.round` did when every level shared one frame.
+ */
+const aimedAt = (
+  rows: ReadonlyArray<Placed>,
+  gap: number,
+  x: number,
+  origin: number,
+  indent: number,
+): Drop | null => {
+  const { min, max } = depthsAt(rows, gap)
+  const levels: Array<Drop> = []
+  for (let depth = min; depth <= max; depth++) {
+    const drop = dropAt(rows, gap, depth)
+    if (drop !== null && !levels.some((one) => one.depth === drop.depth)) levels.push(drop)
+  }
+  const shown = levels.filter((drop) => startOf(drop, origin, indent) >= (drop.frame?.edge ?? -Infinity) - 0.5)
+  let best: Drop | null = null
+  for (const drop of shown.length > 0 ? shown : levels) {
+    if (best === null || Math.abs(x - startOf(drop, origin, indent)) <= Math.abs(x - startOf(best, origin, indent))) best = drop
+  }
+  return best
 }
 
 /**
@@ -239,24 +273,28 @@ export const planDrop = (
   x: number,
   y: number,
 ): Landing | null => {
+  const first = rows[0]
+  if (first === undefined) return null
   const gap = gapAt(rows, y)
   const indent = indentOf(rows) ?? FALLBACK_INDENT
-  const drop = dropAt(rows, gap, depthAt(rows, gap, x, indent))
+  // Where depth 0 starts at rest, read off a row: every row agrees about it.
+  const origin = first.start - first.depth * indent
+  const drop = aimedAt(rows, gap, x, origin, indent)
   if (drop === null) return null
-  // Along the gap it names, offset to the depth it promises. The rows either
-  // side of that gap are what say where it is on screen: a drop at the end of
-  // the list sits under the last row, one at the top sits above the first.
-  const above = rows[drop.gap - 1]
-  const beside = above ?? rows[drop.gap]
-  const edge = above?.bottom ?? rows[drop.gap]?.top
-  if (beside === undefined || edge === undefined) return null
-  const left = beside.left - beside.depth * indent + drop.depth * indent
+  // Along the gap it names: a drop at the end of the list sits under the last
+  // row, one at the top sits above the first. Across it, where a row of its
+  // level would be drawn — offset in its frame, and cut at that frame's edge
+  // like the rows drawn in it (`./lines.ts`); a level on the page is not cut.
+  const edge = rows[drop.gap - 1]?.bottom ?? rows[drop.gap]?.top
+  if (edge === undefined) return null
+  const at = startOf(drop, origin, indent)
+  const left = Math.max(at, drop.frame?.edge ?? -Infinity)
   return {
     parent: drop.parent,
     after: drop.after,
     depth: drop.depth,
     top: edge,
     left,
-    width: Math.max(0, beside.right - left),
+    width: Math.max(0, drop.right - left),
   }
 }

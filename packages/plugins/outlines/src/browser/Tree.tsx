@@ -119,14 +119,17 @@ import { density, showsPreview, startsOpen } from "./settings/density.ts"
 import { useToday } from "./clock.ts"
 import { TookChip } from "./live/duration/index.ts"
 import {
+  BRANCH_SCROLL,
   CHILD_INDENT,
   GUTTER_GAP,
   HELD,
   HOVER_CELL,
   HOVER_GUTTER,
   HOVER_REVEAL,
+  LINE_SCOPE,
   PAST_CONTROLS,
   ROOT_RAIL,
+  ROW_FLOOR,
   ROW_LINE,
   ROW_MARK,
   ROW_TITLE,
@@ -569,6 +572,14 @@ function BranchAt(props: {
     <li
       class={[
         "my-0",
+        // THE FLOOR, on the item and not the line, so the note and whatever
+        // opens in place under the row get it too; past it the row runs off
+        // the right edge and its section's branch scrolls (`BRANCH_SCROLL`).
+        ROW_FLOOR,
+        // A FIRST-LEVEL row's item reaches back over the strip beside it: the
+        // list it hangs in scrolls and is not scaffolding (`BRANCH_SCROLL`),
+        // so this item is what a press beside the row lands on (`ROOT_RAIL`).
+        props.depth === 1 ? ROOT_RAIL : "",
         // A section's branch carries its heading's measured height, which every
         // jump target inside it reads as its scroll margin (`../all.css`).
         { "olai-section": section() },
@@ -634,10 +645,12 @@ function BranchAt(props: {
     >
       <Ghosts parked={parked("before")} live={live("before")} from={props.row.at.file} />
 
-      {/* group/row is on the LINE, not the <li>: a parent li also contains
-          every nested child, and a named group-hover on the li would reveal
-          every descendant's menu and triangle at once. Gap is GUTTER_GAP —
-          the same number PAST_CONTROLS is arithmetic over (./touch.ts). */}
+      {/* LINE_SCOPE — the group a reveal asks about a hand on, and the
+          container a layout asks about room on — is on the LINE, not the
+          <li>: a parent li also contains every nested child, and a named
+          group-hover on the li would reveal every descendant's menu and
+          triangle at once. Gap is GUTTER_GAP — the same number PAST_CONTROLS
+          is arithmetic over (./touch.ts). */}
       <div
         ref={menu.line}
         // `relative` for the phone's menu root, which is out of the gutter's
@@ -651,7 +664,7 @@ function BranchAt(props: {
         // triangle beside the middle of the paragraph rather than its first
         // line. A day page's row was already aligned this way (./DatedRow.tsx).
         class={[
-          "group/row",
+          LINE_SCOPE,
           ROW_LINE,
           HELD,
           WAITING_DIM(props.row.blocked),
@@ -710,8 +723,9 @@ function BranchAt(props: {
         // What a gesture measures — a drag's gaps, a sweep's crossings. On the
         // LINE and not on the item, because an item's box contains every row
         // nested under it and both are about the lines a reader sees
-        // (`./drag/lines.ts`, whose `ROW_KEY` this is; ./claims.test.ts holds
-        // the two files that may spell it).
+        // (`./drag/lines.ts`). The mark is `./reach.ts`'s `ROW_KEY`, which an
+        // arrival reads too; `@olai/web`'s `claims.test.ts` holds the two files
+        // that may spell it.
         //
         // Written out rather than spread from that constant, which is the same
         // rule `data-sweep` above follows and matters MOST here: this element
@@ -1016,7 +1030,18 @@ function BranchAt(props: {
         when={parked("under").length > 0 || live("under") !== undefined ||
           (!collapsed() && props.row.children.length > 0)}
       >
-        <ul class={CHILD_INDENT} data-sweep="">
+        {/* A SECTION'S BRANCH scrolls sideways, and only a section's: its
+            heading is the sibling above it, pinned in this item and never in
+            the scroller, so it never slides (`BRANCH_SCROLL`). `data-branch`
+            is the box a gesture clips the lines it measures to and an arrival
+            scrolls (`./reach.ts`). It is NOT scaffolding, which every other
+            list is: its scrollbar is drawn inside it, and a press on the bar
+            is the bar's (`./drag/sweeping.ts`). */}
+        <ul
+          class={section() ? `${CHILD_INDENT} ${BRANCH_SCROLL}` : CHILD_INDENT}
+          data-sweep={section() ? undefined : ""}
+          data-branch={section() ? "" : undefined}
+        >
           <Ghosts parked={parked("under")} live={live("under")} from={props.row.at.file} />
           <Show when={!collapsed()}>
             <For each={props.row.children} keyed={(child) => child.key}>
