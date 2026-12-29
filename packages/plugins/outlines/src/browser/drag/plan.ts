@@ -241,12 +241,10 @@ const aimedAt = (
   rows: ReadonlyArray<Placed>,
   gap: number,
   x: number,
+  origin: number,
   indent: number,
 ): Drop | null => {
   const { min, max } = depthsAt(rows, gap)
-  const first = rows[0]
-  if (first === undefined) return null
-  const origin = first.start - first.depth * indent
   const levels: Array<Drop> = []
   for (let depth = min; depth <= max; depth++) {
     const drop = dropAt(rows, gap, depth)
@@ -275,18 +273,21 @@ export const planDrop = (
   x: number,
   y: number,
 ): Landing | null => {
+  const first = rows[0]
+  if (first === undefined) return null
   const gap = gapAt(rows, y)
   const indent = indentOf(rows) ?? FALLBACK_INDENT
-  const drop = aimedAt(rows, gap, x, indent)
-  const first = rows[0]
-  if (drop === null || first === undefined) return null
+  // Where depth 0 starts at rest, read off a row: every row agrees about it.
+  const origin = first.start - first.depth * indent
+  const drop = aimedAt(rows, gap, x, origin, indent)
+  if (drop === null) return null
   // Along the gap it names: a drop at the end of the list sits under the last
   // row, one at the top sits above the first. Across it, where a row of its
   // level would be drawn — offset in its frame, and cut at that frame's edge
   // like the rows drawn in it (`./lines.ts`); a level on the page is not cut.
   const edge = rows[drop.gap - 1]?.bottom ?? rows[drop.gap]?.top
   if (edge === undefined) return null
-  const at = startOf(drop, first.start - first.depth * indent, indent)
+  const at = startOf(drop, origin, indent)
   const left = Math.max(at, drop.frame?.edge ?? -Infinity)
   return {
     parent: drop.parent,

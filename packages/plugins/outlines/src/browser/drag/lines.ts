@@ -57,10 +57,22 @@
  * Measuring per `pointermove` would be a forced layout per frame over every
  * row of the tree for an answer that cannot have changed; a branch scrolled
  * sideways is the one thing that does change it, and the gesture that owns
- * the press measures again then (`@olai/web`'s `pointer.ts`, `onScroll`).
+ * the press measures again then (`@olai/web`'s `pointer.ts`, `onScroll`) —
+ * when the box that scrolled is one {@link scrollMoves} says moved them.
  */
 
 import { branchHeadedBy, branchOf, ROW_KEY, seenThrough } from "../reach.ts"
+
+/**
+ * Did a box scrolling move the lines measured in `page`? When it is inside the
+ * page (a branch) or holds it (a pane that scrolls), yes; anything else on the
+ * screen that scrolls — a conversation streaming beside the outline, every
+ * frame — moved none of them, and measuring again for it would be the
+ * per-frame layout the paragraph above rules out. Asked by both gestures, so
+ * they cannot disagree about it.
+ */
+export const scrollMoves = (page: Element, scrolled: Element): boolean =>
+  page.contains(scrolled) || scrolled.contains(page)
 
 /** A span across the page, in document coordinates. */
 export interface Span {

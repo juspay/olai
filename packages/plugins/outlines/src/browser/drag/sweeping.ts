@@ -55,7 +55,7 @@
 import { type Accessor, createSignal } from "solid-js"
 
 import { createDrags, TRAVEL_PX } from "@olai/web/client/pointer.ts"
-import { type Line, measureLines } from "./lines.ts"
+import { type Line, measureLines, scrollMoves } from "./lines.ts"
 import { planSweep, type Run, type Sweep } from "./sweep.ts"
 
 /**
@@ -181,13 +181,13 @@ export const createSweeping = (
       // of the window, so a sweep reaches past the fold (`../pointer.ts`).
       onPage: (_x, y) => plan(y),
       // A BRANCH scrolled sideways under the pull moves the lines the band is
-      // drawn across: measured again, and planned again where the pull is
-      // (`./lines.ts`) — when the box that scrolled holds this page's lines,
-      // and not for anything else on the page that scrolls. The listener is
-      // the gesture's own (`@olai/web`'s `pointer.ts`).
+      // drawn across: measured again, and planned again where the pull is —
+      // when the box that scrolled moved this page's lines (`./lines.ts`'s
+      // `scrollMoves`). The listener is the gesture's own (`@olai/web`'s
+      // `pointer.ts`).
       onScroll: (scrolled: Element) => {
         const box = page()
-        if (box === undefined || !(box.contains(scrolled) || scrolled.contains(box))) return
+        if (box === undefined || !scrollMoves(box, scrolled)) return
         rows = measureLines(box)
         plan(to)
       },

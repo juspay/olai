@@ -162,22 +162,22 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
     ? undefined
     : edgeScrolling(gesture.onPage)
 
-  /** What the gesture said it listens to when it started, if anything. */
-  let scrolled: ((box: Element) => void) | undefined
+  /** What the gesture said, when it started, it listens to — if anything. */
+  let listening: ((box: Element) => void) | undefined
   const onScroll = (event: Event) => {
     const box = event.target
     // Any scroll target but the document is an element: the window's own
     // scroll is dispatched to the document.
-    if (box !== null && box !== document) scrolled?.(box as Element)
+    if (box !== null && box !== document) listening?.(box as Element)
   }
   const onMove = (event: PointerEvent) => {
     if (!started) {
       if (Math.hypot(event.pageX - originX, event.pageY - originY) < threshold) return
       started = true
       gesture.onStart?.(event)
-      scrolled = gesture.onScroll
+      listening = gesture.onScroll
       // `true`: heard on the way down, since a box's scroll does not bubble.
-      if (scrolled !== undefined) document.addEventListener("scroll", onScroll, true)
+      if (listening !== undefined) document.addEventListener("scroll", onScroll, true)
     }
     gesture.onMove?.(event)
     following?.at(event.clientX, event.clientY)
@@ -190,7 +190,7 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
     window.removeEventListener("pointerup", onUp)
     window.removeEventListener("pointercancel", onCancel)
     document.removeEventListener("keydown", onKey, true)
-    if (scrolled !== undefined) document.removeEventListener("scroll", onScroll, true)
+    if (listening !== undefined) document.removeEventListener("scroll", onScroll, true)
     document.body.style.userSelect = selection
     following?.stop()
     gesture.onEnd(event)

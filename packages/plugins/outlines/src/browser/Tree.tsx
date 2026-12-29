@@ -723,8 +723,9 @@ function BranchAt(props: {
         // What a gesture measures — a drag's gaps, a sweep's crossings. On the
         // LINE and not on the item, because an item's box contains every row
         // nested under it and both are about the lines a reader sees
-        // (`./drag/lines.ts`, whose `ROW_KEY` this is; ./claims.test.ts holds
-        // the two files that may spell it).
+        // (`./drag/lines.ts`). The mark is `./reach.ts`'s `ROW_KEY`, which an
+        // arrival reads too; `@olai/web`'s `claims.test.ts` holds the two files
+        // that may spell it.
         //
         // Written out rather than spread from that constant, which is the same
         // rule `data-sweep` above follows and matters MOST here: this element

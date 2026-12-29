@@ -320,8 +320,9 @@ export const HOVER_REVEAL =
  * arm now needs both: a window at least `md` AND a line at least `@md/line`
  * ({@link LINE_SCOPE}), stacked on every class of it, because a class name has
  * to appear whole in source for Tailwind to find it. A TIGHT line is the
- * phone's: the offer waits for the tapped row, and the `•••` menu carries it
- * meanwhile. A roomy one keeps it in place, so a touch screen gets the offer the
+ * phone's: the offer waits for the tapped row, and the row's `•••` menu carries
+ * it meanwhile (a row page's head has no `•••`; that row's own, on its outline,
+ * does). A roomy one keeps it in place, so a touch screen gets the offer the
  * way the guide asks for it — drawn, and not waiting on a hover it cannot
  * perform ({@link SHOWN_WITHOUT_HOVER}, still the last word, which the built
  * stylesheet was read to confirm).
@@ -466,7 +467,10 @@ export const ROW_NOTE = "text-[0.75rem] leading-normal text-muted"
  * picker's heading — is one line cut with an ellipsis, and the link is its door.
  */
 
-/** How far a child list indents from its parent, and the vertical guide. */
+/** How far a child list indents from its parent, and the vertical guide. Its
+ *  padding (`pl-3`, `md:pl-4`) is spelled twice more and changes with it: the
+ *  strip {@link ROOT_RAIL} reaches over, and the room an arrival leaves in a
+ *  branch ({@link BRANCH_SCROLL}'s `scroll-pl-*`). */
 export const CHILD_INDENT = "ml-3 list-none border-l border-rule/70 pl-3 md:ml-[0.5625rem] md:pl-4"
 
 /**

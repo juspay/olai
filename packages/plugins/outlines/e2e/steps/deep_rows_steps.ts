@@ -838,19 +838,24 @@ Then("the start of {string} is in view", async function (this: OlaiWorld, id: st
     });
 });
 
-/** A click on the part of a cut row a person can see: the middle of what
- *  shows of its line, on its first line of words. */
-When("I click the part of the line of {string} that shows", async function (this: OlaiWorld, id: string) {
-  const line = await lineOf(this, id);
-  const at = await line.evaluate((node, title) => {
+/** A point on the part of a cut row a person can see: the middle of what
+ *  shows of its line — inside its branch and inside the window — on its first
+ *  line of words. What a click and a held finger both press. */
+const shownPartOf = async (world: OlaiWorld, id: string) => {
+  const line = await lineOf(world, id);
+  return await line.evaluate((node, title) => {
     const box = node.getBoundingClientRect();
     const words = node.querySelector(title)!.getBoundingClientRect();
     const branch = node.closest("[data-branch]")!;
     const seen = branch.getBoundingClientRect();
-    const left = Math.max(box.left, seen.left + branch.clientLeft);
-    const right = Math.min(box.right, seen.left + branch.clientLeft + branch.clientWidth);
-    return { x: (left + right) / 2, y: words.top + Number.parseFloat(getComputedStyle(node).paddingTop) + 8 };
+    const left = Math.max(box.left, seen.left + branch.clientLeft, 0);
+    const right = Math.min(box.right, seen.left + branch.clientLeft + branch.clientWidth, innerWidth);
+    return { x: (left + right) / 2, y: words.top + 8 };
   }, NODE_TITLE);
+};
+
+When("I click the part of the line of {string} that shows", async function (this: OlaiWorld, id: string) {
+  const at = await shownPartOf(this, id);
   await this.page.mouse.click(at.x, at.y);
   await this.waitForFrame();
 });
@@ -1038,25 +1043,6 @@ When("I press the branch of {string} under its last row and pull", async functio
 
 // ── a finger on a branch ───────────────────────────────────────────────────
 
-/** A point on the part of a row's line that shows: the middle of what shows
- *  of it, on its first line of words. */
-const shownPartOf = async (world: OlaiWorld, id: string) => {
-  const line = await lineOf(world, id);
-  // Up and down only: the page brings the row to the middle of the screen,
-  // and the branch stays where the finger left it.
-  await line.evaluate((node) => { const box = node.getBoundingClientRect(); window.scrollBy(0, box.top - innerHeight / 2); });
-  await world.waitForFrame();
-  return await line.evaluate((node, title) => {
-    const box = node.getBoundingClientRect();
-    const words = node.querySelector(title)!.getBoundingClientRect();
-    const branch = node.closest("[data-branch]")!;
-    const seen = branch.getBoundingClientRect();
-    const left = Math.max(box.left, seen.left + branch.clientLeft, 0);
-    const right = Math.min(box.right, seen.left + branch.clientLeft + branch.clientWidth, innerWidth);
-    return { x: (left + right) / 2, y: words.top + 8 };
-  }, NODE_TITLE);
-};
-
 /** Where the page stood when a finger went down — read again after. */
 const pageAt = new WeakMap<OlaiWorld, { readonly x: number; readonly y: number }>();
 const scrollOfPage = (world: OlaiWorld) => world.page.evaluate(() => ({ x: scrollX, y: scrollY }));
@@ -1091,6 +1077,10 @@ Then("the branch of {string} is at its far end", async function (this: OlaiWorld
 });
 
 When("I hold a finger on the part of the line of {string} that shows", async function (this: OlaiWorld, id: string) {
+  // Up and down only, first: the page brings the row to the middle of the
+  // screen, and the branch stays where the finger left it.
+  await (await lineOf(this, id)).evaluate((node) => { window.scrollBy(0, node.getBoundingClientRect().top - innerHeight / 2); });
+  await this.waitForFrame();
   await this.holdDownAt(await shownPartOf(this, id));
   await this.letGo();
 });
