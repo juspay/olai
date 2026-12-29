@@ -32,10 +32,13 @@
  * the drag" draws, read from the other side — a press is not a drag until it
  * has moved once, and a gesture that has not moved has not asked for anything.
  *
- * VERTICAL ONLY. The document is what scrolls in this app (`./scroll.ts`), and
- * an outline is a column: the horizontal overflow that exists at all is
- * `main`'s, for a long title, and nudging that sideways during a drag would
- * move the rows out from under the line promising where they land.
+ * VERTICAL ONLY. The document is what scrolls up and down in this app
+ * (`./scroll.ts`), and an outline is a column. The one sideways overflow there
+ * is belongs to a top-level row's BRANCH, which scrolls on its own once its
+ * rows reach their floor (`@olai/ui-primitives`' `BRANCH_SCROLL`; `main` clips
+ * sideways and scrolls nothing). That is not nudged here: moving rows sideways
+ * under a held gesture would carry them out from under the line promising
+ * where they land, and the far end of a branch is the person's to scroll to.
  *
  * Nothing here is armed unless a gesture asks for it: the frame loop starts on
  * the first report inside a zone and stops the moment the pointer leaves one,

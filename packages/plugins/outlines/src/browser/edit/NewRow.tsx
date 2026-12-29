@@ -31,7 +31,7 @@ import { TESTID } from "olai-plugin-outlines/testids"
 import { Show } from "solid-js"
 import { DOT } from "@olai/web/client/marks.tsx"
 
-import { CONTROL, GLYPH_BOX, HOVER_CELL, HOVER_GUTTER, LINE_SCOPE, ROW_LINE } from "@olai/ui-primitives/touch.ts"
+import { CONTROL, GLYPH_BOX, HOVER_CELL, HOVER_GUTTER, LINE_SCOPE, ROW_FLOOR, ROW_LINE } from "@olai/ui-primitives/touch.ts"
 import { clearNode } from "../focus.ts"
 import type { Ghost } from "./draft.ts"
 import { DraftSaid, TitleEditor } from "./RowEditor.tsx"
@@ -56,7 +56,9 @@ export function NewRow(props: {
   readonly from?: string | undefined
 }) {
   return (
-    <div class="my-0">
+    // The row's FLOOR too, on the item as a tree row wears it (`../Tree.tsx`):
+    // a blank typed fifteen levels down keeps the width of the row it becomes.
+    <div class={`my-0 ${ROW_FLOOR}`}>
       <div
         // THE LINE THE CARET IS IN WEARS THE CHROME OF THE ROW IT IS BECOMING.
         // A row being typed is toned while it holds the caret, a wash and a

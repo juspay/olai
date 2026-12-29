@@ -53,6 +53,110 @@ Feature: A deep row keeps its name
     Then the agent offer on "mooring" in pane 1 is seen
     And there should be no page errors
 
+  # ── the floor, and the branch that scrolls ────────────────────────────
+  #
+  # Past a certain depth no layout helps: something must give, and it is the
+  # pane. A row is never narrower than its floor (10rem: its controls and about
+  # a dozen letters a line); deeper rows keep that width and run past the right
+  # edge, and each top-level branch scrolls sideways on its own to reach them.
+  # The page, the sidebar and every pinned heading stay where they are.
+  Scenario: Past the floor a row keeps its width, and only its branch scrolls sideways
+    When the window is 1024 by 900
+    Then every row of "refit" past the floor is exactly the floor wide, one indent in from its parent
+    And the branch of "refit" holds more than it shows
+    And the page is no wider than the screen
+    And the rows of the branch of "refit" have room for their rings
+    When I note where the page's chrome stands
+    And I scroll the branch of "refit" sideways to its end
+    Then the page's chrome stands where it stood
+    And the page is no wider than the screen
+    And the branch of "mooring" is not scrolled
+    And the branch of "refit" has nowhere to scroll up or down
+    And the rows of the branch of "refit" have room for their rings
+    # At the floor the offer may be wider than its row; it is still whole.
+    When I click the title of "ask-shop"
+    Then the agent offer on "ask-shop" can be brought whole into view
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone, rows above the floor are laid out as before and the rest scroll
+    Then every row of "refit" past the floor is exactly the floor wide, one indent in from its parent
+    And the branch of "refit" holds more than it shows
+    And the page is no wider than the screen
+    When I note where the page's chrome stands
+    And I scroll the branch of "refit" sideways to its end
+    Then the page's chrome stands where it stood
+    And the page is no wider than the screen
+    And the branch of "mooring" is not scrolled
+    And the branch of "refit" has nowhere to scroll up or down
+    And there should be no page errors
+
+  # On a row's own page the rows under it are its sections, and each of their
+  # branches is the one that scrolls; the trail and the page's name stay put.
+  Scenario: On a row's page, the deep rows under it keep the floor too
+    When the window is 1024 by 900
+    And I open the node "hull"
+    Then the node "batch" is shown
+    And every row of "bay" past the floor is exactly the floor wide, one indent in from its parent
+    And the branch of "bay" holds more than it shows
+    When I note where the page's chrome stands
+    And I scroll the branch of "bay" sideways to its end
+    Then the page's chrome stands where it stood
+    And the page is no wider than the screen
+    And there should be no page errors
+
+  # What hangs under a row at the floor keeps working: its note is the row's
+  # width rather than nothing, and the fold still measures.
+  Scenario: At the floor a row's note and its fold still work
+    When the window is 1024 by 900
+    Then the note of "ask-shop" is as wide as its row
+    And the title of "ask-shop" shows two lines and says it is folded
+    And the title of "blue-lid" is one line
+    And the node "blue-lid" shows no pilcrow
+    And there should be no page errors
+
+  # A panel that opens in place under a row at the floor is drawn at its own
+  # width — as wide as under a row with room — and runs past the row; the
+  # branch scrolls to all of it.
+  Scenario Outline: At the floor the <panel> under a row is whole and can be reached
+    When the window is 1024 by 900
+    And I open the node menu of "licence"
+    And I choose "<entry>" from the node menu
+    And I note how wide the controls of the "<panel>" under "licence" are
+    And I press "Escape"
+    And I open the node menu of "ask-shop"
+    And I choose "<entry>" from the node menu
+    Then every control of the "<panel>" under "ask-shop" is as wide as noted, and can be reached
+    And the page is no wider than the screen
+    And there should be no page errors
+
+    Examples:
+      | entry                | panel           |
+      | Change date…         | date picker     |
+      | Set repeat…          | repeat picker   |
+      | More › Add property… | property editor |
+      | More › Link to…      | link panel      |
+
+  # The move picker, on a row's page: opening it on the whole outline raises
+  # Solid's WIDE_SCOPE_DEPS in the editor's walk of the page on master as on
+  # this branch (`edit/editing.tsx`'s `present`), so it is opened where the
+  # page draws a dozen rows — narrow enough that the deepest of them is at its
+  # floor.
+  Scenario: At the floor the move picker under a row is whole and can be reached
+    When the window is 800 by 900
+    And I open the node "clips"
+    Then the node "batch" is shown
+    And every row of "order-clips" past the floor is exactly the floor wide, one indent in from its parent
+    When I open the node menu of "order-clips"
+    And I choose "Move to…" from the node menu
+    And I note how wide the controls of the "move picker" under "order-clips" are
+    And I press "Escape"
+    And I open the node menu of "batch"
+    And I choose "Move to…" from the node menu
+    Then every control of the "move picker" under "batch" is as wide as noted, and can be reached
+    And the page is no wider than the screen
+    And there should be no page errors
+
   # A phone's window is tight at every width, as it always was: the same facts
   # `title_markdown.feature` and `on_a_phone.feature` hold a phone's rows to.
   @phone

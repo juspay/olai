@@ -470,6 +470,75 @@ export const ROW_NOTE = "text-[0.75rem] leading-normal text-muted"
 export const CHILD_INDENT = "ml-3 list-none border-l border-rule/70 pl-3 md:ml-[0.5625rem] md:pl-4"
 
 /**
+ * THE FLOOR: a row is never narrower than this, however deep it is (human
+ * ruling, `deep-outline-rows`). Worn by the row's ITEM — the tree's `<li>`, and
+ * the box a blank about to be a row is drawn in (`edit/NewRow.tsx`, which is
+ * also every parked ghost) — so its line, its note and whatever opens in place
+ * under it all get it.
+ *
+ * Past the floor something has to give, and only three things can: the name
+ * (letters in a column, which is what a deep row was), the indent (which would
+ * lie about what is under what), or the pane. The pane gives: a row keeps its
+ * floor and runs past the right edge, and its branch scrolls sideways to reach
+ * it ({@link BRANCH_SCROLL}). Nothing is hidden and nothing is misdrawn.
+ *
+ * 10rem FOR THE WHOLE ROW, and the number is an argument. It is the row's own
+ * controls (`PAST_CONTROLS`: 3.75rem on a desk, 4rem on a phone) plus about six
+ * rem of title — a dozen letters a line of `ROW_TITLE`, which a two-line fold
+ * still reads as words. 12rem for the title alone was the first proposal; on a
+ * 390px phone at the default text size that starts the sideways scroll at level
+ * 5, where titles still read fine, and 10rem for the row starts it at level 7,
+ * where they were already down to two words. In rem, so it grows with the text
+ * it is weighed against.
+ *
+ * AND A QUARTER REM OF ROOM ON ITS FAR SIDE, padding with a matching negative
+ * margin, so the row's content box is exactly where it always was. A branch
+ * that scrolls ({@link BRANCH_SCROLL}) reaches as far as the furthest BOX in
+ * it, not that box's ring: a row at the floor ends where its line ends, and
+ * scrolled to the far end its focus ring and outline were cut by the edge. The
+ * item's own padding is that room, at every depth, so a floored row and one
+ * filling its list stand on the same rule; it is why the floor is spelled as
+ * the 10rem a row's CONTENT keeps plus the room beside it.
+ */
+export const ROW_FLOOR = "min-w-[calc(10rem+0.25rem)] -mr-1 pr-1"
+
+/**
+ * THE BRANCH THAT SCROLLS SIDEWAYS: the child list directly under a TOP-LEVEL
+ * row, and nothing else — not the page, not `<main>` (which clips sideways on
+ * purpose, and `clip` makes no scroll container, which is what keeps a pinned
+ * heading pinned), not a nested list.
+ *
+ *   - THAT LIST, because a section's heading is its SIBLING rather than its
+ *     child: the heading is pinned within its own item and never inside the
+ *     scroller, so it never slides, and the trail, the sidebar and the page's
+ *     name above never move. One scroller per branch means a deep branch costs
+ *     its neighbours nothing, and no list ever scrolls inside another.
+ *   - `overflow-y-hidden`: a box that scrolls on one axis cannot be `visible`
+ *     on the other, and `clip` is not allowed beside `auto`. Hidden, because
+ *     the branch never scrolls up and down on its own — the document does.
+ *   - `overscroll-x-contain`: a sideways flick past the branch's end stops
+ *     there, rather than carrying on into the page or the browser's back
+ *     gesture.
+ *   - THE ROOM, padding with a matching negative margin, so nothing moves: a
+ *     scroller clips at its padding box, and a row draws past its own line —
+ *     the focus ring (2px at a 2px offset), the ring of the row a reference
+ *     points at, the first row's top edge. A quarter rem above and below holds
+ *     them; on the right it holds the quarter rem every row item keeps beside
+ *     itself ({@link ROW_FLOOR}), so a branch with nothing past the floor has
+ *     nothing to scroll. The left needs none: the indent's own padding already
+ *     holds the rail and anything a row draws left of its line. The bottom's
+ *     negative margin collapses with the next section's top margin, so the
+ *     next heading starts exactly where it did.
+ *
+ * The other halves of a branch that scrolls are elsewhere: a gesture measures
+ * what is visible of its rows (`olai-plugin-outlines`' `drag/lines.ts`), and
+ * arriving at a row brings its start into view sideways by the browser's own
+ * focus scroll.
+ */
+export const BRANCH_SCROLL =
+  "overflow-x-auto overflow-y-hidden overscroll-x-contain -my-1 py-1 -mr-1 pr-1"
+
+/**
  * The outline's own left RAIL: the strip a press can land on beside a row that
  * has no list above it to indent from.
  *

@@ -119,6 +119,7 @@ import { density, showsPreview, startsOpen } from "./settings/density.ts"
 import { useToday } from "./clock.ts"
 import { TookChip } from "./live/duration/index.ts"
 import {
+  BRANCH_SCROLL,
   CHILD_INDENT,
   GUTTER_GAP,
   HELD,
@@ -128,6 +129,7 @@ import {
   LINE_SCOPE,
   PAST_CONTROLS,
   ROOT_RAIL,
+  ROW_FLOOR,
   ROW_LINE,
   ROW_MARK,
   ROW_TITLE,
@@ -570,6 +572,10 @@ function BranchAt(props: {
     <li
       class={[
         "my-0",
+        // THE FLOOR, on the item and not the line, so the note and whatever
+        // opens in place under the row get it too; past it the row runs off
+        // the right edge and its section's branch scrolls (`BRANCH_SCROLL`).
+        ROW_FLOOR,
         // A section's branch carries its heading's measured height, which every
         // jump target inside it reads as its scroll margin (`../all.css`).
         { "olai-section": section() },
@@ -1019,7 +1025,16 @@ function BranchAt(props: {
         when={parked("under").length > 0 || live("under") !== undefined ||
           (!collapsed() && props.row.children.length > 0)}
       >
-        <ul class={CHILD_INDENT} data-sweep="">
+        {/* A SECTION'S BRANCH scrolls sideways, and only a section's: its
+            heading is the sibling above it, pinned in this item and never in
+            the scroller, so it never slides (`BRANCH_SCROLL`). `data-branch`
+            is the box a gesture clips the lines it measures to
+            (`./drag/lines.ts`). */}
+        <ul
+          class={section() ? `${CHILD_INDENT} ${BRANCH_SCROLL}` : CHILD_INDENT}
+          data-sweep=""
+          data-branch={section() ? "" : undefined}
+        >
           <Ghosts parked={parked("under")} live={live("under")} from={props.row.at.file} />
           <Show when={!collapsed()}>
             <For each={props.row.children} keyed={(child) => child.key}>
