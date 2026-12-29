@@ -52,7 +52,7 @@ In a title, four openers bring up a list under the line. `!` offers a day writte
 
 [^join]: `Backspace` joins the row onto the row above it: the sibling above, or the parent when it is the first child. The two titles run together with nothing between them, and the caret lands where they join. The closed block at the foot of this page says where everything the joined row carried goes.
 
-[^deep]: A row deep in an outline is never narrower than 10rem, and the rows under each top-level row scroll sideways to reach the deepest. Moving the caret into a row brings the start of the row into view; [plugins/outlines.md](plugins/outlines.md) says more.
+[^deep]: A row deep in an outline is never narrower than 10rem, about 180 pixels at the default text size, and the rows under each top-level row scroll sideways to reach the deepest. Moving the caret into a row brings the start of the row into view; [plugins/outlines.md](plugins/outlines.md) says more.
 
 [^nav]: `Cmd` + `O` hides rows marked done, the same as the **Finished** box beside the filter box. `←` and `→` at the start or end of a line move to the row before or after. Zooming into a row leaves the caret behind, and clicking a row puts the caret back.
 

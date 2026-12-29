@@ -1,6 +1,6 @@
 # Outlines
 
-A row is one line of an outline. This plugin draws the page of every file of rows: the tree, each row's title,[^fold] note, mark and properties.[^elsewhere]
+A row is one line of an outline. This plugin draws the page of every file of rows,[^hosted] with the tree, each row's title,[^fold] note, mark and properties.[^elsewhere]
 
 It also draws the breadcrumbs and the filter box. A note is the text under a row, a mark is **To do**, **Doing**, **Done** or **Cancelled**,[^spoken] and a property is a key and a value.
 
@@ -8,9 +8,9 @@ It also draws the breadcrumbs and the filter box. A note is the text under a row
 
 ## The pages it draws
 
-It draws every kind of file whose contents are rows.[^hosted] A single row has its own page at `/zoom/#<id>`, which the bullet and **Zoom in** open; `/#<id>` selects the row where it is.[^reveal] Links inside a row belong to [navigation.md](navigation.md).[^rowlinks]
+A single row has its own page at `/zoom/#<id>`, which the bullet and **Zoom in** open; `/#<id>` selects the row where it is.[^reveal] Links inside a row belong to [navigation.md](navigation.md).[^rowlinks]
 
-A deep row keeps its title.[^narrow][^deep]
+Deep rows run off the page's right edge: scroll the rows under a top-level row sideways.[^narrow][^deep]
 
 ![A branch twenty levels deep](../images/deep-rows/rows-after-desktop.png)
 
@@ -44,9 +44,9 @@ Two MCP tools, the calls an agent makes, read rows: `outlines_read` reads one ro
 
     Clicking one never also starts editing the title or changes which row is selected, even with `Ctrl` or `Cmd` held. A right-click, or a held finger, on a link opens the link menu, while the rest of the row opens the row menu.
 
-[^narrow]: On a narrow line the title has the whole line: a date or a count drops under a long title, and **Start an agent** shows only on the row you are in and in its `•••` menu. A line is narrow under 28rem, about 500 pixels at the default text size, and always on a window the width of a phone. A wide line keeps them beside the title and shows the offer under the pointer.
+[^narrow]: A row's line is narrow under 28rem, about 500 pixels at the default text size, and in any window narrower than 768 pixels. There the title has the whole line, a date drops under a long title, and **Start an agent** shows only on the row you are in, as well as in its `•••` menu. A wide line keeps them beside the title. On a row's own page the name has no `•••`: use the row's on its outline.
 
-[^deep]: A row is never narrower than 10rem. Deeper rows run past the right edge, and the rows under each top-level row scroll sideways: with a trackpad, `Shift` and the mouse wheel, the scrollbar under them, or a finger. The page, the sidebar and the pinned headings stay put. A click, the arrow keys, a link or a search result bring the start of the row into view, and dragging and sweeping work over rows scrolled sideways.
+[^deep]: A row is never narrower than 10rem, about 180 pixels at the default text size. Scroll sideways with a trackpad, `Shift` and the mouse wheel, the scrollbar under the rows, or a finger. The page, the sidebar and the pinned headings stay put. A click, the arrow keys, a link or a search result bring the row's start into view, and dragging and sweeping work over rows scrolled sideways.
 
 [^spoken]: olai gives every mark words as well as a shape, so a screen reader reads them aloud. The glyph beside a row reads `Done, zoom in`, `Doing, zoom in`, `blocked by …, zoom in`, or plain `Zoom in` where the row has no mark. `⇢` before a title says the row is a mirror of a row that lives elsewhere.
 
