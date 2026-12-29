@@ -29,6 +29,7 @@
 import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack, type Accessor } from "solid-js"
 import type { PaletteGroup, PaletteItem, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { agentIn, type AgentStanding, type AskEntry } from "olai-plugin-chat/wire"
 
@@ -48,7 +49,7 @@ import { agentReadings, joinConversation, type AgentReadings } from "./reading.t
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { conversingAt, heldTurns, leaseChat } from "./held-chat.ts"
 import { answerHeld, deliver } from "./deliver.ts"
-import { asleepChat, LOOK, sendable } from "./roster.ts"
+import { asleepChat, LOOK, sendable, type Row } from "./roster.ts"
 import { heldWhole, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
@@ -334,6 +335,22 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
 const awakeChats = (agents: Roster) =>
   chatsOf(agents).seated.filter(sendable)
 
+/** The words typed, lowercased, each one its own needle. */
+const wordsOf = (typed: string): ReadonlyArray<string> =>
+  typed.trim().toLowerCase().split(/\s+/).filter((word) => word !== "")
+
+/** Whether every typed word appears in the chat's name or in the line shown
+ *  under it, each word on its own and in any order. */
+const matchesWords = (agents: Roster, row: Row, words: ReadonlyArray<string>): boolean => {
+  const haystack = `${agents.named(row).name}\n${row.said?.text ?? ""}`.toLowerCase()
+  return words.every((word) => haystack.includes(word))
+}
+
+const matchingChats = (agents: Roster, awake: ReadonlyArray<Row>, typed: string): ReadonlyArray<Row> => {
+  const words = wordsOf(typed)
+  return words.length === 0 ? awake : awake.filter((row) => matchesWords(agents, row, words))
+}
+
 /**
  * THE CHOOSING STEP: every awake chat, in the order of **Chats**, each with
  * how it stands and the last line it said. NOTHING IS LIT when it opens; a
@@ -348,20 +365,26 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
     if (level === undefined) { level = aimedLevel(agents, key); levels.set(key, level) }
     return level
   }
+  /** What is typed in the choice while the step is open, handed to `children`
+   *  once inside the step's own scope, for the hint below it. */
+  let typed: Accessor<string> = () => ""
   return {
     kind: "group",
     unchosen: true,
     placeholder: "Which chat?",
     get hint() {
+      const awake = awakeChats(agents)
+      if (awake.length === 0) return "No chat is awake. Only awake chats are offered."
+      const query = typed()
+      if (wordsOf(query).length > 0 && matchingChats(agents, awake, query).length === 0) return "No awake chat matches"
       const asleep = agents.rows().filter(asleepChat).length
-      if (awakeChats(agents).length === 0) return "No chat is awake. Only awake chats are offered."
       return asleep === 0 ? "Awake chats only." : `Awake chats only. ${asleep} asleep ${asleep === 1 ? "is" : "are"} not offered.`
     },
-    children: (scope) => createMemo<ReadonlyArray<PaletteItem>>((previous = []) => {
-      const typed = scope.typed().trim().toLowerCase()
-      return awakeChats(agents)
-        .filter((row) => typed === "" || agents.named(row).name.toLowerCase().includes(typed))
-        .map((row): PaletteItem => {
+    children: (scope) => {
+      typed = scope.typed
+      return createMemo<ReadonlyArray<PaletteItem>>((previous = []) => {
+        const rows = matchingChats(agents, awakeChats(agents), scope.typed())
+        return rows.map((row): PaletteItem => {
           const label = agents.named(row).name
           const hint = LOOK[row.standing].label
           const place = row.said?.text
@@ -378,7 +401,8 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
             search: label.toLowerCase(),
           }
         })
-    }, { name: "say.chats" }),
+      }, { name: "say.chats", equals: sameList })
+    },
   }
 }
 

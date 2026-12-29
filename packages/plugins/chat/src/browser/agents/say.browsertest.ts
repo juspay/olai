@@ -69,6 +69,77 @@ test("the palette row opens a step listing the awake chats in the list's order, 
   } finally { view.dispose() }
 })
 
+test("the choosing step matches every typed word in any order, in the name or the line under it, and says when nothing matches", () => {
+  const rows = () => [
+    row("kitchen", "idle", { title: "kitchen remodel #home" }),
+    row("install", "idle", { title: "install the cabinets" }),
+    row("order", "idle", {
+      title: "order the new cabinets",
+      said: { text: "you said: the walnut sample arrived", at: "2026-01-01T00:00:00Z" },
+    }),
+    row("asleep", "asleep", { title: "bike repair" }),
+  ]
+  const choosing = levelOf(sayRow(rosterOf(rows))) as PaletteGroup
+  const view = createRoot((dispose) => {
+    const [typed, setTyped] = createSignal("")
+    const children = typeof choosing.children === "function"
+      ? choosing.children({ typed, signal: new AbortController().signal })
+      : () => choosing.children as ReadonlyArray<PaletteItem>
+    return { dispose, setTyped, children }
+  })
+  const listed = () => view.children().map((one) => one.id)
+  const type = (text: string) => { view.setTyped(text); flush() }
+  try {
+    expect(choosing.hint).toBe("Awake chats only. 1 asleep is not offered.")
+    // WORDS NEED NOT BE SIDE BY SIDE, NOR IN THE NAME'S ORDER.
+    type("new cabinets")
+    expect(listed()).toEqual([sayChoice("order")])
+    type("order cabinets")
+    expect(listed()).toEqual([sayChoice("order")])
+    type("cabinets order")
+    expect(listed()).toEqual([sayChoice("order")])
+    // A WORD IS FOUND IN THE NAME OR IN THE LINE SHOWN UNDER IT.
+    type("walnut")
+    expect(listed()).toEqual([sayChoice("order")])
+    type("sample")
+    expect(listed()).toEqual([sayChoice("order")])
+    type("order walnut")
+    expect(listed()).toEqual([sayChoice("order")])
+    expect(choosing.hint).toBe("Awake chats only. 1 asleep is not offered.")
+    // NOTHING FOUND: THE LINE SAYS SO IN PLACE OF THE AWAKE-ONLY LINE.
+    type("zzzz")
+    expect(listed()).toEqual([])
+    expect(choosing.hint).toBe("No awake chat matches")
+    type("")
+    expect(listed()).toEqual([sayChoice("install"), sayChoice("kitchen"), sayChoice("order")])
+    expect(choosing.hint).toBe("Awake chats only. 1 asleep is not offered.")
+  } finally { view.dispose() }
+})
+
+test("a keystroke that leaves the chats listed unchanged keeps the list it handed back before", () => {
+  const rows = () => [
+    row("coast", "idle", { title: "Coast trip", said: { text: "Three days, trains only.", at: "2026-01-01T00:00:00Z" } }),
+  ]
+  const choosing = levelOf(sayRow(rosterOf(rows))) as PaletteGroup
+  const view = createRoot((dispose) => {
+    const [typed, setTyped] = createSignal("")
+    const children = typeof choosing.children === "function"
+      ? choosing.children({ typed, signal: new AbortController().signal })
+      : () => choosing.children as ReadonlyArray<PaletteItem>
+    return { dispose, setTyped, children }
+  })
+  try {
+    view.setTyped("coast")
+    flush()
+    const matched = view.children()
+    expect(matched.map((one) => one.id)).toEqual([sayChoice("coast")])
+    // THE SAME ROW, TYPED AGAIN IN ANOTHER CASE AND WITH A TRAILING SPACE.
+    view.setTyped("COAST ")
+    flush()
+    expect(view.children()).toBe(matched)
+  } finally { view.dispose() }
+})
+
 test("an aimed step names its chat on both ways to send, and with nothing typed Enter does nothing", async () => {
   const rows = () => [row("garden", "idle", { title: "Garden beds" })]
   const choosing = levelOf(sayRow(rosterOf(rows))) as PaletteGroup
