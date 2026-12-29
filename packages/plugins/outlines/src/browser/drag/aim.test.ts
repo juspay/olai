@@ -16,8 +16,8 @@ const placed = (id: string, depth: number, at: number, from: number): Placed => 
   left: from + depth * 32,
   right: from + 400,
   start: from + depth * 32,
-  shift: 0,
-  edge: -Infinity,
+  frame: null,
+  inner: null,
 })
 
 /** One pane of a split, 500px wide, with two roots drawn in it. */

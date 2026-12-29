@@ -491,16 +491,18 @@ export const CHILD_INDENT = "ml-3 list-none border-l border-rule/70 pl-3 md:ml-[
  * where they were already down to two words. In rem, so it grows with the text
  * it is weighed against.
  *
- * AND A QUARTER REM OF ROOM ON ITS FAR SIDE, padding with a matching negative
- * margin, so the row's content box is exactly where it always was. A branch
- * that scrolls ({@link BRANCH_SCROLL}) reaches as far as the furthest BOX in
- * it, not that box's ring: a row at the floor ends where its line ends, and
- * scrolled to the far end its focus ring and outline were cut by the edge. The
- * item's own padding is that room, at every depth, so a floored row and one
- * filling its list stand on the same rule; it is why the floor is spelled as
- * the 10rem a row's CONTENT keeps plus the room beside it.
+ * AND A RING'S ROOM ON ITS FAR SIDE (`ring-room`, `@olai/appearance`'s
+ * tokens), padding with a matching negative margin, so the row's content box
+ * is exactly where it always was. A branch that scrolls
+ * ({@link BRANCH_SCROLL}) reaches as far as the furthest BOX in it, not that
+ * box's ring: a row at the floor ends where its line ends, and scrolled to the
+ * far end its focus ring and outline were cut by the edge. The item's own
+ * padding is that room, at every depth, so a floored row and one filling its
+ * list stand on the same rule. `box-content` is what lets the floor say 10rem:
+ * it is the width of the row's CONTENT, and the room (and the strip a
+ * first-level row keeps beside it, {@link ROOT_RAIL}) is outside it.
  */
-export const ROW_FLOOR = "min-w-[calc(10rem+0.25rem)] -mr-1 pr-1"
+export const ROW_FLOOR = "box-content min-w-[10rem] -mr-ring-room pr-ring-room"
 
 /**
  * THE BRANCH THAT SCROLLS SIDEWAYS: the child list directly under a TOP-LEVEL
@@ -521,22 +523,38 @@ export const ROW_FLOOR = "min-w-[calc(10rem+0.25rem)] -mr-1 pr-1"
  *     gesture.
  *   - THE ROOM, padding with a matching negative margin, so nothing moves: a
  *     scroller clips at its padding box, and a row draws past its own line —
- *     the focus ring (2px at a 2px offset), the ring of the row a reference
- *     points at, the first row's top edge. A quarter rem above and below holds
- *     them; on the right it holds the quarter rem every row item keeps beside
- *     itself ({@link ROW_FLOOR}), so a branch with nothing past the floor has
- *     nothing to scroll. The left needs none: the indent's own padding already
- *     holds the rail and anything a row draws left of its line. The bottom's
- *     negative margin collapses with the next section's top margin, so the
- *     next heading starts exactly where it did.
+ *     the focus ring, the ring of the row a reference points at, the first
+ *     row's top edge. A ring's room above and below holds them (`ring-room`,
+ *     `@olai/appearance`'s tokens); on the right it holds the room every row
+ *     item keeps beside itself ({@link ROW_FLOOR}), so a branch with nothing
+ *     past the floor has nothing to scroll. The left needs none: the indent's
+ *     own padding already holds the rail and anything a row draws left of its
+ *     line. The top's negative margin collapses with the bottom margin of
+ *     whatever is drawn above the branch in its section — the heading's line,
+ *     the section's note, a panel open under it — so the room lies over that
+ *     margin and over nothing drawn; the bottom's collapses with the next
+ *     section's top margin, so the next heading starts exactly where it did.
+ *   - `scroll-pl-*`, THE ROOM A ROW HAS AT REST, which is the indent's own
+ *     padding ({@link CHILD_INDENT}): what an ARRIVAL leaves beside the start
+ *     of the row it brings into view. Said here, in the platform's own word
+ *     for it, and read by the browser's `scrollIntoView` for both arrivals
+ *     (`olai-plugin-outlines`' `reach.ts`), so neither does the arithmetic:
+ *     arriving at a first-level row puts the branch back at rest, and any
+ *     other row lands where a first-level one stands, its ring whole.
+ *   - NOT SCAFFOLDING. The list that scrolls is the one box in the tree that
+ *     is NOT marked as a press a sweep may begin on, because its scrollbar is
+ *     drawn inside it: a classic bar takes room under the rows, but an overlay
+ *     bar takes none, so no geometry can tell a press on the bar from one on
+ *     the list. The strip beside its rows is still pressable: each
+ *     first-level row's item reaches over it ({@link ROOT_RAIL}).
  *
  * The other halves of a branch that scrolls are elsewhere: a gesture measures
  * what is visible of its rows (`olai-plugin-outlines`' `drag/lines.ts`), and
- * arriving at a row brings its start into view sideways by the browser's own
- * focus scroll.
+ * arriving at a row brings its start into view sideways
+ * (`olai-plugin-outlines`' `reach.ts`).
  */
 export const BRANCH_SCROLL =
-  "overflow-x-auto overflow-y-hidden overscroll-x-contain -my-1 py-1 -mr-1 pr-1"
+  "overflow-x-auto overflow-y-hidden overscroll-x-contain -my-ring-room py-ring-room -mr-ring-room pr-ring-room scroll-pl-3 md:scroll-pl-4"
 
 /**
  * The outline's own left RAIL: the strip a press can land on beside a row that
@@ -553,5 +571,10 @@ export const BRANCH_SCROLL =
  * margin and the padding are the same number — so the rail exists at depth 0
  * and nothing moves by a pixel. The numbers are the nested list's own, because
  * it is the same strip one level up.
+ *
+ * And worn by each FIRST-LEVEL row's item, the same strip one level down: the
+ * list a section's rows hang in scrolls sideways and is not scaffolding
+ * ({@link BRANCH_SCROLL}), so the item reaches back over the indent's padding
+ * and the strip beside the row is a press a sweep begins on, as it was.
  */
 export const ROOT_RAIL = "-ml-3 pl-3 md:-ml-4 md:pl-4"

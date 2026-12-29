@@ -57,7 +57,7 @@ import { composingInput } from "@olai/web/client/composition.ts"
 import { createCompletion } from "../complete/completing.tsx"
 import { type Draft, type Slot, slotOf } from "./draft.ts"
 import { useEditor } from "./editing.tsx"
-import { bringStartIntoView } from "../focus.ts"
+import { bringStartIntoView } from "../reach.ts"
 import { SaidLine } from "@olai/web/client/SaidLine.tsx"
 import { asksLine, type Caret, type EditAction, type EditField, editKey } from "@olai/web/client/keys.ts"
 
@@ -760,7 +760,7 @@ const takeCaret = (
     field.focus()
     field.setSelectionRange(range.start, range.end, range.direction)
     // ...and the start of the row it is in, sideways, which the focus's own
-    // scroll leaves out of sight in a branch scrolled past it (`../focus.ts`).
+    // scroll leaves out of sight in a branch scrolled past it (`../reach.ts`).
     bringStartIntoView(field)
     said.then?.()
   }

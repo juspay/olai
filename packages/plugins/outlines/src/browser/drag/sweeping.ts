@@ -56,7 +56,7 @@ import { type Accessor, createSignal } from "solid-js"
 
 import { createDrags, TRAVEL_PX } from "@olai/web/client/pointer.ts"
 import { type Line, measureLines } from "./lines.ts"
-import { onScrollbar, planSweep, type Run, type Sweep } from "./sweep.ts"
+import { planSweep, type Run, type Sweep } from "./sweep.ts"
 
 /**
  * The attribute the outline's own scaffolding wears, saying a press that lands
@@ -110,11 +110,9 @@ export const createSweeping = (
     // The secondary button opens a context menu, and a finger is scrolling.
     if (event.button !== 0 || event.pointerType === "touch") return
     const on = event.target
+    // A press on a branch's SCROLLBAR never gets here: the list that scrolls
+    // is not scaffolding (`@olai/ui-primitives`' `BRANCH_SCROLL`).
     if (!(on instanceof Element) || !on.hasAttribute(SWEEP)) return
-    // A press on a branch's SCROLLBAR is the scrollbar's: it lands on the
-    // scaffolding by its target and on nothing a person meant to sweep.
-    const box = on.getBoundingClientRect()
-    if (onScrollbar({ left: box.left, top: box.top, clientLeft: on.clientLeft, clientTop: on.clientTop, clientWidth: on.clientWidth, clientHeight: on.clientHeight }, event.clientX, event.clientY)) return
     // A press on the SCAFFOLDING puts the pick away, whether or not it becomes
     // a sweep — which is what pressing outside a selection means everywhere,
     // and the same statement the drag makes when it starts on an unpicked row.
@@ -184,10 +182,13 @@ export const createSweeping = (
       onPage: (_x, y) => plan(y),
       // A BRANCH scrolled sideways under the pull moves the lines the band is
       // drawn across: measured again, and planned again where the pull is
-      // (`./lines.ts`). The listener is the gesture's own (`../pointer.ts`).
-      onScroll: () => {
+      // (`./lines.ts`) — when the box that scrolled holds this page's lines,
+      // and not for anything else on the page that scrolls. The listener is
+      // the gesture's own (`@olai/web`'s `pointer.ts`).
+      onScroll: (scrolled: Element) => {
         const box = page()
-        rows = box === undefined ? [] : measureLines(box)
+        if (box === undefined || !(box.contains(scrolled) || scrolled.contains(box))) return
+        rows = measureLines(box)
         plan(to)
       },
       // A cancelled sweep keeps what it picked, and that is not the drop's

@@ -27,8 +27,8 @@ const placed = (
     left: 100 + depth * 32,
     right: 600,
     start: 100 + depth * 32,
-    shift: 0,
-    edge: -Infinity,
+    frame: null,
+    inner: null,
   }
 }
 
@@ -128,30 +128,55 @@ test("a mirror of a node in THIS file is a parent, and it is the node that is na
   expect(asked(900, 45, sameFile)).toBe("under herbs after (first) at depth 1")
 })
 
-test("over a branch scrolled sideways, depth is read where the rows are drawn and the line is cut at its edge", () => {
-  // `a` is a section; its branch (x 120–420 on screen) is scrolled 64px, so
-  // `a1` is drawn two indents left of where it starts at rest and `a1x`'s
-  // start is cut at the branch's edge (`./lines.ts` measures them so).
-  const branch = { shift: 64, edge: 120 }
-  const inBranch = (one: Placed): Placed => {
-    const drawn = one.start - branch.shift
-    return { ...one, ...branch, left: Math.max(drawn, branch.edge), right: 420 }
-  }
-  const scrolled: ReadonlyArray<Placed> = [
-    placed("/a", null, 0, 0),
+/** The tree above with `a` a SECTION: its rows are drawn in its branch, seen
+ *  through x 117–420 (the rail at 116) and scrolled `shift` pixels, measured
+ *  the way `./lines.ts` measures them — drawn where the scroll put them, cut at
+ *  the branch's edge. `a` heads the branch; `b`, below it, is on the page. */
+const sectioned = (shift: number): ReadonlyArray<Placed> => {
+  const branch = { shift, edge: 117 }
+  const inBranch = (one: Placed): Placed =>
+    ({ ...one, frame: branch, inner: branch, left: Math.max(one.start - shift, branch.edge), right: 420 })
+  return [
+    { ...placed("/a", null, 0, 0), inner: branch },
     inBranch(placed("/a/a1", "a", 1, 1)),
     inBranch(placed("/a/a1/a1x", "a1", 2, 2)),
     inBranch(placed("/a/a2", "a", 1, 3)),
   ]
-  // Under `a2`, a pointer at its start as drawn (x 68, which is 132 at rest)
-  // asks for `a2`'s own depth — read in the page's frame it would ask for the
-  // top level. Between `a1x` and `a2`, one indent past `a1x`'s drawn start asks
-  // for a child of `a1x`, where the page's frame would say `a2`'s level.
-  expect(asked(132 - 64 + 4, 75, scrolled)).toBe("under a after a2 at depth 1")
-  expect(asked(164 - 64 + 32 + 4, 55, scrolled)).toBe("under a1x after (first) at depth 3")
-  // The line for `a2`'s depth would start at x 68, left of the branch: it is
-  // cut at the branch's edge and runs to the row's visible end.
-  expect(planDrop(scrolled, 132 - 64 + 4, 75)).toMatchObject({ left: 120, width: 300 })
+}
+
+test("over a branch scrolled sideways, a level inside it is asked for where its rows are drawn", () => {
+  // Scrolled 8px: `a1x` is drawn at 156, so one indent past it asks for its
+  // child; read without the scroll, that pointer would be `a2`'s level.
+  const scrolled = sectioned(8)
+  expect(asked(156 + 32 + 4, 55, scrolled)).toBe("under a1x after (first) at depth 3")
+  // ...and the line promising it is drawn where that child would be drawn.
+  expect(planDrop(scrolled, 156 + 32 + 4, 55)).toMatchObject({ left: 156 + 32 })
+})
+
+test("under the last row of a scrolled branch, the top level is asked for at its own start and drawn there", () => {
+  // Scrolled to where every level inside the branch starts out of sight. The
+  // top level never scrolls: a pointer at x 100, where `a` starts, asks for it.
+  const scrolled = sectioned(64)
+  expect(asked(100, 75, scrolled)).toBe("under (top) after a at depth 0")
+  // Its line starts where a top-level row starts, uncut by the branch, and
+  // runs to where `a` runs.
+  expect(planDrop(scrolled, 100, 75)).toMatchObject({ top: 80, left: 100, width: 500 })
+})
+
+test("with nothing scrolled, the top level's line is not cut at the branch's edge either", () => {
+  // The bug this guards was on every outline: the top-level line was drawn
+  // a rail's width in, from the branch's edge, beside an unscrolled branch.
+  expect(planDrop(sectioned(0), 100, 75)).toMatchObject({ depth: 0, left: 100 })
+  // One step in is `a2`'s level, drawn at rest in the branch.
+  expect(planDrop(sectioned(0), 132 + 4, 75)).toMatchObject({ depth: 1, left: 132 })
+})
+
+test("directly under a section's heading, its first child's line is drawn with the rows of its branch", () => {
+  // The landing is inside the branch, so it moves with the branch's scroll —
+  // and here is cut at its edge, as the row it would become would be.
+  expect(asked(140, 25, sectioned(8))).toBe("under a after (first) at depth 1")
+  expect(planDrop(sectioned(8), 140, 25)).toMatchObject({ top: 20, left: 132 - 8 })
+  expect(planDrop(sectioned(64), 140, 25)).toMatchObject({ top: 20, left: 117 })
 })
 
 test("the indent is read off the rows, and falls back when the page has one depth", () => {

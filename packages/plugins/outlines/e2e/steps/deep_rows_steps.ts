@@ -38,6 +38,7 @@ import {
   SIDEBAR_BODY,
   ZOOM_TITLE,
 } from "@olai/tests/harness/world.ts";
+import { carry } from "@olai/tests/harness/dragging.ts";
 import { DATE_PICKER, EDGE_PANEL, MOVE_PICKER, SWEEP_BAND } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
@@ -105,10 +106,19 @@ const CHAIN: ReadonlyArray<Level> = [
   { id: "batch", title: "Note the batch number from the old tin in the engine log, so it can be matched if the shop has to order it in", todo: true },
 ];
 
+/** What each SECTION says under its heading, for the scenarios about what is
+ *  drawn between a heading and its branch. */
+const SECTION_NOTES: Readonly<Record<string, string>> = {
+  refit: "The yard has her from March; everything below is what has to be done before she goes back in the water.",
+  mooring: "The mooring renews each April, and the papers live in the blue folder.",
+};
+
 /** The records, in file order: the refit and its chain, then a second section
- *  with one shallow row. Marks carry a day the way the corpus's own do. */
-const boatRefit = (): string => {
-  const records: Array<Record<string, string>> = [{ id: "refit", ord: "a0", title: "Narrowboat refit" }];
+ *  with one shallow row. Marks carry a day the way the corpus's own do. With
+ *  `notes`, each section has a note under its heading. */
+const boatRefit = (notes = false): string => {
+  const noted = (id: string): Record<string, string> => (notes ? { desc: SECTION_NOTES[id]! } : {});
+  const records: Array<Record<string, string>> = [{ id: "refit", ord: "a0", title: "Narrowboat refit", ...noted("refit") }];
   let parent = "refit";
   for (const level of CHAIN) {
     records.push({
@@ -123,7 +133,7 @@ const boatRefit = (): string => {
     parent = level.id;
   }
   records.push(
-    { id: "mooring", ord: "a1", title: "Mooring paperwork" },
+    { id: "mooring", ord: "a1", title: "Mooring paperwork", ...noted("mooring") },
     { id: "licence", parent: "mooring", ord: "a0", title: "Renew the licence", todo: "2027-03-01", date: "2027-04-01" },
   );
   return records.map((record) => JSON.stringify(record)).join("\n");
@@ -131,6 +141,10 @@ const boatRefit = (): string => {
 
 When("I write the boat refit into {string}", function (this: OlaiWorld, file: string) {
   this.writeServed(file, boatRefit());
+});
+
+When("I write the boat refit with a note on each section into {string}", function (this: OlaiWorld, file: string) {
+  this.writeServed(file, boatRefit(true));
 });
 
 // ── where a row is read ───────────────────────────────────────────────────
@@ -379,6 +393,10 @@ const floorOf = async (world: OlaiWorld, id: string) => {
         Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
     };
     const section = list.closest(node)!;
+    // Where a row is DRAWN is its line: a first-level row's item reaches back
+    // over the strip beside it (`ROOT_RAIL`), so items do not line up with
+    // what a reader sees and lines do.
+    const lineOf = (row: Element) => row.querySelector(`:scope > ${gutter}`)!.getBoundingClientRect();
     const rows = [...list.querySelectorAll(node)].map((row) => {
       const parent = row.parentElement!.closest(node)!;
       let depth = 0;
@@ -386,9 +404,9 @@ const floorOf = async (world: OlaiWorld, id: string) => {
       return {
         id: row.getAttribute("data-node-id"),
         depth,
-        width: row.querySelector(`:scope > ${gutter}`)!.getBoundingClientRect().width,
+        width: lineOf(row).width,
         list: inner(row.parentElement!),
-        step: row.getBoundingClientRect().left - parent.getBoundingClientRect().left,
+        step: lineOf(row).left - lineOf(parent).left,
       };
     });
     const indent = rows[0]?.step ?? 0;
@@ -907,4 +925,258 @@ When("I scroll the branch of {string} back a little", async function (this: Olai
 
 When("I scroll the branch of {string} sideways a little", async function (this: OlaiWorld, id: string) {
   await nudge(this, id, 60);
+});
+
+// ── a landing outside a scrolled branch, and the first one inside it ───────
+
+/** Under a row, at the START of another — the top level's own start, when the
+ *  other is a section: where a person points to ask for that level. */
+When(
+  "I pick up the bullet of {string} and hold it under the title of {string} where {string} starts",
+  async function (this: OlaiWorld, id: string, under: string, level: string) {
+    const title = await this.box(rowIn(this.frontLane(), this, under).locator(NODE_TITLE).first(), `the title of "${under}"`);
+    const start = await (await lineOf(this, level)).evaluate((node) => node.getBoundingClientRect().left);
+    await carry(this, this.frontLane(), id, { x: start + 2, y: title.y + title.height + 2 });
+  },
+);
+
+Then("the drop line would put it at the top level", async function (this: OlaiWorld) {
+  await this.expectChromeAttribute(DROP_LINE, "data-parent", "", "the drop line");
+});
+
+const dropLineLeft = async (world: OlaiWorld): Promise<number> => {
+  const line = world.wholeWindow().locator(DROP_LINE).first();
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const box = await line.boundingBox();
+  assert.ok(box !== null, "the drop line has no box");
+  return box.x;
+};
+
+Then("the drop line starts where the line of {string} starts", async function (this: OlaiWorld, id: string) {
+  const start = await (await lineOf(this, id)).evaluate((node) => node.getBoundingClientRect().left);
+  const left = await dropLineLeft(this);
+  assert.ok(Math.abs(left - start) <= 1, `the drop line starts at ${left}px, and "${id}" at ${start}px`);
+});
+
+/** Where the rows of a branch are drawn: its first row's line, as much of it
+ *  as the branch shows — which is where a first child would be drawn. */
+Then("the drop line starts where the rows of the branch of {string} are drawn", async function (this: OlaiWorld, id: string) {
+  const drawn = await branchOf(this, id).evaluate((list, gutter) => {
+    const first = list.querySelector(gutter)!.getBoundingClientRect();
+    const seen = list.getBoundingClientRect().left + list.clientLeft;
+    return Math.max(first.left, seen);
+  }, NODE_GUTTER);
+  const left = await dropLineLeft(this);
+  assert.ok(Math.abs(left - drawn) <= 1, `the drop line starts at ${left}px, and the rows of "${id}" at ${drawn}px`);
+});
+
+Then("the node {string} is a top-level row right after {string}", async function (this: OlaiWorld, id: string, before: string) {
+  const row = rowIn(this.frontLane(), this, id);
+  await this.waitUntil(async () => {
+    if ((await row.count()) === 0) return false;
+    return await row.evaluate((item, { node, before }) => {
+      const above = item.previousElementSibling;
+      return item.parentElement?.closest(node) === null && above?.getAttribute("data-node-id") === before;
+    }, { node: NODE, before: this.nodeId(before) });
+  }, `"${id}" to be a top-level row right after "${before}"`);
+});
+
+// ── arriving leaves the room a row has at rest ─────────────────────────────
+
+/** The row's ring on the side an arrival brings it in from: its line's start,
+ *  less the ring, is inside the box its branch is seen through — not on the
+ *  rail, not cut. Up and down too. */
+Then("the ring of {string} is whole on its left inside its branch", async function (this: OlaiWorld, id: string) {
+  const line = await lineOf(this, id);
+  const read = async () => await line.evaluate((node, ring) => {
+    const branch = node.closest("[data-branch]")!;
+    const at = branch.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const clip = { left: at.left + branch.clientLeft, top: at.top + branch.clientTop, bottom: at.top + branch.clientTop + branch.clientHeight };
+    return { left: box.left - ring - clip.left, top: box.top - ring - clip.top, bottom: clip.bottom - (box.bottom + ring) };
+  }, RING_PX);
+  await this.waitUntil(async () => {
+    const room = await read();
+    return room.left >= -0.5 && room.top >= -0.5 && room.bottom >= -0.5;
+  }, `the ring of "${id}" to be whole inside its branch`).catch(async () => {
+    assert.fail(`the branch of "${id}" cuts its ring (room past it: ${JSON.stringify(await read())})`);
+  });
+});
+
+Then("the branch of {string} is back at rest", async function (this: OlaiWorld, id: string) {
+  const branch = branchOf(this, id);
+  await this.waitUntil(async () => (await branch.evaluate((list) => list.scrollLeft)) === 0, `the branch of "${id}" to be at rest`)
+    .catch(async () => {
+      assert.fail(`the branch of "${id}" is scrolled ${await branch.evaluate((list) => list.scrollLeft)}px`);
+    });
+});
+
+// ── the branch's own box is not scaffolding ────────────────────────────────
+
+/** A press on the branch's OWN box, where its scrollbar is drawn — the room
+ *  under its last row — and a pull from there, as a hand dragging the bar
+ *  makes. Headless, the suite's browser draws no bar; what it can hold is that
+ *  the box the bar belongs to is not a press a sweep begins on. */
+When("I press the branch of {string} under its last row and pull", async function (this: OlaiWorld, id: string) {
+  const branch = branchOf(this, id);
+  await branch.evaluate((list) => { list.scrollIntoView({ block: "end" }); });
+  await this.waitForFrame();
+  const at = await branch.evaluate((list) => {
+    const box = list.getBoundingClientRect();
+    return { x: box.left + list.clientLeft + list.clientWidth / 2, y: box.top + list.clientTop + list.clientHeight - 1 };
+  });
+  const hit = await this.page.evaluate(({ x, y }) => {
+    const on = document.elementFromPoint(x, y);
+    return on === null ? "nothing" : on.hasAttribute("data-branch") ? "branch" : `${on.tagName} ${on.getAttribute("class") ?? ""}`;
+  }, at);
+  assert.strictEqual(hit, "branch", `the point pressed (${JSON.stringify(at)}) is not on the branch of "${id}" itself`);
+  await this.page.mouse.move(at.x, at.y);
+  await this.page.mouse.down();
+  await this.page.mouse.move(at.x + 80, at.y - 120, { steps: 10 });
+  await this.waitForFrame();
+});
+
+// ── a finger on a branch ───────────────────────────────────────────────────
+
+/** A point on the part of a row's line that shows: the middle of what shows
+ *  of it, on its first line of words. */
+const shownPartOf = async (world: OlaiWorld, id: string) => {
+  const line = await lineOf(world, id);
+  // Up and down only: the page brings the row to the middle of the screen,
+  // and the branch stays where the finger left it.
+  await line.evaluate((node) => { const box = node.getBoundingClientRect(); window.scrollBy(0, box.top - innerHeight / 2); });
+  await world.waitForFrame();
+  return await line.evaluate((node, title) => {
+    const box = node.getBoundingClientRect();
+    const words = node.querySelector(title)!.getBoundingClientRect();
+    const branch = node.closest("[data-branch]")!;
+    const seen = branch.getBoundingClientRect();
+    const left = Math.max(box.left, seen.left + branch.clientLeft, 0);
+    const right = Math.min(box.right, seen.left + branch.clientLeft + branch.clientWidth, innerWidth);
+    return { x: (left + right) / 2, y: words.top + 8 };
+  }, NODE_TITLE);
+};
+
+/** Where the page stood when a finger went down — read again after. */
+const pageAt = new WeakMap<OlaiWorld, { readonly x: number; readonly y: number }>();
+const scrollOfPage = (world: OlaiWorld) => world.page.evaluate(() => ({ x: scrollX, y: scrollY }));
+
+When("I drag a finger sideways across the rows of {string} by {int} pixels", async function (this: OlaiWorld, id: string, by: number) {
+  const branch = branchOf(this, id);
+  await branch.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  // On the first of its rows that is on screen, a little in from its start.
+  const at = await branch.evaluate((list, gutter) => {
+    const seen = list.getBoundingClientRect();
+    // Beside the first row on screen, near the right edge of what the branch
+    // shows, so the finger travels left across the branch.
+    const line = [...list.querySelectorAll(gutter)].map((one) => one.getBoundingClientRect())
+      .find((box) => box.top >= 60 && box.bottom <= innerHeight)!;
+    return { x: seen.right - 20, y: line.top + line.height / 2 };
+  }, NODE_GUTTER);
+  pageAt.set(this, await scrollOfPage(this));
+  await this.slide(at, { x: -by, y: 0 });
+});
+
+Then("the branch of {string} has scrolled sideways and the page has not", async function (this: OlaiWorld, id: string) {
+  const was = pageAt.get(this);
+  assert.ok(was !== undefined, "no finger was put on the page");
+  const shift = await branchOf(this, id).evaluate((list) => list.scrollLeft);
+  assert.ok(shift > 20, `the branch of "${id}" moved ${shift}px under the finger`);
+  assert.deepStrictEqual(await scrollOfPage(this), was, "the page moved under a sideways finger");
+});
+
+Then("the branch of {string} is at its far end", async function (this: OlaiWorld, id: string) {
+  const at = await branchOf(this, id).evaluate((list) => ({ left: list.scrollLeft, end: list.scrollWidth - list.clientWidth }));
+  assert.ok(at.left >= at.end - 1, `the branch of "${id}" is at ${at.left}px of ${at.end}px`);
+});
+
+When("I hold a finger on the part of the line of {string} that shows", async function (this: OlaiWorld, id: string) {
+  await this.holdDownAt(await shownPartOf(this, id));
+  await this.letGo();
+});
+
+// ── the row's own page, in a line too narrow for its offer ─────────────────
+
+/** The page's name and the line it heads (`NodePage.tsx`, `LINE_SCOPE`). */
+const pageName = (world: OlaiWorld): Locator => world.frontLane().locator(ZOOM_TITLE).first();
+const pageNameLine = async (world: OlaiWorld): Promise<number> => {
+  const name = pageName(world);
+  await name.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  return await name.evaluate((node) => node.closest('[class*="@container/line"]')!.getBoundingClientRect().width /
+    Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
+};
+
+Then("the line of the page's name is narrower than 28rem", async function (this: OlaiWorld) {
+  const rem = await pageNameLine(this);
+  assert.ok(rem < ROOMY_REM, `the page's name has a ${rem}rem line`);
+});
+
+Then("the line of the page's name is at least 28rem wide", async function (this: OlaiWorld) {
+  const rem = await pageNameLine(this);
+  assert.ok(rem >= ROOMY_REM, `the page's name has a ${rem}rem line`);
+});
+
+When("I hover the page's name", async function (this: OlaiWorld) {
+  await pageName(this).hover();
+  await this.waitForFrame();
+});
+
+const pageOffer = (world: OlaiWorld): Locator =>
+  world.frontLane().locator(`header ${selector(HARNESS_TESTID.agentStart)}`).first();
+
+Then("the agent offer on the page's name is not drawn", async function (this: OlaiWorld) {
+  const offer = pageOffer(this);
+  await offer.waitFor({ state: "attached", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => !(await offer.isVisible()), "the agent offer on the page's name to be put away");
+});
+
+Then("the agent offer on the page's name is seen", async function (this: OlaiWorld) {
+  await expectSeen(this, pageOffer(this), "the agent offer on the page's name");
+});
+
+// ── what the branch's top room lies over ───────────────────────────────────
+
+Then("the note of {string} is shown", async function (this: OlaiWorld, id: string) {
+  await rowIn(this.frontLane(), this, id).locator(DESC).first().waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+});
+
+/**
+ * A PRESS IN THE TOP ROOM OF A BRANCH reaches what is drawn there. The room is
+ * the branch's padding with a matching negative margin, so its box starts a
+ * ring's room above its first row; whatever its section draws above it — the
+ * heading's line, its note, a panel open under it — keeps its own presses:
+ * wherever one of them reaches into the room, a press there lands in it.
+ */
+Then("a press in the top room of the branch of {string} reaches what is drawn there", async function (this: OlaiWorld, id: string) {
+  const branch = branchOf(this, id);
+  await branch.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  // The section's top a little below the bar, where its heading is not yet
+  // pinned: the heading, whatever is open under it and the branch's first row
+  // are all on screen, each where the page lays it out.
+  await branch.evaluate((list) => { window.scrollBy(0, list.parentElement!.getBoundingClientRect().top - 160); });
+  await this.waitForFrame();
+  const missed = await branch.evaluate((list, gutter) => {
+    const room = list.getBoundingClientRect();
+    const first = list.querySelector(gutter)!.getBoundingClientRect();
+    if (first.top - room.top < 3) return [`the branch has ${first.top - room.top}px of room above its first row`];
+    const above = [...list.parentElement!.children].filter((one) => one !== list &&
+      (one.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    const out: Array<string> = [];
+    for (const one of above) {
+      const box = one.getBoundingClientRect();
+      if (box.height === 0 || box.width === 0) continue;
+      // Only what reaches into the room: below its top, above the first row.
+      const top = Math.max(box.top, room.top);
+      const bottom = Math.min(box.bottom, first.top);
+      if (bottom - top <= 0.5) continue;
+      const y = (top + bottom) / 2;
+      for (const x of [box.left + 8, (box.left + box.right) / 2, box.right - 8]) {
+        if (x < room.left || x > room.right) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit === null || !one.contains(hit)) out.push(`${one.getAttribute("data-testid") ?? one.tagName} at ${Math.round(x)},${y.toFixed(1)} -> ${hit?.tagName ?? "nothing"}`);
+      }
+    }
+    return out;
+  }, NODE_GUTTER);
+  assert.deepStrictEqual(missed, [], `a press in the room of the branch of "${id}" lands on the branch instead`);
 });

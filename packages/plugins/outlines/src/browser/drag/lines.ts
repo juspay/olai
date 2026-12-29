@@ -23,13 +23,14 @@
  * answer — the same `querySelectorAll`, the same `getBoundingClientRect`, the
  * same `+ scrollX/scrollY` — with the drag owning the attribute name and the
  * sweep importing it from there, which said that measuring a row belongs to
- * dragging one. It does not. It belongs to the ROW, and this is where.
+ * dragging one. It does not. It belongs to the ROW: the mark and the branch a
+ * row is seen through are `../reach.ts`'s, which an arrival reads too, and the
+ * measuring of them for a gesture is here.
  *
- * **THE LINE AND NOT THE ITEM**, which is the whole reason the attribute is
- * where it is: an `<li>` in this tree contains every row nested under it, so its
- * box is a subtree's box. Both gestures are about the lines a reader SEES — the
- * gaps between them for a drop, the ones a pull passes over for a sweep — so the
- * mark sits on the row's own line (`../Tree.tsx`).
+ * **THE LINE AND NOT THE ITEM**: an `<li>` in this tree contains every row
+ * nested under it, so its box is a subtree's box. Both gestures are about the
+ * lines a reader SEES — the gaps between them for a drop, the ones a pull
+ * passes over for a sweep — so the mark sits on the row's own line.
  *
  * **DOCUMENT COORDINATES**, for two reasons that arrive together: the answer
  * survives the page scrolling under a live gesture (which the gestures now do
@@ -44,9 +45,11 @@
  * part of it on screen, and one scrolled out of sight as a sliver at the edge.
  * The drop line and the sweep's band are drawn from these numbers on the
  * document body, where nothing clips them, so this is the one place that
- * keeps them inside the branch. The two facts a drop's DEPTH is read from are
- * kept beside the clip: where the row STARTS with its branch at rest, and how
- * far the branch is scrolled (`./plan.ts` reads depth in that frame).
+ * keeps them inside the branch. What a drop's DEPTH is read from is kept
+ * beside the clip: where the row STARTS with its branch at rest, the FRAME it
+ * is drawn in, and the frame a row under it would be drawn in — which for a
+ * section's heading is the branch it heads, and for every other row its own
+ * (`./plan.ts` aims and draws each level in the frame of that level).
  *
  * MEASURED WHEN A GESTURE BEGINS, AND AGAIN WHEN A BRANCH SCROLLS UNDER IT.
  * Nothing here is optimistic, so nothing on screen moves while a row is in the
@@ -57,16 +60,7 @@
  * the press measures again then (`@olai/web`'s `pointer.ts`, `onScroll`).
  */
 
-/** The attribute a row's LINE carries so a gesture can find it. */
-export const ROW_KEY = "data-row-key"
-
-/**
- * The attribute a section's BRANCH wears — the child list that scrolls
- * sideways (`../Tree.tsx`, which writes it as a literal for the reason it
- * writes {@link ROW_KEY} as one). What a line is clipped to.
- * `../claims.test.ts` holds the two files entitled to spell it.
- */
-export const BRANCH = "data-branch"
+import { branchHeadedBy, branchOf, ROW_KEY, seenThrough } from "../reach.ts"
 
 /** A span across the page, in document coordinates. */
 export interface Span {
@@ -111,6 +105,15 @@ const PANE = "data-pane"
 export const paneOf = (within: Element): Element =>
   within.closest(`[${PANE}]`) ?? document.body
 
+/** How the rows of one BRANCH are seen: how far it is scrolled sideways, and
+ *  the left edge of the box it is seen through, in document coordinates —
+ *  where a drop line drawn in it is cut. A row on the PAGE has no frame
+ *  (`null`): the page neither scrolls sideways nor cuts. */
+export interface Frame {
+  readonly shift: number
+  readonly edge: number
+}
+
 /** One drawn row's line, measured. What a gesture needs about a row BEFORE it
  *  needs anything about the node — the drop planner's extra facts ride on top
  *  of this rather than beside it (`./plan.ts`'s `Placed`). */
@@ -126,16 +129,15 @@ export interface Line {
   readonly left: number
   readonly right: number
   /** Where the line STARTS with its branch at rest — its own left edge, uncut
-   *  and unscrolled. What the depth of a gap is read against: every row of a
-   *  page agrees about it whichever branch it is in and however far that
-   *  branch is scrolled. */
+   *  and unscrolled. What the indent is read against: every row of a page
+   *  agrees about it whichever branch it is in and however far that branch is
+   *  scrolled. */
   readonly start: number
-  /** How far the line's branch is scrolled sideways (0 outside one): what to
-   *  add to a pointer over it to ask the question {@link start} answers. */
-  readonly shift: number
-  /** The left edge of the box the line is clipped to — where a drop line
-   *  drawn shallower than the row is cut. `-Infinity` outside a branch. */
-  readonly edge: number
+  /** The frame the line is drawn in: its branch's, or `null` on the page. */
+  readonly frame: Frame | null
+  /** The frame a row UNDER this one is drawn in: the branch a section's
+   *  heading heads, and otherwise the line's own frame. */
+  readonly inner: Frame | null
 }
 
 /**
@@ -149,34 +151,35 @@ export interface Line {
 export const measureLines = (root: ParentNode): ReadonlyArray<Line> => {
   const scrollX = window.scrollX
   const scrollY = window.scrollY
-  /** Each branch measured once, however many lines it holds: the box a person
-   *  sees it through (inside its borders, not under its scrollbar) and how far
-   *  it is scrolled. */
-  const branches = new Map<Element, Span & { readonly shift: number }>()
-  const seenThrough = (branch: Element) => {
+  /** Each branch measured once, however many lines it holds or heads. */
+  const branches = new Map<Element, { readonly span: Span; readonly frame: Frame }>()
+  const measured = (branch: Element) => {
     const known = branches.get(branch)
     if (known !== undefined) return known
-    const box = branch.getBoundingClientRect()
-    const left = box.left + branch.clientLeft + scrollX
-    const seen = { left, right: left + branch.clientWidth, shift: branch.scrollLeft }
-    branches.set(branch, seen)
-    return seen
+    const seen = seenThrough(branch)
+    const left = seen.left + scrollX
+    const one = { span: { left, right: seen.right + scrollX }, frame: { shift: seen.shift, edge: left } }
+    branches.set(branch, one)
+    return one
   }
   return [...root.querySelectorAll(`[${ROW_KEY}]`)].flatMap((line): ReadonlyArray<Line> => {
     const key = line.getAttribute(ROW_KEY)
     if (key === null) return []
     const box = line.getBoundingClientRect()
-    const holder = line.closest(`[${BRANCH}]`)
-    const branch = holder === null ? null : seenThrough(holder)
+    const holder = branchOf(line)
+    const own = holder === null ? null : measured(holder)
+    // Only a row on the page can head a branch: a branch is a section's.
+    const headed = holder === null ? branchHeadedBy(line) : null
     const drawn = { left: box.left + scrollX, right: box.right + scrollX }
+    const frame = own?.frame ?? null
     return [{
       key,
       top: box.top + scrollY,
       bottom: box.bottom + scrollY,
-      ...clipToBranch(drawn, branch),
-      start: drawn.left + (branch?.shift ?? 0),
-      shift: branch?.shift ?? 0,
-      edge: branch?.left ?? -Infinity,
+      ...clipToBranch(drawn, own?.span ?? null),
+      start: drawn.left + (frame?.shift ?? 0),
+      frame,
+      inner: headed === null ? frame : measured(headed).frame,
     }]
   })
 }

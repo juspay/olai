@@ -9,13 +9,13 @@
 import { describe, expect, test } from "bun:test"
 
 import type { Line } from "./lines.ts"
-import { onScrollbar, planSweep } from "./sweep.ts"
+import { planSweep } from "./sweep.ts"
 
 /** Four rows down the page, the second and third indented — the shape that
  *  makes "a band is not a box" checkable: a rectangle drawn down the left of
  *  this would miss them. */
 const line = (key: string, at: number, left: number): Line =>
-  ({ key, top: at * 20, bottom: at * 20 + 20, left, right: 500, start: left, shift: 0, edge: -Infinity })
+  ({ key, top: at * 20, bottom: at * 20 + 20, left, right: 500, start: left, frame: null, inner: null })
 const ROWS: ReadonlyArray<Line> = [
   line("/a", 0, 100),
   line("/a/b", 1, 132),
@@ -79,30 +79,5 @@ describe("planSweep", () => {
     expect(run?.keys).toEqual(["/a/b"])
     expect(run?.from).toBe("/a/b")
     expect(run?.to).toBe("/a/b")
-  })
-})
-
-describe("onScrollbar", () => {
-  // A branch at (100, 200), 300 wide and 415 tall: a 1px rail on its left and
-  // a 15px sideways scrollbar along its bottom, so its client box is x 101–400,
-  // y 200–600.
-  const branch = { left: 100, top: 200, clientLeft: 1, clientTop: 0, clientWidth: 299, clientHeight: 400 }
-
-  test("a press on the sideways scrollbar under the rows is the scrollbar's", () => {
-    expect(onScrollbar(branch, 250, 607)).toBe(true)
-    expect(onScrollbar(branch, 250, 600)).toBe(true)
-  })
-
-  test("a press among the rows, or on the rail strip beside them, is not", () => {
-    expect(onScrollbar(branch, 250, 599)).toBe(false)
-    expect(onScrollbar(branch, 104, 300)).toBe(false)
-  })
-
-  test("the rail itself, on the start side, stays scaffolding", () => {
-    expect(onScrollbar(branch, 100, 300)).toBe(false)
-  })
-
-  test("an up-and-down scrollbar beside the content is the scrollbar's too", () => {
-    expect(onScrollbar({ ...branch, clientHeight: 415, clientWidth: 284 }, 390, 300)).toBe(true)
   })
 })

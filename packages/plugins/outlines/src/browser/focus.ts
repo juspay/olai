@@ -1,7 +1,7 @@
 import { scrollManner } from "@olai/appearance/motion.ts"
 import { heldService } from "@olai/ui-primitives/held.ts"
 import { rowElements } from "./row-elements.ts"
-import { BRANCH, ROW_KEY } from "./drag/lines.ts"
+import { ROW_KEY, sidewaysTo } from "./reach.ts"
 /** Outlines owns the row registry and selection/scroll act. Navigation owns
  * whether a reference reveals here or needs a file landing elsewhere. */
 import { type Accessor, createSignal, createContext, useContext } from "solid-js"
@@ -74,37 +74,12 @@ export const clearNode = (): void => {
  *
  *  THE ROW'S LINE, not its item: an item holds every row nested under it, so
  *  centring the item of a row with a tall open branch centred the BRANCH and
- *  put the row itself above the window. And sideways, the line is what a
- *  branch scrolled past it has to bring back (`@olai/ui-primitives`'
- *  `BRANCH_SCROLL`): `inline` is the browser's `nearest`, which for a line no
- *  wider than the branch shows is its start. */
+ *  put the row itself above the window. And sideways, a branch scrolled past
+ *  the row brings its start back, with the room a row has at rest beside it
+ *  (`./reach.ts`). */
 export const bringOntoScreen = (row: Element): void => {
   const line = row.querySelector(`[${ROW_KEY}]`) ?? row
-  line.scrollIntoView({ block: "center", behavior: scrollManner() })
-}
-
-/**
- * THE CARET ARRIVING IN A ROW BRINGS THE ROW'S START INTO VIEW SIDEWAYS, in a
- * branch scrolled past it (`@olai/ui-primitives`' `BRANCH_SCROLL`).
- *
- * The browser's own focus scroll does not: it scrolls as little as it can, and
- * a row's line is as wide as the branch shows, so a line cut on the left was
- * "in view" enough and nothing moved — a click on what showed of a row, or ↓
- * onto one, left its bullet and the start of its words out of sight. So when
- * the start of the line holding `field` is outside the box its branch is seen
- * through, the branch is scrolled to put that start at the box's left edge.
- * At once, because it follows a caret, which arrives at once. A row the
- * branch already shows the start of is left exactly where it is, and a row in
- * no branch is the page's to scroll, which the focus already did.
- */
-export const bringStartIntoView = (field: Element): void => {
-  const line = field.closest(`[${ROW_KEY}]`) ?? field
-  const branch = line.closest(`[${BRANCH}]`)
-  if (branch === null) return
-  const seen = branch.getBoundingClientRect().left + branch.clientLeft
-  const start = line.getBoundingClientRect().left
-  if (start >= seen && start < seen + branch.clientWidth) return
-  branch.scrollLeft += start - seen
+  line.scrollIntoView({ block: "center", inline: sidewaysTo(line), behavior: scrollManner() })
 }
 
 /** Select only a visible row in the requested pane. Navigation chooses the

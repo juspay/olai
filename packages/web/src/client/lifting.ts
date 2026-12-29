@@ -20,7 +20,10 @@ export const createLifting = <S>(lift: (source: S) => Pick<Gesture, "onPage" | "
       threshold: held ? 0 : TRAVEL_PX,
       onStart: held ? undefined : begin,
       onPage: (x, y) => flight?.onPage?.(x, y),
-      onScroll: () => flight?.onScroll?.(),
+      // The carrier's own, read when the gesture starts — after `begin` has
+      // asked it — so a carrier that measures nothing is listened for by
+      // nothing (`Gesture.onScroll`).
+      get onScroll() { return flight?.onScroll },
       onEnd: up => {
         window.removeEventListener("touchmove", stopScroll)
         flight?.onEnd(up)

@@ -125,6 +125,9 @@ interface Lifted {
   readonly rows: ReadonlyArray<Row>
   readonly from: string
   readonly pages: ReadonlyArray<Aimed>
+  /** The boxes the pages were measured in: what a scroll has to touch for
+   *  the measuring to be out of date. */
+  readonly drawn: ReadonlyArray<Element>
 }
 
 export interface Dragging {
@@ -266,9 +269,11 @@ export const createDragging = (
     const from = rows[0]?.at.file
     if (from === undefined) return null
     const held = new Set(rows.map((one) => one.at.node.id))
+    const boxes: Array<Element> = []
     const pages = fields.all().flatMap((field): ReadonlyArray<Aimed> => {
       const drawn = field.element()
       if (drawn === undefined) return []
+      boxes.push(drawn)
       // THE PANE'S box, and it is the one thing here that is a pane's rather
       // than a page's: which COLUMN the pointer is in is a question about the
       // column, and the answer has to cover the whole of it — the chrome above
@@ -278,7 +283,7 @@ export const createDragging = (
       if (box === null) return []
       return [{ file: field.file, box, placed: placeable(field, drawn, from, held) }]
     })
-    return { rows, from, pages }
+    return { rows, from, pages, drawn: boxes }
   }
 
   const gesture = createLifting((row: Row) => {
@@ -308,10 +313,15 @@ export const createDragging = (
     }
     return {
       onPage: aimFrom,
-      // MEASURED AGAIN, AND AIMED AGAIN FROM WHERE THE POINTER IS: the same
-      // rows, the same file, every page on screen re-read. The listener that
-      // calls this is the gesture's own (`@olai/web`'s `pointer.ts`).
-      onScroll: () => {
+      // MEASURED AGAIN, AND AIMED AGAIN FROM WHERE THE POINTER IS — when the
+      // box that scrolled holds rows that were measured: a branch inside a
+      // page, or a box a page is drawn in. Anything else on the page scrolling
+      // (a conversation streaming beside the outline, every frame) moved none
+      // of them, and re-reading the whole outline for it is the per-frame
+      // layout `./lines.ts` rules out. The listener that calls this is the
+      // gesture's own (`@olai/web`'s `pointer.ts`).
+      onScroll: (box: Element) => {
+        if (!lifted.drawn.some((page) => page.contains(box) || box.contains(page))) return
         lifted = measure(carried) ?? lifted
         if (at !== null) aimFrom(at.x, at.y)
       },

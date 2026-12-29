@@ -70,6 +70,16 @@
    * with its label under it. */
   --height-thumbs: 3.25rem;
 
+  /* THE ROOM A RING NEEDS beside the box it is drawn round: a focus ring is
+   * 2px at a 2px offset, and the ring of a row a reference points at is drawn
+   * the same way. A box that CLIPS — an outline branch that scrolls sideways
+   * (`@olai/ui-primitives`' `BRANCH_SCROLL`) — clips at its padding box, so
+   * whatever stands at its edge keeps this much room inside it, taken as
+   * padding with a matching negative margin so nothing moves
+   * (`pr-ring-room -mr-ring-room`, and the same on the other sides). One
+   * spelling of the number, read by every box that keeps the room. */
+  --spacing-ring-room: 0.25rem;
+
   /* THE INTERFACE SCALE. Five type sizes, three corners and two shadows for
    * everything that is chrome rather than document content, named for the
    * job they do so a call site says what a thing IS and never how big it

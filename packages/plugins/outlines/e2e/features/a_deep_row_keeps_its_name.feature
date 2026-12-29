@@ -9,7 +9,9 @@ Feature: A deep row keeps its name
   line itself is at least 28rem wide; anything else is TIGHT, which is the
   phone's arrangement — the title has the whole line, a date drops under a long
   title, and "Start an agent" is drawn on the row you are in rather than held
-  invisibly on every row (the ••• menu still has it).
+  invisibly on every row (a row's ••• menu still has it). A row's own page has
+  no •••: there the offer beside its name is drawn only on a roomy line, and in
+  a tight one the row's ••• on its outline is where an agent is started.
 
   The outline is invented: a narrowboat refit, one branch twenty levels deep,
   and a second section of two shallow rows. `@scratch:` because each scenario
@@ -51,6 +53,24 @@ Feature: A deep row keeps its name
     Then the agent offer on "mooring" in pane 1 is not drawn
     When I click the title of "mooring" in pane 1
     Then the agent offer on "mooring" in pane 1 is seen
+    And there should be no page errors
+
+  Scenario: On a row's own page the offer beside its name waits for a roomy line
+    When the window is 800 by 900
+    And I open the node "mooring"
+    Then the line of the page's name is narrower than 28rem
+    When I hover the page's name
+    Then the agent offer on the page's name is not drawn
+    # ...and the door for a tight line is the row's ••• on its outline.
+    When I open the outline "house.olai"
+    And I open the node menu of "mooring"
+    Then the node menu offers "Start an agent"
+    When I press "Escape"
+    And the window is 1440 by 900
+    And I open the node "mooring"
+    Then the line of the page's name is at least 28rem wide
+    When I hover the page's name
+    Then the agent offer on the page's name is seen
     And there should be no page errors
 
   # ── the floor, and the branch that scrolls ────────────────────────────
@@ -176,6 +196,44 @@ Feature: A deep row keeps its name
     And the page is no wider than the screen
     And there should be no page errors
 
+  # The top level never scrolls: a row dropped there beside a branch scrolled
+  # sideways is asked for where a top-level row starts, and its line is drawn
+  # there, uncut by the branch.
+  Scenario: A row dropped at the top level after a scrolled section lands there, its line where a top-level row starts
+    When the window is 1024 by 1400
+    And I scroll the branch of "refit" sideways to its end
+    And I pick up the bullet of "licence" and hold it under the title of "batch" where "refit" starts
+    Then the drop line would put it at the top level
+    And the drop line would put it after "refit"
+    And the drop line starts where the line of "refit" starts
+    When I let go
+    Then the node "licence" is a top-level row right after "refit"
+    And there should be no page errors
+
+  Scenario: Beside a branch at rest, the top level's line starts where a top-level row starts
+    When the window is 1024 by 1400
+    And I pick up the bullet of "licence" and hold it under the title of "batch" where "refit" starts
+    Then the drop line would put it at the top level
+    And the drop line starts where the line of "refit" starts
+    When I press "Escape"
+    Then no drop line is shown
+    And the node "licence" is a child of "mooring"
+    And there should be no page errors
+
+  # A section's first child is drawn in its branch, so the line promising one
+  # is drawn with the branch's rows, wherever the branch has put them.
+  Scenario: A row dropped as a scrolled section's first child has its line with the rows
+    When the window is 1024 by 1400
+    And I scroll the branch of "refit" sideways a little
+    And I pick up the bullet of "licence" and hold it one step in under the title of "refit"
+    Then the drop line would put it under "refit"
+    And the drop line would put it first
+    And the drop line starts where the rows of the branch of "refit" are drawn
+    And the drop line lies inside the branch of "refit"
+    When I let go
+    Then the node "licence" is a child of "refit"
+    And there should be no page errors
+
   Scenario: Scrolling a branch under a held row moves the drop line with the rows
     When the window is 1024 by 1400
     And I scroll the branch of "refit" sideways to its end
@@ -212,6 +270,42 @@ Feature: A deep row keeps its name
     And the row "blue-lid" is picked
     And there should be no page errors
 
+  # The list that scrolls is not a press a sweep begins on: its scrollbar is
+  # drawn inside it, and an overlay bar takes no room a press could be told
+  # apart by. The strip beside its first-level rows still is one. (The suite's
+  # browser draws no bars; a press on the list's own box is the same press.)
+  Scenario: A press on a branch's own box keeps the pick, and the strip beside its rows still sweeps
+    When the window is 360 by 1600
+    And I open the node "tin"
+    Then the node "batch" is shown
+    When I sweep from beside "label" down to "brass"
+    Then the band is crossing 2 rows
+    When I let go
+    Then the row "label" is picked
+    # Taller, so the bar a pick raises at the foot of the window is clear of
+    # the branch's own foot.
+    When the window is 360 by 2200
+    And I press the branch of "sort" under its last row and pull
+    Then no band is drawn
+    And the row "label" is picked
+    When I let go
+    Then the row "label" is picked
+    And there should be no page errors
+
+  # The branch's top room lies over the foot of whatever its section draws
+  # above it; a press there is still that thing's.
+  Scenario: A press in a branch's top room reaches what its section draws above it
+    When the window is 1024 by 900
+    Then a press in the top room of the branch of "refit" reaches what is drawn there
+    When I write the boat refit with a note on each section into "house.olai"
+    Then the note of "mooring" is shown
+    And a press in the top room of the branch of "refit" reaches what is drawn there
+    And a press in the top room of the branch of "mooring" reaches what is drawn there
+    When I open the node menu of "mooring"
+    And I choose "Set date…" from the node menu
+    Then a press in the top room of the branch of "mooring" reaches what is drawn there
+    And there should be no page errors
+
   Scenario: Clicking the part of a cut row that shows brings its start into view
     When the window is 1024 by 1400
     And I scroll the branch of "refit" sideways to its end
@@ -219,6 +313,9 @@ Feature: A deep row keeps its name
     When I click the part of the line of "hull" that shows
     Then the title of "hull" is being typed
     And the start of "hull" is in view
+    # A first-level row arrives where it stands at rest.
+    And the branch of "refit" is back at rest
+    And the ring of "hull" is whole on its left inside its branch
     And there should be no page errors
 
   Scenario: ↓ onto a cut row brings its start into view
@@ -228,6 +325,8 @@ Feature: A deep row keeps its name
     And I press "ArrowDown"
     Then the title of "hull" is being typed
     And the start of "hull" is in view
+    And the branch of "refit" is back at rest
+    And the ring of "hull" is whole on its left inside its branch
     And there should be no page errors
 
   # On a phone a row thirteen levels down starts past the right edge of its
@@ -240,12 +339,14 @@ Feature: A deep row keeps its name
     When I open the address "/house.olai#label"
     Then the node "label" is focused
     And the start of "label" is in view
+    And the ring of "label" is whole on its left inside its branch
     When I open the outline "house.olai"
     Then the start of "label" is out of view
     When I press the palette shortcut
     And I type "Label each bag" into the palette
     And I pick the palette item "Label each bag"
     Then the start of "label" is in view
+    And the ring of "label" is whole on its left inside its branch
     And there should be no page errors
 
   Scenario: A search that lands on a shallow row brings a branch scrolled sideways back
@@ -257,6 +358,25 @@ Feature: A deep row keeps its name
     And I pick the palette item "Hull and engine"
     Then the node "hull" is focused
     And the start of "hull" is in view
+    And the branch of "refit" is back at rest
+    And the ring of "hull" is whole on its left inside its branch
+    And there should be no page errors
+
+  # A FINGER, which is how a phone scrolls a branch: dragged sideways over the
+  # rows it scrolls the branch and not the page, and past the branch's end the
+  # page stays put. A finger held on a row in the branch is still the long
+  # press that opens its menu.
+  @phone
+  Scenario: A finger drags a branch sideways, and a finger held on a row in it opens its menu
+    When I drag a finger sideways across the rows of "refit" by 150 pixels
+    Then the branch of "refit" has scrolled sideways and the page has not
+    When I drag a finger sideways across the rows of "refit" by 900 pixels
+    Then the branch of "refit" is at its far end
+    And the branch of "refit" has scrolled sideways and the page has not
+    And the page is no wider than the screen
+    When I hold a finger on the part of the line of "ask-shop" that shows
+    Then the node menu is open
+    And no row is being edited
     And there should be no page errors
 
   Scenario: The ••• menu and the completions of a deep row hang from it while its branch scrolls

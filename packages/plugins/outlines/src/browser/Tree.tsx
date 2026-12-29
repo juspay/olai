@@ -576,6 +576,10 @@ function BranchAt(props: {
         // opens in place under the row get it too; past it the row runs off
         // the right edge and its section's branch scrolls (`BRANCH_SCROLL`).
         ROW_FLOOR,
+        // A FIRST-LEVEL row's item reaches back over the strip beside it: the
+        // list it hangs in scrolls and is not scaffolding (`BRANCH_SCROLL`),
+        // so this item is what a press beside the row lands on (`ROOT_RAIL`).
+        props.depth === 1 ? ROOT_RAIL : "",
         // A section's branch carries its heading's measured height, which every
         // jump target inside it reads as its scroll margin (`../all.css`).
         { "olai-section": section() },
@@ -1028,11 +1032,13 @@ function BranchAt(props: {
         {/* A SECTION'S BRANCH scrolls sideways, and only a section's: its
             heading is the sibling above it, pinned in this item and never in
             the scroller, so it never slides (`BRANCH_SCROLL`). `data-branch`
-            is the box a gesture clips the lines it measures to
-            (`./drag/lines.ts`). */}
+            is the box a gesture clips the lines it measures to and an arrival
+            scrolls (`./reach.ts`). It is NOT scaffolding, which every other
+            list is: its scrollbar is drawn inside it, and a press on the bar
+            is the bar's (`./drag/sweeping.ts`). */}
         <ul
           class={section() ? `${CHILD_INDENT} ${BRANCH_SCROLL}` : CHILD_INDENT}
-          data-sweep=""
+          data-sweep={section() ? undefined : ""}
           data-branch={section() ? "" : undefined}
         >
           <Ghosts parked={parked("under")} live={live("under")} from={props.row.at.file} />
