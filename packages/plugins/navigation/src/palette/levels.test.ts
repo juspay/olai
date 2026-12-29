@@ -213,32 +213,32 @@ test("rows listed: the hint if the level has one, else nothing, and never what a
 
 test("nothing listed and something typed: the level's own words, over its hint and over No matches", () => {
   expect(underRows(hinted(FOUND, { hint: "Type to find", unmatched: "Nothing starts so" }), 0, true))
-    .toEqual({ kind: "unmatched", text: "Nothing starts so" })
+    .toEqual({ kind: "empty", text: "Nothing starts so" })
   expect(underRows(hinted(FIXED, { hint: "Two kinds", unmatched: "No such fruit" }), 0, true))
-    .toEqual({ kind: "unmatched", text: "No such fruit" })
+    .toEqual({ kind: "empty", text: "No such fruit" })
 })
 
-test("nothing typed: a level's own words for an empty search are not said", () => {
+test("nothing typed: the hint stands, and a level's own words for an empty search are not said", () => {
+  expect(underRows(hinted(FIXED, { hint: "Two kinds" }), 0, false)).toEqual({ kind: "hint", text: "Two kinds" })
   expect(underRows(hinted(FOUND, { hint: "Type to find", unmatched: "Nothing starts so" }), 0, false))
     .toEqual({ kind: "hint", text: "Type to find" })
   expect(underRows(hinted(FOUND, { unmatched: "Nothing starts so" }), 0, false))
-    .toEqual({ kind: "unmatched", text: NO_MATCHES })
+    .toEqual({ kind: "empty", text: NO_MATCHES })
 })
 
 test("a fixed list the palette filtered to nothing says No matches in its hint's place", () => {
-  expect(underRows(hinted(FIXED, { hint: "Two kinds" }), 0, true)).toEqual({ kind: "unmatched", text: NO_MATCHES })
-  expect(underRows(FIXED, 0, true)).toEqual({ kind: "unmatched", text: NO_MATCHES })
+  expect(underRows(hinted(FIXED, { hint: "Two kinds" }), 0, true)).toEqual({ kind: "empty", text: NO_MATCHES })
+  expect(underRows(FIXED, 0, true)).toEqual({ kind: "empty", text: NO_MATCHES })
 })
 
 test("a list a function answers, with a hint and no words of its own, keeps its hint when typing finds nothing", () => {
   expect(underRows(hinted(FOUND, { hint: "Type to find" }), 0, true)).toEqual({ kind: "hint", text: "Type to find" })
-  expect(underRows(hinted(FIXED, { hint: "Two kinds" }), 0, false)).toEqual({ kind: "hint", text: "Two kinds" })
 })
 
 test("nothing listed and no hint: No matches, typed or not", () => {
-  expect(underRows(FOUND, 0, true)).toEqual({ kind: "unmatched", text: NO_MATCHES })
-  expect(underRows(FOUND, 0, false)).toEqual({ kind: "unmatched", text: NO_MATCHES })
-  expect(underRows(FIXED, 0, false)).toEqual({ kind: "unmatched", text: NO_MATCHES })
+  expect(underRows(FOUND, 0, true)).toEqual({ kind: "empty", text: NO_MATCHES })
+  expect(underRows(FOUND, 0, false)).toEqual({ kind: "empty", text: NO_MATCHES })
+  expect(underRows(FIXED, 0, false)).toEqual({ kind: "empty", text: NO_MATCHES })
 })
 
 test("the hint and the level's own words are read when asked, so a getter answers what is true now", () => {
@@ -249,9 +249,9 @@ test("the hint and the level's own words are read when asked, so a getter answer
     get hint() { return awake ? "Awake chats only." : "None is awake." },
     get unmatched() { return awake ? "No awake chat matches" : "None is awake." },
   }
-  expect(underRows(group, 0, true)).toEqual({ kind: "unmatched", text: "No awake chat matches" })
+  expect(underRows(group, 0, true)).toEqual({ kind: "empty", text: "No awake chat matches" })
   awake = false
-  expect(underRows(group, 0, true)).toEqual({ kind: "unmatched", text: "None is awake." })
+  expect(underRows(group, 0, true)).toEqual({ kind: "empty", text: "None is awake." })
   expect(underRows(group, 0, false)).toEqual({ kind: "hint", text: "None is awake." })
 })
 
@@ -265,5 +265,5 @@ test("a step that answers no words of its own while its list waits keeps its hin
   }
   expect(underRows(group, 0, true)).toEqual({ kind: "hint", text: "Rows arrive shortly" })
   answered = true
-  expect(underRows(group, 0, true)).toEqual({ kind: "unmatched", text: "Nothing arrived" })
+  expect(underRows(group, 0, true)).toEqual({ kind: "empty", text: "Nothing arrived" })
 })

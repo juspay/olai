@@ -138,7 +138,7 @@ export function LevelView(props: {
                 </li>
               )}
             </For>
-            <Show when={under()?.kind === "unmatched" ? under()?.text : undefined}>
+            <Show when={under()?.kind === "empty" ? under()?.text : undefined}>
               {(text) => <li class="px-3 py-2 text-label text-muted" data-testid={TESTID.paletteUnmatched}>{text()}</li>}
             </Show>
             <LevelHint text={under()?.kind === "hint" ? under()?.text : undefined} />

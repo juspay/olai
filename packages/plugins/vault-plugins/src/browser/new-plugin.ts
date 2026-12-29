@@ -30,9 +30,9 @@
  * follow the box as somebody edits the name, and a level's `hint` is never
  * handed the typed text. The one per-keystroke surface a value level has is
  * its `options`, so that is where the line goes: ONE option, always chosen,
- * carrying the sentence. It is a label wearing a radio's
- * clothes, and it is the honest trade — a stale folder path under a name
- * somebody is editing is worse than a chip that has no second choice.
+ * carrying the sentence. It is a label wearing a radio's clothes, and it is
+ * the honest trade — a stale folder path under a name somebody is editing is
+ * worse than a chip that has no second choice.
  *
  * ## Reachable with nothing in the vault
  *

@@ -118,14 +118,15 @@ export interface PaletteGroup extends LevelBase {
   readonly unmatched?: string
 }
 
-/** What stands under a group's rows: its hint, the line its empty list says,
- *  or nothing. */
+/** What stands under a group's rows: its hint, the line its empty list says
+ *  (the level's `unmatched`, or {@link NO_MATCHES}), or nothing. */
 export type UnderRows =
   | { readonly kind: "hint"; readonly text: string }
-  | { readonly kind: "unmatched"; readonly text: string }
+  | { readonly kind: "empty"; readonly text: string }
   | undefined
 
-/** What an empty list says when the level names nothing else. */
+/** What an empty list says when nothing names other words: a level's list,
+ *  and the palette's own top list. */
 export const NO_MATCHES = "No matches"
 
 /**
@@ -150,11 +151,11 @@ export const underRows = (group: PaletteGroup, listed: number, typed: boolean): 
   }
   if (typed) {
     const unmatched = group.unmatched
-    if (unmatched !== undefined) return { kind: "unmatched", text: unmatched }
-    if (typeof group.children !== "function") return { kind: "unmatched", text: NO_MATCHES }
+    if (unmatched !== undefined) return { kind: "empty", text: unmatched }
+    if (typeof group.children !== "function") return { kind: "empty", text: NO_MATCHES }
   }
   const hint = group.hint
-  return hint === undefined ? { kind: "unmatched", text: NO_MATCHES } : { kind: "hint", text: hint }
+  return hint === undefined ? { kind: "empty", text: NO_MATCHES } : { kind: "hint", text: hint }
 }
 
 /** A level that takes a line of text and at most one option. `H` is what it
