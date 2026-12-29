@@ -128,6 +128,7 @@ paletteStandingAt,
 import { Question } from "./Question.tsx"
 import { createLevelOwner, resetLevelMemory } from "./level-owner.ts"
 import { LevelView } from "./LevelView.tsx"
+import { NO_MATCHES } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
 import { Shortcuts } from "./Shortcuts.tsx"
 
@@ -1276,7 +1277,7 @@ export function Palette(props: {
                     keyed={(item) => item.id}
                     fallback={
                       <li class="px-3 py-2 text-label text-muted">
-                        No matches
+                        {NO_MATCHES}
                       </li>
                     }
                   >

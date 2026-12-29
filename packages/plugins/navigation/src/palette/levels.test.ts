@@ -254,3 +254,16 @@ test("the hint and the level's own words are read when asked, so a getter answer
   expect(underRows(group, 0, true)).toEqual({ kind: "unmatched", text: "None is awake." })
   expect(underRows(group, 0, false)).toEqual({ kind: "hint", text: "None is awake." })
 })
+
+test("a step that answers no words of its own while its list waits keeps its hint, as if it named none", () => {
+  let answered = false
+  const group: PaletteGroup = {
+    kind: "group",
+    children: () => () => [],
+    hint: "Rows arrive shortly",
+    get unmatched() { return answered ? "Nothing arrived" : undefined },
+  }
+  expect(underRows(group, 0, true)).toEqual({ kind: "hint", text: "Rows arrive shortly" })
+  answered = true
+  expect(underRows(group, 0, true)).toEqual({ kind: "unmatched", text: "Nothing arrived" })
+})

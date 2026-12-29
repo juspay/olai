@@ -108,7 +108,13 @@ export interface PaletteGroup extends LevelBase {
    *
    *  READ WHERE IT IS DRAWN, like the hint: a getter that reads signals is
    *  followed. It is not handed the typed text; the level's rows are the
-   *  only thing that reads it. */
+   *  only thing that reads it.
+   *
+   *  LEAVE IT OUT, OR ANSWER `undefined`, WHILE THE LIST WAITS. A list still
+   *  waiting for its answer is empty too, and the palette cannot tell waiting
+   *  from nothing found: a step that names these words on such a list shows
+   *  them flashing while it waits. A step whose rows arrive late answers
+   *  nothing until its answer is in, and the palette treats that as absent. */
   readonly unmatched?: string
 }
 
