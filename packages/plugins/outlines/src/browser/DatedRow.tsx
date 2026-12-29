@@ -99,7 +99,7 @@ import { density, showsPreview, startsOpen } from "./settings/density.ts"
 
 import { useToday } from "./clock.ts"
 import { TookChip } from "./live/duration/index.ts"
-import { GUTTER_GAP, HANGING_MENU, HELD, PAST_BULLET, ROW_MARK } from "@olai/ui-primitives/touch.ts"
+import { GUTTER_GAP, HANGING_MENU, HELD, LINE_SCOPE, PAST_BULLET, ROW_MARK } from "@olai/ui-primitives/touch.ts"
 import { createRowForm } from "./date/memory.tsx"
 import { createDatePicking } from "./date/picking.tsx"
 import { createEdgeEditing } from "./edges/editing.tsx"
@@ -190,8 +190,11 @@ export function DatedRow(props: {
         ref={menu.line}
         // `relative` for the phone's menu root, a zero-width absolute box at
         // this line's left edge; `HELD` and the two handlers are the phone's
-        // door — a finger held on the row (./menu/door.ts).
-        class={`group/row relative flex items-baseline ${HELD} ${GUTTER_GAP} ${WAITING_DIM(props.dated.blocked)}`}
+        // door — a finger held on the row (./menu/door.ts). `LINE_SCOPE`
+        // makes it the row line to what it draws — the group its reveals ask
+        // about a hand on, and the container its line and its plugin's offer
+        // ask about room on — exactly as a tree row's line is.
+        class={`${LINE_SCOPE} relative flex items-baseline ${HELD} ${GUTTER_GAP} ${WAITING_DIM(props.dated.blocked)}`}
         data-testid={TESTID.nodeGutter}
         onPointerDown={menu.hold.onPointerDown}
         onContextMenu={menu.hold.onContextMenu}

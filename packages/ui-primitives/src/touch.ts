@@ -122,6 +122,53 @@ export const GUTTER_GAP = "gap-1"
 export const ROW_LINE = `relative flex items-baseline py-[3px] ${GUTTER_GAP}`
 
 /**
+ * WHAT MAKES AN ELEMENT "THE ROW LINE" for everything drawn inside it, and it
+ * is two marks spelled as one: the GROUP a reveal asks about a hand or a caret
+ * on (`group/row`), and the CONTAINER a layout asks about room on
+ * (`@container/line`, an inline-size query container named `line`).
+ *
+ * ONE CONSTANT because the two questions are asked of the same box and can only
+ * be worn apart by accident: a line that is a group but no container draws its
+ * offer on no width at all ({@link OFFER_REVEAL}'s roomy arm never matches), and
+ * a container that is no group reveals nothing on hover. Every place that draws
+ * a `NodeLine` or anything wearing `OFFER_REVEAL` stands inside one — a tree row
+ * (`Tree.tsx`), the blank about to be one (`edit/NewRow.tsx`), a day's row
+ * (`DatedRow.tsx`) and a row page's head (`NodePage.tsx`) — and
+ * `touch.test.ts` holds the reveal recipes to the names spelled here.
+ *
+ * THE QUESTION IT ANSWERS is whether THIS LINE is wide, which is the question
+ * `md:` was standing in for (human ruling, `deep-outline-rows`). A row fifteen
+ * levels down on a wide window has a narrower line than a top-level row on a
+ * phone, and asked the window, it kept the wide layout: every piece on the line
+ * refused to shrink but the title, and the title alone paid for each level of
+ * indent, down to a few letters. A CSS container query is the measurement — no
+ * script measures a line, no observer is kept per row — and it is an
+ * inline-size one, which is safe on this box for the reason it is safe on a
+ * block: a line's width comes from the list it sits in, never from its content.
+ *
+ * A line is ROOMY when the window is at least `md` AND the line is at least
+ * `@md` (28rem, in the person's own text size, so the threshold grows with the
+ * furniture it is weighed against: 504px at the default 18px). At that width a
+ * row carrying every fact still leaves its title the floor. Anything else is
+ * TIGHT, which is exactly the phone's arrangement of the line. A window below
+ * `md` is tight at every width, as it always was.
+ */
+export const LINE_SCOPE = "group/row @container/line"
+
+/**
+ * WHETHER A ROW'S LINE WRAPS — the one layout decision on the line that is
+ * about its ROOM rather than about fingers, and so the one asked of
+ * {@link LINE_SCOPE}'s container as well as the window.
+ *
+ * A TIGHT line wraps: the facts drop under the title, which keeps the whole
+ * line for its words. A ROOMY one does not: an offer waiting for a hover
+ * ({@link OFFER_REVEAL}) still takes its width while invisible, and wrapping it
+ * would leave an empty line under some rows. Worn by the cell `NodeLine.tsx`
+ * lays the title and its facts out in.
+ */
+export const LINE_WRAP = "flex-wrap md:@md/line:flex-nowrap"
+
+/**
  * The box a line's GLYPH is drawn in: the span a tree row wraps its bullet in
  * so the bullet can be picked up (`../client/drag/Handle.tsx`), and the same
  * box around a blank's dot — the two lines are one layout (`@olai/outlines` and
@@ -187,10 +234,13 @@ export const HELD = "[-webkit-touch-callout:none]"
  *
  * A fade-in-on-hover control has three states and only two of them were here:
  * hovered, focused, and the device that can do neither. `md:` was standing in
- * for the third, and it cannot: it answers a question about ROOM (is this the
- * two-column layout; is there space on the line for a `•••`), and a wide
- * touch screen answers that question YES while having no pointer to reveal
- * anything with. Every control below `md:opacity-0` was therefore drawn
+ * for the third, and it cannot: it answers a question about the WINDOW (is
+ * this the two-column layout, with a pointer's compact gutter and room for a
+ * `•••`), and a wide touch screen answers that question YES while having no
+ * pointer to reveal anything with. (Whether a LINE has room was once asked of
+ * `md:` as well; it is now asked of the line itself as well as the window,
+ * {@link LINE_SCOPE}, and the `md:` left in the gutter's recipes is about
+ * fingers only.) Every control below `md:opacity-0` was therefore drawn
  * transparent on a tablet and revealed by nothing a finger could do — a
  * control that exists, takes its width, and cannot be found (WCAG 1.4.13's
  * other half: content revealed on hover must be reachable without one).
@@ -247,24 +297,34 @@ export const HOVER_REVEAL =
  * Reveal for an OFFER a plugin hangs on a row — a verb a person may want
  * here, as against a fact about the row (which is always drawn).
  *
- * Above 48rem it is {@link HOVER_REVEAL}'s: in the row's box, invisible until
- * a hand is on the row or the keyboard is on a control in it.
+ * On a ROOMY line ({@link LINE_SCOPE}) it is {@link HOVER_REVEAL}'s: in the
+ * row's box, invisible until a hand is on the row or the keyboard is on a
+ * control in it.
  *
- * Below 48rem it is NOT drawn at all until the row is the ACTIVE one — the row
- * a finger tapped, which the row line says with `data-active`. A phone has no
- * hover to wait for, and an offer drawn permanently on every line took a line
- * of its own per row: five rows filled the screen.
+ * On a TIGHT line — every line of a window below 48rem, and a narrow line on
+ * any window — it is NOT drawn at all until the row is the ACTIVE one: the row
+ * a finger tapped or the caret is in, which the row line says with
+ * `data-active`. A phone has no hover to wait for, and an offer drawn
+ * permanently on every line took a line of its own per row: five rows filled
+ * the screen.
  *
  * It carries the DISPLAY (`hidden`, then `inline-flex` where it shows), so the
  * element wearing it must not spell a display of its own — two display
  * utilities on one box are settled by emission order, not by the page.
  *
- * The two branches answer two questions and the `md:` one is kept for the
- * question it really answers: whether a LINE has room for a pill beside the
- * title. Below 48rem it does not, which is why the offer waits there for the
- * tapped row. Above it there is room, so a touch screen gets the offer the
+ * The two branches answer one question: whether the LINE has room for a pill
+ * beside the title. It used to be asked of the window alone (`md:`), which
+ * answers it for a top-level row and gets it wrong for a deep one or a narrow
+ * side-by-side column — an invisible offer held its width on every such line
+ * and the title paid for it (human ruling, `deep-outline-rows`). So the roomy
+ * arm now needs both: a window at least `md` AND a line at least `@md/line`
+ * ({@link LINE_SCOPE}), stacked on every class of it, because a class name has
+ * to appear whole in source for Tailwind to find it. A TIGHT line is the
+ * phone's: the offer waits for the tapped row, and the `•••` menu carries it
+ * meanwhile. A roomy one keeps it in place, so a touch screen gets the offer the
  * way the guide asks for it — drawn, and not waiting on a hover it cannot
- * perform ({@link SHOWN_WITHOUT_HOVER}).
+ * perform ({@link SHOWN_WITHOUT_HOVER}, still the last word, which the built
+ * stylesheet was read to confirm).
  */
 export const OFFER_REVEAL =
   // `self-center`: a pill in a baseline-aligned line would otherwise STEER
@@ -273,9 +333,9 @@ export const OFFER_REVEAL =
   // an offer on it sat lower than the blank it was typed as
   // (`a_new_line_keeps_its_box.feature`). Centred on the line, it moves
   // nothing beside it.
-  "hidden items-center self-center group-data-[active]/row:inline-flex md:inline-flex " +
-  "md:opacity-0 md:group-hover/row:opacity-100 " +
-  "md:group-has-[:focus:not(input):not(textarea)]/row:opacity-100 " +
+  "hidden items-center self-center group-data-[active]/row:inline-flex md:@md/line:inline-flex " +
+  "md:@md/line:opacity-0 md:@md/line:group-hover/row:opacity-100 " +
+  "md:@md/line:group-has-[:focus:not(input):not(textarea)]/row:opacity-100 " +
   SHOWN_WITHOUT_HOVER
 
 /**

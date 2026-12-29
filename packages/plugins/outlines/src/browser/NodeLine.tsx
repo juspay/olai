@@ -33,12 +33,21 @@
  * the end of the title's first line, on a phone too, where it used to drop
  * under a long title with the facts.
  *
- * BELOW md THE FACTS WRAP TOO, under the title. That is where the hover-only
- * facts are always drawn (`HOVER_REVEAL` in `@olai/ui-primitives/touch.ts`),
- * and on a phone they took so much of the line that a title got a word or
- * nothing at all. Above md the line does NOT wrap: a hover-only fact still takes
- * its space while invisible, and wrapping it would leave an empty line under
- * some rows.
+ * ON A TIGHT LINE THE FACTS WRAP TOO, under the title. That is where they took
+ * so much of the line that a title got a word or nothing at all — on a phone
+ * first. On a ROOMY line it does NOT wrap: an offer waiting for a hover
+ * (`OFFER_REVEAL` in `@olai/ui-primitives/touch.ts`) still takes its space
+ * while invisible, and wrapping it would leave an empty line under some rows.
+ *
+ * WHICH ONE A LINE IS, IS THE LINE'S OWN QUESTION (`LINE_WRAP`, asked of the
+ * row line's container, `LINE_SCOPE`): roomy is a window at least md AND a line
+ * at least 28rem. It used to be the window's alone — "below md wraps, above md
+ * does not" — and that was the wrong question for any line but a top-level
+ * one: fifteen levels down a wide window has a narrower line than a phone, and
+ * with the line unwrapped every piece on it refused to shrink except the
+ * title, which paid for each level of indent alone, down to a few letters
+ * (human ruling, `deep-outline-rows`). Every caller that draws this line stands
+ * inside a `LINE_SCOPE` (`./Tree.tsx`, `./DatedRow.tsx`).
  *
  * EVERYTHING AFTER IT SITS AGAINST IT, and nothing floats to the far right.
  * They are `shrink-0` and they follow the words immediately, which is what makes
@@ -80,7 +89,7 @@ import { NodeTitle } from "./NodeTitle.tsx"
 import { RepeatBadge } from "./RepeatBadge.tsx"
 
 import { toneOf } from "./tone.ts"
-import { ROW_TITLE, SECTION_TITLE } from "@olai/ui-primitives/touch.ts"
+import { LINE_WRAP, ROW_TITLE, SECTION_TITLE } from "@olai/ui-primitives/touch.ts"
 
 /** The first of the open state's three layers: the TITLE LINE says the row is
  *  open. What it does is brighten the `#tags` inside it (`./styles.css` — a tag
@@ -193,7 +202,7 @@ export function NodeLine(props: {
           about the title belongs. */}
       <span
         class={[
-          "flex min-w-0 flex-1 flex-wrap items-baseline gap-1.5 md:flex-nowrap",
+          `flex min-w-0 flex-1 items-baseline gap-1.5 ${LINE_WRAP}`,
           { "cursor-text": props.onEdit !== undefined },
         ]}
         onClick={(event) => props.onEdit?.(event)}

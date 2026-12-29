@@ -31,7 +31,7 @@ import { TESTID } from "olai-plugin-outlines/testids"
 import { Show } from "solid-js"
 import { DOT } from "@olai/web/client/marks.tsx"
 
-import { CONTROL, GLYPH_BOX, HOVER_CELL, HOVER_GUTTER, ROW_LINE } from "@olai/ui-primitives/touch.ts"
+import { CONTROL, GLYPH_BOX, HOVER_CELL, HOVER_GUTTER, LINE_SCOPE, ROW_LINE } from "@olai/ui-primitives/touch.ts"
 import { clearNode } from "../focus.ts"
 import type { Ghost } from "./draft.ts"
 import { DraftSaid, TitleEditor } from "./RowEditor.tsx"
@@ -71,8 +71,11 @@ export function NewRow(props: {
         // and `items-baseline` there, and the bullet dropped six pixels (and the
         // caret changed height) at every landing: a blank is a row one write
         // early, so the two boxes are the same box or the seat they share is
-        // only pretending.
+        // only pretending. And it is a row line to what it holds, too
+        // ({@link LINE_SCOPE}): the title cell inside it asks the same
+        // container a row's does, or the two would lay out by different rooms.
         class={[
+          LINE_SCOPE,
           ROW_LINE,
           "rounded-control",
           { "bg-accent/10 ring-1 ring-accent/40": props.active !== false },

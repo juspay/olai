@@ -125,6 +125,7 @@ import {
   HOVER_CELL,
   HOVER_GUTTER,
   HOVER_REVEAL,
+  LINE_SCOPE,
   PAST_CONTROLS,
   ROOT_RAIL,
   ROW_LINE,
@@ -634,10 +635,12 @@ function BranchAt(props: {
     >
       <Ghosts parked={parked("before")} live={live("before")} from={props.row.at.file} />
 
-      {/* group/row is on the LINE, not the <li>: a parent li also contains
-          every nested child, and a named group-hover on the li would reveal
-          every descendant's menu and triangle at once. Gap is GUTTER_GAP —
-          the same number PAST_CONTROLS is arithmetic over (./touch.ts). */}
+      {/* LINE_SCOPE — the group a reveal asks about a hand on, and the
+          container a layout asks about room on — is on the LINE, not the
+          <li>: a parent li also contains every nested child, and a named
+          group-hover on the li would reveal every descendant's menu and
+          triangle at once. Gap is GUTTER_GAP — the same number PAST_CONTROLS
+          is arithmetic over (./touch.ts). */}
       <div
         ref={menu.line}
         // `relative` for the phone's menu root, which is out of the gutter's
@@ -651,7 +654,7 @@ function BranchAt(props: {
         // triangle beside the middle of the paragraph rather than its first
         // line. A day page's row was already aligned this way (./DatedRow.tsx).
         class={[
-          "group/row",
+          LINE_SCOPE,
           ROW_LINE,
           HELD,
           WAITING_DIM(props.row.blocked),
