@@ -116,10 +116,16 @@ const indentOf = (rows: ReadonlyArray<Placed>): number | null => {
   if (first === undefined) return null
   for (const row of rows) {
     if (row.depth === first.depth) continue
-    return Math.abs(row.left - first.left) / Math.abs(row.depth - first.depth)
+    return Math.abs(row.start - first.start) / Math.abs(row.depth - first.depth)
   }
   return null
 }
+
+/** How far the rows at a gap are scrolled sideways: the branch the pointer is
+ *  over when it is over that gap, read off the row the line is drawn beside
+ *  ({@link planDrop}'s `beside`). */
+const shiftAt = (rows: ReadonlyArray<Placed>, gap: number): number =>
+  (rows[gap - 1] ?? rows[gap])?.shift ?? 0
 
 /** What to indent by when the page cannot say — every row on screen at one
  *  depth, which is a whole outline of roots or a zoomed leaf's children. The
@@ -167,8 +173,11 @@ const depthsAt = (
 }
 
 /** The depth the pointer is asking for, clamped to what the gap can hold. The
- *  origin is read off a row rather than off the page: `left - depth × indent`
- *  is where depth 0 starts, and every row agrees about it. */
+ *  origin is read off a row rather than off the page: `start - depth × indent`
+ *  is where depth 0 starts, and every row agrees about it — in the frame where
+ *  every branch is at rest, which is why the pointer is moved into that frame
+ *  by how far the branch under it is scrolled. A pointer at the start of a row
+ *  it can see asks for that row's depth, however far its branch has gone. */
 const depthAt = (
   rows: ReadonlyArray<Placed>,
   gap: number,
@@ -178,8 +187,8 @@ const depthAt = (
   const { min, max } = depthsAt(rows, gap)
   const first = rows[0]
   if (first === undefined) return min
-  const origin = first.left - first.depth * indent
-  const asked = Math.round((x - origin) / indent)
+  const origin = first.start - first.depth * indent
+  const asked = Math.round((x + shiftAt(rows, gap) - origin) / indent)
   return Math.min(max, Math.max(min, asked))
 }
 
@@ -250,7 +259,10 @@ export const planDrop = (
   const beside = above ?? rows[drop.gap]
   const edge = above?.bottom ?? rows[drop.gap]?.top
   if (beside === undefined || edge === undefined) return null
-  const left = beside.left - beside.depth * indent + drop.depth * indent
+  // Offset in the rest frame, drawn where the branch has put it, and cut at
+  // the branch's edge like the row it is drawn beside (`./lines.ts`).
+  const at = beside.start - beside.shift - beside.depth * indent + drop.depth * indent
+  const left = Math.max(at, beside.edge)
   return {
     parent: drop.parent,
     after: drop.after,

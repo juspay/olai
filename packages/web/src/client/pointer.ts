@@ -67,6 +67,25 @@ export interface Gesture {
    * outline behind it would be this option used by accident.
    */
   readonly onPage?: (x: number, y: number) => void
+  /**
+   * A BOX ON THE PAGE SCROLLED under the gesture — anything but the document,
+   * whose scroll {@link onPage} already answers. What it is for is an outline
+   * branch scrolled sideways while a row is held over it (`olai-plugin-outlines`'
+   * `drag/lines.ts`): the rows moved, the pointer did not, and a gesture that
+   * measured them keeps promising the old boxes until it measures again.
+   *
+   * THE LISTENER IS THE GESTURE'S, for the reason the pointer's own are: it is
+   * added with them when the gesture begins and removed in the one place every
+   * ending goes through — a release, a cancel, `Escape`, and the owner's
+   * cleanup through {@link createDrags} — so no ending can leave it behind.
+   * One capturing listener on the document, because `scroll` does not bubble
+   * and the box that will scroll is not known at the press. Called only once
+   * the gesture has travelled past its threshold: before that nothing has been
+   * measured, so nothing can be out of date.
+   *
+   * Absent means nothing is listened for.
+   */
+  readonly onScroll?: () => void
   /** The gesture is over. `null` means it was CANCELLED — the pointer was
    *  taken away rather than released — which is a different answer from "let
    *  go here" and the one a caller must not read as a drop. */
@@ -147,6 +166,10 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
     gesture.onMove?.(event)
     following?.at(event.clientX, event.clientY)
   }
+  const scrolled = gesture.onScroll
+  const onScroll = (event: Event) => {
+    if (started && event.target !== document) scrolled?.()
+  }
 
   const end = (event: PointerEvent | null) => {
     if (ended) return
@@ -155,6 +178,7 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
     window.removeEventListener("pointerup", onUp)
     window.removeEventListener("pointercancel", onCancel)
     document.removeEventListener("keydown", onKey, true)
+    if (scrolled !== undefined) document.removeEventListener("scroll", onScroll, true)
     document.body.style.userSelect = selection
     following?.stop()
     gesture.onEnd(event)
@@ -173,6 +197,8 @@ export const drag = (from: PointerEvent, gesture: Gesture): (() => void) => {
   window.addEventListener("pointercancel", onCancel)
   // Before app popovers answer Escape, but after the window's IME guard.
   document.addEventListener("keydown", onKey, true)
+  // `true`: heard on the way down, since a box's scroll does not bubble.
+  if (scrolled !== undefined) document.addEventListener("scroll", onScroll, true)
   return () => end(null)
 }
 

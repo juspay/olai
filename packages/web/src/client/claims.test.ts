@@ -320,6 +320,18 @@ test("a row's line is marked in exactly the module that reads it and the tree th
   ])
 })
 
+// A section's BRANCH — the child list that scrolls sideways past the row floor
+// — swept for the same reason and with the same shape: the tree writes it as a
+// literal on the list, and the one module that measures lines clips them to it
+// (`drag/lines.ts`'s `BRANCH`). A third file spelling it is a second answer to
+// "what is this row seen through".
+test("a section's branch is marked in exactly the module that reads it and the tree that draws it", () => {
+  expect(filesSpelling(/data-branch/)).toEqual([
+    "plugins/outlines/src/browser/Tree.tsx",
+    "plugins/outlines/src/browser/drag/lines.ts"
+  ])
+})
+
 // A PANE'S index, which is the same kind of claim read from the other end. The
 // workspace DRAWS it — the page itself, and the three chrome projections of the
 // pane list — and what READS it is every place that has to tell two panes of the

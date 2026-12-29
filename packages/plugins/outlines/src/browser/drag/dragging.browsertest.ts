@@ -17,7 +17,7 @@ test("createDragging aims at a receiver before the page gap at the same point", 
   Object.assign(globalThis, { window: win, document: doc, cancelAnimationFrame: () => {} })
   const pointer = (type: string, x: number, y: number) => Object.assign(new Event(type), { pageX: x, pageY: y, clientX: x, clientY: y, button: 0, pointerType: "mouse" }) as PointerEvent
   const rect = { top: 100, bottom: 140, left: 20, right: 400, width: 380, height: 40 }
-  const element = { closest: () => element, getBoundingClientRect: () => rect, querySelectorAll: () => [{ getAttribute: () => "/target", getBoundingClientRect: () => rect }] } as unknown as Element
+  const element = { closest: () => element, getBoundingClientRect: () => rect, querySelectorAll: () => [{ getAttribute: () => "/target", getBoundingClientRect: () => rect, closest: () => null }] } as unknown as Element
   const row = (id: string): Row => ({ kind: "node", key: `/${id}`, at: { file: "house.olai", line: 1, node: { id, ord: "a0", title: id } }, shows: { file: "house.olai", line: 1, node: { id, ord: "a0", title: id } }, children: [], blocked: [], under: 0 })
   const table = createLandings()
   let aims = 0, leaves = 0

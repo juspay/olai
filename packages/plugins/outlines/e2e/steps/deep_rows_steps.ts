@@ -22,9 +22,13 @@ import {
   attr,
   BREADCRUMBS,
   DATE,
+  COMPLETIONS,
   DESC,
+  DROP_LINE,
   NODE,
   NODE_GUTTER,
+  NODE_MENU,
+  NODE_MENU_PANEL,
   NODE_TITLE,
   nodeSelector,
   NOTE_MARK,
@@ -34,18 +38,19 @@ import {
   SIDEBAR_BODY,
   ZOOM_TITLE,
 } from "@olai/tests/harness/world.ts";
-import { DATE_PICKER, EDGE_PANEL, MOVE_PICKER } from "../selectors.ts";
+import { DATE_PICKER, EDGE_PANEL, MOVE_PICKER, SWEEP_BAND } from "../selectors.ts";
 import type { OlaiWorld } from "@olai/tests/harness/world.ts";
 
 // ── the outline ───────────────────────────────────────────────────────────
 
 /** One level of the chain. Twenty of them, each the parent of the next.
  *
- *  ONLY THE CHAIN, with no siblings beside it: opening a row's editor on an
- *  outline of more than about two dozen drawn rows raises Solid's
- *  `WIDE_SCOPE_DEPS` in the editor's own walk of the page (`flatten` in
- *  `../../src/browser/edit/editing.tsx`'s `drawn`), on master as on this
- *  branch, and the suite fails a scenario on any finding it does not allow. */
+ *  ONLY THE CHAIN, with no siblings beside it: on an outline of more than
+ *  about two dozen rows, opening a row's editor, landing on a row and picking
+ *  a run raise Solid's `WIDE_SCOPE_DEPS` in walks of the whole page
+ *  (`../../src/browser/edit/editing.tsx`'s `drawn` and `present`, the landing
+ *  in `OutlinePage`), on master as on this branch, and the suite fails a
+ *  scenario on any finding it does not allow. */
 interface Level {
   readonly id: string;
   readonly title: string;
@@ -101,7 +106,7 @@ const CHAIN: ReadonlyArray<Level> = [
 ];
 
 /** The records, in file order: the refit and its chain, then a second section
- *  of two shallow rows. Marks carry a day the way the corpus's own do. */
+ *  with one shallow row. Marks carry a day the way the corpus's own do. */
 const boatRefit = (): string => {
   const records: Array<Record<string, string>> = [{ id: "refit", ord: "a0", title: "Narrowboat refit" }];
   let parent = "refit";
@@ -120,7 +125,6 @@ const boatRefit = (): string => {
   records.push(
     { id: "mooring", ord: "a1", title: "Mooring paperwork" },
     { id: "licence", parent: "mooring", ord: "a0", title: "Renew the licence", todo: "2027-03-01", date: "2027-04-01" },
-    { id: "insurer", parent: "mooring", ord: "a1", title: "Send the insurer the survey", done: "2027-03-02" },
   );
   return records.map((record) => JSON.stringify(record)).join("\n");
 };
@@ -670,3 +674,237 @@ Then(
     }
   },
 );
+
+// ── gestures over a branch scrolled sideways ───────────────────────────────
+//
+// The drop line and the sweep's band are drawn on the document body, where
+// nothing clips them, from the lines a gesture measured (`drag/lines.ts`). So
+// they are asked of the branch's box: what a person sees the rows through.
+
+/** The box a branch is seen through, in the viewport: inside its borders and
+ *  above its scrollbar. */
+const seenThrough = (world: OlaiWorld, id: string) =>
+  branchOf(world, id).evaluate((list) => {
+    const box = list.getBoundingClientRect();
+    const left = box.left + list.clientLeft;
+    const top = box.top + list.clientTop;
+    return { left, right: left + list.clientWidth, top, bottom: top + list.clientHeight };
+  });
+
+const insideBranch = async (world: OlaiWorld, drawn: Locator, what: string, id: string) => {
+  await drawn.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const box = await drawn.boundingBox();
+  assert.ok(box !== null, `${what} has no box`);
+  const seen = await seenThrough(world, id);
+  assert.ok(
+    box.x >= seen.left - 0.5 && box.x + box.width <= seen.right + 0.5 && box.width > 0,
+    `${what} runs ${box.x}–${box.x + box.width}px, and the branch of "${id}" shows ${seen.left}–${seen.right}px`,
+  );
+};
+
+Then("the drop line lies inside the branch of {string}", async function (this: OlaiWorld, id: string) {
+  await insideBranch(this, this.wholeWindow().locator(DROP_LINE).first(), "the drop line", id);
+});
+
+/** The band spans the rows' own width — every row's on the page, section
+ *  headings included, which stand left of the branch — so what a branch
+ *  scrolled sideways must not do is carry it past its right edge, where the
+ *  rows run on unseen. */
+Then("the band reaches no further right than the branch of {string} shows", async function (this: OlaiWorld, id: string) {
+  const band = this.wholeWindow().locator(SWEEP_BAND).first();
+  await band.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const box = await band.boundingBox();
+  assert.ok(box !== null, "the band has no box");
+  const seen = await seenThrough(this, id);
+  assert.ok(box.x + box.width <= seen.right + 0.5, `the band ends at ${box.x + box.width}px, past the branch's ${seen.right}px`);
+});
+
+/** Where the drop line is, and what it names — noted, for the scroll after. */
+interface Noted {
+  readonly left: number;
+  readonly parent: string | null;
+  readonly after: string | null;
+  readonly moved: number;
+}
+const dropNoted = new WeakMap<OlaiWorld, Noted>();
+
+When("I note where the drop line is", async function (this: OlaiWorld) {
+  const line = this.wholeWindow().locator(DROP_LINE).first();
+  await line.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const box = await line.boundingBox();
+  assert.ok(box !== null, "the drop line has no box");
+  dropNoted.set(this, {
+    left: box.x,
+    parent: await line.getAttribute("data-parent"),
+    after: await line.getAttribute("data-after"),
+    moved: 0,
+  });
+});
+
+/** The wheel, sideways, with the row still held — a trackpad's swipe under a
+ *  hand that has not let go. How far the branch went is noted beside the line. */
+When(
+  "I scroll the branch of {string} back a little while holding the row",
+  async function (this: OlaiWorld, id: string) {
+    const before = dropNoted.get(this);
+    assert.ok(before !== undefined, "the drop line was not noted");
+    const branch = branchOf(this, id);
+    const was = await branch.evaluate((list) => list.scrollLeft);
+    await this.page.mouse.wheel(-60, 0);
+    await this.waitUntil(async () => (await branch.evaluate((list) => list.scrollLeft)) < was - 1,
+      `the branch of "${id}" to scroll back`);
+    await this.waitForFrame();
+    const now = await branch.evaluate((list) => list.scrollLeft);
+    dropNoted.set(this, { ...before, moved: was - now });
+  },
+);
+
+Then("the drop line has moved with the rows", async function (this: OlaiWorld) {
+  const before = dropNoted.get(this);
+  assert.ok(before !== undefined && before.moved > 0, "the branch did not scroll under the held row");
+  const line = this.wholeWindow().locator(DROP_LINE).first();
+  await this.waitUntil(async () => {
+    const box = await line.boundingBox();
+    return box !== null && Math.abs(box.x - (before.left + before.moved)) <= 1;
+  }, `the drop line to move ${before.moved}px with the rows`).catch(async () => {
+    assert.fail(`the drop line is at ${(await line.boundingBox())?.x}px; it was at ${before.left}px and the rows moved ${before.moved}px`);
+  });
+  assert.strictEqual(await line.getAttribute("data-parent"), before.parent);
+  assert.strictEqual(await line.getAttribute("data-after"), before.after);
+});
+
+// ── arriving at a row ──────────────────────────────────────────────────────
+
+/** Where a row's LINE starts against the box its branch is seen through, and
+ *  whether it is on the screen up and down. */
+interface Start {
+  readonly start: number;
+  readonly seen: Span | null;
+  readonly onScreen: boolean;
+}
+interface Span {
+  readonly left: number;
+  readonly right: number;
+}
+
+const startOf = async (world: OlaiWorld, id: string): Promise<Start> => {
+  const line = await lineOf(world, id);
+  return await line.evaluate((node, branchMark) => {
+    const box = node.getBoundingClientRect();
+    const branch = node.closest(branchMark);
+    const seen = branch === null ? null : (() => {
+      const at = branch.getBoundingClientRect();
+      const left = at.left + branch.clientLeft;
+      return { left, right: left + branch.clientWidth };
+    })();
+    return {
+      start: box.left,
+      seen,
+      onScreen: box.top >= 0 && box.bottom <= innerHeight,
+    };
+  }, "[data-branch]");
+};
+
+Then("the start of {string} is out of view", async function (this: OlaiWorld, id: string) {
+  const at = await startOf(this, id);
+  assert.ok(at.seen !== null && (at.start < at.seen.left - 0.5 || at.start >= at.seen.right),
+    `the start of "${id}" is in view: ${JSON.stringify(at)}`);
+});
+
+Then("the start of {string} is in view", async function (this: OlaiWorld, id: string) {
+  const inView = (at: Start) =>
+    at.onScreen && (at.seen === null || (at.start >= at.seen.left - 0.5 && at.start < at.seen.right));
+  await this.waitUntil(async () => inView(await startOf(this, id)), `the start of "${id}" to come into view`)
+    .catch(async () => {
+      assert.fail(`the start of "${id}" is not in view: ${JSON.stringify(await startOf(this, id))}`);
+    });
+});
+
+/** A click on the part of a cut row a person can see: the middle of what
+ *  shows of its line, on its first line of words. */
+When("I click the part of the line of {string} that shows", async function (this: OlaiWorld, id: string) {
+  const line = await lineOf(this, id);
+  const at = await line.evaluate((node, title) => {
+    const box = node.getBoundingClientRect();
+    const words = node.querySelector(title)!.getBoundingClientRect();
+    const branch = node.closest("[data-branch]")!;
+    const seen = branch.getBoundingClientRect();
+    const left = Math.max(box.left, seen.left + branch.clientLeft);
+    const right = Math.min(box.right, seen.left + branch.clientLeft + branch.clientWidth);
+    return { x: (left + right) / 2, y: words.top + Number.parseFloat(getComputedStyle(node).paddingTop) + 8 };
+  }, NODE_TITLE);
+  await this.page.mouse.click(at.x, at.y);
+  await this.waitForFrame();
+});
+
+/** The page and the branch STAY where an arrival put them: sampled frame by
+ *  frame, and nothing moves — an arrival with less motion is a landing, not a
+ *  glide that happens to have started. */
+Then("the page and the branch of {string} hold still", async function (this: OlaiWorld, id: string) {
+  const branch = branchOf(this, id);
+  await branch.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const frames = await branch.evaluate(async (list) => {
+    const seen: Array<string> = [];
+    for (let at = 0; at < 12; at++) {
+      seen.push(`${Math.round(scrollY)},${Math.round(list.scrollLeft)}`);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
+    return seen;
+  });
+  assert.strictEqual(new Set(frames).size, 1, `the page and the branch moved after the arrival: ${frames.join(" → ")}`);
+});
+
+// ── what hangs off a deep row in a scrolled branch ─────────────────────────
+
+/** A panel hung from something: under it or — near the window's foot —
+ *  flipped above it, and across its start sideways (at it, or shifted left
+ *  where the window's edge would cut the panel off). */
+const hangsFrom = (panel: { x: number; y: number; width: number; height: number }, from: { x: number; y: number; width: number; height: number }) =>
+  panel.x <= from.x + 4 && panel.x + panel.width >= from.x + 4 &&
+  (Math.abs(panel.y - (from.y + from.height)) <= 8 || Math.abs(panel.y + panel.height - from.y) <= 8);
+
+Then("the node menu hangs from the row {string}", async function (this: OlaiWorld, id: string) {
+  const trigger = rowIn(this.frontLane(), this, id).locator(NODE_MENU).first();
+  const panel = this.wholeWindow().locator(NODE_MENU_PANEL).first();
+  await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => {
+    const [p, t] = [await panel.boundingBox(), await trigger.boundingBox()];
+    return p !== null && t !== null && hangsFrom(p, t);
+  }, `the node menu to hang from the ••• of "${id}"`).catch(async () => {
+    assert.fail(`the node menu is at ${JSON.stringify(await panel.boundingBox())}, the ••• of "${id}" at ${JSON.stringify(await trigger.boundingBox())}`);
+  });
+});
+
+Then("the completions hang from the title of {string}", async function (this: OlaiWorld, id: string) {
+  const title = rowIn(this.frontLane(), this, id).locator(NODE_TITLE).first();
+  const panel = this.wholeWindow().locator(COMPLETIONS).first();
+  await panel.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.waitUntil(async () => {
+    const [p, t] = [await panel.boundingBox(), await title.boundingBox()];
+    return p !== null && t !== null && hangsFrom(p, t);
+  }, `the completions to hang from the title of "${id}"`).catch(async () => {
+    assert.fail(`the completions are at ${JSON.stringify(await panel.boundingBox())}, the title of "${id}" at ${JSON.stringify(await title.boundingBox())}`);
+  });
+});
+
+/** The wheel over the branch, sideways by a little: on, or back. */
+const nudge = async (world: OlaiWorld, id: string, by: number) => {
+  const branch = branchOf(world, id);
+  const was = await branch.evaluate((list) => list.scrollLeft);
+  const box = await branch.boundingBox();
+  assert.ok(box !== null, `the branch of "${id}" has no box`);
+  const view = world.viewport();
+  await world.page.mouse.move(box.x + box.width / 2, (Math.max(box.y, 0) + Math.min(box.y + box.height, view.height)) / 2);
+  await world.page.mouse.wheel(by, 0);
+  await world.waitUntil(async () => Math.abs((await branch.evaluate((list) => list.scrollLeft)) - was) > 1,
+    `the branch of "${id}" to scroll`);
+  await world.waitForFrame();
+};
+
+When("I scroll the branch of {string} back a little", async function (this: OlaiWorld, id: string) {
+  await nudge(this, id, -60);
+});
+
+When("I scroll the branch of {string} sideways a little", async function (this: OlaiWorld, id: string) {
+  await nudge(this, id, 60);
+});

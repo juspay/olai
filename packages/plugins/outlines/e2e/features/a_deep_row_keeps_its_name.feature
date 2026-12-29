@@ -157,6 +157,124 @@ Feature: A deep row keeps its name
     And the page is no wider than the screen
     And there should be no page errors
 
+  # ── dragging, sweeping and arriving in a branch scrolled sideways ─────
+  #
+  # The drop line and the sweep's band promise what a gesture would do, and
+  # they are drawn over the rows a person can see: inside the branch, where the
+  # rows are drawn now. Arriving at a row by any route brings its start into
+  # view sideways as well as up and down.
+  Scenario: A row dropped into a branch scrolled sideways lands where the line said
+    When the window is 1024 by 1400
+    And I scroll the branch of "refit" sideways to its end
+    And I pick up the bullet of "licence" and hold it one step in under the title of "batch"
+    Then the drop line would put it under "batch"
+    And the drop line would put it first
+    And the drop line lies inside the branch of "refit"
+    And the page is no wider than the screen
+    When I let go
+    Then the node "licence" is a child of "batch"
+    And the page is no wider than the screen
+    And there should be no page errors
+
+  Scenario: Scrolling a branch under a held row moves the drop line with the rows
+    When the window is 1024 by 1400
+    And I scroll the branch of "refit" sideways to its end
+    And I pick up the bullet of "licence" and hold it above the title of "blue-lid"
+    Then the drop line would put it under "ask-shop"
+    When I note where the drop line is
+    And I scroll the branch of "refit" back a little while holding the row
+    Then the drop line has moved with the rows
+    And the drop line lies inside the branch of "refit"
+    And the page is no wider than the screen
+    When I let go
+    Then the node "licence" is a child of "ask-shop"
+    And there should be no page errors
+
+  # On a row's page of nine rows, in a window narrow enough for its floor to
+  # bind: picking a run raises Solid's WIDE_SCOPE_DEPS in the pick's walk of
+  # the page (`select/selection.ts`) once a page holds a dozen rows this deep,
+  # on master as on this branch.
+  Scenario: A sweep across a branch scrolled sideways picks what it crossed, inside the branch
+    When the window is 360 by 1600
+    And I open the node "tin"
+    Then the node "batch" is shown
+    # Part of the way, so rows still run on past the right edge.
+    When I scroll the branch of "sort" sideways a little
+    And I sweep from beside "cloth" down to "blue-lid"
+    Then the band is crossing 4 rows
+    And the band reaches no further right than the branch of "sort" shows
+    And the page is no wider than the screen
+    When I let go
+    # One row to a verb: the four are a chain, and a subtree moves whole.
+    Then 1 rows are picked
+    And the row "cloth" is picked
+    And the row "ask-shop" is picked
+    And the row "blue-lid" is picked
+    And there should be no page errors
+
+  Scenario: Clicking the part of a cut row that shows brings its start into view
+    When the window is 1024 by 1400
+    And I scroll the branch of "refit" sideways to its end
+    Then the start of "hull" is out of view
+    When I click the part of the line of "hull" that shows
+    Then the title of "hull" is being typed
+    And the start of "hull" is in view
+    And there should be no page errors
+
+  Scenario: ↓ onto a cut row brings its start into view
+    When the window is 1024 by 1400
+    And I scroll the branch of "refit" sideways to its end
+    And I click the title of "refit"
+    And I press "ArrowDown"
+    Then the title of "hull" is being typed
+    And the start of "hull" is in view
+    And there should be no page errors
+
+  # On a phone a row thirteen levels down starts past the right edge of its
+  # branch at rest. (A landing on the deepest rows of this outline raises
+  # Solid's WIDE_SCOPE_DEPS in the landing's walk to the row, on master as on
+  # this branch; thirteen levels does not.)
+  @phone
+  Scenario: A link or a search that lands on a deep row brings it into view sideways
+    Then the start of "label" is out of view
+    When I open the address "/house.olai#label"
+    Then the node "label" is focused
+    And the start of "label" is in view
+    When I open the outline "house.olai"
+    Then the start of "label" is out of view
+    When I press the palette shortcut
+    And I type "Label each bag" into the palette
+    And I pick the palette item "Label each bag"
+    Then the start of "label" is in view
+    And there should be no page errors
+
+  Scenario: A search that lands on a shallow row brings a branch scrolled sideways back
+    When the window is 1024 by 900
+    And I scroll the branch of "refit" sideways to its end
+    Then the start of "hull" is out of view
+    When I press the palette shortcut
+    And I type "Hull and engine" into the palette
+    And I pick the palette item "Hull and engine"
+    Then the node "hull" is focused
+    And the start of "hull" is in view
+    And there should be no page errors
+
+  Scenario: The ••• menu and the completions of a deep row hang from it while its branch scrolls
+    When the window is 1024 by 1400
+    And I scroll the branch of "refit" sideways to its end
+    And I open the node menu of "ask-shop"
+    Then the node menu hangs from the row "ask-shop"
+    When I scroll the branch of "refit" back a little
+    Then the node menu hangs from the row "ask-shop"
+    When I press "Escape"
+    And I click the title of "ask-shop"
+    And I type " [[fin"
+    Then the wikilink completions are open
+    And the completions hang from the title of "ask-shop"
+    When I scroll the branch of "refit" back a little
+    Then the completions hang from the title of "ask-shop"
+    And there should be no page errors
+
   # A phone's window is tight at every width, as it always was: the same facts
   # `title_markdown.feature` and `on_a_phone.feature` hold a phone's rows to.
   @phone

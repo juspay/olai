@@ -34,16 +34,59 @@
  * **DOCUMENT COORDINATES**, for two reasons that arrive together: the answer
  * survives the page scrolling under a live gesture (which the gestures now do
  * on purpose — `../autoscroll.ts`), and the affordances that promise it are
- * positioned absolutely against the page rather than the window.
+ * positioned absolutely against the page rather than the window. The DOCUMENT
+ * is not the only thing that scrolls, though: past the row floor a top-level
+ * row's BRANCH scrolls sideways (`@olai/ui-primitives`' `BRANCH_SCROLL`), and
+ * a row in it moves with it while the page holds still.
  *
- * MEASURED ONCE, when a gesture begins. Nothing here is optimistic, so nothing
- * on screen moves while a row is in the air — the tree redraws when the file
- * says so. Measuring per `pointermove` would be a forced layout per frame over
- * every row of the tree for an answer that cannot have changed.
+ * **WHAT A PERSON CAN SEE**, so a line in a branch is CLIPPED to the branch's
+ * box ({@link clipToBranch}): a row run past the right edge is measured as the
+ * part of it on screen, and one scrolled out of sight as a sliver at the edge.
+ * The drop line and the sweep's band are drawn from these numbers on the
+ * document body, where nothing clips them, so this is the one place that
+ * keeps them inside the branch. The two facts a drop's DEPTH is read from are
+ * kept beside the clip: where the row STARTS with its branch at rest, and how
+ * far the branch is scrolled (`./plan.ts` reads depth in that frame).
+ *
+ * MEASURED WHEN A GESTURE BEGINS, AND AGAIN WHEN A BRANCH SCROLLS UNDER IT.
+ * Nothing here is optimistic, so nothing on screen moves while a row is in the
+ * air except what a person scrolls — the tree redraws when the file says so.
+ * Measuring per `pointermove` would be a forced layout per frame over every
+ * row of the tree for an answer that cannot have changed; a branch scrolled
+ * sideways is the one thing that does change it, and the gesture that owns
+ * the press measures again then (`@olai/web`'s `pointer.ts`, `onScroll`).
  */
 
 /** The attribute a row's LINE carries so a gesture can find it. */
 export const ROW_KEY = "data-row-key"
+
+/**
+ * The attribute a section's BRANCH wears — the child list that scrolls
+ * sideways (`../Tree.tsx`, which writes it as a literal for the reason it
+ * writes {@link ROW_KEY} as one). What a line is clipped to.
+ * `../claims.test.ts` holds the two files entitled to spell it.
+ */
+export const BRANCH = "data-branch"
+
+/** A span across the page, in document coordinates. */
+export interface Span {
+  readonly left: number
+  readonly right: number
+}
+
+/**
+ * The part of a line a person can see inside its branch's box: cut at either
+ * edge, and a sliver AT the edge for a line wholly past it — kept rather than
+ * dropped, because a row scrolled out of sight sideways still stands between
+ * the rows above and below it, which is what a drop's gaps and a sweep's run
+ * are counted in. A line outside any branch (`null`) is not cut: the page
+ * clips nothing sideways that a gesture can reach.
+ */
+export const clipToBranch = (line: Span, branch: Span | null): Span => {
+  if (branch === null) return line
+  const clamp = (x: number) => Math.min(branch.right, Math.max(branch.left, x))
+  return { left: clamp(line.left), right: clamp(line.right) }
+}
 
 /**
  * The attribute one PANE wears — its index in the workspace
@@ -77,10 +120,22 @@ export interface Line {
   readonly key: string
   readonly top: number
   readonly bottom: number
-  /** The left edge of the line, which is what the depth of a gap is read
-   *  against and what the width of a sweep's band starts at. */
+  /** The line as a person sees it: its edges clipped to its branch's box
+   *  ({@link clipToBranch}). What the sweep's band and the drop line are drawn
+   *  across. */
   readonly left: number
   readonly right: number
+  /** Where the line STARTS with its branch at rest — its own left edge, uncut
+   *  and unscrolled. What the depth of a gap is read against: every row of a
+   *  page agrees about it whichever branch it is in and however far that
+   *  branch is scrolled. */
+  readonly start: number
+  /** How far the line's branch is scrolled sideways (0 outside one): what to
+   *  add to a pointer over it to ask the question {@link start} answers. */
+  readonly shift: number
+  /** The left edge of the box the line is clipped to — where a drop line
+   *  drawn shallower than the row is cut. `-Infinity` outside a branch. */
+  readonly edge: number
 }
 
 /**
@@ -94,16 +149,34 @@ export interface Line {
 export const measureLines = (root: ParentNode): ReadonlyArray<Line> => {
   const scrollX = window.scrollX
   const scrollY = window.scrollY
+  /** Each branch measured once, however many lines it holds: the box a person
+   *  sees it through (inside its borders, not under its scrollbar) and how far
+   *  it is scrolled. */
+  const branches = new Map<Element, Span & { readonly shift: number }>()
+  const seenThrough = (branch: Element) => {
+    const known = branches.get(branch)
+    if (known !== undefined) return known
+    const box = branch.getBoundingClientRect()
+    const left = box.left + branch.clientLeft + scrollX
+    const seen = { left, right: left + branch.clientWidth, shift: branch.scrollLeft }
+    branches.set(branch, seen)
+    return seen
+  }
   return [...root.querySelectorAll(`[${ROW_KEY}]`)].flatMap((line): ReadonlyArray<Line> => {
     const key = line.getAttribute(ROW_KEY)
     if (key === null) return []
     const box = line.getBoundingClientRect()
+    const holder = line.closest(`[${BRANCH}]`)
+    const branch = holder === null ? null : seenThrough(holder)
+    const drawn = { left: box.left + scrollX, right: box.right + scrollX }
     return [{
       key,
       top: box.top + scrollY,
       bottom: box.bottom + scrollY,
-      left: box.left + scrollX,
-      right: box.right + scrollX,
+      ...clipToBranch(drawn, branch),
+      start: drawn.left + (branch?.shift ?? 0),
+      shift: branch?.shift ?? 0,
+      edge: branch?.left ?? -Infinity,
     }]
   })
 }

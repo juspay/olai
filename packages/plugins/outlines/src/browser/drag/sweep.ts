@@ -32,6 +32,34 @@
 
 import type { Line } from "./lines.ts"
 
+/** What a press asks of the element it landed on: where the element is in
+ *  the viewport, and the box inside it that holds its content. */
+export interface Pressed {
+  readonly left: number
+  readonly top: number
+  readonly clientLeft: number
+  readonly clientTop: number
+  readonly clientWidth: number
+  readonly clientHeight: number
+}
+
+/**
+ * Did a press at `(x, y)`, in the viewport, land on the element's own
+ * SCROLLBAR rather than inside it?
+ *
+ * A branch that scrolls sideways (`@olai/ui-primitives`' `BRANCH_SCROLL`) is
+ * scaffolding a sweep may begin on, and its scrollbar is drawn inside its box,
+ * so a press on the bar arrives with the branch as its target and read as a
+ * sweep: the pick was put away and a band followed the hand that was dragging
+ * the bar. A scrollbar stands past the end of the element's CLIENT box — below
+ * it for a sideways one, beside it for an up-and-down one — and that is the
+ * question asked. The start side is not: a list's left border is its rail,
+ * which is scaffolding as it always was.
+ */
+export const onScrollbar = (element: Pressed, x: number, y: number): boolean =>
+  x >= element.left + element.clientLeft + element.clientWidth ||
+  y >= element.top + element.clientTop + element.clientHeight
+
 /** The rows a band crosses, with its two ends named. */
 export interface Run {
   /** Every place it crosses, in drawn order. */

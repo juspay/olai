@@ -26,6 +26,9 @@ const placed = (
     bottom: at * 20 + 20,
     left: 100 + depth * 32,
     right: 600,
+    start: 100 + depth * 32,
+    shift: 0,
+    edge: -Infinity,
   }
 }
 
@@ -123,6 +126,32 @@ test("a mirror of a node in THIS file is a parent, and it is the node that is na
     placed("/b", null, 0, 2),
   ]
   expect(asked(900, 45, sameFile)).toBe("under herbs after (first) at depth 1")
+})
+
+test("over a branch scrolled sideways, depth is read where the rows are drawn and the line is cut at its edge", () => {
+  // `a` is a section; its branch (x 120–420 on screen) is scrolled 64px, so
+  // `a1` is drawn two indents left of where it starts at rest and `a1x`'s
+  // start is cut at the branch's edge (`./lines.ts` measures them so).
+  const branch = { shift: 64, edge: 120 }
+  const inBranch = (one: Placed): Placed => {
+    const drawn = one.start - branch.shift
+    return { ...one, ...branch, left: Math.max(drawn, branch.edge), right: 420 }
+  }
+  const scrolled: ReadonlyArray<Placed> = [
+    placed("/a", null, 0, 0),
+    inBranch(placed("/a/a1", "a", 1, 1)),
+    inBranch(placed("/a/a1/a1x", "a1", 2, 2)),
+    inBranch(placed("/a/a2", "a", 1, 3)),
+  ]
+  // Under `a2`, a pointer at its start as drawn (x 68, which is 132 at rest)
+  // asks for `a2`'s own depth — read in the page's frame it would ask for the
+  // top level. Between `a1x` and `a2`, one indent past `a1x`'s drawn start asks
+  // for a child of `a1x`, where the page's frame would say `a2`'s level.
+  expect(asked(132 - 64 + 4, 75, scrolled)).toBe("under a after a2 at depth 1")
+  expect(asked(164 - 64 + 32 + 4, 55, scrolled)).toBe("under a1x after (first) at depth 3")
+  // The line for `a2`'s depth would start at x 68, left of the branch: it is
+  // cut at the branch's edge and runs to the row's visible end.
+  expect(planDrop(scrolled, 132 - 64 + 4, 75)).toMatchObject({ left: 120, width: 300 })
 })
 
 test("the indent is read off the rows, and falls back when the page has one depth", () => {

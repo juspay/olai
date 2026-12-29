@@ -4,7 +4,7 @@ import { longPressOn } from "./longPress.ts"
 /** A carrier decides what a lift means. This owner decides when a press becomes
  * a lift, owns its listeners and scroll claim, and suppresses its trailing click.
  * Nothing is claimed before pointer travel or the touch hold deadline. */
-export const createLifting = <S>(lift: (source: S) => Pick<Gesture, "onPage" | "onEnd"> | null) => {
+export const createLifting = <S>(lift: (source: S) => Pick<Gesture, "onPage" | "onScroll" | "onEnd"> | null) => {
   const drags = createDrags()
   let travelled = false
   const start = (from: PointerEvent, source: S, held: boolean) => {
@@ -20,6 +20,7 @@ export const createLifting = <S>(lift: (source: S) => Pick<Gesture, "onPage" | "
       threshold: held ? 0 : TRAVEL_PX,
       onStart: held ? undefined : begin,
       onPage: (x, y) => flight?.onPage?.(x, y),
+      onScroll: () => flight?.onScroll?.(),
       onEnd: up => {
         window.removeEventListener("touchmove", stopScroll)
         flight?.onEnd(up)

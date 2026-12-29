@@ -285,8 +285,13 @@ export const createDragging = (
     const picked = page.selection.keys()
     const carried = picked.has(row.key) ? page.selection.rows() : [row]
     if (!picked.has(row.key)) page.selection.clear()
-    const lifted = measure(carried)
-    if (lifted === null) return null
+    const measured = measure(carried)
+    if (measured === null) return null
+    // `let`, and the one reason it is: a BRANCH scrolled sideways under the
+    // held row moves the rows it was measured against, and the line promising
+    // the landing has to move with them (`./lines.ts`). The page scrolling is
+    // not that case — the rows were measured in its coordinates.
+    let lifted = measured
     air.lift(new Set(carried.map(one => one.at.node.id)))
     // Moving retains outline order. Context chips retain the order picked.
     const ids = [...picked]
@@ -294,9 +299,21 @@ export const createDragging = (
       .concat(picked.has(row.key) ? [] : [row.at.node.id])
     const table = landings()
     const receiver = table && carrySession({ kind: "outlines.nodes", ids, file: lifted.from } satisfies CarriedNodes, table)
+    /** Where the pointer last was on the page, which a re-measure aims again
+     *  from: a branch scrolling moves the rows and not the pointer. */
+    let at: { readonly x: number; readonly y: number } | null = null
+    const aimFrom = (x: number, y: number): void => {
+      at = { x, y }
+      setAim(receiver?.aim(x, y) ? null : aimAt(lifted.pages, lifted.from, x, y))
+    }
     return {
-      onPage: (x: number, y: number) => {
-        setAim(receiver?.aim(x, y) ? null : aimAt(lifted.pages, lifted.from, x, y))
+      onPage: aimFrom,
+      // MEASURED AGAIN, AND AIMED AGAIN FROM WHERE THE POINTER IS: the same
+      // rows, the same file, every page on screen re-read. The listener that
+      // calls this is the gesture's own (`@olai/web`'s `pointer.ts`).
+      onScroll: () => {
+        lifted = measure(carried) ?? lifted
+        if (at !== null) aimFrom(at.x, at.y)
       },
       onEnd: (up: PointerEvent | null) => {
         void receiver?.end(up !== null).then(why => { if (why) page.selection.say({ tone: "alarm", text: why }) })
