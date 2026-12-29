@@ -2,7 +2,9 @@ import * as assert from "node:assert/strict"
 import { readFileSync, existsSync } from "node:fs"
 import { join } from "node:path"
 import { Given, When, Then } from "@olai/tests/harness/runner.ts"
-import { attr, DESC, SEE_REFS, TITLE_EDITOR, ZOOM } from "@olai/tests/harness/world.ts"
+import { attr, DESC, POLL_TIMEOUT, SEE_REFS, TITLE_EDITOR, ZOOM } from "@olai/tests/harness/world.ts"
+import { expectCutAt } from "@olai/tests/harness/lines.ts"
+import type { Locator } from "@olai/tests/harness/playwright.ts"
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts"
 import { selector } from "@olai/web/testlib"
 import type { OlaiWorld } from "@olai/tests/harness/world.ts"
@@ -56,6 +58,31 @@ Then("the link preview is read-only and fits the viewport", async function (this
   assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= this.page.viewportSize()!.height + 1)
   await card(this).getByText("Preview target #sample", { exact: false }).first().click()
   assert.equal(await card(this).locator(TITLE_EDITOR).count(), 0)
+})
+/** LONG NAMES IN A CARD (`long-outline-row-titles`): the parent, the target and
+ *  every child given titles that run far past a card's width. */
+const LONG = " — after measuring every wall twice, checking the corner by the window for square, confirming the door swing against the fridge, and asking the supplier which hinges the carcasses take before anything is ordered"
+When("the preview target and its kin have long titles on disk", function (this: OlaiWorld) {
+  write(this, records().map(row =>
+    row.id === "preview-parent" || row.id === "preview-target" || row.id.startsWith("preview-child-") ? { ...row, title: `${row.title}${LONG}` } : row))
+})
+const drawnAs = async (world: OlaiWorld, name: Locator, what: string, lines: number) => {
+  await name.waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  await expectCutAt(world, name, what, lines)
+}
+Then("the link preview's trail is one line, cut short", async function (this: OlaiWorld) {
+  await drawnAs(this, card(this).getByTestId(PLUGIN_TESTID.previewTrail), "the card's trail", 1)
+})
+Then("the link preview's heading is three lines, cut short", async function (this: OlaiWorld) {
+  await drawnAs(this, card(this).getByTestId(PLUGIN_TESTID.previewHeading), "the card's heading", 3)
+})
+Then("each child line in the link preview is one line, cut short", async function (this: OlaiWorld) {
+  const children = card(this).getByTestId(PLUGIN_TESTID.previewChild)
+  await children.first().waitFor({ state: "visible", timeout: POLL_TIMEOUT })
+  const count = await children.count()
+  assert.ok(count > 0, "the card lists no children")
+  // The title's own cell, beside the status: the line is the child's name.
+  for (let i = 0; i < count; i += 1) await drawnAs(this, children.nth(i).locator("xpath=./span[2]"), `child line ${i + 1}`, 1)
 })
 When("I make the preview note an active editor", async function (this: OlaiWorld) { await link(this, "target").evaluate(el => el.parentElement!.setAttribute("contenteditable", "true")) })
 When("I change the preview target on disk", function (this: OlaiWorld) { write(this, records().map(row => row.id === "preview-target" ? { ...row, title: "Changed preview target" } : row)) })

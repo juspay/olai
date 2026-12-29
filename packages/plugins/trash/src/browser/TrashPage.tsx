@@ -215,8 +215,10 @@ function Branch(props: {
           // on this line" (`../tone.ts`), which is what `done` and `cancelled`
           // share. Its own class rather than `toneOf` because this page
           // paints its rows in the trash's dimmer ink to begin with.
+          // Two lines at most, with no door: putting a row back is how it is
+          // read whole (`long-outline-row-titles`).
           class={[
-            "flex-1 text-ink",
+            "line-clamp-2 min-w-0 flex-1 text-ink [overflow-wrap:anywhere]",
             {
               "line-through opacity-60":
                 props.row.status !== undefined && settles(props.row.status),

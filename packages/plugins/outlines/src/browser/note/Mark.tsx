@@ -34,8 +34,20 @@ export function NoteMark(props: {
    *  that opens the row and is NOT inside the box the click-away calls inside,
    *  so the dismissal has to be told about it by name. */
   readonly ref?: (el: HTMLButtonElement) => void
+  /** What the ¶ opens. A row with a body opens its NOTE — and its whole
+   *  title with it, which is one open state. A row with no body but a title
+   *  taller than its fold opens only the TITLE, and says so: "Open note" on a
+   *  row with no note would be a door that lies about the room. */
+  readonly door?: "note" | "title"
+  /** Its size, as a type token from the caller — `@olai/ui-primitives`'
+   *  `ROW_MARK` beside a row's title, `@olai/web`'s `PAGE_MARK` beside a
+   *  page's name — the way the titles take theirs. */
+  readonly type: string
 }) {
-  const said = (): string => (props.open ? "Close note" : "Open note")
+  const said = (): string =>
+    props.door === "title"
+      ? props.open ? "Fold title" : "Show whole title"
+      : props.open ? "Close note" : "Open note"
   return (
     // The sentence is the button's NAME below, so the tip is the convenience
     // it is meant to be and adds no ARIA of its own: a description identical
@@ -44,7 +56,7 @@ export function NoteMark(props: {
       <button
         ref={props.ref}
         type="button"
-        // `shrink-0` so the mark never gives up width to an ellipsizing title —
+        // `shrink-0` so the mark never gives up width to a long title —
         // it is the one thing on a folded row that must not be the part that
         // disappears. `leading-none` and the fixed width keep the baseline of the
         // line where it was whether or not a node carries a note.
@@ -64,13 +76,15 @@ export function NoteMark(props: {
         // with the ring it was shaping — the sheet gives the ring its own
         // radius.
         class={[
-          "inline-flex w-3 shrink-0 cursor-pointer select-none justify-center border-0 bg-transparent p-0 align-baseline text-body leading-none transition-colors duration-100 hover:text-accent",
+          "inline-flex shrink-0 cursor-pointer select-none justify-center border-0 bg-transparent p-0 align-baseline leading-none transition-colors duration-100 hover:text-accent",
+          props.type,
           { "text-accent": props.open, "text-muted/60": !props.open },
         ]}
         data-testid={TESTID.noteMark}
         // The FACT, never the ink it is drawn in — the treatment every other
         // machine-read thing on a row gets.
         data-open={props.open ? "true" : "false"}
+        data-door={props.door ?? "note"}
         aria-expanded={props.open ? "true" : "false"}
         aria-label={said()}
         onClick={(event) => {

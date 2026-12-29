@@ -10,6 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
+import { expectCutAt } from "@olai/tests/harness/lines.ts";
 import { opaque } from "@olai/tests/harness/paint.ts";
 import { PLUGIN_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
@@ -87,6 +88,15 @@ const heads = async (world: OlaiWorld, item: string, kind: string, name: string,
   await world.waitUntil(async () => (await here.locator(CHAT_PAGE_WHERE).innerText()).trim() === where,
     `the chat page to say it is at ${JSON.stringify(where)}`, HYDRATION_TIMEOUT);
 };
+
+/** A CHAT'S NAME IS ITS ITEM'S NAME (`long-outline-row-titles`): a long one is
+ *  one line, cut with an ellipsis, and the link in it is the door to the whole
+ *  of it. Measured as line boxes (`@olai/tests`' `lines.ts`). */
+Then("the chat's name is one line, cut short", async function (this: OlaiWorld) {
+  const name = page(this).locator(CHAT_PAGE_TITLE).first();
+  await name.waitFor({ state: "visible", timeout: HYDRATION_TIMEOUT });
+  await expectCutAt(this, name, "the chat's name", 1);
+});
 
 Then("the chat page is about the note {string} named {string}", async function (this: OlaiWorld, note: string, name: string) {
   await heads(this, `/${note}`, "note", name, note);

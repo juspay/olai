@@ -66,6 +66,164 @@ Feature: Keyboard editing
     Then the node "knobs" has the title "pick the little brass knobs"
     And no row is being edited
 
+  Scenario: A long title a person types is saved, and nothing is said about its length
+    # An AGENT that sends a title past 120 characters is told a title is a name
+    # (the_agent.feature). A person is not (human ruling): the browser's door
+    # answers with the planner's own remarks and nothing more — so a long title
+    # saved while the caret is still in it, and again on leaving, says nothing.
+    When I click the title of "knobs"
+    And I select all and type "Pick the little brass knobs for every drawer in the kitchen, matching the handles on the tall cupboard and the one by the back door"
+    Then "house.olai" holds a node titled "Pick the little brass knobs for every drawer in the kitchen, matching the handles on the tall cupboard and the one by the back door"
+    And nothing is being said about the row
+    When I click away from the editor
+    Then the node "knobs" has the title "Pick the little brass knobs for every drawer in the kitchen, matching the handles on the tall cupboard and the one by the back door"
+    And no row is being edited
+    And nothing is being said about the row
+
+  # ── typing in a long title ──────────────────────────────────────────
+  #
+  # A title wraps where it is drawn, and its editor wraps the same words in the
+  # same box: a click lands on the word under the pointer on whatever line it
+  # is, the row keeps its height when the caret arrives, and ↓ walks the
+  # title's own lines before it leaves the row. Opened with its ¶ first, so the
+  # whole title is drawn before it is clicked (a closed row shows two lines).
+  Scenario: A click in a long title keeps its lines, and lands on the word clicked on its third line
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"quotes","parent":"kitchen","ord":"a0","title":"Compare the three countertop quotes from the showroom on the ring road, the online supplier and the salvage yard, then pick one before the fitter comes on the fourteenth, keeping the total under the budget agreed in March, writing down why the other two lost so nobody reopens it in the autumn, and paying the deposit only once the template is cut and checked against the drawing the fitter left"}
+      {"id":"handles","parent":"kitchen","ord":"a1","title":"choose the handles"}
+      """
+    Then the node "quotes" is shown
+    When I open the note of "quotes"
+    Then the title of "quotes" is shown whole
+    When I click the word "deposit" in the title of "quotes"
+    Then the word clicked was drawn on line 3 or below
+    And the caret is before the word it was clicked on, on the same line
+    And the title being typed keeps the lines and the height it was drawn with
+    And there should be no page errors
+
+  Scenario: ↓ walks a long title's own lines, then leaves for the next row
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"quotes","parent":"kitchen","ord":"a0","title":"Compare the three countertop quotes from the showroom on the ring road, the online supplier and the salvage yard, then pick one before the fitter comes on the fourteenth, keeping the total under the budget agreed in March, writing down why the other two lost so nobody reopens it in the autumn, and paying the deposit only once the template is cut and checked against the drawing the fitter left"}
+      {"id":"handles","parent":"kitchen","ord":"a1","title":"choose the handles"}
+      """
+    Then the node "quotes" is shown
+    When I open the note of "quotes"
+    And I click the word "Compare" in the title of "quotes"
+    Then the caret is on line 1 of the title being typed
+    When I walk down the title being typed a line at a time
+    Then the row "quotes" holds the caret
+    When I press "ArrowDown"
+    Then the row "handles" holds the caret
+    When I press "ArrowUp"
+    Then the row "quotes" holds the caret
+    And there should be no page errors
+
+  Scenario: Three lines pasted into a title become one line of it
+    When I click the title of "handles"
+    And I select "the" in the line
+    And I paste this text into the focused field:
+      """
+      brass
+      and steel
+      for the hall
+      """
+    Then the row being typed holds "choose brass and steel for the hall handles"
+    When I click away from the editor
+    Then the node "handles" has the title "choose brass and steel for the hall handles"
+    And "house.olai" holds a node titled "choose brass and steel for the hall handles"
+    And there should be no page errors
+
+  # The breaks made spaces by the platform's own insertion, so the text box's
+  # own undo takes the paste back whole.
+  Scenario: Undo after three lines pasted into a title gives the old title back
+    When I click the title of "handles"
+    And I select "the" in the line
+    And I paste this text into the focused field:
+      """
+      brass
+      and steel
+      for the hall
+      """
+    Then the row being typed holds "choose brass and steel for the hall handles"
+    When I press "ControlOrMeta+z"
+    Then the row being typed holds "choose the handles"
+    When I click away from the editor
+    Then the node "handles" has the title "choose the handles"
+    And there should be no page errors
+
+  # A DROP lands where it was let go — the browser's own insertion, at the
+  # point under the pointer, not at the caret — and is held to one line there.
+  Scenario: Lines dropped into a title land where they were dropped, as one line
+    When I click the title of "handles"
+    And I put the caret after "choose"
+    And I drop the words "brass\nand steel " before the word "handles" in the title being typed
+    Then the row being typed holds "choose the brass and steel handles"
+    When I click away from the editor
+    Then "house.olai" holds a node titled "choose the brass and steel handles"
+    And there should be no page errors
+
+  # A completion opened past a long title's first line is the same list: ↑/↓
+  # walk the LIST, not the title's lines, and taking one leaves the caret after
+  # it, on the line it was typed on.
+  Scenario: A tag typed on a long title's later line opens its list there, and the arrows walk the list
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home #hob"}
+      {"id":"quotes","parent":"kitchen","ord":"a0","title":"Compare the three countertop quotes from the showroom on the ring road, the online supplier and the salvage yard, then pick one before the fitter comes on the fourteenth, keeping the total under the budget agreed in March, writing down why the other two lost so nobody reopens it in the autumn, and paying the deposit only once the template is cut and checked against the drawing the fitter left"}
+      {"id":"handles","parent":"kitchen","ord":"a1","title":"choose the handles"}
+      """
+    Then the node "quotes" is shown
+    When I open the note of "quotes"
+    And I click the word "only" in the title of "quotes"
+    Then the word clicked was drawn on line 3 or below
+    When I press "ArrowLeft"
+    And I type " #ho"
+    Then the completions include "#home"
+    And the completions include "#hob"
+    And the caret is past the first line of the title being typed
+    And the active completion is "#hob"
+    When I press "ArrowDown"
+    Then the active completion is "#home"
+    And the row "quotes" holds the caret
+    When I press "ArrowUp"
+    Then the active completion is "#hob"
+    When I press "ArrowDown"
+    And I press "Enter"
+    Then no completions are open
+    And the caret is after "the deposit #home" in the title being typed
+    And the caret is past the first line of the title being typed
+    And there should be no page errors
+
+  Scenario: A new row typed past the pane's width wraps onto a second line
+    When I click the title of "handles"
+    And I press "Enter"
+    Then a new row is being typed
+    When I type "measure the alcove for the fridge twice, once at the back and once at the front, because the wall leans and the new unit is only a finger narrower than the gap the old one left behind"
+    Then the line being typed wraps onto more than one line
+    And the page is no wider than the screen
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone a tap in a long title keeps its lines, and lands on the word tapped
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"quotes","parent":"kitchen","ord":"a0","title":"Compare the three countertop quotes from the showroom, the online supplier and the salvage yard, and pay the deposit once the template is cut"}
+      {"id":"handles","parent":"kitchen","ord":"a1","title":"choose the handles"}
+      """
+    Then the node "quotes" is shown
+    When I open the note of "quotes"
+    And I click the word "deposit" in the title of "quotes"
+    Then the word clicked was drawn on line 3 or below
+    And the caret is before the word it was clicked on, on the same line
+    And the title being typed keeps the lines and the height it was drawn with
+    And the page is no wider than the screen
+    And there should be no page errors
+
   Scenario: Blur commits a BRAND-NEW line, and leaves it too
     # The same promise for the other kind of draft, and it was half kept: the
     # line was written and the caret stayed in the row it had just made. A

@@ -41,9 +41,25 @@ const Id = Schema.String.annotate({
   description: "The `id` of a node in the loaded set.",
 })
 
+/**
+ * HOW LONG A TITLE MAY RUN BEFORE AN AGENT'S ANSWER SAYS SO, in characters
+ * (code points) of the title AS READ — a link counts as its words, not its
+ * address, so a short name carrying a long link is not long.
+ *
+ * A HINT, NEVER A RULE (human ruling, `long-outline-row-titles`): the format
+ * gives a title no length and the validator has none, because a limit would
+ * make rows a person already has impossible to save. A title is a row's NAME —
+ * one short line a person scans — and everything else about the row is its
+ * note. What an agent is told says so ({@link Title}); what one that sent a
+ * longer title is answered is {@link longTitleSaid}, added where olai answers
+ * an agent's tool call and nowhere else. 120 is about the most any pane draws
+ * on one line; the aim the description names is half of it.
+ */
+export const LONG_TITLE = 120
+
 const Title = Schema.String.annotate({
   description:
-    "The node's title, verbatim. Inline tags live here — `#topic` and `@person`, two namespaces over the same alphabet. A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served.",
+    `The node's NAME, verbatim: one short line a person scans in the outline, like a heading or a commit subject (aim under 60 characters). What it is about, why, how and what came of it go in \`desc\`, the note, or in children — a title over ${LONG_TITLE} characters is answered with a \`nudge\`. Inline tags live here — \`#topic\` and \`@person\`, two namespaces over the same alphabet. A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served.`,
 })
 
 /**
@@ -88,7 +104,7 @@ const Anchor = {
 const CAPTURE = {
   title: Title,
   desc: Schema.optionalKey(
-    Schema.String.annotate({ description: "The note. Markdown, stored verbatim. A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served." }),
+    Schema.String.annotate({ description: "The note: everything about the node that is not its name. Markdown, stored verbatim. A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served." }),
   ),
   date: Schema.optionalKey(
     Schema.String.annotate({
@@ -408,7 +424,7 @@ export const DescRequest = Schema.Struct({
   op: Schema.Literal("desc"),
   id: Id,
   /** `null` removes the note. */
-  desc: Schema.NullOr(Schema.String).annotate({ description: "A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served." }),
+  desc: Schema.NullOr(Schema.String).annotate({ description: "The note: everything about the node that is not its name. A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served." }),
   /** `null` is a real answer here — "expects no note at all" — which is why
    *  the CHECK is on the field being present rather than on its content. */
   was: Schema.optionalKey(
@@ -1221,7 +1237,7 @@ export const UpdateRequest = Schema.Struct({
   title: Schema.optionalKey(Title),
   desc: Schema.optionalKey(
     Schema.NullOr(Schema.String).annotate({
-      description: "The note, replaced whole. Markdown, stored verbatim; `null` removes it. A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served.",
+      description: "The note, replaced whole: everything about the node that is not its name. Markdown, stored verbatim; `null` removes it. A relative link resolves beside the file this node lives in, not beside the reader; the answer names any link that lands on nothing served.",
     }),
   ),
   date: Schema.optionalKey(
@@ -1579,3 +1595,108 @@ export const WriteResult = Schema.Struct({
   why: Schema.String,
 })
 export type WriteResult = typeof WriteResult.Type
+
+/**
+ * One title a write SENT: the words, the id the request names its node by
+ * when it names one, and whether the node is BORN by this write — a born
+ * node's id may be minted, so it is read off the answer's `captured` instead.
+ */
+export interface SentTitle {
+  readonly title: string
+  readonly id?: string
+  readonly born: boolean
+}
+
+/** A born node's title and its children's, depth first. */
+const bornTitles = (node: Capture): ReadonlyArray<SentTitle> => [
+  { title: node.title, born: true, ...(node.id === undefined ? {} : { id: node.id }) },
+  ...(node.children ?? []).flatMap(bornTitles),
+]
+
+/**
+ * EVERY TITLE A REQUEST CARRIES, in the order it carries them — what
+ * {@link longTitleSaid} is about, since the hint is about the words THIS CALL
+ * sent and never about a title it only touched.
+ *
+ * Exhaustive over {@link WriteRequest} by construction: the `never` at the end
+ * fails to compile the day an op is added and not named here, so a new op with
+ * a title cannot slip past the hint. `merge` sends none of its own words — its
+ * `title` is what the node already says, carried — and the rest name no title.
+ */
+export const titlesSent = (request: WriteRequest): ReadonlyArray<SentTitle> => {
+  switch (request.op) {
+    case "add":
+      return bornTitles(request)
+    case "create":
+      return request.seed === undefined ? [] : bornTitles(request.seed)
+    case "title":
+      return [{ title: request.title, id: request.id, born: false }]
+    case "update":
+      return request.title === undefined ? [] : [{ title: request.title, id: request.id, born: false }]
+    case "split":
+      return [{ title: request.title, id: request.id, born: false }, { title: request.rest, born: true }]
+    case "apply":
+      return request.ops.flatMap((op) => titlesSent(op))
+    case "merge":
+    case "done":
+    case "cancelled":
+    case "doing":
+    case "todo":
+    case "desc":
+    case "date":
+    case "repeat":
+    case "prop":
+    case "move":
+    case "trash":
+    case "duplicate":
+    case "untrash":
+    case "empty":
+    case "see":
+    case "mirror":
+    case "unmirror":
+    case "after":
+    case "doc":
+    case "edit-doc":
+    case "create-doc":
+    case "delete":
+      return []
+    default: {
+      const unnamed: never = request
+      return unnamed
+    }
+  }
+}
+
+/** One title over {@link LONG_TITLE}: the node it names, when known, and how
+ *  many characters it reads as. */
+export interface LongTitle {
+  readonly id?: string
+  readonly length: number
+}
+
+/** How many long titles the sentence names before it counts the rest. */
+const NAMED_AT_MOST = 3
+
+/**
+ * WHAT AN AGENT THAT SENT A LONG TITLE IS TOLD — one sentence, or nothing.
+ *
+ * It names each long node by id where one is known and how long its title
+ * reads, then the fix in plain words. Pure and parser-free, so it sits here
+ * beside {@link Title}, which says the same thing before the call; the counting
+ * "as read" is `./read.ts`'s `longTitlesIn`, the door that may reach the
+ * parser. The tool layer joins it onto the answer's `nudge`
+ * (`@olai/plugin-mcp`'s `tools.ts`) — the one place a write is known to be an
+ * agent's. A person saving a long title in the app is told nothing.
+ */
+export const longTitleSaid = (long: ReadonlyArray<LongTitle>): string | undefined => {
+  if (long.length === 0) return undefined
+  const one = (title: LongTitle) => title.id === undefined ? "a new row" : `\`${title.id}\``
+  const fix = `A title is the row's name, one short line a person scans: keep the name in the title and move the rest into the note (\`desc\`) or into rows under it.`
+  if (long.length === 1) return `The title of ${one(long[0]!)} runs to ${long[0]!.length} characters. ${fix}`
+  const named = long.slice(0, NAMED_AT_MOST).map((title) => `${one(title)} (${title.length} characters)`)
+  const rest = long.length - named.length
+  const list = rest > 0
+    ? `${named.join(", ")} and ${rest} more`
+    : `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`
+  return `The titles of ${list} run over ${LONG_TITLE} characters. ${fix}`
+}

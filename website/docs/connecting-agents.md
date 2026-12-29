@@ -145,8 +145,9 @@ once.[^recipes]
     and is one line when another program reads it. `--json` never changes what a
     read prints.
 
-[^capture]: `title` is the row's text. It is required, and it is the only
-    argument you give without a flag. `--text` becomes the note under the row.
+[^capture]: `title` is the row's name, one short line. It is required, and it
+    is the only argument you give without a flag. `--text` becomes the note
+    under the row, and holds everything else.
     You cannot say where the row goes: a capture always lands at the top level
     of the inbox, and you file it in the app afterwards.
 

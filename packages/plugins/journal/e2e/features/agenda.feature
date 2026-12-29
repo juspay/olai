@@ -58,6 +58,27 @@ Feature: The agenda — what is owed, on one line of time
     And the agenda row "visas" is about "the coast trip"
     And there should be no page errors
 
+  # A LONG TITLE ON THE LINE OF TIME is one line, cut with an ellipsis: the
+  # agenda is the Now page's line, whose label is a row's name in the kit's
+  # one line, and the row is the door to the whole of it. The page never
+  # scrolls sideways for it.
+  @scratch:agenda
+  Scenario: A long title on the agenda is one line, cut short
+    When I open the agenda
+    And the title of "permit" in "work.olai" is rewritten as "file the permit for the new porch roof, with the drawings the council asked for, the neighbour's letter, and the engineer's note on the beam that carries the gutter"
+    Then the agenda row "permit" is titled "file the permit for the new porch roof, with the drawings the council asked for, the neighbour's letter, and the engineer's note on the beam that carries the gutter"
+    And the agenda row "permit" names it on one line, cut short
+    And the page is no wider than the screen
+    And there should be no page errors
+
+  @scratch:agenda @phone
+  Scenario: On a phone a long title on the agenda is one line, cut short
+    When I open the agenda
+    And the title of "permit" in "work.olai" is rewritten as "file the permit for the new porch roof, with the drawings the council asked for, the neighbour's letter, and the engineer's note on the beam that carries the gutter"
+    Then the agenda row "permit" names it on one line, cut short
+    And the page is no wider than the screen
+    And there should be no page errors
+
   @corpus:agenda
   Scenario: A task torn out of its outline still says what it is about
     # The agenda collects from all over the set, so a row arrives with the

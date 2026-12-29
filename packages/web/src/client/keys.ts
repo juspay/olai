@@ -324,6 +324,16 @@ export type EditAction =
 export type EditField = "line" | "block"
 
 /**
+ * Which field `el` is, for a reader that has only the element (the retained
+ * page's guard, `olai-plugin-navigation`' `page-input.ts`): a textarea is a
+ * note's `block` unless it says it is a `line` with `data-line-field` — a row's
+ * title wraps in a textarea (`olai-plugin-outlines`' `RowEditor.tsx`) and is
+ * still a title — and anything else is a `line`.
+ */
+export const fieldOf = (el: Element): EditField =>
+  el.tagName === "TEXTAREA" && !el.hasAttribute("data-line-field") ? "block" : "line"
+
+/**
  * Where the caret is in the field the key was pressed in, and what that field
  * holds — the one thing about the DOM that two of these keys depend on.
  *
@@ -343,7 +353,26 @@ export interface Caret {
   readonly start: number
   readonly end: number
   readonly text: string
+  /**
+   * Whether the caret stands on the field's FIRST and LAST visual line. A
+   * title WRAPS (`olai-plugin-outlines`' `RowEditor.tsx`), so a bare ↑/↓ is
+   * the platform's walk between its lines until there is no line left to walk
+   * to — and only then the row above or below. Read off the DOM where the rest
+   * of this value is, so {@link editKey} stays a function of numbers. Absent is
+   * a field that does not wrap: every line is the first and the last.
+   */
+  readonly firstLine?: boolean
+  readonly lastLine?: boolean
 }
+
+/**
+ * Whether {@link editKey} reads `firstLine`/`lastLine` for this key: a bare ↑
+ * or ↓, and nothing else. A field's line is laid-out text, so it costs a layout
+ * to ask; a caller asks only for the keys whose meaning depends on it.
+ */
+export const asksLine = (event: KeyboardEvent): boolean =>
+  (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+  !event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey
 
 export const editKey = (
   event: KeyboardEvent,
@@ -475,7 +504,11 @@ export const editKey = (
     if (event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
       return down ? "selectDown" : "selectUp"
     }
-    if (!event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    if (asksLine(event)) {
+      // Inside a wrapped title the bare arrow is the caret's, between the
+      // title's own lines: the row is left only from its first line going up
+      // and its last going down.
+      if (down ? at?.lastLine === false : at?.firstLine === false) return null
       return down ? "next" : "prev"
     }
   }

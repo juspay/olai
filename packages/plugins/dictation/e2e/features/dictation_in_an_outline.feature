@@ -44,6 +44,32 @@ Feature: Dictating into an outline row
     And "house.olai" holds a node titled "pick brass knobs"
     And there should be no page errors
 
+  # A LONG TITLE WRAPS while it is typed, and a phrase lands at a caret past
+  # its first line exactly as at one on it: among the same words, on the same
+  # line, and the title still one line of text wrapped over several.
+  Scenario: A phrase lands at a caret past a long title's first line, and the title keeps its lines
+    Given I open the outline "house.olai"
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"quotes","parent":"kitchen","ord":"a0","title":"Compare the three countertop quotes from the showroom on the ring road, the online supplier and the salvage yard, then pick one before the fitter comes on the fourteenth, keeping the total under the budget agreed in March, writing down why the other two lost so nobody reopens it in the autumn, and paying the deposit only once the template is cut and checked against the drawing the fitter left"}
+      """
+    Then the node "quotes" is shown
+    When I mark the page
+    And I open the note of "quotes"
+    And I click the word "deposit" in the title of "quotes"
+    Then the word clicked was drawn on line 3 or below
+    # After "the", where a phrase is typed with its own space before it.
+    When I press "ArrowLeft"
+    And I click the microphone on the page
+    And the recogniser settles on "whole"
+    Then the row being typed holds "Compare the three countertop quotes from the showroom on the ring road, the online supplier and the salvage yard, then pick one before the fitter comes on the fourteenth, keeping the total under the budget agreed in March, writing down why the other two lost so nobody reopens it in the autumn, and paying the whole deposit only once the template is cut and checked against the drawing the fitter left"
+    And the caret is after "paying the whole" in the title being typed
+    And the caret is past the first line of the title being typed
+    And the title being typed still wraps, with no line break in it
+    And "house.olai" holds a node titled "Compare the three countertop quotes from the showroom on the ring road, the online supplier and the salvage yard, then pick one before the fitter comes on the fourteenth, keeping the total under the budget agreed in March, writing down why the other two lost so nobody reopens it in the autumn, and paying the whole deposit only once the template is cut and checked against the drawing the fitter left"
+    And there should be no page errors
+
   Scenario: A phrase lands in a note too
     Given I open the outline "house.olai"
     And I mark the page

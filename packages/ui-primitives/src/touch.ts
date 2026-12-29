@@ -349,6 +349,14 @@ export const PAST_CONTROLS = "ml-16 md:ml-15"
 export const ROW_TITLE = "font-sans text-[0.875rem] leading-[1.5]"
 
 /**
+ * The ¶ beside a row's title, as type: one step of the title's own size, in a
+ * fixed width so the line's baseline is where it was with or without one. A
+ * page's name has its own in `@olai/web`'s `look.ts` (`PAGE_MARK`), beside
+ * `PAGE_TITLE`, for the reason the titles each have theirs.
+ */
+export const ROW_MARK = "w-3 text-body"
+
+/**
  * A TOP-LEVEL row is a section. One step above a row title — weight and a
  * step, not a second heading size. A section is still a line of the outline.
  *
@@ -390,8 +398,12 @@ export const ROW_NOTE = "text-[0.75rem] leading-normal text-muted"
  *     empty pane to their right read as a column that has stopped rather than as
  *     a page that is set.
  *
- * What survives of that move is the ellipsis: a long title is still ONE line
- * (`../client/NodeLine.tsx`), it just gets the whole pane before it is cut.
+ * What survives of that move is that a title gets the whole pane. A row's
+ * title may run to a second line, and from the third on it is folded behind
+ * the row's ¶ (`olai-plugin-outlines`' `tall.tsx`; human ruling,
+ * `long-outline-row-titles`): a title is a row's NAME, so a row is as tall as
+ * a name needs, whoever wrote it. A name of ANOTHER row — a crumb, a link, a
+ * picker's heading — is one line cut with an ellipsis, and the link is its door.
  */
 
 /** How far a child list indents from its parent, and the vertical guide. */

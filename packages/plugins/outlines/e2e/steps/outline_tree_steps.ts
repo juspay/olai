@@ -8,6 +8,7 @@
  */
 
 import * as assert from "node:assert";
+import { linesDrawn } from "@olai/tests/harness/lines.ts";
 import { TESTID as HARNESS_TESTID } from "@olai/tests/harness/testids.ts";
 import { selector } from "@olai/web/testlib";
 import { Given, Then, When } from "@olai/tests/harness/runner.ts";
@@ -39,6 +40,7 @@ import {
   TOGGLE,
   TOOK,
   ZOOM,
+  ZOOM_TITLE,
 } from "@olai/tests/harness/world.ts";
 import {
   CHECKBOX,
@@ -175,34 +177,167 @@ const titleBox = async (world: OlaiWorld, id: string) => {
   });
 };
 
+/**
+ * A LONG TITLE FOLDS AT TWO LINES (`long-outline-row-titles`): a closed row
+ * draws two lines of it and its words run on past them, and the row says it is
+ * drawing a fold (`data-title-folded`). Line boxes rather than the box's height
+ * (`@olai/tests`' `lines.ts`), so a phone's tall target is not two lines.
+ */
+const foldOf = async (world: OlaiWorld, id: string) => {
+  const title = world.nodeTitle(id);
+  await title.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  const drawn = await linesDrawn(title);
+  const folded = await world.visibleNode(id).first().getAttribute("data-title-folded");
+  return { ...drawn, folded: folded === "true" };
+};
+
 Then(
-  "the title of {string} wraps onto more than one line, cut off nowhere",
+  "the title of {string} shows two lines and says it is folded",
   async function (this: OlaiWorld, id: string) {
-    const says = async () => {
-      const box = await titleBox(this, id);
-      return { lines: Math.round(box.height / box.line), clipped: box.clipped };
-    };
     await this.waitUntil(
       async () => {
-        const now = await says();
-        return now.lines > 1 && !now.clipped;
+        const now = await foldOf(this, id);
+        return now.lines === 2 && now.cut && now.folded;
       },
-      `the title of "${id}" to run onto a second line, whole`,
+      `the title of "${id}" to show two lines, folded`,
     ).catch(async () => {
-      const now = await says();
-      assert.ok(
-        now.lines > 1 && !now.clipped,
-        `the title of "${id}" is ${now.lines} line(s)${now.clipped ? " and clipped" : ""} — a long title wraps rather than being cut off`,
-      );
+      const now = await foldOf(this, id);
+      assert.fail(`the title of "${id}" is ${now.lines} line(s), ${now.cut ? "cut" : "whole"}, and says it is${now.folded ? "" : " not"} folded`);
     });
+  },
+);
+
+Then(
+  "the title of {string} is shown whole",
+  async function (this: OlaiWorld, id: string) {
+    await this.waitUntil(
+      async () => {
+        const now = await foldOf(this, id);
+        return now.lines > 2 && !now.cut && !now.folded;
+      },
+      `the title of "${id}" to be shown whole`,
+    ).catch(async () => {
+      const now = await foldOf(this, id);
+      assert.fail(`the title of "${id}" is ${now.lines} line(s), ${now.cut ? "cut" : "whole"}, and says it is${now.folded ? "" : " not"} folded`);
+    });
+  },
+);
+
+/** Two lines and nothing past them: a title that fits its fold exactly, which
+ *  is the case a stale reading leaves with a ¶ that opens nothing. */
+Then(
+  "the title of {string} is two lines, whole",
+  async function (this: OlaiWorld, id: string) {
+    await this.waitUntil(
+      async () => {
+        const now = await foldOf(this, id);
+        return now.lines === 2 && !now.cut && !now.folded;
+      },
+      `the title of "${id}" to be two lines, whole`,
+    ).catch(async () => {
+      const now = await foldOf(this, id);
+      assert.fail(`the title of "${id}" is ${now.lines} line(s), ${now.cut ? "cut" : "whole"}, and says it is${now.folded ? "" : " not"} folded`);
+    });
+  },
+);
+
+/** Tab, a key at a time, from the row's first control to a link in its title
+ *  — the way a keyboard reaches a link on a line the fold hides. */
+When(
+  "I press Tab until the link {string} in the title of {string} has the focus",
+  async function (this: OlaiWorld, label: string, id: string) {
+    const row = this.visibleNode(id).first();
+    await row.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await row.locator("a[href], button").first().focus();
+    const link = this.nodeTitle(id).locator("a", { hasText: label }).first();
+    for (let presses = 0; presses < 30; presses += 1) {
+      if (await link.evaluate((el) => el === document.activeElement)) return;
+      await this.page.keyboard.press("Tab");
+    }
+    assert.fail(`thirty presses of Tab from the row "${id}" never reached the link "${label}" in its title`);
+  },
+);
+
+Then(
+  "the pilcrow of {string} says {string}",
+  async function (this: OlaiWorld, id: string, said: string) {
+    const mark = this.within(id, NOTE_MARK);
+    await mark.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    await this.waitUntil(
+      async () => (await mark.getAttribute("aria-label")) === said,
+      `the pilcrow of "${id}" to say "${said}"`,
+    );
+  },
+);
+
+/** A page's OWN NAME folds at three lines, in display type, with its ¶ beside
+ *  the name's first line (`NodePage.tsx`). */
+const pageName = async (world: OlaiWorld) => {
+  const name = world.frontLane().locator(ZOOM_TITLE).first();
+  await name.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  return { ...await linesDrawn(name), folded: (await name.getAttribute("data-title-folded")) === "true" };
+};
+
+Then("the page's name shows three lines and says it is folded", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => {
+    const now = await pageName(this);
+    return now.lines === 3 && now.cut && now.folded;
+  }, "the page's name to show three lines, folded").catch(async () => {
+    const now = await pageName(this);
+    assert.fail(`the page's name is ${now.lines} line(s), ${now.cut ? "cut" : "whole"}, and says it is${now.folded ? "" : " not"} folded`);
+  });
+});
+
+Then("the page's name is shown whole", async function (this: OlaiWorld) {
+  await this.waitUntil(async () => {
+    const now = await pageName(this);
+    return now.lines > 3 && !now.cut && !now.folded;
+  }, "the page's name to be shown whole").catch(async () => {
+    const now = await pageName(this);
+    assert.fail(`the page's name is ${now.lines} line(s), ${now.cut ? "cut" : "whole"}, and says it is${now.folded ? "" : " not"} folded`);
+  });
+});
+
+When("I press the pilcrow beside the page's name", async function (this: OlaiWorld) {
+  // The ¶ stands in one unit with the name — the header's own mark, never a
+  // row's in the tree under it.
+  const mark = this.frontLane().locator(ZOOM_TITLE).first().locator("xpath=..").locator(NOTE_MARK).first();
+  await mark.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+  await this.press(mark);
+});
+
+/** The ¶ and the title are one unit: the mark stands on the title's FIRST
+ *  line, wherever the line wraps. */
+Then(
+  "the pilcrow of {string} sits on the first line of its title",
+  async function (this: OlaiWorld, id: string) {
+    const mark = this.within(id, NOTE_MARK);
+    await mark.waitFor({ state: "visible", timeout: POLL_TIMEOUT });
+    const at = await mark.boundingBox();
+    assert.ok(at !== null, `the pilcrow of "${id}" has no box`);
+    const middle = at.y + at.height / 2;
+    const title = await titleBox(this, id);
+    assert.ok(
+      middle >= title.top && middle <= title.top + title.line,
+      `the pilcrow of "${id}" is centred at y=${middle}, and the first line of its title runs ${title.top}–${title.top + title.line}`,
+    );
   },
 );
 
 Then(
   "the title of {string} is one line",
   async function (this: OlaiWorld, id: string) {
-    const box = await titleBox(this, id);
-    assert.strictEqual(Math.round(box.height / box.line), 1, `the title of "${id}" is ${box.height}px tall`);
+    // Waited for: after a rewrite the row is the one the next frame draws.
+    await this.waitUntil(
+      async () => {
+        const box = await titleBox(this, id);
+        return Math.round(box.height / box.line) === 1;
+      },
+      `the title of "${id}" to be one line`,
+    ).catch(async () => {
+      const box = await titleBox(this, id);
+      assert.strictEqual(Math.round(box.height / box.line), 1, `the title of "${id}" is ${box.height}px tall`);
+    });
   },
 );
 

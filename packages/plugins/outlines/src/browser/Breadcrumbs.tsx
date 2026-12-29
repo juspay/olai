@@ -53,10 +53,10 @@ export function Breadcrumbs(props: {
         {(file) => (
           <Link
             route={atFile(file())}
-            class={CRUMB}
+            class={`${CRUMB} ${CUT}`}
             testid={TESTID.crumb}
           >
-            {file()}
+            <span class="min-w-0 truncate">{file()}</span>
           </Link>
         )}
       </Show>
@@ -67,37 +67,46 @@ export function Breadcrumbs(props: {
           ancestor once, so the key is honest. */}
       <For each={props.trail} keyed={(crumb) => crumb.node.id}>
         {(crumb, index) => (
-          <>
+          // ONE UNIT: the separator travels with the crumb it leads, so the
+          // trail wraps BETWEEN crumbs and a line never starts or ends with a
+          // lone `›`. A crumb is the NAME of another row, and a name of another
+          // row is one line cut with an ellipsis — the link is its door
+          // (`long-outline-row-titles`, human ruling).
+          <span class="inline-flex min-w-0 max-w-full items-center gap-1">
             {/* Between crumbs only: with no file crumb above it, the first
                 ancestor has nothing to be separated from. */}
             <Show when={props.file !== undefined || index() > 0}>
               <Separator />
             </Show>
-            <span class="inline-flex items-center">
-              <Link
-                route={atNode(crumb().node.id)}
-                class={CRUMB}
-                testid={TESTID.crumb}
-              >
-                {/* links=false: already inside Link — a markdown [a](url) in the
-                    title must not nest a second <a>. */}
+            <Link
+              route={atNode(crumb().node.id)}
+              class={`${CRUMB} ${CUT}`}
+              testid={TESTID.crumb}
+            >
+              {/* links=false: already inside Link — a markdown [a](url) in the
+                  title must not nest a second <a>. */}
+              <span class="min-w-0 truncate">
                 <NodeTitle title={crumb().node.title} from={crumb().file} links={false} />
-              </Link>
-              {/* Beside the link rather than inside it: a crumb and its mark are
-                  two doors (the node, and the agent it belongs to), and a
-                  control inside an anchor is a control whose activation is also
-                  a navigation. */}
-              <CrumbAside node={crumb().node.id} />
-            </span>
-          </>
+              </span>
+            </Link>
+            {/* Beside the link rather than inside it: a crumb and its mark are
+                two doors (the node, and the agent it belongs to), and a
+                control inside an anchor is a control whose activation is also
+                a navigation. */}
+            <CrumbAside node={crumb().node.id} />
+          </span>
         )}
       </For>
     </nav>
   )
 }
 
+/** What lets a crumb shrink below its words, so its title is cut on one line
+ *  rather than wrapping inside the crumb or pushing the page sideways. */
+const CUT = "min-w-0 max-w-full"
+
 /** Punctuation, not content: a screen reader announcing "chevron" between
  *  every crumb is reading the styling out loud. */
 function Separator() {
-  return <span aria-hidden="true">›</span>
+  return <span class="shrink-0" aria-hidden="true">›</span>
 }

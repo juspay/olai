@@ -31,6 +31,12 @@
  *     detail, so "these three children are not done" is data the agent can act
  *     on rather than a sentence it has to parse. That is what `ToolFailure`
  *     is for (juspay/kolu#2155), and it is the reason this migration waited.
+ *   - **A long title is answered as one.** A write that SENT a title past
+ *     `@olai/format`'s `LONG_TITLE` lands, and its `nudge` gains a sentence
+ *     saying the title is the row's name and the rest belongs in the note
+ *     ({@link hinted}). It is here because this is the one place a write is
+ *     known to be an agent's: a person's edit reaches the same planner through
+ *     the browser's `edit.apply` and is told nothing (human ruling).
  *   - **A read is a read.** `mutates: false` is a conscious opt-in to the
  *     auto-approvable hint, and it is correct for the six query tools and for
  *     nothing else.
@@ -61,6 +67,7 @@ import type { Restricted } from "@olai/plugin-api/services"
 
 import type { Request } from "@olai/ops"
 import { resolvedWrite } from "@olai/ops/resolved"
+import { longTitlesIn } from "@olai/format/read"
 import { clientAt, type RootedSurfaceClients, type SurfaceClientCallable } from "@kolu/surface/client"
 import { ownerIn, runnerIn, type Row } from "./bundle.ts"
 import { opened } from "./restriction.ts"
@@ -597,10 +604,10 @@ const answer = (
       // The `op` the name decides, put back — see {@link argsOf}. Already
       // decoded by the adapter against the schema this tool advertised, so
       // there is nothing left to validate.
-      ? Effect.map(
-        door.run({ ...(args as object), ...tool.fixed } as Request),
-        (applied) => ({ ...applied, did: called }),
-      )
+      ? Effect.suspend(() => {
+        const request = { ...(args as object), ...tool.fixed } as Request
+        return Effect.map(door.run(request), (applied) => ({ ...hinted(request, applied), did: called }))
+      })
       : tool.kind === "act"
       ? Effect.map(
         tool.act(door, args as never),
@@ -609,7 +616,7 @@ const answer = (
       : tool.kind === "plan"
       ? Effect.map(
         planned(tool, door, args, login),
-        (applied) => ({ ...applied, did: called }),
+        (written) => ({ ...hinted(written.request, written.done), did: called }),
       )
       // THE ARM THAT REACHES ITS OWN ROW, and the one that takes the CLIENT
       // rather than the ops door. `olai-plugin-vault-plugins`' three verbs are
@@ -659,24 +666,38 @@ const planned = (
   door: Door,
   args: unknown,
   login: string | null,
-): Effect.Effect<Applied, OpFailure> =>
-  Effect.map(
-    resolvedWrite(
-      Effect.map(door.paths, (listed): Planning => ({
-        paths: listed.paths,
-        claims: claims(listed.claims),
-        outlineRow: listed.outlineRow,
-        login,
-        // Read PER CALL, so a process left running overnight still dates a
-        // capture today — `asking`'s rule for `date:yesterday`, kept here.
-        now: () => stampOf(new Date()),
-      })),
-      (at) => tool.plan(at, args as never),
-      door.run,
-      true,
-    ),
-    (written) => written.done,
+): Effect.Effect<{ readonly request: Request; readonly done: Applied }, OpFailure> =>
+  resolvedWrite(
+    Effect.map(door.paths, (listed): Planning => ({
+      paths: listed.paths,
+      claims: claims(listed.claims),
+      outlineRow: listed.outlineRow,
+      login,
+      // Read PER CALL, so a process left running overnight still dates a
+      // capture today — `asking`'s rule for `date:yesterday`, kept here.
+      now: () => stampOf(new Date()),
+    })),
+    (at) => tool.plan(at, args as never),
+    door.run,
+    true,
   )
+
+/**
+ * A write's answer with the LONG-TITLE HINT joined onto its `nudge`, after
+ * whatever the planner already said — `@olai/format`'s `longTitlesIn` over the
+ * request THIS CALL SENT (the resolved one, for a plan arm).
+ *
+ * Here and nowhere lower because this is the one place a write is known to be
+ * an agent's: the planner answers every caller alike, and a person's edit in
+ * the app reaches the same `ops.run` through `edit.apply` and never passes
+ * this table (human ruling: the hint is for agents only). Mechanical, like
+ * `did` beside it — no op and no row is named here.
+ */
+const hinted = (request: Request, applied: Applied): Applied => {
+  const hint = longTitlesIn(request, applied)
+  if (hint === undefined) return applied
+  return { ...applied, nudge: applied.nudge === undefined ? hint : `${applied.nudge} ${hint}` }
+}
 
 /**
  * A refusal, in the two halves a refusal has.

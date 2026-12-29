@@ -1877,6 +1877,83 @@ test("files_create mints a file through the same tool surface as every other wri
 })
 
 /**
+ * A LONG TITLE, MET BY AN AGENT: every write tool that sends a title answers
+ * one past `LONG_TITLE` with a `nudge` saying the title is a name and the rest
+ * belongs in the note — and the write still lands. Over the real tool face,
+ * because the hint is added there (`olai-plugin-mcp`'s `tools.ts`) and nowhere
+ * a person's edit passes.
+ */
+const LONG_TITLE_TEXT =
+  "Compare the three countertop quotes, laminate from the showroom, quartz from the online supplier and reclaimed oak from the yard, and pick one"
+const LONG_SAID = "A title is the row's name, one short line a person scans"
+
+test("every write tool that sends a long title answers it with a nudge, and the write lands", async () => {
+  await withTools({ "house.olai": HOUSE }, async ({ client, read }) => {
+    const calls: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+      ["outlines_add", { parent: "kitchen", title: LONG_TITLE_TEXT }],
+      ["outlines_add", { parent: "kitchen", title: "Countertops", children: [{ title: `${LONG_TITLE_TEXT} (child)` }] }],
+      ["outlines_title", { id: "order", title: `${LONG_TITLE_TEXT} (retitled)` }],
+      ["outlines_update", { id: "install", title: `${LONG_TITLE_TEXT} (updated)`, desc: "a note" }],
+      ["outlines_split", { id: "demo", title: `${LONG_TITLE_TEXT} (head)`, rest: "tail" }],
+      ["outlines_apply", { ops: [{ op: "title", id: "kitchen", title: `${LONG_TITLE_TEXT} (batched)` }] }],
+      ["files_create", { file: "plans.olai", seed: { title: `${LONG_TITLE_TEXT} (seed)` } }],
+      ["capture_add", { title: `${LONG_TITLE_TEXT} (captured)` }],
+    ]
+    for (const [name, args] of calls) {
+      const answer = await call(client, name, args)
+      expect(answer.isError, name).toBe(false)
+      expect(String(answer.structured["nudge"]), name).toContain(LONG_SAID)
+    }
+    // The retitle names its own node; a capture names the id it minted.
+    const retitled = await call(client, "outlines_title", { id: "order", title: `${LONG_TITLE_TEXT} (again)` })
+    expect(String(retitled.structured["nudge"])).toStartWith("The title of `order` runs to")
+    const added = await call(client, "outlines_add", { parent: "kitchen", title: `${LONG_TITLE_TEXT} (named)` })
+    const [made] = added.structured["captured"] as ReadonlyArray<{ readonly id: string }>
+    expect(String(added.structured["nudge"])).toStartWith(`The title of \`${made!.id}\` runs to`)
+    // Every one of them landed: the hint is advice, never a refusal.
+    expect(read("house.olai")).toContain(`${LONG_TITLE_TEXT} (updated)`)
+    expect(read("plans.olai")).toContain(`${LONG_TITLE_TEXT} (seed)`)
+  })
+})
+
+test("a short title, or a write that sends none, answers no long-title nudge", async () => {
+  await withTools({ "house.olai": HOUSE }, async ({ client }) => {
+    for (
+      const [name, args] of [
+        ["outlines_add", { parent: "kitchen", title: "Order handles" }],
+        ["outlines_title", { id: "order", title: "Order the cabinets" }],
+        ["outlines_desc", { id: "order", desc: LONG_TITLE_TEXT }],
+        ["outlines_todo", { id: "order" }],
+        ["capture_add", { title: "Buy sample pots", text: LONG_TITLE_TEXT }],
+      ] as const
+    ) {
+      const answer = await call(client, name, args)
+      expect(answer.isError, name).toBe(false)
+      expect(String(answer.structured["nudge"] ?? ""), name).not.toContain(LONG_SAID)
+    }
+  })
+})
+
+test("the planner's own nudge and the long-title hint arrive joined in one nudge", async () => {
+  await withTools({ "house.olai": HOUSE }, async ({ client }) => {
+    // A dead link in the long title: the planner names it, the hint follows.
+    const linked = await call(client, "outlines_title", { id: "order", title: `${LONG_TITLE_TEXT} [quotes](nowhere.md)` })
+    const said = String(linked.structured["nudge"])
+    expect(said).toContain("link resolves to nothing served")
+    expect(said.indexOf("link resolves to nothing served")).toBeLessThan(said.indexOf("The title of `order`"))
+
+    // A rollup: the last task under a branch going done, in the same batch as
+    // a long retitle.
+    const rolled = await call(client, "outlines_apply", {
+      ops: [{ op: "done", id: "install" }, { op: "title", id: "kitchen", title: LONG_TITLE_TEXT }],
+    })
+    const rollup = String(rolled.structured["nudge"])
+    expect(rollup).toEndWith("or into rows under it.")
+    expect(rollup.indexOf("The title of `kitchen`")).toBeGreaterThan(0)
+  })
+})
+
+/**
  * Marking a parent over open work, all the way through — the agent's half of
  * `done-over-open-work` (2026-08-16).
  *

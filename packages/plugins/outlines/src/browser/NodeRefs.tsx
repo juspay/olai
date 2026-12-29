@@ -82,15 +82,19 @@ export function NodeRefs(props: {
             `refs` promises above and why that promise is written down there. */}
         <For each={props.refs} keyed={(ref) => ref.id}>
           {(ref) => (
-            <span class="inline-flex items-baseline gap-0.5">
+            <span class="inline-flex min-w-0 max-w-full items-baseline gap-0.5">
               <NodeRefLink to={ref()} class={REF} testid={TESTID.nodeRef}>
                 {/* links=false: already inside Link — a markdown [a](url) in
-                    the title must not nest a second <a>. */}
-                <NodeTitle
-                  title={ref().title}
-                  from={ref().from}
-                  links={false}
-                />
+                    the title must not nest a second <a>. One line, cut with
+                    an ellipsis: this is another row's NAME, and the link is
+                    the door to the whole of it. */}
+                <span class="block truncate">
+                  <NodeTitle
+                    title={ref().title}
+                    from={ref().from}
+                    links={false}
+                  />
+                </span>
               </NodeRefLink>
               {/* OUTSIDE the link, never inside it: a control nested in an
                   anchor is a press that also navigates on every engine that
@@ -117,7 +121,7 @@ export function NodeRefs(props: {
 }
 
 const REF =
-  `inline-flex ${TARGET} items-center text-accent no-underline hover:underline md:min-h-0`
+  `inline-flex ${TARGET} min-w-0 max-w-full items-center text-accent no-underline hover:underline md:min-h-0`
 
 /**
  * One link from a node to another node: the address, and the `data-ref` that
@@ -149,7 +153,9 @@ export function NodeRefLink(props: {
       class={props.class}
       testid={props.testid}
     >
-      <span data-ref={props.to.id}>{props.children}</span>
+      {/* `min-w-0` so what it says may be cut to the link's width rather than
+          widening it — a row's link cuts a long title on one line. */}
+      <span class="min-w-0" data-ref={props.to.id}>{props.children}</span>
     </Link>
   )
 }

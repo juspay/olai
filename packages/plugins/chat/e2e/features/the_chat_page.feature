@@ -45,6 +45,34 @@ Feature: A chat is a page of its own
     And the chat's name says "install the cabinets" is shown beside
     And there should be no page errors
 
+  # A LONG NAME IS ONE LINE, cut with an ellipsis: a chat's name is its row's
+  # title, a name of another row, and the link in it is the door to the whole
+  # of it.
+  Scenario: A node's long name is one line on its chat page
+    Given I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When the title of "install" in "house.olai" is rewritten as "install the cabinets once the fitter has checked every wall for square, the corner unit has its soft-close kit, and the hinges the supplier named are in the box"
+    And I open the address "/chat/install"
+    Then the chat page conversation is ready
+    And the chat's name is one line, cut short
+    And the page is no wider than the screen
+    And there should be no page errors
+
+  @phone
+  Scenario: On a phone a node's long name is one line on its chat page
+    Given I open the plain node composer for "install"
+    When I send "hello" from the plain node composer
+    Then the node page conversation is ready for "install"
+    And the agent is idle
+    When the title of "install" in "house.olai" is rewritten as "install the cabinets once the fitter has checked every wall for square, the corner unit has its soft-close kit, and the hinges the supplier named are in the box"
+    And I open the address "/chat/install"
+    Then the chat page conversation is ready
+    And the chat's name is one line, cut short
+    And the page is no wider than the screen
+    And there should be no page errors
+
   # ON A DESKTOP ONLY THE NAME LINE STAYS AT THE TOP of a long conversation,
   # and the agent line rides the box somebody types in as a status bar —
   # Fresh start, Close, and a chip each for the tool row, what is still

@@ -1,11 +1,17 @@
 /**
  * Where in a title a click lands.
  *
- * A title is drawn as rendered markdown and edited as its SOURCE, in an
- * `<input>` that is not yet on the page when the click arrives
- * (`./RowEditor.tsx`). The click's X is a fact about the span that is about
- * to go away; the caret is a fact about the string that will replace it.
+ * A title is drawn as rendered markdown and edited as its SOURCE, in a
+ * wrapping `<textarea>` that is not yet on the page when the click arrives
+ * (`./RowEditor.tsx`). The click's point is a fact about the span that is
+ * about to go away; the caret is a fact about the string that will replace it.
  * This file is the map between them.
+ *
+ * **A title wraps, so a click names a LINE first** ({@link offsetOnLines}):
+ * the line under the pointer's Y, then the character under its X within that
+ * line. The lines are read off the drawn title, character by character, at
+ * the moment of the click; the editor wraps its source in the same box, so for
+ * a plain title the line a person clicked is the line the caret lands in.
  *
  * **Past the glyphs is the end of the line**, not a position in it. The
  * title's cell stretches to the pane (`../NodeLine.tsx`'s filler), and a
@@ -16,9 +22,10 @@
  * **Inside the glyphs, the source is measured as it will be typed.** A
  * hidden canvas, the element's own font, prefix widths. For a plain title
  * that is exact; for `**bold**` it is the honest approximation, because the
- * input will show the asterisks and the mouse will no longer be over the
- * same pixels. Binary search rather than a walk so a long title is still
- * one click.
+ * editor will show the asterisks and the mouse will no longer be over the
+ * same pixels — and on a second line, the line's start in the source is
+ * that line's share of the drawn words. Binary search rather than a walk so
+ * a long title is still one click.
  *
  * Pure of the DOM beyond the numbers it is handed, so the part anybody
  * would get wrong — past-the-text, before-the-first, the closer of two
@@ -64,9 +71,58 @@ export const offsetAt = (
   return x - left <= right - x ? lo - 1 : lo
 }
 
+/** One line the title is drawn on: its box, and which characters of the DRAWN
+ *  words (`start` up to `end`) stand on it. */
+export interface Line extends Box {
+  readonly bottom: number
+  readonly start: number
+  readonly end: number
+}
+
 /**
- * The title's own box inside a click that opened it, and a measurer in
- * that box's font.
+ * The caret offset into `source` for a click at (`clientX`, `clientY`) on a
+ * title drawn as `drawn` across `lines`, or `undefined` for a click past the
+ * words of the LAST line — the end, as {@link offsetAt} answers it.
+ *
+ * The line is the one the pointer's Y is over: the first whose bottom is below
+ * it, the last when it is below them all. Within it the character is
+ * {@link offsetAt}'s answer over that line's slice of the source. A click past
+ * the words of an EARLIER line is the end of that line, before the space it
+ * broke at, which is where a caret after its last word stands.
+ *
+ * `drawn` equal to `source` is a plain title, and the lines map exactly. A
+ * title with markup draws fewer characters than it is typed with, so a line's
+ * start in the source is its start in the drawn words, scaled — the same
+ * honest approximation {@link offsetAt} makes about pixels.
+ */
+export const offsetOnLines = (
+  source: string,
+  drawn: string,
+  lines: ReadonlyArray<Line>,
+  clientX: number,
+  clientY: number,
+  widthOf: (text: string) => number,
+): number | undefined => {
+  const last = lines.length - 1
+  if (source.length === 0) return 0
+  // No words drawn at all (a title that is only a picture): nothing to aim
+  // at, so the end, as a click past the words is.
+  if (last < 0) return undefined
+  const index = lines.findIndex((line) => clientY < line.bottom)
+  const at = index === -1 ? last : index
+  const line = lines[at]!
+  const scale = drawn === source ? 1 : source.length / drawn.length
+  const start = Math.min(source.length, Math.round(line.start * scale))
+  const end = at === last ? source.length : Math.max(start, Math.min(source.length, Math.round(line.end * scale)))
+  const within = offsetAt(source.slice(start, end), line, clientX, widthOf)
+  if (within !== undefined) return start + within
+  if (at === last) return undefined
+  return end > start && /\s/.test(source[end - 1]!) ? end - 1 : end
+}
+
+/**
+ * The title's drawn words inside a click that opened it — the lines they
+ * stand on — and a measurer in their font.
  *
  * The click is on the LINE (`../NodeLine.tsx`), which also holds the
  * filler, the date, the ⇢ of a mirror. The glyphs are `[data-testid=
@@ -78,7 +134,12 @@ export const offsetAt = (
  */
 export const titleBox = (
   event: MouseEvent,
-): { readonly box: Box; readonly widthOf: (text: string) => number } | null => {
+): {
+  readonly widthOf: (text: string) => number
+  /** The words as drawn, and the lines they stand on ({@link linesOf}). */
+  readonly drawn: string
+  readonly lines: ReadonlyArray<Line>
+} | null => {
   if (!(event.currentTarget instanceof Element)) return null
   const host = event.currentTarget.querySelector("[data-testid=\"node-title\"]")
   if (!(host instanceof HTMLElement)) return null
@@ -87,8 +148,40 @@ export const titleBox = (
   // from shifting every offset by a character of padding.
   const glyphs = host.querySelector(".olai-md")
   const el = glyphs instanceof HTMLElement ? glyphs : host
-  const rect = el.getBoundingClientRect()
-  return { box: { left: rect.left, width: rect.width }, widthOf: widthIn(el) }
+  const { drawn, lines } = linesOf(el)
+  return { widthOf: widthIn(el), drawn, lines }
+}
+
+/**
+ * The lines `el`'s words are drawn on, read one character at a time — the
+ * only way to learn WHICH characters stand on a line, which a line box does
+ * not say. Paid once per click, on one title.
+ */
+const linesOf = (el: Element): { readonly drawn: string; readonly lines: ReadonlyArray<Line> } => {
+  const lines: Array<Line> = []
+  let drawn = ""
+  const range = document.createRange()
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+    const text = node.textContent ?? ""
+    for (let i = 0; i < text.length; i += 1) {
+      const offset = drawn.length + i
+      range.setStart(node, i)
+      range.setEnd(node, i + 1)
+      const rect = range.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) continue
+      const line = lines.at(-1)
+      if (line === undefined || rect.top >= line.bottom - rect.height / 2) {
+        lines.push({ left: rect.left, width: rect.width, bottom: rect.bottom, start: offset, end: offset + 1 })
+        continue
+      }
+      const right = Math.max(line.left + line.width, rect.right)
+      const left = Math.min(line.left, rect.left)
+      lines[lines.length - 1] = { ...line, left, width: right - left, bottom: Math.max(line.bottom, rect.bottom), end: offset + 1 }
+    }
+    drawn += text
+  }
+  return { drawn, lines }
 }
 
 /** Prefix widths of `source`, in `el`'s computed font. */

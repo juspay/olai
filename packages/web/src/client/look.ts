@@ -26,6 +26,11 @@
 export const PAGE_TITLE =
   "m-0 font-sans text-display font-semibold tracking-tight"
 
+/** The ¶ beside a page's name, in that name's voice rather than a row's: big
+ *  enough to be the door to a display-size heading, and a fixed width, like a
+ *  row's (`@olai/ui-primitives`' `ROW_MARK`). */
+export const PAGE_MARK = "w-5 text-[1.25rem]"
+
 /** The word in the bar. Colour is the header's; this is only the face. */
 export const WORDMARK =
   "m-0 flex items-center gap-1.5 font-serif text-[1.0625rem] font-medium italic leading-none tracking-tight text-ink"

@@ -71,6 +71,23 @@ Feature: The trash can be seen into, taken out of, and emptied
     And the Trash lists the node "hinges"
     And the Trash lists the node "knobs"
 
+  Scenario: A long title in the Trash folds at two lines
+    # A title is a row's name. Here it folds at two lines with no door:
+    # putting the row back is how it is read whole.
+    When I rewrite "house.olai" as:
+      """
+      {"id":"kitchen","ord":"a0","title":"kitchen remodel #home"}
+      {"id":"quotes","parent":"kitchen","ord":"a0","title":"Compare the three countertop quotes (laminate from the showroom on the ring road, quartz from the online supplier, reclaimed oak from the salvage yard) and pick one before the fitter's slot on the 14th, keeping the total under the budget agreed in March, and write down why the other two lost so nobody reopens it in the autumn"}
+      """
+    Then the node "quotes" is shown
+    When I open the node menu of "quotes"
+    And I choose "Move to Trash" from the node menu
+    And I choose "Move to Trash" from the node menu
+    Then "_olai/Trash.olai" holds the node "quotes"
+    When I open the Trash
+    Then the Trash lists the node "quotes"
+    And the Trash row "quotes" is two lines, cut short
+
   Scenario: The archive is the Trash's to show, not the sidebar's file tree
     # Before the trash view, the first archive quietly grew a new entry in the
     # outline list, editable like anything else. The entry now is the Trash.

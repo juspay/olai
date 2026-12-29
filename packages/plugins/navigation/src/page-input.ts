@@ -1,4 +1,4 @@
-import { editKey, isEditingTarget } from "@olai/web/client/keys.ts"
+import { editKey, fieldOf, isEditingTarget } from "@olai/web/client/keys.ts"
 import { PAGE_SUBJECT, type Navigation } from "./index.ts"
 
 /** Row handlers have no common command dispatcher. Limit this DOM guard to
@@ -16,7 +16,7 @@ export function guardPageInput(navigation: Pick<Navigation, "info">): () => void
     if (report?.pending !== true) return
     if (event.type === "keydown") {
       if (!isEditingTarget(event.target)) return
-      const action = editKey(event as KeyboardEvent, event.target.tagName === "TEXTAREA" ? "block" : "line")
+      const action = editKey(event as KeyboardEvent, fieldOf(event.target))
       // Unbound chords belong to the browser; these three are escape routes.
       if (action === null || action === "cancel" || action === "zoomIn" || action === "zoomOut") return
     }

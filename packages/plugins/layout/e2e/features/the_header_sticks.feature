@@ -99,11 +99,12 @@ Feature: The header sticks
     And the row "install" is clear of the pinned section "kitchen"
     And there should be no page errors
 
-  # ...and the face wrapping added: a title runs onto as many lines as its
-  # words need (`title_markdown.feature`), so a pinned heading is no longer one
-  # line tall and a constant reserve stops short of its second. The reserve is
-  # the heading's measured height, so a jump clears a heading of any length —
-  # asserted on a phone, where the narrow column wraps it the most.
+  # ...and the face wrapping added: a title runs onto a second line
+  # (`title_markdown.feature`), so a pinned heading is no longer one line tall
+  # and a constant reserve stops short of its second. A closed heading folds at
+  # two lines, so the band it pins is two lines at most; the reserve is still
+  # the heading's measured height, so a jump clears it — asserted on a phone,
+  # where the narrow column wraps it the most.
   @scratch:good @phone
   Scenario: A jump clears a pinned section whose title wraps
     When I open the outline "house.olai"
@@ -117,7 +118,7 @@ Feature: The header sticks
       {"id":"hinges","parent":"install","ord":"a1","title":"pick the hinges","todo":"2026-08-11","after":["handles","order"]}
       {"id":"knobs","parent":"install","ord":"a2","title":"pick the knobs","todo":"2026-08-11"}
       """
-    Then the title of "kitchen" wraps onto more than one line, cut off nowhere
+    Then the title of "kitchen" shows two lines and says it is folded
     And the window is shorter than the page
     And a jump lands the row "install" at the top of the window
     Then the row "install" is clear of the pinned section "kitchen"

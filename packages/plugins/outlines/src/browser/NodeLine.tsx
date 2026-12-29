@@ -11,7 +11,7 @@
  *
  * ## The line, left to right
  *
- *   title (wrapping) · the note's pilcrow · the aside · the date · the repeat rule · ⏱ AT THE FAR HAND
+ *   [title (wrapping, folded at two lines) · the pilcrow] · the aside · the date · the repeat rule · ⏱ AT THE FAR HAND
  *
  * THE TITLE WRAPS rather than ellipsizing (human, reversing the earlier ruling
  * that a row is one line): an ellipsis hid most of a long title, and a hover or
@@ -19,6 +19,19 @@
  * to a second line. The row that holds this aligns on BASELINES
  * (`./Tree.tsx`, `./DatedRow.tsx`), so the glyph and the fold triangle sit
  * against the title's FIRST line, not the middle of the block.
+ *
+ * …AND IT FOLDS AT THE SECOND (human ruling, `long-outline-row-titles`). A title
+ * is a row's NAME, so a row is as tall as a name needs whoever wrote it: a
+ * closed row shows at most two lines (`./tall.tsx`'s `ROW_FOLD`) and the third on is folded
+ * behind the pilcrow, which is the door that already meant "there is more of
+ * this row". When it is folded is `./tall.tsx`'s, the one place that rule is
+ * spelled; the caller hands over the clamp that answer draws (`clamp`) and
+ * the two hooks the measurement needs (`measure`, `onDrawn`), and this file
+ * draws them.
+ *
+ * THE TITLE AND ITS PILCROW ARE ONE UNIT that never wraps apart: the ¶ sits at
+ * the end of the title's first line, on a phone too, where it used to drop
+ * under a long title with the facts.
  *
  * BELOW md THE FACTS WRAP TOO, under the title. That is where the hover-only
  * facts are always drawn (`HOVER_REVEAL` in `@olai/ui-primitives/touch.ts`),
@@ -104,8 +117,17 @@ export function NodeLine(props: {
    *  the filler at the far hand — not one of the facts hugging the words —
    *  so it is handed over whole, exactly as the two left of the words are. */
   readonly took?: JSX.Element
-  /** The door to the note, when the node has one (./note/Mark.tsx). */
+  /** The door to the note, when the node has one (./note/Mark.tsx) — and to
+   *  the rest of a folded title. */
   readonly mark?: JSX.Element
+  /** The clamp the title is drawn with while it is folded (`./tall.tsx`'s
+   *  `TitleFold.clamp`), absent while it is whole. */
+  readonly clamp?: string
+  /** The ref for the element that holds the title's words, so the caller can
+   *  measure whether it is taller than its fold (`./tall.tsx`). */
+  readonly measure?: (el: HTMLElement) => void
+  /** Told when what the title draws changes (`./NodeTitle.tsx`'s `onDrawn`). */
+  readonly onDrawn?: () => void
   /** What the date pill beside the title SAYS, and whether there is one at
    *  all: absent draws none. The stored date wherever a row draws its own; on
    *  the agenda, the one fact the day it is under has not already given
@@ -157,7 +179,7 @@ export function NodeLine(props: {
    *
    * A THUNK, and that is not decoration: a component prop is read as a getter,
    * so an element handed over directly would be MADE AGAIN every time anything
-   * around it re-read it — and the `<input>` a person is typing in made again
+   * around it re-read it — and the field a person is typing in made again
    * is the caret they were typing with. The `<Show>` below is where "once per
    * editing session" is decided, and it is the only reader. */
   readonly titleEditor?: () => JSX.Element
@@ -176,38 +198,45 @@ export function NodeLine(props: {
         ]}
         onClick={(event) => props.onEdit?.(event)}
       >
-        <span
-          class={[
-            "min-w-0 break-words",
-            props.section === true ? SECTION_TITLE : ROW_TITLE,
-            toneOf(props.status),
-            { [TITLE_OPEN]: props.open === true },
-          ]}
-          data-testid={TESTID.nodeTitle}
-        >
-          {props.children}
-          <Show
-            when={props.titleEditor}
-            keyed
-            fallback={
-              <NodeTitle title={props.title} from={props.from} needles={props.needles} />
-            }
+        {/* ONE UNIT, the title and its pilcrow: the ¶ is about the title —
+            "there is more of this" — so it stands at the end of the title's
+            first line rather than wrapping away from it with the facts. */}
+        <span class="flex min-w-0 items-baseline gap-1.5">
+          <span
+            ref={props.measure}
+            class={[
+              "min-w-0 break-words",
+              props.section === true ? SECTION_TITLE : ROW_TITLE,
+              toneOf(props.status),
+              { [TITLE_OPEN]: props.open === true },
+              props.clamp,
+            ]}
+            data-testid={TESTID.nodeTitle}
           >
-            {/* The editor is MADE here and nowhere else: reading the thunk is
-                what creates the component, and this child runs once per editing
-                session, which is what keeps the `<input>` — and the caret in it
-                — across every character typed. KEYED, so the thunk arrives as
-                the value it is: a child handed an accessor would have to call
-                it in its own body, which is not a tracking scope, and the only
-                honest reading of that call is this one. A new thunk is a new
-                editing session and gets a new editor, which is the same
-                contract the untracked call had and could not state. */}
-            {(draw) => draw()}
-          </Show>
+            {props.children}
+            <Show
+              when={props.titleEditor}
+              keyed
+              fallback={
+                <NodeTitle title={props.title} from={props.from} needles={props.needles} onDrawn={props.onDrawn} />
+              }
+            >
+              {/* The editor is MADE here and nowhere else: reading the thunk is
+                  what creates the component, and this child runs once per editing
+                  session, which is what keeps the field — and the caret in it
+                  — across every character typed. KEYED, so the thunk arrives as
+                  the value it is: a child handed an accessor would have to call
+                  it in its own body, which is not a tracking scope, and the only
+                  honest reading of that call is this one. A new thunk is a new
+                  editing session and gets a new editor, which is the same
+                  contract the untracked call had and could not state. */}
+              {(draw) => draw()}
+            </Show>
+          </span>
+          {/* The pilcrow hugs the TITLE, because it is about the title — "there
+              is more of this" — and the facts follow it. */}
+          {props.mark}
         </span>
-        {/* The pilcrow hugs the TITLE, because it is about the title — "there
-            is more of this" — and the facts follow it. */}
-        {props.mark}
         {props.aside}
         {/* THE DATE RIDES HERE TOO, and it did not always: it was a sibling
             outside this cell, which with a `flex-1` title meant the right edge

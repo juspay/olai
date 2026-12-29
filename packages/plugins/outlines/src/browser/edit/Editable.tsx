@@ -251,7 +251,7 @@ function EditablePage(props: EditableProps) {
       //
       // NOT the line a person is typing in, and it does not need to be: a
       // `new` draft that LANDED keeps the ghost it was typed in
-      // (`./editing.tsx`'s seat), so its own `<input>` is still on screen,
+      // (`./editing.tsx`'s seat), so its own field is still on screen,
       // still focused, and hears the key for itself. The `kind` here is what
       // says so — a pending is not this case either.
       if (!event.defaultPrevented && event.key === "Escape"

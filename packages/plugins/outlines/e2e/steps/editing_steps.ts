@@ -109,7 +109,10 @@ When(
     }
     const tagged = (await title.locator(TAG).count()) > 0;
     if (tagged) {
-      const line = title.locator("xpath=..");
+      // The LINE is the title's grandparent: the title and its ¶ stand in one
+      // unit inside it (`NodeLine.tsx`), and a press past the words has to land
+      // on the line's own filler rather than on the unit's last pixels.
+      const line = title.locator("xpath=../..");
       const lineBox = await line.boundingBox();
       if (lineBox === null) {
         throw new Error(`the line of ${JSON.stringify(id)} has no box`);
@@ -307,7 +310,7 @@ const rangeOver = async (
 ): Promise<void> => {
   const editor = await openEditor(world);
   await editor.evaluate((element, [wanted, shut]) => {
-    const field = element as HTMLInputElement;
+    const field = element as HTMLTextAreaElement;
     const at = field.value.indexOf(wanted);
     if (at === -1) {
       throw new Error(
@@ -330,7 +333,7 @@ When(
 When("I put the caret at the start of the line", async function (this: OlaiWorld) {
   const editor = await openEditor(this);
   await editor.evaluate((element) => {
-    (element as HTMLInputElement).setSelectionRange(0, 0);
+    (element as HTMLTextAreaElement).setSelectionRange(0, 0);
   });
 });
 
@@ -361,7 +364,7 @@ Then(
     await this.waitUntil(
       async () =>
         (await editor.evaluate(
-          (element) => (element as HTMLInputElement).selectionStart,
+          (element) => (element as HTMLTextAreaElement).selectionStart,
         )) === offset,
       `the caret to be at offset ${offset}`,
     );
@@ -372,7 +375,7 @@ Then("the caret is near the start of the line", async function (this: OlaiWorld)
   const editor = await openEditor(this);
   await this.waitUntil(async () => {
     const at = await editor.evaluate((element) => {
-      const field = element as HTMLInputElement;
+      const field = element as HTMLTextAreaElement;
       return { start: field.selectionStart, length: field.value.length };
     });
     return at.start !== null && at.start <= 1 && at.start !== at.length;
@@ -392,7 +395,7 @@ When("I focus the first parked row and type {string} immediately", async functio
   // One browser task: the previous row's asynchronous save cannot finish
   // between the focus event and this input. No editor internals are touched.
   await this.frontLane().locator(`${NEW_ROW} ${TITLE_EDITOR}`).first().evaluate((element, value) => {
-    const input = element as HTMLInputElement;
+    const input = element as HTMLTextAreaElement;
     input.focus();
     input.value = value;
     input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: value }));
@@ -677,7 +680,7 @@ const idTitled = async (world: OlaiWorld, title: string): Promise<string | null>
       // cell for exactly this kind of reason — one place to read a title).
       const cell = row.querySelector(selectors.shown);
       const field = cell?.querySelector(selectors.typing);
-      const text = field instanceof HTMLInputElement ? field.value : cell?.textContent;
+      const text = field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value : cell?.textContent;
       if (text?.includes(selectors.title)) return row.getAttribute("data-node-id");
     }
     return null;
@@ -1134,7 +1137,7 @@ Then(
 Then("the selected text in the line is {string}", async function (this: OlaiWorld, expected: string) {
   const field = await openEditor(this);
   const selected = () => field.evaluate((element) => {
-    const input = element as HTMLInputElement;
+    const input = element as HTMLTextAreaElement;
     return input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0);
   });
   await this.waitUntil(async () => await selected() === expected,
@@ -1512,7 +1515,7 @@ Then(
       async () =>
         await this.page.evaluate(
           ([editor, ghost, wanted]) => {
-            const field = document.activeElement as HTMLInputElement | null
+            const field = document.activeElement as HTMLTextAreaElement | null
             return field !== null && field.matches(editor) && field.closest(ghost) === null &&
               field.value === wanted
           },

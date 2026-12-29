@@ -89,7 +89,7 @@ import { createDatePicking } from "./date/picking.tsx"
 import { createEdgeEditing } from "./edges/editing.tsx"
 import { useEditor } from "./edit/editing.tsx"
 import { Ghosts } from "./edit/Ghosts.tsx"
-import { offsetAt, titleBox } from "./edit/point.ts"
+import { offsetOnLines, titleBox } from "./edit/point.ts"
 import { useMoving } from "./move/moving.tsx"
 import { useNarrowed } from "./filter/narrowed.tsx"
 import { behindTheMark, CONTEXT_DIM, lighting, matchedAttr } from "./filter/why.ts"
@@ -107,6 +107,7 @@ import { LAYER } from "@olai/web/client/layer.ts"
 import { NoteMark } from "./note/Mark.tsx"
 import { createNoteExpand } from "./note/expand.ts"
 import { hasBody } from "./body.ts"
+import { createTitleFold, ROW_FOLD } from "./tall.tsx"
 import { NodeBody } from "./NodeBody.tsx"
 import { NodeLine } from "./NodeLine.tsx"
 import { nodeMenuActions } from "./menu/actions.ts"
@@ -127,6 +128,7 @@ import {
   PAST_CONTROLS,
   ROOT_RAIL,
   ROW_LINE,
+  ROW_MARK,
   ROW_TITLE,
 } from "@olai/ui-primitives/touch.ts"
 import { applying } from "./writes.ts"
@@ -163,6 +165,12 @@ export function Tree(props: {
   // longer than the cap ellipsized with empty pane beside it, which is text lost
   // for nothing. ./touch.ts keeps the argument, and the 62ch that IS kept, on
   // the note.
+  //
+  // A ROW'S TITLE FOLDS AT TWO LINES instead (human ruling,
+  // `long-outline-row-titles`): it gets the whole pane, runs to a second line,
+  // and from the third on is behind its ¶. Whether a title has a third line is
+  // measured by `TallTitles`, the page's one observer of title boxes, which
+  // the page frame this tree is drawn in owns (./PageView.tsx, ./tall.tsx).
   return (
     <FoldProvider><RowForms>
       <ul
@@ -308,9 +316,10 @@ function BranchAt(props: {
   const section = () => props.depth === 0
 
   /**
-   * Has this row anything to OPEN? Its note, which is what the pilcrow was
+   * Has this row a BODY to open? Its note, which is what the pilcrow was
    * asked for, and what it SEES, which is drawn under the note and nowhere else
-   * on a row.
+   * on a row. (The row's fold below adds the other thing a ¶ opens: the rest
+   * of a folded title.)
    *
    * ITS CUSTOM PROPERTIES ARE NOT ON THE LIST ANY MORE. They were, from the day
    * they moved into the open state — a node carrying `stage review` and no note
@@ -329,11 +338,24 @@ function BranchAt(props: {
    * The node's own facts are on neither list: they are already on screen (the
    * glyph, the date badge, the address) or on the node's own page.
    */
-  const openable = () => {
+  const bodied = () => {
     const shows = shown()
     if (shows === undefined) return false
     return hasBody(shows.node)
   }
+
+  /**
+   * This row's TITLE FOLD (./tall.tsx, where the rule is spelled): whether it
+   * is folded, what its ¶ opens, the clamp and the measurement hooks — owned
+   * by this row and asked of what this row is.
+   */
+  const fold = createTitleFold(ROW_FOLD, {
+    title: () => shown()?.node.title ?? "",
+    bodied,
+    open: note.expanded,
+    typed: () => typing("title") !== undefined,
+    needles: () => lighting(narrowed, shownId()),
+  })
 
   /** Both doors to this row's `•••` menu, whether it is open, and the line all
    *  of that is about: the `•••` in the gutter, and — where that is not drawn,
@@ -347,10 +369,11 @@ function BranchAt(props: {
    * jump into its branch has to stop below (`../all.css`).
    *
    * MEASURED, not a constant. A title wraps (./NodeLine.tsx), so a heading is
-   * as many lines as its words need, and a reserve sized to one line put a
-   * jump behind the second. The observer is the row's own: it is started only
-   * while the row is a section and disconnected with it, whether the row stops
-   * being one or is disposed.
+   * as many lines as its words need — two at most while it is closed, since it
+   * folds there like any row (./tall.tsx), and every line of it while it is
+   * open — and a reserve sized to one line put a jump behind the second. The
+   * observer is the row's own: it is started only while the row is a section
+   * and disconnected with it, whether the row stops being one or is disposed.
    */
   const [band, setBand] = createSignal<number>()
   createEffect(
@@ -439,7 +462,7 @@ function BranchAt(props: {
    * other time — the cell, so that everything after it stays put.
    *
    * A THUNK, made once per row and READ once per editing session: reading it is
-   * what creates the component, and a component made again is the `<input>` a
+   * what creates the component, and a component made again is the field a
    * person is typing in made again (`../NodeLine.tsx`'s `titleEditor`).
    */
   const titleCell = () => (
@@ -538,7 +561,7 @@ function BranchAt(props: {
     const here = titleBox(event)
     const caret = here === null
       ? undefined
-      : offsetAt(title, here.box, event.clientX, here.widthOf)
+      : offsetOnLines(title, here.drawn, here.lines, event.clientX, event.clientY, here.widthOf)
     editor.open(props.row, "title", caret === undefined ? undefined : { caret })
   }
 
@@ -565,6 +588,9 @@ function BranchAt(props: {
       data-file={props.row.at.file}
       data-line={props.row.at.line}
       data-note-open={note.expanded() ? "true" : "false"}
+      // Drawing a FOLDED title right now — the fact, for a scenario, never the
+      // clamp it is drawn with (./NodeLine.tsx).
+      data-title-folded={fold.folded() ? "true" : undefined}
       data-editing={editing() ? "true" : undefined}
       // Picked, and in the air — the two facts a multi-select and a drag put on
       // a row, said the way `data-editing` beside them is said: as facts, never
@@ -797,6 +823,9 @@ function BranchAt(props: {
                 needles={lighting(narrowed, shownId())}
                 section={section()}
                 open={note.expanded()}
+                clamp={fold.clamp()}
+                measure={fold.measure}
+                onDrawn={fold.drawn}
                 // The one fact a folded row may say (./hot.ts), plus what this
                 // row's own fold is holding back (./hidden.ts) — counted only
                 // while it is collapsed, because a walk of every subtree on
@@ -808,8 +837,14 @@ function BranchAt(props: {
                   />
                 }
                 mark={
-                  <Show when={openable()}>
-                    <NoteMark open={note.expanded()} onToggle={note.toggle} ref={note.setTrigger} />
+                  <Show when={fold.openable()}>
+                    <NoteMark
+                      open={note.expanded()}
+                      onToggle={note.toggle}
+                      ref={note.setTrigger}
+                      door={fold.door()}
+                      type={ROW_MARK}
+                    />
                   </Show>
                 }
                 says={shows().node.date}

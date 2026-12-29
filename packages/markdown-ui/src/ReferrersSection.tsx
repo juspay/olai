@@ -288,7 +288,7 @@ export function ReferrersSection(props: ReferrersSectionProps) {
                           sentence keeps the same element either way. */}
                       <Tip text={row().tip ?? ""} disabled={row().tip === undefined}>
                         <a
-                          class="inline-flex items-center text-accent no-underline hover:underline md:min-h-0"
+                          class="inline-flex min-w-0 max-w-full items-center text-accent no-underline hover:underline md:min-h-0"
                           data-testid={props.linkTestid}
                           href={row().opens}
                         >
@@ -306,9 +306,14 @@ export function ReferrersSection(props: ReferrersSectionProps) {
                               title: its `#tags` are styled and hued
                               (`./title.ts`) — inside the anchor, so its links
                               stay unwrapped (`links` false). */}
-                          <TitleHtml
-                            drawing={throughTable(props.table, (claims) => renderTitle(claims, row().calls, row().callsFrom, { links: false }))}
-                          />
+                          {/* One line, cut with an ellipsis: a referrer is
+                              another row's NAME, and the link is the door to
+                              the whole of it. */}
+                          <span class="min-w-0 truncate">
+                            <TitleHtml
+                              drawing={throughTable(props.table, (claims) => renderTitle(claims, row().calls, row().callsFrom, { links: false }))}
+                            />
+                          </span>
                         </a>
                       </Tip>
                       {/* WHERE it was written, muted beside it — a title in a
