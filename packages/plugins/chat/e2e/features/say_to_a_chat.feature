@@ -66,6 +66,115 @@ Feature: Saying something to a chat without opening it
     And Say to a chat lists "kitchen, order"
     And no chat is lit in Say to a chat
 
+  # ── finding a chat by what is typed ───────────────────────────────────
+
+  Scenario: Typed words find a chat in any order, in its name or in the line under it
+    When I ask the agent "the walnut sample arrived"
+    And the agent is idle
+    And I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I press "ControlOrMeta+u"
+    Then Say to a chat lists "install, kitchen, order"
+    And Say to a chat shows "you said: the walnut sample arrived" under "order"
+    When I type "cabinets" into the palette
+    Then Say to a chat lists "install, order"
+    When I type "  order   cabinets " into the palette
+    Then Say to a chat lists "order"
+    When I type "cabinets" into the palette
+    Then Say to a chat lists "install, order"
+    When I type "new cabinets" into the palette
+    Then Say to a chat lists "order"
+    When I type "cabinets order" into the palette
+    Then Say to a chat lists "order"
+    When I type "walnut" into the palette
+    Then Say to a chat lists "order"
+    When I type "sample" into the palette
+    Then Say to a chat lists "order"
+    When I type "WALNUT" into the palette
+    Then Say to a chat lists "order"
+    When I type "order walnut" into the palette
+    Then Say to a chat lists "order"
+    When I type "order cabinets" into the palette
+    Then Say to a chat lists "order"
+    And the chat lit in Say to a chat is "order"
+    When I press "Enter"
+    Then Say to a chat is aimed at "order"
+    And there should be no page errors
+
+  Scenario: Words no awake chat holds list nothing, and the box says so in place of the hint
+    When I ask the agent "the walnut sample arrived"
+    And the agent is idle
+    And I open the "claude" agent on node "install"
+    And the node agent's fold is ready
+    And I press "ControlOrMeta+u"
+    Then Say to a chat lists "install, kitchen, order"
+    And Say to a chat shows "you said: the walnut sample arrived" under "order"
+    And the palette hint says "Awake chats only."
+    And the palette shows no line for an empty list
+    When I type "zzzz" into the palette
+    Then Say to a chat lists ""
+    And the palette's empty list says "No awake chat matches"
+    And the palette has no hint
+    # KITCHEN IS IN ONE CHAT'S NAME AND WALNUT IN ANOTHER'S LINE.
+    When I type "kitchen walnut" into the palette
+    Then Say to a chat lists ""
+    And the palette's empty list says "No awake chat matches"
+    And the palette has no hint
+    # SPACES ONLY ARE NOTHING TYPED, to the palette and to the step alike.
+    When I type "   " into the palette
+    Then Say to a chat lists "install, kitchen, order"
+    And the palette hint says "Awake chats only."
+    And the palette shows no line for an empty list
+    And no chat is lit in Say to a chat
+    When I type "" into the palette
+    Then Say to a chat lists "install, kitchen, order"
+    And the palette hint says "Awake chats only."
+    And the palette shows no line for an empty list
+    And there should be no page errors
+
+  Scenario: With no chat awake the box says so once, typed or not
+    When I open the Chats menu of "kitchen"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "kitchen" stands "asleep"
+    When I open the Chats menu of "order"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "order" stands "asleep"
+    When I press "ControlOrMeta+u"
+    Then the palette hint says "No chat is awake. Only awake chats are offered."
+    And Say to a chat lists ""
+    And the palette shows no line for an empty list
+    When I type "kitchen" into the palette
+    Then the palette's empty list says "No chat is awake. Only awake chats are offered."
+    And Say to a chat lists ""
+    And the palette has no hint
+    And there should be no page errors
+
+  # PUT TO SLEEP FROM A SECOND BROWSER TAB while the box stays open, as for
+  # an aimed box below: the palette is modal in the tab it is open in.
+  Scenario: What the box says for nothing found follows the chats while it stays open
+    When I open the Chats menu of "kitchen"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "kitchen" stands "asleep"
+    When I press "ControlOrMeta+u"
+    Then Say to a chat lists "order"
+    # AN ASLEEP CHAT'S NAME FINDS NOTHING: only awake chats are offered.
+    When I type "kitchen" into the palette
+    Then Say to a chat lists ""
+    And the palette's empty list says "No awake chat matches"
+    And the palette has no hint
+    When I type "zzzz" into the palette
+    Then Say to a chat lists ""
+    And the palette's empty list says "No awake chat matches"
+    When I open another browser tab
+    And I open the Chats menu of "order"
+    And I choose "Put to sleep" from the Chats menu
+    Then the agent "order" stands "asleep"
+    When I use the original browser tab
+    Then the command palette is open
+    And the palette's empty list says "No chat is awake. Only awake chats are offered."
+    And the palette has no hint
+    And there should be no page errors
+
   # ── sending, and staying ──────────────────────────────────────────────
 
   Scenario: Enter sends to an idle chat and stays where it is

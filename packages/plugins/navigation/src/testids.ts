@@ -18,6 +18,9 @@ export const TESTID = {
   paletteLevelStatus: "palette-level-status",
   paletteSection: "palette-section",
   paletteHint: "palette-hint",
+  /** What a step's empty list says in its hint's place: "No matches", or
+   *  the step's own `unmatched` words. */
+  paletteUnmatched: "palette-unmatched",
   paletteOption: "palette-option",
   paletteSubmit: "palette-submit",
   /** A typed step's second way to submit, where it offers one. */

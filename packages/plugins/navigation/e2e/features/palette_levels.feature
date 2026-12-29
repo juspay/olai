@@ -120,6 +120,56 @@ Feature: Levels in the command palette
     Then the palette remarks "Picked copper."
     And there should be no page errors
 
+  Scenario: A level that matches for itself says its own words when typing finds nothing, and its hint otherwise
+    When the fixture opens the palette at "test-levels, test-lookup"
+    Then the palette path is "test-levels, test-lookup"
+    And the palette hint says "Type to find a word"
+    And the palette shows no line for an empty list
+    When I type "zz" into the palette
+    Then the palette rows are ""
+    And the palette's empty list says "No word starts with that"
+    And the palette has no hint
+    When I type "b" into the palette
+    Then the palette rows are "test-word-basil, test-word-beacon"
+    And the palette hint says "Type to find a word"
+    And the palette shows no line for an empty list
+    When I type "   " into the palette
+    Then the palette rows are ""
+    And the palette hint says "Type to find a word"
+    And the palette shows no line for an empty list
+    When I type "" into the palette
+    Then the palette rows are ""
+    And the palette hint says "Type to find a word"
+    And the palette shows no line for an empty list
+    And there should be no page errors
+
+  Scenario: A fixed list says No matches in its hint's place when typing finds nothing
+    When the fixture opens the palette at "test-levels, test-citrus"
+    Then the palette path is "test-levels, test-citrus"
+    And the palette rows are "test-lemon, test-lime"
+    And the palette hint says "Two kinds"
+    And the palette shows no line for an empty list
+    When I type "zz" into the palette
+    Then the palette rows are ""
+    And the palette's empty list says "No matches"
+    And the palette has no hint
+    When I type "le" into the palette
+    Then the palette rows are "test-lemon"
+    And the palette hint says "Two kinds"
+    And the palette shows no line for an empty list
+    And there should be no page errors
+
+  Scenario: A fixed list with no hint says No matches when typing finds nothing
+    When the fixture opens the palette at "test-levels"
+    Then the palette path is "test-levels"
+    And the palette shows no line for an empty list
+    And the palette has no hint
+    When I type "zz" into the palette
+    Then the palette rows are ""
+    And the palette's empty list says "No matches"
+    And the palette has no hint
+    And there should be no page errors
+
   Scenario: A value level takes a line and exactly one option, and typing never filters the options
     When I press the palette shortcut
     And I type "test levels" into the palette

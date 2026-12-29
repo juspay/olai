@@ -18,7 +18,9 @@
  * A GROUP lists rows. They are ordinary palette rows, so a child may route,
  * run, write or open a further level. Static rows are filtered by the typed
  * text the way the root list is; a function of the typed text does its own
- * matching (a node search is the case that wants it).
+ * matching (a node search is the case that wants it). Under the rows stands
+ * one line at most, its hint or what its empty list says
+ * ({@link underRows}).
  *
  * A VALUE level makes the box a free-text field. Its rows are OPTIONS: one is
  * always chosen, the arrows move the choice, and typing never filters them.
@@ -75,7 +77,12 @@ export interface PaletteOption {
 interface LevelBase {
   /** What the box says while it is empty at this level. */
   readonly placeholder?: string
-  /** A non-interactive line under the rows ("Type to find any node"). */
+  /** A non-interactive line under the rows ("Type to find any node").
+   *
+   *  READ WHERE IT IS DRAWN: a getter that reads signals is followed, so the
+   *  line says what is true now. It is not handed the typed text; a group's
+   *  {@link PaletteGroup.unmatched} is what speaks to a search that found
+   *  nothing. */
   readonly hint?: string
   /** Drawn in front of this level's crumb — a mark that says what the level
    *  is about at a glance, such as a state dot. The crumb's words are the
@@ -94,6 +101,61 @@ export interface PaletteGroup extends LevelBase {
    *  level whose rows are things a person must aim at on purpose. Absent, the
    *  first row is lit, as every level's has been. */
   readonly unchosen?: boolean
+  /** WHAT THE LIST SAYS WHEN TYPING FINDS NOTHING ("No awake chat matches"),
+   *  drawn in the hint's place while something is typed and no row is
+   *  listed. Absent, a fixed list says "No matches" and a function's list
+   *  keeps its hint ({@link underRows}).
+   *
+   *  READ WHERE IT IS DRAWN, like the hint: a getter that reads signals is
+   *  followed. It is not handed the typed text; the level's rows are the
+   *  only thing that reads it.
+   *
+   *  LEAVE IT OUT, OR ANSWER `undefined`, WHILE THE LIST WAITS. A list still
+   *  waiting for its answer is empty too, and the palette cannot tell waiting
+   *  from nothing found: a step that names these words on such a list shows
+   *  them flashing while it waits. A step whose rows arrive late answers
+   *  nothing until its answer is in, and the palette treats that as absent. */
+  readonly unmatched?: string
+}
+
+/** What stands under a group's rows: its hint, the line its empty list says
+ *  (the level's `unmatched`, or {@link NO_MATCHES}), or nothing. */
+export type UnderRows =
+  | { readonly kind: "hint"; readonly text: string }
+  | { readonly kind: "empty"; readonly text: string }
+  | undefined
+
+/** What an empty list says when nothing names other words: a level's list,
+ *  and the palette's own top list. */
+export const NO_MATCHES = "No matches"
+
+/**
+ * THE ONE LINE UNDER A GROUP'S ROWS, never two. `listed` is how many rows
+ * the level lists now; `typed` is whether the box at this level holds
+ * anything but spaces. In this order:
+ *
+ * 1. Rows are listed: the hint, if the level has one.
+ * 2. Nothing listed, something typed, the level names its `unmatched`: that.
+ * 3. Nothing listed, something typed, the rows are a fixed list: the palette
+ *    did the matching, so "No matches".
+ * 4. Nothing listed, the level has a hint: the hint.
+ * 5. Nothing listed and no hint: "No matches".
+ *
+ * It reads `hint` and `unmatched` itself, so a caller that asks inside a
+ * reactive scope follows a getter's signals.
+ */
+export const underRows = (group: PaletteGroup, listed: number, typed: boolean): UnderRows => {
+  if (listed > 0) {
+    const hint = group.hint
+    return hint === undefined ? undefined : { kind: "hint", text: hint }
+  }
+  if (typed) {
+    const unmatched = group.unmatched
+    if (unmatched !== undefined) return { kind: "empty", text: unmatched }
+    if (typeof group.children !== "function") return { kind: "empty", text: NO_MATCHES }
+  }
+  const hint = group.hint
+  return hint === undefined ? { kind: "empty", text: NO_MATCHES } : { kind: "hint", text: hint }
 }
 
 /** A level that takes a line of text and at most one option. `H` is what it

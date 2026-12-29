@@ -27,6 +27,7 @@ const CRUMB = tid(TESTID.paletteCrumb);
 const LEVEL = tid(TESTID.paletteLevel);
 const SECTION = tid(TESTID.paletteSection);
 const HINT = tid(TESTID.paletteHint);
+const UNMATCHED = tid(TESTID.paletteUnmatched);
 const OPTION = tid(TESTID.paletteOption);
 const SUBMIT = tid(TESTID.paletteSubmit);
 const FOOTER = tid(TESTID.paletteFooter);
@@ -92,6 +93,16 @@ Then("the palette hint says {string}", async function (this: OlaiWorld, hint: st
 
 Then("the palette has no hint", async function (this: OlaiWorld) {
   await settlesTo(this, () => texts(this, HINT), [], "the level's hint");
+});
+
+/** What the level's list says when typing finds nothing, drawn in the hint's
+ *  place: once, never beside it. */
+Then("the palette's empty list says {string}", async function (this: OlaiWorld, words: string) {
+  await settlesTo(this, () => texts(this, UNMATCHED), [words], "what the level's empty list says");
+});
+
+Then("the palette shows no line for an empty list", async function (this: OlaiWorld) {
+  await settlesTo(this, () => texts(this, UNMATCHED), [], "what the level's empty list says");
 });
 
 Then("the palette placeholder is {string}", async function (this: OlaiWorld, placeholder: string) {

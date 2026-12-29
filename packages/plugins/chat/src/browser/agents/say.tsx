@@ -29,6 +29,7 @@
 import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack, type Accessor } from "solid-js"
 import type { PaletteGroup, PaletteItem, PaletteValue } from "olai-plugin-navigation/contract"
 import { atOnce } from "@olai/web/client/settled.ts"
+import { sameList } from "@olai/web/client/same.ts"
 import { DOT } from "@olai/web/client/readout.ts"
 import { agentIn, type AgentStanding, type AskEntry } from "olai-plugin-chat/wire"
 
@@ -330,14 +331,32 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
   }
 }
 
-/** The rows the choosing step lists: the awake chats, in the list's order. */
+/** The rows the choosing step offers: the awake chats, in the list's order. */
 const awakeChats = (agents: Roster) =>
   chatsOf(agents).seated.filter(sendable)
+
+/** What the choosing step says while no chat is awake, typed or not. */
+const NONE_AWAKE = "No chat is awake. Only awake chats are offered."
+
+/** The words typed, lowercased, each one its own needle; spaces of any kind
+ *  part them and are never one. */
+const wordsOf = (typed: string): ReadonlyArray<string> =>
+  typed.toLowerCase().split(/\s+/).filter((word) => word !== "")
 
 /**
  * THE CHOOSING STEP: every awake chat, in the order of **Chats**, each with
  * how it stands and the last line it said. NOTHING IS LIT when it opens; a
  * letter narrows the list and lights the first match, `↓` lights the first.
+ *
+ * EVERY TYPED WORD, ON ITS OWN AND IN ANY ORDER, must be in the chat's name or
+ * in the line under it: `cabinets order` finds *order the new cabinets*, and
+ * `walnut` finds the chat whose last line says it. When typing finds nothing
+ * the palette draws {@link PaletteGroup.unmatched} in the hint's place.
+ *
+ * WHAT LIVES HOW LONG. The step object lives as long as chat's palette row;
+ * what is typed lives for one opening. So the typed text is read only inside
+ * `children`, whose memos die with the opening, and the hint and the line for
+ * nothing found answer from the roster alone.
  */
 const choosingLevel = (agents: Roster): PaletteGroup => {
   /** One step per chat, kept while this row is: a chat aimed at, gone back
@@ -348,20 +367,29 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
     if (level === undefined) { level = aimedLevel(agents, key); levels.set(key, level) }
     return level
   }
+  /** Whether any chat is awake, asked one way by both lines below so they
+   *  say {@link NONE_AWAKE} together. It sorts nothing: the list's order is
+   *  only the rows' business. */
+  const anyAwake = () => agents.rows().some(sendable)
   return {
     kind: "group",
     unchosen: true,
     placeholder: "Which chat?",
     get hint() {
+      if (!anyAwake()) return NONE_AWAKE
       const asleep = agents.rows().filter(asleepChat).length
-      if (awakeChats(agents).length === 0) return "No chat is awake. Only awake chats are offered."
       return asleep === 0 ? "Awake chats only." : `Awake chats only. ${asleep} asleep ${asleep === 1 ? "is" : "are"} not offered.`
     },
-    children: (scope) => createMemo<ReadonlyArray<PaletteItem>>((previous = []) => {
-      const typed = scope.typed().trim().toLowerCase()
-      return awakeChats(agents)
-        .filter((row) => typed === "" || agents.named(row).name.toLowerCase().includes(typed))
-        .map((row): PaletteItem => {
+    get unmatched() {
+      return anyAwake() ? "No awake chat matches" : NONE_AWAKE
+    },
+    children: (scope) => {
+      /** Every awake chat as a row, built when the chats change and never on
+       *  a key: its haystack is its name and the line under it. HELD STILL
+       *  while it holds the same rows: a row is reused while its words stand,
+       *  so such a list is the one the palette already drew. */
+      const offered = createMemo<ReadonlyArray<PaletteItem>>((previous = []) =>
+        awakeChats(agents).map((row): PaletteItem => {
           const label = agents.named(row).name
           const hint = LOOK[row.standing].label
           const place = row.said?.text
@@ -375,10 +403,21 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
             ...(place === undefined ? {} : { place }),
             action: { kind: "level", level: levelFor(row.id) },
             taking: atOnce,
-            search: label.toLowerCase(),
+            search: `${label}\n${place ?? ""}`.toLowerCase(),
           }
-        })
-    }, { name: "say.chats" }),
+        }), { name: "say.offered", equals: sameList })
+      /** The words typed. HELD STILL while they read the same: `coast` and
+       *  `COAST ` are one search, so they list the same rows. */
+      const words = createMemo(() => wordsOf(scope.typed()), { name: "say.words", equals: sameList })
+      /** The rows listed: those holding every word. HELD STILL while they are
+       *  the same rows in the same order, which are the offered ones and never
+       *  fresh: `coa` then `coas` hands back the list already drawn. */
+      return createMemo(() => {
+        const needles = words()
+        const rows = offered()
+        return needles.length === 0 ? rows : rows.filter((item) => needles.every((word) => item.search.includes(word)))
+      }, { name: "say.chats", equals: sameList })
+    },
   }
 }
 

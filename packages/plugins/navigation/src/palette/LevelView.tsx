@@ -5,7 +5,7 @@ import { useRouter } from "../routing.tsx"
  * level owns the box. It holds no state of its own: the level, its step and
  * its rows are `./level-owner.ts`'s, and every press is handed back.
  */
-import { type Accessor, createProjection, For, Show } from "solid-js"
+import { type Accessor, createMemo, createProjection, For, Show } from "solid-js"
 import type { needlesFrom } from "@olai/format"
 import { TESTID } from "olai-plugin-navigation/testids"
 import { Result } from "olai-plugin-search/ui/Result.tsx"
@@ -13,7 +13,7 @@ import { fileTable } from "../pages.ts"
 import { paletteCrumbs } from "../faces.ts"
 import type { PaletteItem } from "./items.ts"
 import type { Crumb, Live } from "./level-owner.ts"
-import type { PaletteOption } from "./levels.ts"
+import { type PaletteOption, underRows, type UnderRows } from "./levels.ts"
 import { PALETTE_ROW } from "./row-testids.ts"
 import { LIST_ROOM } from "./box.ts"
 import { secondChord } from "@olai/web/client/keys.ts"
@@ -47,7 +47,8 @@ const createHeadings = (rows: Accessor<ReadonlyArray<{ readonly id: string; read
 /**
  * AN OPEN LEVEL, drawn in the list's place: a group's rows under their
  * section headings, or a value level's options as one radio group — then the
- * level's hint, and a footer naming the keys (and, for a value level, the
+ * level's hint (a group's, or what its empty list says: `./levels.ts`'s
+ * `underRows`), and a footer naming the keys (and, for a value level, the
  * submit a pointer or a finger can reach).
  */
 export function LevelView(props: {
@@ -56,6 +57,8 @@ export function LevelView(props: {
   readonly crumb: Crumb
   readonly busy: boolean
   readonly items: ReadonlyArray<PaletteItem>
+  /** Whether the box at this level holds anything but spaces. */
+  readonly typed: boolean
   readonly lit: (index: number) => boolean
   /** A value level's options, or `undefined` at a group. */
   readonly options: ReadonlyArray<PaletteOption> | undefined
@@ -82,6 +85,13 @@ export function LevelView(props: {
     </p>
   )
   const busy = () => props.busy
+  /** The one line under a group's rows, read here so a level's getters are
+   *  followed; held while its words stand, so typing that leaves it alone
+   *  touches no text. */
+  const under = createMemo<UnderRows>(() => {
+    const level = props.live.level
+    return level.kind === "group" ? underRows(level, props.items.length, props.typed) : undefined
+  }, { name: "palette.under", equals: (a, b) => a?.kind === b?.kind && a?.text === b?.text })
   /** The level's own face, where it has one (`./levels.ts`'s `body`). */
   const body = () => props.live.level.kind === "value" ? props.live.level.body : undefined
   return (
@@ -103,11 +113,6 @@ export function LevelView(props: {
             <For
               each={props.items}
               keyed={(item) => item.id}
-              fallback={
-                <Show when={props.live.level.hint === undefined}>
-                  <li class="px-3 py-2 text-label text-muted">No matches</li>
-                </Show>
-              }
             >
               {(item, index) => (
                 <li>
@@ -133,7 +138,10 @@ export function LevelView(props: {
                 </li>
               )}
             </For>
-            <LevelHint text={props.live.level.hint} />
+            <Show when={under()?.kind === "empty" ? under()?.text : undefined}>
+              {(text) => <li class="px-3 py-2 text-label text-muted" data-testid={TESTID.paletteUnmatched}>{text()}</li>}
+            </Show>
+            <LevelHint text={under()?.kind === "hint" ? under()?.text : undefined} />
           </ul>
         }
       >
