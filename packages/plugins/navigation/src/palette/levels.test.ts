@@ -12,7 +12,9 @@ import type { PaletteItem } from "./items.ts"
 import {
   chosenOption,
   drill,
+  NO_MATCHES,
   openStep,
+  type PaletteGroup,
   type PaletteOption,
   type PaletteValue,
   popTo,
@@ -22,6 +24,7 @@ import {
   standing,
   stepOption,
   submitting,
+  underRows,
   updateStep,
 } from "./levels.ts"
 
@@ -192,4 +195,62 @@ test("inside a level the box is the level's: no prefix and no filter reads it, b
   expect(boxOf("+ hello", null, [prefix], false).kind).toBe("prefix")
   const question = { kind: "confirm" as const, label: "Go", question: "Sure?", edit: { verb: "trash", id: "x" } as never }
   expect(boxOf("", question, [prefix], true).kind).toBe("answering")
+})
+
+// ── the one line under a group's rows ─────────────────────────────────────
+
+const FIXED: PaletteGroup = { kind: "group", children: [] }
+const FOUND: PaletteGroup = { kind: "group", children: () => () => [] }
+const hinted = (group: PaletteGroup, more: Partial<PaletteGroup>): PaletteGroup => ({ ...group, ...more })
+
+test("rows listed: the hint if the level has one, else nothing, and never what an empty list says", () => {
+  expect(underRows(hinted(FIXED, { hint: "Two kinds" }), 2, true)).toEqual({ kind: "hint", text: "Two kinds" })
+  expect(underRows(hinted(FOUND, { hint: "Type to find", unmatched: "Nothing starts so" }), 1, true))
+    .toEqual({ kind: "hint", text: "Type to find" })
+  expect(underRows(hinted(FIXED, { unmatched: "Nothing starts so" }), 1, true)).toBeUndefined()
+  expect(underRows(FIXED, 3, false)).toBeUndefined()
+})
+
+test("nothing listed and something typed: the level's own words, over its hint and over No matches", () => {
+  expect(underRows(hinted(FOUND, { hint: "Type to find", unmatched: "Nothing starts so" }), 0, true))
+    .toEqual({ kind: "unmatched", text: "Nothing starts so" })
+  expect(underRows(hinted(FIXED, { hint: "Two kinds", unmatched: "No such fruit" }), 0, true))
+    .toEqual({ kind: "unmatched", text: "No such fruit" })
+})
+
+test("nothing typed: a level's own words for an empty search are not said", () => {
+  expect(underRows(hinted(FOUND, { hint: "Type to find", unmatched: "Nothing starts so" }), 0, false))
+    .toEqual({ kind: "hint", text: "Type to find" })
+  expect(underRows(hinted(FOUND, { unmatched: "Nothing starts so" }), 0, false))
+    .toEqual({ kind: "unmatched", text: NO_MATCHES })
+})
+
+test("a fixed list the palette filtered to nothing says No matches in its hint's place", () => {
+  expect(underRows(hinted(FIXED, { hint: "Two kinds" }), 0, true)).toEqual({ kind: "unmatched", text: NO_MATCHES })
+  expect(underRows(FIXED, 0, true)).toEqual({ kind: "unmatched", text: NO_MATCHES })
+})
+
+test("a list a function answers, with a hint and no words of its own, keeps its hint when typing finds nothing", () => {
+  expect(underRows(hinted(FOUND, { hint: "Type to find" }), 0, true)).toEqual({ kind: "hint", text: "Type to find" })
+  expect(underRows(hinted(FIXED, { hint: "Two kinds" }), 0, false)).toEqual({ kind: "hint", text: "Two kinds" })
+})
+
+test("nothing listed and no hint: No matches, typed or not", () => {
+  expect(underRows(FOUND, 0, true)).toEqual({ kind: "unmatched", text: NO_MATCHES })
+  expect(underRows(FOUND, 0, false)).toEqual({ kind: "unmatched", text: NO_MATCHES })
+  expect(underRows(FIXED, 0, false)).toEqual({ kind: "unmatched", text: NO_MATCHES })
+})
+
+test("the hint and the level's own words are read when asked, so a getter answers what is true now", () => {
+  let awake = true
+  const group: PaletteGroup = {
+    kind: "group",
+    children: () => () => [],
+    get hint() { return awake ? "Awake chats only." : "None is awake." },
+    get unmatched() { return awake ? "No awake chat matches" : "None is awake." },
+  }
+  expect(underRows(group, 0, true)).toEqual({ kind: "unmatched", text: "No awake chat matches" })
+  awake = false
+  expect(underRows(group, 0, true)).toEqual({ kind: "unmatched", text: "None is awake." })
+  expect(underRows(group, 0, false)).toEqual({ kind: "hint", text: "None is awake." })
 })

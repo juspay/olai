@@ -1334,6 +1334,7 @@ export function Palette(props: {
                   crumb={crumbs().at(-1)!}
                   busy={levels.busy()}
                   items={items()}
+                  typed={boxText().trim() !== ""}
                   lit={lit}
                   options={levels.options()}
                   chosen={chosenOption}

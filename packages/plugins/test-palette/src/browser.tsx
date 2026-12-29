@@ -128,6 +128,7 @@ const adapterOf = (
               level: {
                 kind: "group",
                 placeholder: "Pick a citrus…",
+                hint: "Two kinds",
                 children: [row("test-lemon", "Lemon"), row("test-lime", "Lime")],
               },
             },
@@ -140,6 +141,7 @@ const adapterOf = (
                 kind: "group",
                 placeholder: "Type a letter…",
                 hint: "Type to find a word",
+                unmatched: "No word starts with that",
                 // A function of the typed text, which does its own matching:
                 // the motivating shape (a node search) in miniature.
                 children: (scope) => createMemo(() => {

@@ -136,6 +136,7 @@ A value step's `validate` returns a sentence, which the palette draws in its ref
 | What a level may also declare | What it does |
 | --- | --- |
 | `unchosen`, on a group | It opens with nothing lit, as the top level does: `Enter` does nothing until a character or `↓` chooses a row |
+| `unmatched`, on a group | What the list says in place of the hint when you have typed something and no row is listed, such as **No awake chat matches**. Without it a fixed list says **No matches** and a function's list keeps its hint |
 | `mark` | A mark drawn in front of a row, such as a chat's state dot: on each of the step's own rows, and on the step's crumb. The words stay the row's label |
 | `open`, on a value | What the step holds while it is open, such as a lease: run once when the step opens, in the step's own scope, which ends when it closes. What it returns is handed to `body` and to `submit` |
 | `body`, on a value | The step's own face, drawn under the options and above the footer, and read live while the step stands. A step with a body and no options draws no list |
