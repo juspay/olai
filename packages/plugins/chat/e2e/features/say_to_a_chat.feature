@@ -78,6 +78,10 @@ Feature: Saying something to a chat without opening it
     And Say to a chat shows "you said: the walnut sample arrived" under "order"
     When I type "cabinets" into the palette
     Then Say to a chat lists "install, order"
+    When I type "  order   cabinets " into the palette
+    Then Say to a chat lists "order"
+    When I type "cabinets" into the palette
+    Then Say to a chat lists "install, order"
     When I type "new cabinets" into the palette
     Then Say to a chat lists "order"
     When I type "cabinets order" into the palette
@@ -116,6 +120,12 @@ Feature: Saying something to a chat without opening it
     Then Say to a chat lists ""
     And the palette's empty list says "No awake chat matches"
     And the palette has no hint
+    # SPACES ONLY ARE NOTHING TYPED, to the palette and to the step alike.
+    When I type "   " into the palette
+    Then Say to a chat lists "install, kitchen, order"
+    And the palette hint says "Awake chats only."
+    And the palette shows no line for an empty list
+    And no chat is lit in Say to a chat
     When I type "" into the palette
     Then Say to a chat lists "install, kitchen, order"
     And the palette hint says "Awake chats only."
@@ -147,6 +157,11 @@ Feature: Saying something to a chat without opening it
     Then the agent "kitchen" stands "asleep"
     When I press "ControlOrMeta+u"
     Then Say to a chat lists "order"
+    # AN ASLEEP CHAT'S NAME FINDS NOTHING: only awake chats are offered.
+    When I type "kitchen" into the palette
+    Then Say to a chat lists ""
+    And the palette's empty list says "No awake chat matches"
+    And the palette has no hint
     When I type "zzzz" into the palette
     Then Say to a chat lists ""
     And the palette's empty list says "No awake chat matches"

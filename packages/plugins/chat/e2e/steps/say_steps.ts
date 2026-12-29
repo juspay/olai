@@ -76,7 +76,8 @@ Then("every chat Say to a chat lists wears its state dot", async function (this:
 });
 
 /** The line a chat's row in the choosing step shows under its name: the last
- *  thing the chat said, as its row in **Chats** shows it. */
+ *  thing the chat said. A row in **Chats** does not show it; it says how long
+ *  ago the chat spoke. */
 Then("Say to a chat shows {string} under {string}", async function (this: OlaiWorld, line: string, name: string) {
   const place = this.wholeWindow().locator(`${PALETTE} ${PALETTE_ITEM}${attr("data-id", `say-${this.nodeId(name)}`)} ${selector(NAV.paletteItemPlace)}`);
   await this.waitUntil(async () => (await place.allTextContents()).some((one) => one.includes(line)),
