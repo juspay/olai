@@ -290,6 +290,9 @@ export function TitleEditor(props: {
           titleClass(),
         ]}
         data-testid={TESTID.titleEditor}
+        // A title in a textarea is still a LINE to a reader that sees only the
+        // element (`@olai/web`'s `fieldOf`).
+        data-line-field=""
         value={props.text}
         placeholder={props.placeholder}
         // `next`: Enter in a title ends this row and opens the one after it

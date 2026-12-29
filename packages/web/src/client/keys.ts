@@ -324,6 +324,16 @@ export type EditAction =
 export type EditField = "line" | "block"
 
 /**
+ * Which field `el` is, for a reader that has only the element (the retained
+ * page's guard, `olai-plugin-navigation`' `page-input.ts`): a textarea is a
+ * note's `block` unless it says it is a `line` with `data-line-field` — a row's
+ * title wraps in a textarea (`olai-plugin-outlines`' `RowEditor.tsx`) and is
+ * still a title — and anything else is a `line`.
+ */
+export const fieldOf = (el: Element): EditField =>
+  el.tagName === "TEXTAREA" && !el.hasAttribute("data-line-field") ? "block" : "line"
+
+/**
  * Where the caret is in the field the key was pressed in, and what that field
  * holds — the one thing about the DOM that two of these keys depend on.
  *
