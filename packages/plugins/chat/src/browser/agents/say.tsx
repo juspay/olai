@@ -367,19 +367,21 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
     if (level === undefined) { level = aimedLevel(agents, key); levels.set(key, level) }
     return level
   }
+  /** Whether any chat is awake, asked one way by both lines below so they
+   *  say {@link NONE_AWAKE} together. It sorts nothing: the list's order is
+   *  only the rows' business. */
+  const anyAwake = () => agents.rows().some(sendable)
   return {
     kind: "group",
     unchosen: true,
     placeholder: "Which chat?",
-    // Asking whether any chat is awake sorts nothing: the list's order is
-    // only the rows' business.
     get hint() {
-      if (!agents.rows().some(sendable)) return NONE_AWAKE
+      if (!anyAwake()) return NONE_AWAKE
       const asleep = agents.rows().filter(asleepChat).length
       return asleep === 0 ? "Awake chats only." : `Awake chats only. ${asleep} asleep ${asleep === 1 ? "is" : "are"} not offered.`
     },
     get unmatched() {
-      return agents.rows().some(sendable) ? "No awake chat matches" : NONE_AWAKE
+      return anyAwake() ? "No awake chat matches" : NONE_AWAKE
     },
     children: (scope) => {
       /** Every awake chat as a row, built when the chats change and never on
