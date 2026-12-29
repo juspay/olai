@@ -49,7 +49,7 @@ import { agentReadings, joinConversation, type AgentReadings } from "./reading.t
 import { rowUnsent, unsentWords } from "../chat/unsent.ts"
 import { conversingAt, heldTurns, leaseChat } from "./held-chat.ts"
 import { answerHeld, deliver } from "./deliver.ts"
-import { asleepChat, LOOK, sendable, type Row } from "./roster.ts"
+import { asleepChat, LOOK, sendable } from "./roster.ts"
 import { heldWhole, liveAsk, sayLine, sayMeaning } from "./say-line.ts"
 
 /** The palette row's id — the path `showAt` opens the choosing step by. */
@@ -331,30 +331,32 @@ const aimedLevel = (agents: Roster, key: string): PaletteValue<Accessor<Chat | n
   }
 }
 
-/** The rows the choosing step lists: the awake chats, in the list's order. */
+/** The rows the choosing step offers: the awake chats, in the list's order. */
 const awakeChats = (agents: Roster) =>
   chatsOf(agents).seated.filter(sendable)
 
-/** The words typed, lowercased, each one its own needle. */
+/** What the choosing step says while no chat is awake, typed or not. */
+const NONE_AWAKE = "No chat is awake. Only awake chats are offered."
+
+/** The words typed, lowercased, each one its own needle; spaces of any kind
+ *  part them and are never one. */
 const wordsOf = (typed: string): ReadonlyArray<string> =>
-  typed.trim().toLowerCase().split(/\s+/).filter((word) => word !== "")
-
-/** Whether every typed word appears in the chat's name or in the line shown
- *  under it, each word on its own and in any order. */
-const matchesWords = (agents: Roster, row: Row, words: ReadonlyArray<string>): boolean => {
-  const haystack = `${agents.named(row).name}\n${row.said?.text ?? ""}`.toLowerCase()
-  return words.every((word) => haystack.includes(word))
-}
-
-const matchingChats = (agents: Roster, awake: ReadonlyArray<Row>, typed: string): ReadonlyArray<Row> => {
-  const words = wordsOf(typed)
-  return words.length === 0 ? awake : awake.filter((row) => matchesWords(agents, row, words))
-}
+  typed.toLowerCase().split(/\s+/).filter((word) => word !== "")
 
 /**
  * THE CHOOSING STEP: every awake chat, in the order of **Chats**, each with
  * how it stands and the last line it said. NOTHING IS LIT when it opens; a
  * letter narrows the list and lights the first match, `↓` lights the first.
+ *
+ * EVERY TYPED WORD, ON ITS OWN AND IN ANY ORDER, must be in the chat's name or
+ * in the line under it: `cabinets order` finds *order the new cabinets*, and
+ * `walnut` finds the chat whose last line says it. When typing finds nothing
+ * the palette draws {@link PaletteGroup.unmatched} in the hint's place.
+ *
+ * WHAT LIVES HOW LONG. The step object lives as long as chat's palette row;
+ * what is typed lives for one opening. So the typed text is read only inside
+ * `children`, whose memos die with the opening, and the hint and the line for
+ * nothing found answer from the roster alone.
  */
 const choosingLevel = (agents: Roster): PaletteGroup => {
   /** One step per chat, kept while this row is: a chat aimed at, gone back
@@ -365,26 +367,27 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
     if (level === undefined) { level = aimedLevel(agents, key); levels.set(key, level) }
     return level
   }
-  /** What is typed in the choice while the step is open, handed to `children`
-   *  once inside the step's own scope, for the hint below it. */
-  let typed: Accessor<string> = () => ""
   return {
     kind: "group",
     unchosen: true,
     placeholder: "Which chat?",
+    // Asking whether any chat is awake sorts nothing: the list's order is
+    // only the rows' business.
     get hint() {
-      const awake = awakeChats(agents)
-      if (awake.length === 0) return "No chat is awake. Only awake chats are offered."
-      const query = typed()
-      if (wordsOf(query).length > 0 && matchingChats(agents, awake, query).length === 0) return "No awake chat matches"
+      if (!agents.rows().some(sendable)) return NONE_AWAKE
       const asleep = agents.rows().filter(asleepChat).length
       return asleep === 0 ? "Awake chats only." : `Awake chats only. ${asleep} asleep ${asleep === 1 ? "is" : "are"} not offered.`
     },
+    get unmatched() {
+      return agents.rows().some(sendable) ? "No awake chat matches" : NONE_AWAKE
+    },
     children: (scope) => {
-      typed = scope.typed
-      return createMemo<ReadonlyArray<PaletteItem>>((previous = []) => {
-        const rows = matchingChats(agents, awakeChats(agents), scope.typed())
-        return rows.map((row): PaletteItem => {
+      /** Every awake chat as a row, built when the chats change and never on
+       *  a key: its haystack is its name and the line under it. HELD STILL
+       *  while it holds the same rows: a row is reused while its words stand,
+       *  so such a list is the one the palette already drew. */
+      const offered = createMemo<ReadonlyArray<PaletteItem>>((previous = []) =>
+        awakeChats(agents).map((row): PaletteItem => {
           const label = agents.named(row).name
           const hint = LOOK[row.standing].label
           const place = row.said?.text
@@ -398,9 +401,19 @@ const choosingLevel = (agents: Roster): PaletteGroup => {
             ...(place === undefined ? {} : { place }),
             action: { kind: "level", level: levelFor(row.id) },
             taking: atOnce,
-            search: label.toLowerCase(),
+            search: `${label}\n${place ?? ""}`.toLowerCase(),
           }
-        })
+        }), { name: "say.offered", equals: sameList })
+      /** The words typed. HELD STILL while they read the same: `coast` and
+       *  `COAST ` are one search, so they list the same rows. */
+      const words = createMemo(() => wordsOf(scope.typed()), { name: "say.words", equals: sameList })
+      /** The rows listed: those holding every word. HELD STILL while they are
+       *  the same rows in the same order, which are the offered ones and never
+       *  fresh: `coa` then `coas` hands back the list already drawn. */
+      return createMemo(() => {
+        const needles = words()
+        const rows = offered()
+        return needles.length === 0 ? rows : rows.filter((item) => needles.every((word) => item.search.includes(word)))
       }, { name: "say.chats", equals: sameList })
     },
   }
