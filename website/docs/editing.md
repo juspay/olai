@@ -12,7 +12,7 @@ Shortcuts here use `Cmd` on a Mac and `Ctrl` elsewhere.[^chord]
 
 ## Move the caret, collapse a row, zoom in
 
-The arrow keys move the caret from row to row. `Ctrl` + `Space` or `Cmd` + `↑` / `↓` collapses a row, hiding its children, and `Cmd` + `.` zooms in, so only that row and its children are drawn.[^nav]
+The arrow keys move the caret from row to row.[^deep] `Ctrl` + `Space` or `Cmd` + `↑` / `↓` collapses a row, hiding its children, and `Cmd` + `.` zooms in, so only that row and its children are drawn.[^nav]
 
 ## Mark a row done, cancelled, to do or doing
 
@@ -51,6 +51,8 @@ In a title, four openers bring up a list under the line. `!` offers a day writte
 [^split]: Splitting cuts the line at the caret. The text before it stays on the row you were in; the text after it becomes the next row, with the caret at the start. The row you were in keeps its children, its note, its mark, its date and the rows it is waiting for. The new row has no mark.
 
 [^join]: `Backspace` joins the row onto the row above it: the sibling above, or the parent when it is the first child. The two titles run together with nothing between them, and the caret lands where they join. The closed block at the foot of this page says where everything the joined row carried goes.
+
+[^deep]: A row deep in an outline is never narrower than 10rem, and the rows under each top-level row scroll sideways to reach the deepest. Moving the caret into a row brings the start of the row into view; [plugins/outlines.md](plugins/outlines.md) says more.
 
 [^nav]: `Cmd` + `O` hides rows marked done, the same as the **Finished** box beside the filter box. `←` and `→` at the start or end of a line move to the row before or after. Zooming into a row leaves the caret behind, and clicking a row puts the caret back.
 
