@@ -50,7 +50,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 [^touch]: With a finger, hold the row, conversation line or file still for a moment, then carry it. Moving before the hold scrolls the page instead. `Escape` cancels a carry.
 
-[^files]: The file half of the `@` list holds every outline, document and saved web page this directory serves, archived files included. A path reads `@notes/cabinets.md`, and `@notes/` works too, because a folder is the start of a path. Each entry shows the file's name with its folder beside it. The list holds eight entries in all, with four places kept for each half.
+[^files]: The file half of the `@` list holds every outline, document and saved web page this directory serves, archived files included. A path reads `@notes/cabinets.md`, and `@notes/` works too. Each entry shows the file's name with its folder beside it. The list holds eight entries in all, with four places kept for each half.
 
 [^nodes]: The row half of the `@` list is the same search you use elsewhere, run on the server, so `@cab` finds what `cab` finds anywhere else. Search operators such as `@is:blocked`, `@#home` and `@date:today` work ([search](search.md)). Each extra word narrows the search, so `@odu watcher scope` can name one row. Fewer than three characters offers no rows at all. Rows in the Trash are left out, and `@is:trashed` asks for them.
 
@@ -79,7 +79,7 @@ Paste a file into the box, drag one onto the panel, or press **Attach a file**.[
 
 Three doors open one box inside the palette: **Say** on a chat's row in **Chats**, the palette's **Say to a chat** row, and `Cmd` + `U`. **Say** shows when you hover or focus the row, and stays drawn on a touch screen; it arrives aimed at that row's chat. The other two list the awake chats in the order **Chats** shows them, with nothing chosen, so a letter or `↓` chooses one first.
 
-Typing lists the chats whose name or last line holds every typed word. When none does, the box says **No awake chat matches**.
+Typing lists the chats whose name or last line holds every typed word, in any order. When none does, the box says **No awake chat matches**.
 
 While the box is aimed, the chat's name stands in front of what you type, in the line above `Enter`, and on both send buttons. Under the line you type on, a scrolling area draws that chat's last two turns in full, and follows a reply as it is written. Above the oldest of them it says **Earlier messages are in the chat itself.**
 
