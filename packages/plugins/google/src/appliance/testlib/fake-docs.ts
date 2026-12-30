@@ -3,11 +3,14 @@
  * ids, same not-found and ineligible sentences), read and changed the way
  * Google's Docs tool pages say (`read_doc`, `update_doc`).
  *
- * A DOCUMENT IS RUNS OF TEXT, each paragraph ending in its `\n`. A read
- * computes Google's shape from them: a section break at 0, text from 1, one
- * tab (`t.0`), indexes in UTF-16 code units, and the `revisionId`, which a
- * document marked not editable leaves out, as Google does where the person
- * cannot edit. With `commentsIncluded`, the comment and suggestion threads.
+ * A DOCUMENT IS TABS OF RUNS OF TEXT, each paragraph ending in its `\n`: the
+ * first tab `t.0`, and any more a fixture names. A read computes Google's
+ * shape from them: in each tab a section break at 0, text from 1, indexes in
+ * UTF-16 code units; and the `revisionId`, which a document marked not
+ * editable leaves out, as Google does where the person cannot edit. With
+ * `commentsIncluded`, the comment and suggestion threads. A range or a
+ * location names its tab by `tabId`, the first tab when it names none, as
+ * Google's Request reference says.
  *
  * `update_doc` is all or nothing: a stale `requiredRevisionId`, an unknown
  * thread, a bad range or a request kind this fake does not serve answers an
@@ -17,8 +20,10 @@
  * "SUGGEST"`: they mark runs as suggested, and the text as it stands (every
  * suggestion still waiting) stays. Without it the fake refuses, which is how a
  * test proves olai never edits a document directly. An `insertText` and the
- * `deleteContentRange` that ends where it inserted are one suggestion, as one
- * replacement is in Google Docs. A text change moves the `revisionId`.
+ * `deleteContentRange` that ends where it inserted are recorded as one
+ * suggestion: this fake's own choice, since Google's pages do not say whether
+ * Google Docs shows one replacement as one suggestion or two. A text change
+ * moves the `revisionId`.
  *
  * Ids are serial (`c-1`, `s-1`) so a feature can name them. A document marked
  * shared asks before any update, as Google asks before "updating a shared
@@ -30,10 +35,15 @@ import { isRecord } from "../../json.ts"
 import type { FakeDrive } from "./fake-drive.ts"
 import type { ToolTable } from "./fake-mcp.ts"
 
+/** Each paragraph without its `\n`: one run, or runs of different styles. */
+export type Paragraphs = ReadonlyArray<string | ReadonlyArray<string>>
+
 /** A Google document as a fixture writes it. */
 export interface FakeDocument {
-  /** Each paragraph without its `\n`: one run, or runs of different styles. */
-  readonly paragraphs: ReadonlyArray<string | ReadonlyArray<string>>
+  /** The first tab's paragraphs (`t.0`). */
+  readonly paragraphs: Paragraphs
+  /** Further tabs, in order after the first. */
+  readonly extraTabs?: ReadonlyArray<{ readonly tabId: string; readonly paragraphs: Paragraphs }>
   /** Shared with others: Google asks before an update. */
   readonly shared?: boolean
   /** `false`: the person may only view it, and a read carries no `revisionId`. */
@@ -75,8 +85,21 @@ interface Run {
   readonly deleted?: string
 }
 
+/** Where a comment was anchored: its tab and range. */
+export interface Anchor {
+  readonly tabId: string
+  readonly startIndex: number
+  readonly endIndex: number
+}
+
+interface Tab {
+  readonly tabId: string
+  readonly runs: ReadonlyArray<Run>
+}
+
 interface Held {
-  runs: ReadonlyArray<Run>
+  tabs: ReadonlyArray<Tab>
+  anchors: Readonly<Record<string, Anchor>>
   revision: number
   comments: ReadonlyArray<CommentThread>
   suggestions: ReadonlyArray<SuggestionThread>
@@ -88,13 +111,15 @@ export interface FakeDocs {
   readonly comments: (id: string) => ReadonlyArray<CommentThread>
   /** The suggestion threads a document holds now. */
   readonly suggestions: (id: string) => ReadonlyArray<SuggestionThread>
-  /** The document's text as it stands: every suggestion still waiting. */
-  readonly text: (id: string) => string
-  /** The text as it would be with every suggestion accepted. */
-  readonly accepted: (id: string) => string
+  /** Where a comment was anchored: its tab and range. */
+  readonly anchorOf: (id: string, commentId: string) => Anchor | undefined
+  /** One tab's text as it stands (the first tab's by default): every suggestion still waiting. */
+  readonly text: (id: string, tabId?: string) => string
+  /** One tab's text as it would be with every suggestion accepted. */
+  readonly accepted: (id: string, tabId?: string) => string
   /** The revision a read would answer now. */
   readonly revision: (id: string) => string
-  /** A person types `words` at the end of the document's last paragraph, as
+  /** A person types `words` at the end of the first tab's last paragraph, as
    *  another device's edit arriving: the text and the revision move. */
   readonly type: (id: string, words: string) => void
   /** Run `change` once, right after the next `read_doc` is answered: a
@@ -118,8 +143,8 @@ const refuse = (sentence: string): never => {
   throw new Refusal(`fake-google: ${sentence}`)
 }
 
-const runsOf = (document: FakeDocument): ReadonlyArray<Run> =>
-  document.paragraphs.flatMap((paragraph) => {
+const runsOf = (paragraphs: Paragraphs): ReadonlyArray<Run> =>
+  paragraphs.flatMap((paragraph) => {
     const pieces = typeof paragraph === "string" ? [paragraph] : paragraph
     return pieces.map((text, at) => ({ text: at === pieces.length - 1 ? `${text}\n` : text, style: at }))
   })
@@ -204,7 +229,13 @@ export const makeDocs = (drive: FakeDrive): FakeDocs => {
     if (document === undefined) return { error: "The document is not a Google Docs document." }
     let state = held.get(file.file.id)
     if (state === undefined) {
-      state = { runs: runsOf(document), revision: 1, comments: document.comments ?? [], suggestions: [] }
+      state = {
+        tabs: [{ tabId: TAB, runs: runsOf(document.paragraphs) }, ...(document.extraTabs ?? []).map((tab) => ({ tabId: tab.tabId, runs: runsOf(tab.paragraphs) }))],
+        anchors: {},
+        revision: 1,
+        comments: document.comments ?? [],
+        suggestions: [],
+      }
       held.set(file.file.id, state)
     }
     return { document, state, title: file.file.title }
@@ -218,16 +249,35 @@ export const makeDocs = (drive: FakeDrive): FakeDocs => {
 
   const revisionOf = (state: Held): string => `rev-${state.revision}`
 
-  /** The range a request names, checked against the text (the last `\n` is never in one). */
-  const rangeOf = (value: unknown, runs: ReadonlyArray<Run>): { readonly start: number; readonly end: number } => {
+  /** One tab's runs, for what a test reads back. */
+  const runsIn = (state: Held, tabId: string): ReadonlyArray<Run> => {
+    const tab = state.tabs.find((each) => each.tabId === tabId)
+    if (tab === undefined) throw new Error(`fake-google: no tab ${tabId}`)
+    return tab.runs
+  }
+
+  /** The tab a range or location names: the first when it names none. */
+  const tabAt = (state: Held, tabId: unknown): number => {
+    const at = tabId === undefined ? 0 : state.tabs.findIndex((tab) => tab.tabId === tabId)
+    if (at === -1) refuse(`there is no tab ${String(tabId)} in this document`)
+    return at
+  }
+
+  /** A tab's runs replaced. */
+  const withRuns = (state: Held, at: number, runs: ReadonlyArray<Run>): void => {
+    state.tabs = state.tabs.map((tab, each) => each === at ? { ...tab, runs } : tab)
+  }
+
+  /** The range a request names, checked against its tab's text (the last `\n` is never in one). */
+  const rangeOf = (value: unknown, state: Held): { readonly tab: number; readonly start: number; readonly end: number } => {
     if (!isRecord(value)) return refuse("a range must carry startIndex and endIndex")
     const { startIndex, endIndex, tabId } = value
-    if (tabId !== undefined && tabId !== TAB) refuse(`there is no tab ${String(tabId)} in this document`)
-    const length = joined(runs).length
+    const tab = tabAt(state, tabId)
+    const length = joined(state.tabs[tab]!.runs).length
     if (!isIndex(startIndex) || !isIndex(endIndex) || startIndex < 1 || endIndex <= startIndex || endIndex > length) {
-      refuse(`the range ${String(startIndex)} to ${String(endIndex)} is not inside the document's text`)
+      refuse(`the range ${String(startIndex)} to ${String(endIndex)} is not inside the tab's text`)
     }
-    return { start: startIndex as number, end: endIndex as number }
+    return { tab, start: startIndex as number, end: endIndex as number }
   }
 
   const post = (content: string, extra: { readonly commentAction?: "RESOLVE" | "REOPEN" } = {}): Post => ({
@@ -236,7 +286,7 @@ export const makeDocs = (drive: FakeDrive): FakeDocs => {
 
   /** One request, applied to a copy, answering its reply. `batch` carries
    *  what the request before it inserted, and whether the text changed. */
-  const apply = (state: Held, request: unknown, suggest: boolean, batch: { inserted?: { readonly at: number; readonly id: string }; changed?: true }): unknown => {
+  const apply = (state: Held, request: unknown, suggest: boolean, batch: { inserted?: { readonly tab: number; readonly at: number; readonly id: string }; changed?: true }): unknown => {
     if (!isRecord(request) || Object.keys(request).length !== 1) return refuse("each request must name exactly one kind")
     const [kind, body] = Object.entries(request)[0]!
     if (!isRecord(body)) return refuse(`${kind} must be an object`)
@@ -246,13 +296,14 @@ export const makeDocs = (drive: FakeDrive): FakeDocs => {
       case "insertComment": {
         const content = textOf(body["content"], "insertComment.content")
         if (content === "" || Buffer.byteLength(content, "utf8") > 2048) refuse("a comment's content must be 1 to 2048 UTF-8 bytes")
-        const { start, end } = rangeOf(body["range"], state.runs)
+        const { tab, start, end } = rangeOf(body["range"], state)
         const commentId = next("c")
         const thread: CommentThread = {
           commentId, anchorId: `kix.${commentId}`, headPost: post(content), replies: [], status: "OPEN",
-          plainTextQuote: joined(state.runs).slice(start - 1, end - 1),
+          plainTextQuote: joined(state.tabs[tab]!.runs).slice(start - 1, end - 1),
         }
         state.comments = [...state.comments, thread]
+        state.anchors = { ...state.anchors, [commentId]: { tabId: state.tabs[tab]!.tabId, startIndex: start, endIndex: end } }
         return { insertComment: { commentThread: thread } }
       }
       case "addCommentReply": {
@@ -283,26 +334,29 @@ export const makeDocs = (drive: FakeDrive): FakeDocs => {
         const words = textOf(body["text"], "insertText.text")
         if (words === "") refuse("insertText.text must not be empty")
         const location = isRecord(body["location"]) ? body["location"] : refuse("insertText must carry a location")
-        if (location["tabId"] !== undefined && location["tabId"] !== TAB) refuse(`there is no tab ${String(location["tabId"])} in this document`)
+        const tab = tabAt(state, location["tabId"])
+        const runs = state.tabs[tab]!.runs
         const index = location["index"]
-        if (!isIndex(index) || index < 1 || index > joined(state.runs).length) refuse(`the index ${String(index)} is not inside the document's text`)
+        if (!isIndex(index) || index < 1 || index > joined(runs).length) refuse(`the index ${String(index)} is not inside the tab's text`)
         const id = next("s")
-        const split = splitAt(state.runs, (index as number) - 1)
-        state.runs = [...split.runs.slice(0, split.at), { text: words, style: 0, inserted: id }, ...split.runs.slice(split.at)]
+        const split = splitAt(runs, (index as number) - 1)
+        withRuns(state, tab, [...split.runs.slice(0, split.at), { text: words, style: 0, inserted: id }, ...split.runs.slice(split.at)])
         state.suggestions = [...state.suggestions, { suggestionId: id, headPost: post(""), replies: [], status: "OPEN", summaryText: `Add: "${words}"` }]
-        batch.inserted = { at: index as number, id }
+        batch.inserted = { tab, at: index as number, id }
         batch.changed = true
         return {}
       }
       case "deleteContentRange": {
         if (!suggest) refuse("this fake serves deleteContentRange only as a suggestion (writeControl.writeMode SUGGEST)")
-        const { start, end } = rangeOf(body["range"], state.runs)
-        const gone = joined(state.runs).slice(start - 1, end - 1)
-        // THE SAME REPLACEMENT: a delete ending where the request before it inserted.
-        const id = previous !== undefined && previous.at === end ? previous.id : next("s")
-        const first = splitAt(state.runs, start - 1)
+        const { tab, start, end } = rangeOf(body["range"], state)
+        const runs = state.tabs[tab]!.runs
+        const gone = joined(runs).slice(start - 1, end - 1)
+        // ONE REPLACEMENT, as this fake records it: a delete ending where the
+        // request before it inserted, in the same tab.
+        const id = previous !== undefined && previous.tab === tab && previous.at === end ? previous.id : next("s")
+        const first = splitAt(runs, start - 1)
         const second = splitAt(first.runs, end - 1)
-        state.runs = second.runs.map((run, at) => at >= first.at && at < second.at ? { ...run, deleted: id } : run)
+        withRuns(state, tab, second.runs.map((run, at) => at >= first.at && at < second.at ? { ...run, deleted: id } : run))
         if (id === previous?.id) {
           state.suggestions = state.suggestions.map((one) => one.suggestionId === id ? { ...one, summaryText: `Replace: "${gone}" with ${one.summaryText.slice("Add: ".length)}` } : one)
         } else {
@@ -334,7 +388,7 @@ export const makeDocs = (drive: FakeDrive): FakeDocs => {
                 documentId: args["documentId"],
                 title,
                 ...(document.editable === false ? {} : { revisionId: revisionOf(state) }),
-                tabs: [{ tabProperties: { tabId: TAB, title: "Tab 1", index: 0 }, documentTab: { body: bodyOf(viewed(state.runs, view)) } }],
+                tabs: state.tabs.map((tab, index) => ({ tabProperties: { tabId: tab.tabId, title: `Tab ${index + 1}`, index }, documentTab: { body: bodyOf(viewed(tab.runs, view)) } })),
                 ...(comments ? { comments: state.comments, suggestions: state.suggestions } : {}),
               },
             }
@@ -388,15 +442,16 @@ export const makeDocs = (drive: FakeDrive): FakeDocs => {
     tools,
     comments: (id) => must(id).comments,
     suggestions: (id) => must(id).suggestions,
-    text: (id) => joined(must(id).runs.filter((run) => run.inserted === undefined)),
-    accepted: (id) => joined(must(id).runs.filter((run) => run.deleted === undefined)),
+    anchorOf: (id, commentId) => must(id).anchors[commentId],
+    text: (id, tabId = TAB) => joined(runsIn(must(id), tabId).filter((run) => run.inserted === undefined)),
+    accepted: (id, tabId = TAB) => joined(runsIn(must(id), tabId).filter((run) => run.deleted === undefined)),
     revision: (id) => revisionOf(must(id)),
     type: (id, words) => {
       const state = must(id)
-      const runs = [...state.runs]
+      const runs = [...state.tabs[0]!.runs]
       const end = runs.at(-1)!
       runs[runs.length - 1] = { ...end, text: `${end.text.slice(0, -1)}${words}\n` }
-      state.runs = runs
+      withRuns(state, 0, runs)
       state.revision += 1
     },
     afterNextRead: (change) => {

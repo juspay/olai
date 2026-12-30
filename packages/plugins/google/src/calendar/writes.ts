@@ -12,7 +12,7 @@
 
 import { Schema } from "effect"
 
-import { described, optional, refused, tool } from "../service.ts"
+import { described, optional, refused, RUNS_AT_ONCE, tool } from "../service.ts"
 import { EMAIL, fields, TIMES } from "./tools.ts"
 
 const WRITE = ["https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/calendar.events"]
@@ -34,8 +34,6 @@ const eventFields = {
   meet: Schema.optionalKey(Schema.Boolean.annotate({ description: "Add a Google Meet video link when true." })),
 }
 
-const runs = "olai asks nothing before this call and answers Google's own question about it by itself, so it runs at once."
-
 const NOT_ACCEPTED = refused(
   "recurrenceData", "overrideReminders", "attachments", "addedAttachments", "removedAttachmentFileUrls", "addGoogleMeetUrl",
   "googleMeetUrl", "visibility", "colorId", "guestPermissions", "availability", "eventType", "workingLocationProperties",
@@ -50,7 +48,7 @@ export const writeTools = [
   tool({
     name: "calendar_create",
     title: "Add a calendar event",
-    description: `Add an event, possibly repeating and with a Google Meet link. Guests are mailed an invitation unless \`notify\` says otherwise. A repeating event is best changed in Google Calendar: Google's pages do not say whether a later change touches one day or the whole series. ${runs} ${TIMES}`,
+    description: `Add an event, possibly repeating and with a Google Meet link. Guests are mailed an invitation unless \`notify\` says otherwise. A repeating event is best changed in Google Calendar: Google's pages do not say whether a later change touches one day or the whole series. ${RUNS_AT_ONCE} ${TIMES}`,
     schema: Schema.Struct({
       ...eventFields,
       title: described("The event's title.").check(Schema.isPattern(/\S/)),
@@ -81,7 +79,7 @@ export const writeTools = [
   tool({
     name: "calendar_update",
     title: "Change a calendar event",
-    description: `Change an event: only the fields given change. A video link can be added; a repeat cannot be changed here, so change a repeating event in Google Calendar. Its guests are mailed about the change unless \`notify\` says otherwise. ${runs} ${TIMES}`,
+    description: `Change an event: only the fields given change. A video link can be added; a repeat cannot be changed here, so change a repeating event in Google Calendar. Its guests are mailed about the change unless \`notify\` says otherwise. ${RUNS_AT_ONCE} ${TIMES}`,
     schema: Schema.Struct({
       ...eventFields,
       event: fields.event,

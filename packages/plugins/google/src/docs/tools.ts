@@ -25,7 +25,7 @@ import { Effect, Schema } from "effect"
 
 import { Refused, type Result } from "../calls.ts"
 import { isRecord } from "../json.ts"
-import { cut, described, NOT_AN_INSTRUCTION, NOT_FOR_AGENTS, own, READ_LIMIT, tool, type ToolContext } from "../service.ts"
+import { cut, described, NOT_AN_INSTRUCTION, NOT_FOR_AGENTS, own, READ_LIMIT, RUNS_AT_ONCE, tool, type ToolContext } from "../service.ts"
 import { type Place, readable } from "./passage.ts"
 
 const auth = (word: string) => `https://www.googleapis.com/auth/${word}`
@@ -46,7 +46,9 @@ const capped = (content: Result): Result => {
 }
 
 const documentId = described("The document's id, the same as its file id in Drive.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/))
-const threadId = (description: string) => described(description).check(Schema.isPattern(/^[A-Za-z0-9._-]+$/))
+/** Google's own id for a thread, as its answer gave it: Google's pages give
+ *  no grammar for one, so any non-blank string goes to Google, which judges it. */
+const threadId = (description: string) => described(description).check(Schema.isPattern(/\S/))
 const words = (description: string) =>
   described(description).check(
     Schema.isPattern(/\S/),
@@ -54,7 +56,6 @@ const words = (description: string) =>
   )
 const passage = (description: string) => described(description).check(Schema.isMinLength(1))
 
-const RUNS = "olai asks nothing before this call and answers Google's own question about it by itself, so it runs at once."
 const SEEN = "Everyone who can see the document sees it under the person's name, and Google notifies them as for one made by hand."
 const AGAIN = "If Google refuses because the document changed since olai read it, call again."
 const NOTHING = "nothing was written"
@@ -194,7 +195,7 @@ export const docsTools = [
   own({
     name: "docs_comment",
     title: "Comment on a passage of a Google document",
-    description: `Add a comment to a Google document, anchored to a passage, as a comment made by hand in Google Docs is. The passage is copied exactly from the document (google_docs_read) and must stand there once. ${SEEN} ${RUNS} ${AGAIN}` + NOT_FOR_AGENTS,
+    description: `Add a comment to a Google document, anchored to a passage, as a comment made by hand in Google Docs is. The passage is copied exactly from the document (google_docs_read) and must stand there once. ${SEEN} ${RUNS_AT_ONCE} ${AGAIN}` + NOT_FOR_AGENTS,
     schema: Schema.Struct({
       document: documentId,
       passage: passage("The exact text the comment is about, as it stands in the document once."),
@@ -217,7 +218,7 @@ export const docsTools = [
   own({
     name: "docs_reply",
     title: "Reply to a comment or suggestion in a Google document",
-    description: `Reply to one comment or one suggested edit on a Google document: give \`comment\` or \`suggestion\`, from google_docs_comments, and not both. ${SEEN} ${RUNS}` + NOT_FOR_AGENTS,
+    description: `Reply to one comment or one suggested edit on a Google document: give \`comment\` or \`suggestion\`, from google_docs_comments, and not both. ${SEEN} ${RUNS_AT_ONCE}` + NOT_FOR_AGENTS,
     schema: Schema.Struct({
       document: documentId,
       comment: Schema.optionalKey(threadId("The comment's id, from google_docs_comments.")),
@@ -241,7 +242,7 @@ export const docsTools = [
   own({
     name: "docs_resolve",
     title: "Resolve a comment in a Google document",
-    description: `Mark one comment on a Google document resolved, from google_docs_comments, as pressing Resolve in Google Docs does; the thread stays in the document's history. ${SEEN} ${RUNS}` + NOT_FOR_AGENTS,
+    description: `Mark one comment on a Google document resolved, from google_docs_comments, as pressing Resolve in Google Docs does; the thread stays in the document's history. ${SEEN} ${RUNS_AT_ONCE}` + NOT_FOR_AGENTS,
     schema: Schema.Struct({ document: documentId, comment: threadId("The comment's id, from google_docs_comments.") }),
     mutates: true,
     call: (input, context) =>
@@ -254,7 +255,7 @@ export const docsTools = [
     name: "docs_edit",
     title: "Suggest an edit to a Google document",
     description: "Suggest replacing a passage of a Google document with new text, as a suggested edit made by hand in Google Docs is: the old text struck through, the new beside it, waiting for the person to accept or reject. It never changes the text directly. `old` is copied exactly from the document (google_docs_read) and must stand there once, or pass `all: true` to suggest it at every one; an empty `new` suggests deleting it. " +
-      `${SEEN} ${RUNS} ${AGAIN}` + NOT_FOR_AGENTS,
+      `${SEEN} ${RUNS_AT_ONCE} ${AGAIN}` + NOT_FOR_AGENTS,
     schema: Schema.Struct({
       document: documentId,
       old: passage("The exact text to replace, as it stands in the document."),
