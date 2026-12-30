@@ -99,7 +99,8 @@ The agent's own headline, titles and reasons can still repeat that text, and tho
 | --- | --- |
 | An update, which is a turn olai started | Only the page's own widgets. olai refuses every other change where the agent's call arrives; it does not rely on the agent obeying. |
 | A turn your own message started | Mail: archive, trash, restore, add or remove a label, make or rename a label, mark read or unread, up to 50 threads in one call, write or change a draft. Notes: any outline or document in your directory, `_olai/Now.md` included. |
-| Never in this chat | Send mail or delete it for good: olai has no tool for either. Read Drive or save an attachment. |
+| Never in this chat | Send mail or delete it for good: olai has no tool for either. Read Drive or a Google document, or save an attachment. |
+| Never in this chat | Comment on a Google document or suggest an edit in one. |
 | Never in this chat | Use a terminal, CI or a browser through olai. |
 | Never in this chat | Add, change or delete a calendar event, or answer an invitation. Google mails the guests, so a misled agent could send your information to a stranger. |
 
