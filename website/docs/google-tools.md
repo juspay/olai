@@ -2,6 +2,13 @@
 
 Every tool the Google plugin gives an agent, by service, and what each takes. Connecting an account, the permissions and the switches are on [the Google page](plugins/google.md).
 
+| Service | What its tools do | Switched off by |
+| --- | --- | --- |
+| Calendar | read, search, add, change and delete events, answer invitations, find free times | **Calendar** |
+| Mail | read and search mail, file threads, manage labels, write drafts | **Mail** |
+| Drive | search and read your files, and download one | **Drive** |
+| Docs | read a document, comment on it, reply, resolve, and suggest edits | **Docs** |
+
 ## Calendar
 
 <details>
@@ -57,10 +64,10 @@ Saving an attachment is the one call olai makes to Gmail's own API rather than t
 
 </details>
 
-## Drive and Docs
+## Drive
 
 <details>
-<summary>The Drive and Docs tools, and what each takes</summary>
+<summary>The Drive tools, and what each takes</summary>
 
 | Tool | What it does | What it takes |
 | --- | --- | --- |
@@ -69,6 +76,18 @@ Saving an attachment is the one call olai makes to Gmail's own API rather than t
 | `google_drive_read` | reads one file as text | `file` |
 | `google_drive_file` | reads one file's details | `file` |
 | `google_drive_download` | saves one file and answers its path | `file`, `as`, `filename` |
+
+`file` is a file's id from a search or the recent list. A Google document, sheet or presentation is downloaded as text unless `as` names a type, such as `application/pdf`.
+
+</details>
+
+## Docs
+
+<details>
+<summary>The Docs tools, and what each takes</summary>
+
+| Tool | What it does | What it takes |
+| --- | --- | --- |
 | `google_docs_read` | reads a Google document's text and structure | `document` |
 | `google_docs_comments` | lists a document's open comments and suggested edits, with their replies | `document` |
 | `google_docs_comment` | comments on a passage of a document | `document`, `passage`, `text` |
@@ -76,7 +95,7 @@ Saving an attachment is the one call olai makes to Gmail's own API rather than t
 | `google_docs_resolve` | resolves a comment | `document`, `comment` |
 | `google_docs_edit` | suggests replacing a passage, once or at every place it stands | `document`, `old`, `new`, `all` |
 
-`file` and `document` are a file's id from a search or the recent list. A Google document, sheet or presentation is downloaded as text unless `as` names a type, such as `application/pdf`.
+`document` is the document's file id, from a Drive search or the recent list. `comment` and `suggestion` are ids from `google_docs_comments`.
 
 `passage` and `old` are copied exactly from the document, and must stand there once unless `all` is true. An empty `new` suggests deleting `old`. A comment or reply is at most 2,048 bytes. When the document changed after olai read it, Google refuses and nothing is written, and the agent calls again.
 

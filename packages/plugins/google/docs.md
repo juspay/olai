@@ -31,7 +31,7 @@ OLAI_GOOGLE_OAUTH_SECRET=GOCSPX-…
 
 ## What agents can do
 
-An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] read your Drive,[^drive] and comment and suggest edits in Google documents.[^docs] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
+An agent can read, search and change your calendar,[^tools] read, file and draft your mail,[^mail][^filing] read your Drive,[^drive] and comment and suggest edits[^suggest] in Google documents.[^docs] olai asks you nothing before a change, and each call leaves a line.[^writes][^story] Each service, and a conversation's **Alert on new mail**, has its own switch.[^alert][^services][^switchoff]
 
 The **Now** switch hands your unread mail and this week's calendar to the agent that updates the Now page.[^now][^nowagent][^nowlast][^nowchange][^nowunread][^nowlog][^nowtext]
 
@@ -57,7 +57,7 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^button]: The `google` line stands under **Needs attention** until you connect, with the **Connect Google** button and the redirect address to register above it. With either variable unset, the line names them and shows no button; set them and restart. Pressing the button opens Google in a new tab.
 
-[^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, `gmail.modify` for your mail, `drive.readonly` for Drive, and `documents` for Docs. `gmail.modify` covers reading, labels, archiving, Trash and drafts, and does not cover deleting for good. One Google account per olai.
+[^grant]: olai asks Google for your address (`openid email`) and for each service that is switched on: `calendar.events` and `calendar.calendarlist.readonly` for your calendar, `gmail.modify` for your mail, `drive.readonly` for Drive, and `documents` for Docs. `gmail.modify` covers reading, labels, archiving, Trash and drafts, not deleting for good. Google shows `documents` as **See, edit, create, and delete all your Google Docs documents**; olai's Docs tools only read, comment, reply, resolve and suggest. One Google account per olai.
 
 [^unverified]: This screen comes only with a client made under **Google Auth Platform → Clients** for an **External** app in **Testing**: Google warns a test user before granting access to an app it has not verified. The app is your own, so press **Continue** and approve. A personal mode client does not show it.
 
@@ -71,7 +71,9 @@ The `google` line in the **Plugins** panel says what happened, in Google's words
 
 [^drive]: An agent can search your files with Google's own query, such as `title contains 'cabinets'`, list the recent ones, read a file, and download a file. Nothing changes in Drive. Text is cut at 256 KiB, with a notice where it was cut. A download goes where saved attachments go, at most 50 MB, and is stopped after five minutes on the way. Google leaves out, and refuses, a file under rights management or encrypted on your side.
 
-[^docs]: An agent can read a document, list its open comments and suggestions, comment on a passage, reply, and resolve. A suggested edit waits in Google Docs for you to accept or reject: olai cannot accept one or edit the text directly. Each shows under your name to everyone who sees the document, and Google notifies them as for one made by hand. It works only where you can edit, on the body and tables, not headers, footers or footnotes.
+[^suggest]: A suggested edit waits in Google Docs for you to accept or reject: olai cannot accept one or edit the text directly. A comment, reply or suggestion shows under your name to everyone who sees the document, and Google notifies them as for one made by hand.
+
+[^docs]: An agent can read a document, list its open comments and suggestions, comment on a passage, reply, and resolve. Commenting on a passage and suggesting an edit need a document you can edit, because only there does Google give olai the document's revision. Reading, listing, replying and resolving do not. olai searches the body and tables, not headers, footers or footnotes.
 
 [^writes]: An event is added, changed or deleted at once, with guests or without, and an invitation answered. A change you did not want shows in the conversation and in Google Calendar, and olai cannot undo it. Who is mailed is the call's `notify`: `ALL`, `EXTERNAL_ONLY` or `NONE`. Left out, every guest is mailed, but only outside guests about your answer to an invitation.
 
