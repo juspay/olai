@@ -40,7 +40,7 @@ test("a Google document is read through Docs' own server", async () => {
 
 test("a document over 256 KiB answers its text alone, cut with the notice", async () => {
   const { call, one } = await caller(asDocs)
-  one.fake.drive.add({ id: "f-huge", title: "huge", mimeType: DOCUMENT, modifiedTime: "2026-08-12T10:00:00Z", bytes: new Uint8Array(), document: { body: "x".repeat(READ_LIMIT) } })
+  one.fake.drive.add({ id: "f-huge", title: "huge", mimeType: DOCUMENT, modifiedTime: "2026-08-12T10:00:00Z", bytes: new Uint8Array(), document: { paragraphs: ["x".repeat(READ_LIMIT)] } })
   const document = reply(await call("docs_read", { document: "f-huge" }))
   const content = document as { truncated: boolean; text: string }
   expect(content.truncated).toBe(true)

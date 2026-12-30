@@ -1,13 +1,15 @@
 /**
- * THE FAKE'S DRIVE — invented files, read the way Google's Drive and Docs tool
- * pages say (`search_files`, `list_recent_files`, `read_file_content`,
- * `download_file_content`, `get_file_metadata`, `read_doc`).
+ * THE FAKE'S DRIVE — invented files, read the way Google's Drive tool pages
+ * say (`search_files`, `list_recent_files`, `read_file_content`,
+ * `download_file_content`, `get_file_metadata`). The Google documents among
+ * them are the fake Docs' too (`./fake-docs.ts`), found by the same id.
  *
  * One file is one Google will not hand an agent (Drive's eligibility page: a
  * file under rights management): lists leave it out, and a call about it alone
  * answers Google's sentence. Everything is invented, from the docs' cast.
  */
 
+import type { FakeDocument } from "./fake-docs.ts"
 import type { ToolTable } from "./fake-mcp.ts"
 
 export const DOCUMENT = "application/vnd.google-apps.document"
@@ -23,8 +25,8 @@ export interface FakeFile {
   readonly fileSize?: number
   /** Drive's text of it, for `read_file_content`; a file Drive cannot read as text has none. */
   readonly text?: string
-  /** For a Google document: what `read_doc` answers as its content. */
-  readonly document?: Readonly<Record<string, unknown>>
+  /** For a Google document: what the fake Docs holds of it. */
+  readonly document?: FakeDocument
   /** Under rights management: Google will not hand it to an agent. */
   readonly ineligible?: boolean
 }
@@ -32,6 +34,10 @@ export interface FakeFile {
 const encode = (text: string) => new TextEncoder().encode(text)
 
 export const CABINETS = "# cabinets\n\nThe widths are 60 cm, 60 cm and 40 cm.\n"
+/** The paragraphs of the document `kitchen plan`, which only Alice edits. */
+export const PLAN = ["Cabinets along the north wall; the worktop over them.", "The worktop is oak, 40 mm thick."]
+/** The paragraphs of `kitchen order`, shared with Bob: Google asks before an update. */
+export const ORDER = ["Order the cabinets on Monday."]
 /** What exporting the plan as a PDF answers, so a test can hold the saved file to it. */
 export const PLAN_PDF = encode("%PDF-1.4 the kitchen plan, exported for olai's tests\n")
 
@@ -39,9 +45,15 @@ const seedFiles = (): FakeFile[] => [
   { id: "f-cabinets", title: "cabinets.md", mimeType: "text/markdown", modifiedTime: "2026-08-12T08:00:00Z", bytes: encode(CABINETS), text: CABINETS },
   {
     id: "f-plan", title: "kitchen plan", mimeType: DOCUMENT, modifiedTime: "2026-08-11T18:00:00Z",
-    bytes: encode("kitchen plan\nCabinets along the north wall; the worktop over them."),
-    text: "kitchen plan\nCabinets along the north wall; the worktop over them.",
-    document: { title: "kitchen plan", body: [{ paragraph: "Cabinets along the north wall; the worktop over them." }] },
+    bytes: encode(`kitchen plan\n${PLAN.join("\n")}`),
+    text: `kitchen plan\n${PLAN.join("\n")}`,
+    document: { paragraphs: PLAN },
+  },
+  {
+    id: "f-order", title: "kitchen order", mimeType: DOCUMENT, modifiedTime: "2026-08-01T09:00:00Z",
+    bytes: encode(`kitchen order\n${ORDER.join("\n")}`),
+    text: `kitchen order\n${ORDER.join("\n")}`,
+    document: { paragraphs: ORDER, shared: true },
   },
   { id: "f-photo", title: "worktop.jpg", mimeType: "image/jpeg", modifiedTime: "2026-08-10T12:00:00Z", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16]) },
   { id: "f-survey", title: "survey.zip", mimeType: "application/zip", modifiedTime: "2026-08-09T09:00:00Z", bytes: encode("PK"), fileSize: 60 * 1024 * 1024 },
@@ -51,7 +63,6 @@ const seedFiles = (): FakeFile[] => [
 const scope = (word: string) => `https://www.googleapis.com/auth/${word}`
 const LISTS = ["drive", "drive.appdata", "drive.file", "drive.meet.readonly", "drive.metadata", "drive.metadata.readonly", "drive.photos.readonly", "drive.readonly"].map(scope)
 const CONTENT = ["drive", "drive.file", "drive.readonly"].map(scope)
-const DOCS = ["drive.readonly", "documents.readonly", "drive", "drive.file", "documents"].map(scope)
 const text = (value: unknown): string | undefined => typeof value === "string" && value !== "" ? value : undefined
 
 /** Google's sentence for a file it will not hand an agent, from Drive's eligibility page. */
@@ -72,21 +83,22 @@ const metadataOf = (file: FakeFile) => ({
 
 export interface FakeDrive {
   readonly drive: ToolTable
-  readonly docs: ToolTable
   /** Put one more file in Drive. */
   readonly add: (file: FakeFile) => void
+  /** One file by id, or the sentence Google answers for a missing or ineligible one. */
+  readonly find: (id: string) => { readonly error: string } | { readonly file: FakeFile }
 }
 
 export const makeDrive = (): FakeDrive => {
   const files = seedFiles()
   const listed = () => files.filter((file) => file.ineligible !== true)
-  const one = (args: Readonly<Record<string, unknown>>, key = "fileId"): { readonly error: string } | { readonly file: FakeFile } => {
-    const id = text(args[key]) ?? ""
+  const find = (id: string): { readonly error: string } | { readonly file: FakeFile } => {
     const file = files.find((each) => each.id === id)
     if (file === undefined) return { error: "Requested entity was not found." }
     if (file.ineligible === true) return { error: ineligible(id) }
     return { file }
   }
+  const one = (args: Readonly<Record<string, unknown>>) => find(text(args["fileId"]) ?? "")
   const paged = (found: ReadonlyArray<FakeFile>, args: Readonly<Record<string, unknown>>) => {
     const size = Math.min(typeof args["pageSize"] === "number" ? args["pageSize"] : 10, 100)
     const from = Number(text(args["pageToken"]) ?? "0") || 0
@@ -137,22 +149,11 @@ export const makeDrive = (): FakeDrive => {
       },
     },
   }
-  const docs: ToolTable = {
-    read_doc: {
-      accepts: DOCS,
-      plan: (args) => {
-        const found = one(args, "documentId")
-        if ("error" in found) return { run: () => ({ error: found.error }) }
-        const document = found.file.document
-        return { run: () => document === undefined ? { error: "The document is not a Google Docs document." } : { output: { content: document } } }
-      },
-    },
-  }
   return {
     drive,
-    docs,
     add: (file) => {
       files.push(file)
     },
+    find,
   }
 }
