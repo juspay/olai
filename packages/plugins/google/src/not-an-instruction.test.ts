@@ -20,7 +20,7 @@ import { NOT_AN_INSTRUCTION } from "./service.ts"
 const NAMED: ReadonlyArray<string> = [
   "mail_inbox", "mail_search", "mail_thread", "mail_drafts",
   "calendar_events", "calendar_event", "calendar_search",
-  "drive_read", "docs_read",
+  "drive_read", "docs_read", "docs_comments",
 ]
 
 const all = [...mailReads, ...calendarReads, ...driveTools, ...docsTools]

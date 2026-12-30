@@ -54,6 +54,21 @@ test("a label read, made, renamed and recoloured has one line each", () => {
     .toEqual({ kind: "mail_label_update", text: "recoloured label · paid · red" })
 })
 
+test("a Docs call says what it read or left: the comments counted, the passage cut at 60 characters, the suggestions counted", () => {
+  expect(storyOf(result("docs_comments", { comments: [{}, {}], suggestions: [] }))).toEqual({ kind: "docs_comments", text: "2 comments" })
+  expect(storyOf(result("docs_comments", { comments: [{}, {}], suggestions: [{}] }))).toEqual({ kind: "docs_comments", text: "2 comments · 1 suggestion" })
+  expect(storyOf(result("docs_comments", { truncated: true, text: "…" }))).toEqual({ kind: "docs_comments", text: "cut at 256 KiB" })
+  expect(storyOf(result("docs_comment", { comment: "c-1", passage: "north wall" }))).toEqual({ kind: "docs_comment", text: 'comment on "north wall"' })
+  const long = `${"🪵".repeat(59)}oak worktop`
+  expect(storyOf(result("docs_comment", { comment: "c-1", passage: long }))).toEqual({ kind: "docs_comment", text: `comment on "${"🪵".repeat(59)}o…"` })
+  expect(storyOf(result("docs_comment", { comment: "c-1", passage: "x".repeat(60) }))).toEqual({ kind: "docs_comment", text: `comment on "${"x".repeat(60)}"` })
+  expect(storyOf(result("docs_reply", { post: "p-2" }))).toEqual({ kind: "docs_reply", text: "replied" })
+  expect(storyOf(result("docs_resolve", { comment: "c-1", resolved: true }))).toEqual({ kind: "docs_resolve", text: "resolved" })
+  expect(storyOf(result("docs_edit", { suggested: 1, replies: [] }))).toEqual({ kind: "docs_edit", text: "1 suggestion" })
+  expect(storyOf(result("docs_edit", { suggested: 3, replies: [] }))).toEqual({ kind: "docs_edit", text: "3 suggestions" })
+  expect(storyOf(result("docs_edit", {}))).toBeNull()
+})
+
 test("a refusal is its own sentence, and a reply it cannot read draws nothing", () => {
   expect(storyOf({ reason: "No Google account is connected." })).toEqual({ kind: "refused", text: "No Google account is connected." })
   expect(storyOf({ detail: { reason: "Action canceled." } })).toEqual({ kind: "refused", text: "Action canceled." })

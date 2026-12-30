@@ -58,12 +58,12 @@ Feature: An agent reads Drive and Docs, and each can be switched off on its own
     And I press Connect in the Google row
     Then the Google line reads connected
     And olai offers 5 Google drive tools
-    And olai offers 1 Google docs tool
+    And olai offers 6 Google docs tools
     When I close the plugins panel
     And I flip the preference "plugin-google-drive"
     Then file "_olai/Settings.olai" has namespace "google" setting "drive" as "no"
     And olai offers 0 Google drive tools
-    And olai offers 1 Google docs tool
+    And olai offers 6 Google docs tools
     And olai offers 16 Google mail tools
     When I press Escape on the preferences
     And I open the plugins panel
@@ -78,7 +78,7 @@ Feature: An agent reads Drive and Docs, and each can be switched off on its own
     And I press Connect in the Google row
     Then the Google line reads connected
     And olai offers 5 Google drive tools
-    And olai offers 1 Google docs tool
+    And olai offers 6 Google docs tools
     When I close the plugins panel
     And I flip the preference "plugin-google-docs"
     Then file "_olai/Settings.olai" has namespace "google" setting "docs" as "no"
