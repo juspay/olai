@@ -17,6 +17,10 @@
  * Google's wording. Both requests ask for the write permissions, so a grant
  * without `documents` refuses before anything reaches Google.
  *
+ * GOOGLE'S DOCUMENT IS READ IN TWO PURE MODULES: its body in `./passage.ts`,
+ * its comments and suggestions in `./threads.ts`. This file keeps the
+ * schemas, the wording and the requests.
+ *
  * A document Google will not hand an agent is refused by Google, in Google's
  * words, as Drive's files are.
  */
@@ -26,7 +30,8 @@ import { Effect, Schema } from "effect"
 import { Refused, type Result } from "../calls.ts"
 import { isRecord } from "../json.ts"
 import { cut, described, NOT_AN_INSTRUCTION, NOT_FOR_AGENTS, own, READ_LIMIT, RUNS_AT_ONCE, tool, type ToolContext } from "../service.ts"
-import { type Place, readable } from "./passage.ts"
+import { readable } from "./passage.ts"
+import { threadsOf } from "./threads.ts"
 
 const auth = (word: string) => `https://www.googleapis.com/auth/${word}`
 /** The one permission olai asks for Docs. */
@@ -37,7 +42,7 @@ const READ = ["drive.readonly", "documents.readonly", "drive", "drive.file", "do
 const WRITE = ["drive", "drive.file", "documents"].map(auth)
 
 /** The longest comment or reply Google takes, in UTF-8 bytes. */
-export const MAX_TEXT = 2048
+const MAX_TEXT = 2048
 
 /** A read's answer over the cap: the text cut, standing alone. */
 const capped = (content: Result): Result => {
@@ -98,7 +103,7 @@ const replyOf = (answer: Result, kind: string): Record<string, unknown> | undefi
  * before any write when the passage is not there, is there more than once
  * (unless `all`), or the read has no revision or an unreadable shape.
  */
-const locate = (context: ToolContext, input: { readonly document: string; readonly text: string; readonly named: string; readonly all: boolean; readonly more: string }) =>
+const readPlaces = (context: ToolContext, input: { readonly document: string; readonly text: string; readonly named: string; readonly all: boolean; readonly more: string }) =>
   Effect.gen(function*() {
     const answer = yield* context.google.call({
       host: context.service.host,
@@ -122,49 +127,6 @@ const locate = (context: ToolContext, input: { readonly document: string; readon
     }
     return { revision: read.revisionId, places: located.every }
   })
-
-const range = (place: Place) => ({ startIndex: place.startIndex, endIndex: place.endIndex, ...(place.tabId === undefined ? {} : { tabId: place.tabId }) })
-
-interface PostSaid {
-  readonly text?: unknown
-  readonly author?: unknown
-  readonly at?: unknown
-}
-
-/** One post as an agent reads it: its words, who wrote it, and when. */
-const postOf = (post: unknown): PostSaid =>
-  isRecord(post)
-    ? {
-      text: post["content"],
-      author: isRecord(post["author"]) ? post["author"]["displayName"] : undefined,
-      at: post["createTime"],
-    }
-    : {}
-
-const repliesOf = (replies: unknown) => Array.isArray(replies) ? replies.filter((one) => isRecord(one) && one["deleted"] !== true).map(postOf) : []
-
-/** The open threads of a read with comments, deleted posts left out. */
-const threadsOf = (answer: Result): Result | undefined => {
-  const content = answer["content"]
-  if (!isRecord(content)) return undefined
-  const comments = content["comments"] ?? []
-  const suggestions = content["suggestions"] ?? []
-  if (!Array.isArray(comments) || !Array.isArray(suggestions) || ![...comments, ...suggestions].every(isRecord)) return undefined
-  const head = (thread: Record<string, unknown>): PostSaid => isRecord(thread["headPost"]) && thread["headPost"]["deleted"] !== true ? postOf(thread["headPost"]) : {}
-  return {
-    comments: (comments as ReadonlyArray<Record<string, unknown>>).filter((one) => one["status"] === "OPEN").map((one) => ({
-      comment: one["commentId"],
-      passage: one["plainTextQuote"],
-      ...head(one),
-      replies: repliesOf(one["replies"]),
-    })),
-    // A suggestion's words are Google's summary; its head post says who and when.
-    suggestions: (suggestions as ReadonlyArray<Record<string, unknown>>).filter((one) => one["status"] === "OPEN").map((one) => {
-      const post = head(one)
-      return { suggestion: one["suggestionId"], summary: one["summaryText"], author: post.author, at: post.at, replies: repliesOf(one["replies"]) }
-    }),
-  }
-}
 
 export const docsTools = [
   tool({
@@ -204,11 +166,11 @@ export const docsTools = [
     mutates: true,
     call: (input, context) =>
       Effect.gen(function*() {
-        const { revision, places } = yield* locate(context, {
+        const { revision, places } = yield* readPlaces(context, {
           document: input.document, text: input.passage, named: "The passage", all: false,
           more: "Quote more of the surrounding text until it is there once.",
         })
-        const answer = yield* update(context, input.document, [{ insertComment: { content: input.text, range: range(places[0]!) } }], { requiredRevisionId: revision })
+        const answer = yield* update(context, input.document, [{ insertComment: { content: input.text, range: places[0]! } }], { requiredRevisionId: revision })
         const thread = replyOf(answer, "insertComment")?.["commentThread"]
         const comment = isRecord(thread) ? thread["commentId"] : undefined
         if (typeof comment !== "string") return yield* refuse("Google's answer carried no id for the comment. The person looks at the document in Google Docs to see whether it was saved.")
@@ -266,15 +228,15 @@ export const docsTools = [
     call: (input, context) =>
       Effect.gen(function*() {
         if (input.old === input.new) return yield* refuse(`\`old\` and \`new\` are the same text, so nothing would change and ${NOTHING}.`)
-        const { revision, places } = yield* locate(context, {
+        const { revision, places } = yield* readPlaces(context, {
           document: input.document, text: input.old, named: "`old`", all: input.all === true,
           more: "Give more of the surrounding text until it is there once, or pass `all: true` to suggest the change at every one.",
         })
         // LAST TO FIRST, and each new text at its match's END: every index
         // still to come stands before what has been inserted.
         const requests = [...places].reverse().flatMap((place) => [
-          ...(input.new === "" ? [] : [{ insertText: { text: input.new, location: { index: place.endIndex, ...(place.tabId === undefined ? {} : { tabId: place.tabId }) } } }]),
-          { deleteContentRange: { range: range(place) } },
+          ...(input.new === "" ? [] : [{ insertText: { text: input.new, location: { index: place.endIndex, tabId: place.tabId } } }]),
+          { deleteContentRange: { range: place } },
         ])
         const answer = yield* update(context, input.document, requests, { writeMode: "SUGGEST", requiredRevisionId: revision })
         return { suggested: places.length, replies: answer["replies"] ?? [] } as Result
