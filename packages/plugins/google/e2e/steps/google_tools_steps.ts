@@ -81,6 +81,35 @@ Then("the fake calendar's event titled {string} repeats {string} with a video li
   assert.deepEqual([event?.recurrence, event?.conferenceData?.videoEntryPoint?.uri], [[rule], "https://meet.google.com/olai-example"])
 })
 
+// ── the fake's documents ──────────────────────────────────────────────
+
+Then("the fake document {string} holds the comment {string} on {string}", async function (this: OlaiWorld, document: string, comment: string, passage: string) {
+  const quoted = () => fakeGoogle(this).docs.comments(document).find((one) => one.commentId === comment)?.plainTextQuote
+  await this.waitUntil(async () => quoted() === passage, `the comment ${comment} on ${JSON.stringify(passage)} in ${document}`)
+})
+
+Then("the fake document {string} has the comment {string} resolved after the reply {string}", function (this: OlaiWorld, document: string, comment: string, reply: string) {
+  const thread = fakeGoogle(this).docs.comments(document).find((one) => one.commentId === comment)
+  assert.deepEqual([thread?.status, thread?.replies.map((post) => post.content)], ["RESOLVED", [reply, ""]])
+})
+
+Then("the fake document {string} holds {int} open suggestion(s)", async function (this: OlaiWorld, document: string, count: number) {
+  const open = () => fakeGoogle(this).docs.suggestions(document).filter((one) => one.status === "OPEN").length
+  await this.waitUntil(async () => open() === count, `${count} open suggestions in ${document}`)
+})
+
+/** The text as Google keeps it while suggestions wait: what the document held before any. */
+Then("the fake document {string} still reads as it did", function (this: OlaiWorld, document: string) {
+  const found = fakeGoogle(this).drive.find(document)
+  if ("error" in found || found.file.document === undefined) throw new Error(`the fake Drive holds no document ${document}`)
+  const seeded = found.file.document.paragraphs.map((paragraph) => `${typeof paragraph === "string" ? paragraph : paragraph.join("")}\n`).join("")
+  assert.equal(fakeGoogle(this).docs.text(document), seeded)
+})
+
+Then("accepting every suggestion in the fake document {string} would make it read {string}", function (this: OlaiWorld, document: string, text: string) {
+  assert.equal(fakeGoogle(this).docs.accepted(document), text.replaceAll("\\n", "\n"))
+})
+
 // ── the tools olai offers ─────────────────────────────────────────────
 
 /** The tools olai's MCP face lists, by name, asked the way an agent asks. */

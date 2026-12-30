@@ -6,6 +6,7 @@
 
 import { calendarStory } from "../calendar/story.ts"
 import type { Story } from "../lines.ts"
+import { docsStory } from "../docs/story.ts"
 import { isRecord } from "../json.ts"
 import { driveStory } from "../drive/story.ts"
 import { mailStory } from "../mail/story.ts"
@@ -19,6 +20,7 @@ export const storyOf = (reply: unknown): Story | null => {
   if (typeof word !== "string") return null
   if (word.startsWith("calendar_")) return calendarStory(word, reply)
   if (word.startsWith("mail_")) return mailStory(word, reply)
-  if (word.startsWith("drive_") || word.startsWith("docs_")) return driveStory(word, reply)
+  if (word.startsWith("drive_")) return driveStory(word, reply)
+  if (word.startsWith("docs_")) return docsStory(word, reply)
   return null
 }

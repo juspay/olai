@@ -34,6 +34,7 @@ import { createHash } from "node:crypto"
 
 import { googleFixture } from "./fixtures.ts"
 import { type FakeCalendar, makeCalendar } from "./fake-calendar.ts"
+import { type FakeDocs, makeDocs } from "./fake-docs.ts"
 import { type FakeDrive, makeDrive } from "./fake-drive.ts"
 import { type FakeGmail, makeGmail } from "./fake-gmail.ts"
 import { makeToolServer } from "./fake-mcp.ts"
@@ -98,6 +99,8 @@ export interface FakeGoogle {
   readonly gmail: FakeGmail
   /** The invented Drive as it stands. */
   readonly drive: FakeDrive
+  /** The invented Drive's Google documents as they stand. */
+  readonly docs: FakeDocs
   /** Every question still waiting lapses. */
   readonly lapse: () => void
   /** The next `n` tool calls are answered HTTP 401. */
@@ -154,9 +157,10 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
   const calendar = makeCalendar()
   const gmail = makeGmail()
   const drive = makeDrive()
+  const docs = makeDocs(drive)
   /** Calls of the one Gmail API route, counted beside the tool calls. */
   let attachmentGets = 0
-  const toolServer = makeToolServer({ calendarmcp: calendar.tools, gmailmcp: gmail.tools, drivemcp: drive.drive, docsmcp: drive.docs }, tokens, {
+  const toolServer = makeToolServer({ calendarmcp: calendar.tools, gmailmcp: gmail.tools, drivemcp: drive.drive, docsmcp: docs.tools }, tokens, {
     sse: () => fixture.sse === true,
     persistent: () => fixture.persistent !== false,
     textOnly: () => fixture.textOnly === true,
@@ -297,6 +301,7 @@ export const startFakeGoogleFor = async (input: FakeGoogleInput): Promise<FakeGo
     answers: toolServer.answers,
     gmail,
     drive,
+    docs,
     calendar,
     lapse: toolServer.lapse,
     holdNextSearch: () => {

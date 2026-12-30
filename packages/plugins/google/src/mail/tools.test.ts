@@ -194,11 +194,11 @@ test("without Mail's permission every Mail tool refuses naming Mail, with no cal
 })
 
 test("a service switched off has no tools and its permission is not asked for", () => {
-  expect(servicesFor({ calendar: true, mail: true, drive: false })).toEqual([calendar, mail])
-  const calendarOnly = servicesFor({ calendar: true, mail: false, drive: false })
+  expect(servicesFor({ calendar: true, mail: true, drive: false, docs: false })).toEqual([calendar, mail])
+  const calendarOnly = servicesFor({ calendar: true, mail: false, drive: false, docs: false })
   expect(calendarOnly).toEqual([calendar])
   expect(permissionsOf(calendarOnly).map((one) => one.scope)).not.toContain(MODIFY)
-  expect(permissionsOf(servicesFor({ calendar: false, mail: true, drive: false }))).toEqual([{ service: "Mail", scope: MODIFY }])
+  expect(permissionsOf(servicesFor({ calendar: false, mail: true, drive: false, docs: false }))).toEqual([{ service: "Mail", scope: MODIFY }])
 })
 
 test("an answer carried only as text works the same: a thread read, a label write and an attachment save", async () => {

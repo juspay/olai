@@ -14,6 +14,7 @@ export const ADDRESS = "alice@olai.example.com"
 
 const EVENTS = "https://www.googleapis.com/auth/calendar.events"
 const MAIL = "https://www.googleapis.com/auth/gmail.modify"
+const DOCUMENTS = "https://www.googleapis.com/auth/documents"
 
 /** `@google:<name>` — the grant the fake honours. */
 const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
@@ -25,6 +26,8 @@ const GOOGLES: Readonly<Record<string, FakeGoogleInput>> = {
   narrowed: { email: ADDRESS, withhold: [EVENTS] },
   /** The person left the Gmail box unticked on the consent screen. */
   mailless: { email: ADDRESS, withhold: [MAIL] },
+  /** The person left the Google Docs box unticked on the consent screen. */
+  docless: { email: ADDRESS, withhold: [DOCUMENTS] },
   /** The client's project has not enabled the Calendar MCP API. */
   disabled: { email: ADDRESS, disabled: ["calendarmcp"] },
   /** A second account, for a connection that replaces the first. */

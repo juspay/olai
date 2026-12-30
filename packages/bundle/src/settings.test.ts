@@ -176,7 +176,7 @@ test("the key fence catches literals, dotted keys, property reads and local iden
 
 test("google declares a two-minute poll knob with duration validation, every service on, and Now's lists off", async () => {
   const { Config } = await import("olai-plugin-google/server")
-  expect(Schema.decodeUnknownSync(Config)({})).toEqual({ calendar: true, mail: true, drive: true, now: false, poll: "2m" })
+  expect(Schema.decodeUnknownSync(Config)({})).toEqual({ calendar: true, mail: true, drive: true, docs: true, now: false, poll: "2m" })
   expect(Schema.decodeUnknownSync(Config)({ poll: "1s" })).toMatchObject({ poll: "1s" })
   expect(() => Schema.decodeUnknownSync(Config)({ poll: "0s" })).toThrow()
 })
@@ -195,5 +195,5 @@ test("only person-facing leaves are promoted, and no operator row promotes one",
     for (const value of decodePolicy(plugin.config, [], undefined, () => {}).values)
       if (value.preference === true) promoted.push(`${row.id}.${value.key}`)
   }
-  expect(promoted).toEqual(["git.commit", "git.push", "now.every", "now.soon", "google.calendar", "google.mail", "google.drive", "google.now", "google.poll"])
+  expect(promoted).toEqual(["git.commit", "git.push", "now.every", "now.soon", "google.calendar", "google.mail", "google.drive", "google.docs", "google.now", "google.poll"])
 })

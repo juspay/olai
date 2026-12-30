@@ -79,6 +79,11 @@
   "chat": {
     "src/mail/mailbox.ts": 1
   },
+  "//tabs": "A Google document's own `tabs` and `childTabs`, the fields Google's Document reference names for the parts of one document, which olai searches for a passage and the pretend Docs keeps a document in: Google's vocabulary, not the tabs row.",
+  "tabs": {
+    "src/appliance/testlib/fake-docs.ts": 14,
+    "src/docs/passage.ts": 7
+  },
   "//now": "The time word (a variable or Date.now()), its own `now` setting (Mail and Calendar on the Now page), and the `now` attention sources Mail and Calendar hand in with their warnings about Now's list.",
   "now": {
     "src/account.ts": 15,

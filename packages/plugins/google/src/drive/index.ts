@@ -1,7 +1,7 @@
 /**
- * DRIVE AND DOCS, as one service of this plugin: Drive's tool server, with
- * Docs' beside it for reading a Google document, and the one permission olai
- * asks for both, `drive.readonly`. Nothing here writes.
+ * DRIVE, as one service of this plugin: Drive's tool server and the one
+ * permission olai asks for it, `drive.readonly`. Nothing here writes. A Google
+ * document is Docs' own service (`../docs/`).
  */
 
 import type { Service } from "../service.ts"

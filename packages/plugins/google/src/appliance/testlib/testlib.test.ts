@@ -249,3 +249,112 @@ test("the fake's mail label tools make nested parents, recolour, label one messa
   const other = await start()
   expect(other.gmail.labels().map((label) => label.name)).not.toContain("Projects/Alpha")
 })
+
+// ── the fake Docs ─────────────────────────────────────────────────────
+
+const DOCUMENTS = "https://www.googleapis.com/auth/documents"
+
+/** One call to the fake Docs, signed in with `documents`. */
+const docsOf = async (fake: FakeGoogle) => {
+  const token = await signedIn(fake, `openid email ${DOCUMENTS}`)
+  return async (name: string, args: Record<string, unknown>) => {
+    const answer = await toolCall(fake, token, { host: "docsmcp", params: { name, arguments: args } })
+    return ((await answer.json()) as { result: { resultType: string; structuredContent?: Record<string, any>; isError?: boolean; content?: Array<{ text: string }> } }).result
+  }
+}
+
+/** The text runs of a read's first tab, as Google's elements carry them. */
+const runsOf = (content: Record<string, any>) =>
+  (content["tabs"][0].documentTab.body.content as Array<Record<string, any>>).flatMap((element) =>
+    element["paragraph"] === undefined ? [] : (element["paragraph"].elements as Array<Record<string, any>>))
+
+test("the fake Docs reads a document in Google's shape: a section break at 0, text from 1, each paragraph ending in its line break", async () => {
+  const fake = await start()
+  const docs = await docsOf(fake)
+  const read = await docs("read_doc", { documentId: "f-plan", suggestionsViewMode: "SUGGESTIONS_INLINE" })
+  const content = read.structuredContent?.["content"] as Record<string, any>
+  expect([content["documentId"], content["title"], content["revisionId"]]).toEqual(["f-plan", "kitchen plan", "rev-1"])
+  expect(content["tabs"][0].documentTab.body.content[0]).toEqual({ endIndex: 1, sectionBreak: { sectionStyle: { sectionType: "CONTINUOUS" } } })
+  expect(runsOf(content).map((run) => [run.startIndex, run.endIndex, run.textRun.content])).toEqual([
+    [1, 55, "Cabinets along the north wall; the worktop over them.\n"],
+    [55, 88, "The worktop is oak, 40 mm thick.\n"],
+  ])
+  expect(content["comments"]).toBeUndefined()
+  for (const [documentId, sentence] of [["f-gone", "Requested entity was not found."], ["f-contract", "ineligible to be used in generative AI contexts"], ["f-cabinets", "is not a Google Docs document"]] as const) {
+    const refused = await docs("read_doc", { documentId })
+    expect([refused.isError, refused.content?.[0]?.text.includes(sentence)]).toEqual([true, true])
+  }
+  const preview = await docs("read_doc", { documentId: "f-plan", commentsIncluded: true, suggestionsViewMode: "PREVIEW_SUGGESTIONS_ACCEPTED" })
+  expect(preview.isError).toBe(true)
+})
+
+test("the fake Docs records a comment quoting its range, a reply, and a resolve, and a comment leaves the revision as it was", async () => {
+  const fake = await start()
+  const docs = await docsOf(fake)
+  const added = await docs("update_doc", { documentId: "f-plan", requests: [{ insertComment: { content: "Measure it first.", range: { startIndex: 20, endIndex: 30, tabId: "t.0" } } }], writeControl: { requiredRevisionId: "rev-1" } })
+  expect(added.structuredContent?.["replies"]).toEqual([{ insertComment: { commentThread: expect.objectContaining({ commentId: "c-1", plainTextQuote: "north wall", status: "OPEN" }) } }])
+  const replied = await docs("update_doc", { documentId: "f-plan", requests: [{ addCommentReply: { commentId: "c-1", post: { content: "Done." } } }] })
+  expect(replied.structuredContent?.["replies"]).toEqual([{ addCommentReply: { post: { postId: "p-2" } } }])
+  await docs("update_doc", { documentId: "f-plan", requests: [{ addCommentReply: { commentId: "c-1", post: { commentAction: "RESOLVE" } } }] })
+  const thread = fake.docs.comments("f-plan")[0]
+  expect([thread?.status, thread?.replies.map((post) => post.content)]).toEqual(["RESOLVED", ["Done.", ""]])
+  expect(fake.docs.revision("f-plan")).toBe("rev-1")
+  const unknown = await docs("update_doc", { documentId: "f-plan", requests: [{ addCommentReply: { commentId: "c-9", post: { content: "?" } } }] })
+  expect([unknown.isError, unknown.content?.[0]?.text]).toEqual([true, "fake-google: there is no comment c-9 in this document"])
+  const read = await docs("read_doc", { documentId: "f-plan", commentsIncluded: true, suggestionsViewMode: "SUGGESTIONS_INLINE" })
+  expect((read.structuredContent?.["content"] as Record<string, any>)["comments"]).toHaveLength(1)
+})
+
+test("the fake Docs serves text changes only as suggestions: a replacement is one suggestion, the text stays, and the revision moves", async () => {
+  const fake = await start()
+  const docs = await docsOf(fake)
+  // "40 mm" stands at 75 to 80.
+  const replace = [{ insertText: { text: "38 mm", location: { index: 80, tabId: "t.0" } } }, { deleteContentRange: { range: { startIndex: 75, endIndex: 80, tabId: "t.0" } } }]
+  const direct = await docs("update_doc", { documentId: "f-plan", requests: replace, writeControl: { writeMode: "EDIT", requiredRevisionId: "rev-1" } })
+  expect([direct.isError, direct.content?.[0]?.text.startsWith("fake-google:")]).toEqual([true, true])
+  expect(fake.docs.suggestions("f-plan")).toEqual([])
+  const suggested = await docs("update_doc", { documentId: "f-plan", requests: replace, writeControl: { writeMode: "SUGGEST", requiredRevisionId: "rev-1" } })
+  expect(suggested.isError).toBeUndefined()
+  expect(fake.docs.suggestions("f-plan").map((one) => [one.suggestionId, one.status, one.summaryText])).toEqual([["s-1", "OPEN", 'Replace: "40 mm" with "38 mm"']])
+  expect(fake.docs.text("f-plan")).toBe("Cabinets along the north wall; the worktop over them.\nThe worktop is oak, 40 mm thick.\n")
+  expect(fake.docs.accepted("f-plan")).toBe("Cabinets along the north wall; the worktop over them.\nThe worktop is oak, 38 mm thick.\n")
+  expect(fake.docs.revision("f-plan")).toBe("rev-2")
+  const read = await docs("read_doc", { documentId: "f-plan", suggestionsViewMode: "SUGGESTIONS_INLINE" })
+  const marked = runsOf(read.structuredContent?.["content"] as Record<string, any>).filter((run) => run.textRun.suggestedInsertionIds !== undefined || run.textRun.suggestedDeletionIds !== undefined)
+  expect(marked.map((run) => [run.startIndex, run.textRun.content, run.textRun.suggestedDeletionIds ?? run.textRun.suggestedInsertionIds])).toEqual([[75, "40 mm", ["s-1"]], [80, "38 mm", ["s-1"]]])
+})
+
+test("the fake Docs applies a batch all or nothing, and refuses one made against an older revision", async () => {
+  const fake = await start()
+  const docs = await docsOf(fake)
+  const half = await docs("update_doc", {
+    documentId: "f-plan",
+    requests: [{ insertComment: { content: "fine", range: { startIndex: 1, endIndex: 9 } } }, { insertComment: { content: "past the end", range: { startIndex: 80, endIndex: 200 } } }],
+  })
+  expect(half.isError).toBe(true)
+  expect(fake.docs.comments("f-plan")).toEqual([])
+  fake.docs.type("f-plan", " Measured.")
+  const stale = await docs("update_doc", { documentId: "f-plan", requests: [{ insertComment: { content: "fine", range: { startIndex: 1, endIndex: 9 } } }], writeControl: { requiredRevisionId: "rev-1" } })
+  expect([stale.isError, stale.content?.[0]?.text]).toEqual([true, "fake-google: the document has changed since rev-1; nothing was applied"])
+  const unserved = await docs("update_doc", { documentId: "f-plan", requests: [{ replaceAllText: { replaceText: "x", containsText: { text: "oak" } } }] })
+  expect(unserved.content?.[0]?.text).toBe("fake-google: this fake does not serve the request replaceAllText")
+  const fresh = await docs("update_doc", { documentId: "f-plan", requests: [{ insertComment: { content: "fine", range: { startIndex: 1, endIndex: 9 } } }], writeControl: { requiredRevisionId: "rev-2" } })
+  expect((fresh.structuredContent?.["replies"] as Array<any>)[0].insertComment.commentThread.commentId).toBe("c-1")
+  expect(fake.docs.text("f-plan").endsWith("40 mm thick. Measured.\n")).toBe(true)
+})
+
+test("the fake Docs asks before updating a shared document, reads no revision where the person cannot edit, and runs a change after the next read once", async () => {
+  const fake = await start()
+  const docs = await docsOf(fake)
+  const asked = await docs("update_doc", { documentId: "f-order", requests: [{ insertComment: { content: "Which day?", range: { startIndex: 1, endIndex: 6 } } }] })
+  expect(asked.resultType).toBe("input_required")
+  expect(fake.docs.comments("f-order")).toEqual([])
+  fake.drive.add({ id: "f-notes", title: "kitchen notes", mimeType: "application/vnd.google-apps.document", modifiedTime: "2026-08-01T08:00:00Z", bytes: new Uint8Array(), document: { paragraphs: ["Bob's notes."], editable: false } })
+  const viewOnly = await docs("read_doc", { documentId: "f-notes" })
+  expect((viewOnly.structuredContent?.["content"] as Record<string, unknown>)["revisionId"]).toBeUndefined()
+  let changed = 0
+  fake.docs.afterNextRead(() => changed++)
+  await docs("read_doc", { documentId: "f-plan" })
+  await docs("read_doc", { documentId: "f-plan" })
+  expect(changed).toBe(1)
+})

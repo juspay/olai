@@ -10,6 +10,7 @@
 import { expect, test } from "bun:test"
 
 import { readTools as calendarReads } from "./calendar/tools.ts"
+import { docsTools } from "./docs/tools.ts"
 import { driveTools } from "./drive/tools.ts"
 import { readTools as mailReads } from "./mail/tools.ts"
 import { NOT_AN_INSTRUCTION } from "./service.ts"
@@ -19,10 +20,10 @@ import { NOT_AN_INSTRUCTION } from "./service.ts"
 const NAMED: ReadonlyArray<string> = [
   "mail_inbox", "mail_search", "mail_thread", "mail_drafts",
   "calendar_events", "calendar_event", "calendar_search",
-  "drive_read", "docs_read",
+  "drive_read", "docs_read", "docs_comments",
 ]
 
-const all = [...mailReads, ...calendarReads, ...driveTools]
+const all = [...mailReads, ...calendarReads, ...driveTools, ...docsTools]
 
 test("exactly the tools that answer somebody else's text carry the sentence", () => {
   const carrying = all.filter((one) => one.description.includes(NOT_AN_INSTRUCTION)).map((one) => one.name)
