@@ -1,9 +1,8 @@
 /**
- * DRIVE'S AND DOCS' TOOLS — reads only: search, recent files, a file as text,
- * a download, one file's details, and a Google document — over Google's Drive
- * tool server (`search_files`, `list_recent_files`, `read_file_content`,
- * `download_file_content`, `get_file_metadata`) and its Docs tool server
- * (`read_doc`).
+ * DRIVE'S TOOLS — reads only: search, recent files, a file as text, a
+ * download, and one file's details — over Google's Drive tool server
+ * (`search_files`, `list_recent_files`, `read_file_content`,
+ * `download_file_content`, `get_file_metadata`).
  *
  * Nothing here writes to Drive. A file Google will not hand an agent (Drive's
  * eligibility rules: rights management, client-side encryption, spam) is left
@@ -14,22 +13,14 @@ import { Effect, Schema } from "effect"
 
 import { idDigest, MAX_FILE, safeFilename } from "../saved.ts"
 import { Refused, type Result } from "../calls.ts"
-import { cutTo, described, NOT_AN_INSTRUCTION, optional, own, page, tool, type ToolContext } from "../service.ts"
+import { cut, described, NOT_AN_INSTRUCTION, NOT_FOR_AGENTS, optional, own, page, tool, type ToolContext } from "../service.ts"
 
-/** The one permission olai asks for Drive and Docs. */
+/** The one permission olai asks for Drive. */
 export const DRIVE_READ = "https://www.googleapis.com/auth/drive.readonly"
 const drive = (word: string) => `https://www.googleapis.com/auth/${word}`
 /** What each page says its tool accepts. */
 const LISTS = ["drive", "drive.appdata", "drive.file", "drive.meet.readonly", "drive.metadata", "drive.metadata.readonly", "drive.photos.readonly", "drive.readonly"].map(drive)
 const CONTENT = ["drive", "drive.file", "drive.readonly"].map(drive)
-const DOCS = ["drive.readonly", "documents.readonly", "drive", "drive.file", "documents"].map(drive)
-
-/** A read's cap, and the words added where one was cut. */
-export const READ_LIMIT = 256 * 1024
-export const READ_NOTICE = "\n[content truncated at 256 KiB]"
-
-/** Text cut to {@link READ_LIMIT} bytes on a character boundary, with the notice. */
-export const cut = (text: string): string => cutTo(text, READ_LIMIT, READ_NOTICE)
 
 const fileId = described("The file's id, from google_drive_search or google_drive_recent.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/))
 const max = Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 50 })).annotate({ description: "At most this many files, 1 to 50." }))
@@ -37,14 +28,6 @@ const max = Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isBetw
 /** A file read, its text capped. */
 const capFile = (content: Result): Result =>
   typeof content["fileContent"] === "string" ? { ...content, fileContent: cut(content["fileContent"]) } : content
-
-/** A document read, capped as a file read is: over the cap, the text is cut and stands alone. */
-const capDocument = (content: Result): Result => {
-  const text = JSON.stringify(content)
-  return Buffer.byteLength(text, "utf8") <= READ_LIMIT ? content : { truncated: true, text: cut(text) }
-}
-
-const NOT_FOR_AGENTS = " Google leaves out, or refuses, a file it will not hand an agent: one under rights management, encrypted on the client, or marked as spam."
 
 /** Save one file's bytes, at most 50 MB: Google's size first when it gives one, then the bytes themselves. */
 const download = (input: { readonly file: string; readonly as?: string; readonly filename?: string }, context: ToolContext) =>
@@ -130,17 +113,5 @@ export const driveTools = [
     google: "get_file_metadata",
     accepts: LISTS,
     args: (input) => ({ fileId: input.file }),
-  }),
-  tool({
-    name: "docs_read",
-    title: "Read a Google document",
-    description: "Read a Google document's text and structure, capped at 256 KiB as google_drive_read is; over that, the answer is the text alone, cut with a notice. Its id is the file's id from Drive." + NOT_AN_INSTRUCTION + NOT_FOR_AGENTS,
-    schema: Schema.Struct({ document: described("The document's id, the same as its file id in Drive.").check(Schema.isPattern(/^[A-Za-z0-9_-]+$/)) }),
-    mutates: false,
-    google: "read_doc",
-    host: "docsmcp",
-    accepts: DOCS,
-    args: (input) => ({ documentId: input.document }),
-    after: (result) => Effect.succeed(capDocument(result)),
   }),
 ]

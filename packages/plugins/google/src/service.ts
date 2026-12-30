@@ -53,8 +53,6 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
   readonly schema: Schema.Struct<F>
   readonly mutates: boolean
   readonly google: string
-  /** The tool server's host label when it is not the service's own (Docs, within Drive). */
-  readonly host?: string
   readonly accepts: ReadonlyArray<string>
   readonly args: (input: Schema.Struct<F>["Type"]) => Readonly<Record<string, unknown>>
   readonly after?: (result: Result, context: ToolContext, input: Schema.Struct<F>["Type"]) => Effect.Effect<Result, Refused>
@@ -67,7 +65,7 @@ export const tool = <F extends Schema.Struct.Fields>(spec: {
   call: ((input: Schema.Struct<F>["Type"], context: ToolContext) =>
     Effect.flatMap(
       context.google.call({
-        host: spec.host ?? context.service.host,
+        host: context.service.host,
         name: spec.google,
         arguments: spec.args(input),
         accepts: spec.accepts,
@@ -99,6 +97,17 @@ export const cutTo = (text: string, limit: number, notice: string): string => {
   while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) end--
   return bytes.subarray(0, end).toString("utf8") + notice
 }
+
+/** A read's cap, and the words added where one was cut: Drive's file and Docs' document alike. */
+export const READ_LIMIT = 256 * 1024
+export const READ_NOTICE = "\n[content truncated at 256 KiB]"
+
+/** Text cut to {@link READ_LIMIT} bytes on a character boundary, with the notice. */
+export const cut = (text: string): string => cutTo(text, READ_LIMIT, READ_NOTICE)
+
+/** SAID BY EVERY DRIVE AND DOCS TOOL: Drive's eligibility rules, which Google
+ *  applies to a file and a document alike. */
+export const NOT_FOR_AGENTS = " Google leaves out, or refuses, a file it will not hand an agent: one under rights management, encrypted on the client, or marked as spam."
 
 /** A TOOL OF OLAI'S OWN, which makes its own call through the context. */
 export const own = <F extends Schema.Struct.Fields>(spec: {

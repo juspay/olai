@@ -346,7 +346,7 @@ test("shared write tags retain only their active content cases on the MCP catalo
   })
 })
 
-test("google advertises exactly its nine Calendar, sixteen Mail and six Drive and Docs tools while running and withdraws them on every stop", async () => {
+test("google advertises exactly its nine Calendar, sixteen Mail, five Drive and one Docs tools while running and withdraws them on every stop", async () => {
   await withServing({ root: served(), plugins: ["vault", "ws", "mcp", "web-app", "chat", "google"] }, async url => {
     const names = async () => {
       const response = await request(url)

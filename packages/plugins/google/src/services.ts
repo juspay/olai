@@ -9,15 +9,16 @@
  */
 
 import { calendar } from "./calendar/index.ts"
+import { docs } from "./docs/index.ts"
 import { drive } from "./drive/index.ts"
 import { mail } from "./mail/index.ts"
 import type { Service } from "./service.ts"
 import type { Config } from "./settings.ts"
 
-export const SERVICES: ReadonlyArray<Service> = [calendar, mail, drive]
+export const SERVICES: ReadonlyArray<Service> = [calendar, mail, drive, docs]
 
 /** The services the settings switch on, in the list's order. */
-export const servicesFor = (config: Pick<Config, "calendar" | "mail" | "drive">): ReadonlyArray<Service> =>
+export const servicesFor = (config: Pick<Config, "calendar" | "mail" | "drive" | "docs">): ReadonlyArray<Service> =>
   SERVICES.filter((service) => config[service.word as keyof typeof config] === true)
 
 /** Every permission the services ask for, with the service that needs it. */

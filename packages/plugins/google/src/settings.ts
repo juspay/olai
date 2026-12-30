@@ -27,7 +27,8 @@ export const pollMillis = (value: string): number | undefined => {
 export const Config = Schema.Struct({
   calendar: service("Calendar tools for agents"),
   mail: service("Mail tools for agents"),
-  drive: service("Drive and Docs tools for agents"),
+  drive: service("Drive tools for agents"),
+  docs: service("Docs tools for agents"),
   now: Schema.Boolean.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(false)),
     Schema.annotate({ description: "Mail and Calendar on the Now page, and their text to the agent that updates it" }),
